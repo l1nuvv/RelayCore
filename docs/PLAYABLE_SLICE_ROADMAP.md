@@ -4,6 +4,37 @@
 
 ## Точка продолжения
 
+**2026-12-17. Начать с [H-008](tickets/H-008.md#h-008-remaining), возврат в центральный зал G-019.** Следующая итерация ограничена одним измеренным источником затрат. После неё перейти к G-021, продолжая H-008 до достижения бюджета. Новое наполнение начинается после устранения основных подтверждённых просадок.
+
+### Порядок после аудита
+
+| Шаг | ID | Приоритет | Статус | Результат и проверка |
+| --- | --- | --- | --- | --- |
+| 1 | [H-008](tickets/H-008.md#implementation-plan) | P1 | См. реестр ниже | Измерить стоимость возврата, проверить одну оптимизацию по процедуре ниже. |
+| 2 | G-021 | P1 | `ready` | Согласовать маркер удара с радиусом 1,5 м, убрать повтор звука подготовки атаки и дублирование задания. Подсказки учитывают инвентарь, оба порядка ремонта и установки, приоритет угрозы. Проверить границу урона, один сигнал на событие, Continue, пропуск окна и повтор. |
+| 3 | VIS-51 | P1 | `pending` | После стабилизации производительности и G-021 довести пост наблюдения и зал. Читаемые силуэт Хранителя, захват, кнопка и выход без HUD. Проверить ракурсы входа и возврата в движении на Low, Balanced и High, повторить замер кадра. |
+| 4 | G-022 | P1 | `pending` | На базе VIS-51 связать привод, готовность, удар, восстановление и захват с движением механизма, светом и позиционным звуком. Проверить распознавание состояний без подписи, синхронность удара и восстановление после загрузки. |
+| 5 | G-023 | P2 | `pending` | После G-022 довести отдачу, работу цевья, разгон ровера и попадания по разным поверхностям. Сверить в движении ближний и дальний бой, видимость цели и предупреждений. Сохранить баланс G-020 до конкретного наблюдения. |
+| 6 | VIS-52 | P2 | `pending` | После проверки зала перенести удачные решения в мастерскую, архив и лабораторию. Различать помещения по силуэту, функции и звуку. Сравнить прямые и обратные виды, стоимость кадра и проходимость маршрута. |
+
+После VIS-52 вернуться к решению по [H-009](tickets/H-009.md). Новые проверки относятся к изменённому поведению. Повторная приёмка старых задач не требуется.
+
+### Первая итерация H-008
+
+Аудит 7ae0e79, RTX 4060 Ti, msvc-dev, 2560×1440, масштаб 1, VSync и validation выключены, звук включён. Два прохода на пресет без захвата. В сцене `return` p95 High составил 29,26 и 27,22 мс, Balanced — 15,97 и 10,73 мс. Пресеты меняют сразу несколько эффектов. Причина единичного кадра 1,4 с на паузе не установлена.
+
+1. Воспроизвести High через `relaycore_containment_profile --quality-preset high --native-2k --no-captures --scripted-input-only`. Зафиксировать сборку, драйвер и кэши. Сопоставить минимум три повтора с одинаковыми условиями.
+2. В Tracy разделить CPU, ожидания и GPU. Сопоставить World, Source, SSGI и локальные тени с [предыдущими измерениями](profiling/H-008-07-2026-10-15.md#native-2k-timing-results). Вложенные интервалы не суммировать.
+3. Проверить одну причину с наибольшим подтверждённым вкладом. Оставить изменение при воспроизводимом выигрыше сверх разброса, без регрессии других сцен, изображения в движении и графических тестов. Иначе отклонить эксперимент и записать результат в H-008.
+
+Промежуточные ориентиры p95 — 16,67, 11,11 и 8,33 мс. Итоговая цель H-008 сохраняется — от 200 FPS и p95 до 5 мс в каждой тяжёлой сцене при исходном качестве. Следующий ориентир — 300 FPS.
+
+### Решение по плейтестам
+
+2026-12-17 автор подтвердил, что плейтесты проведены без отдельных протоколов. По решению автора статус `done` получила 41 задача (10 G, 6 IMG, 25 VIS). Это включает визуальную приёмку наполнения G-019. Исторические отметки об ожидании в карточках и протоколах больше не требуют действий. Длительность первого прохождения, состав участников и результаты на другом оборудовании из этого решения не выводятся.
+
+### История H-008 за октябрь
+
 2026-10-14 автор сообщил о завершении VK14 без RT и успешном плейтесте, но
 отдельно указал на неудовлетворительную производительность. Следующая выбранная
 работа — [H-008: оптимизация runtime](tickets/H-008.md#implementation-plan);
@@ -39,16 +70,6 @@ allocations индекса usables, mission/audio copies и временного
 содержит принятые локальные исправления hierarchy/shadow sampling и native-2K
 before/after. Цель FPS/p95 и общая приёмка H-008 остаются открытыми.
 
-Сообщение о плейтесте записано как авторская приёмка без выдуманного протокола,
-длительности, hardware/settings или независимого первого прохождения. Оно не
-закрывает автоматически все отдельные G/IMG/VIS gates; их таблицы сохраняют
-границы уже записанного evidence. VK14 scope и аппаратные ограничения принадлежат
-[renderer-плану](RENDERER_MODERNIZATION_PLAN.md).
-
-G-019 принята автором 2026-10-10. Последующее наполнение окружения технически завершено; его художественная приёмка остаётся открытой. Независимые 20–30 минут первого прохождения, непрерывный sound-on маршрут, отдельные AI/UI/material gates и другой GPU не подтверждены общей авторской приёмкой. Детали — в [G-019](tickets/G-019.md) и [протоколе](playtests/G-019-2026-10-09.md).
-
-Следующую задачу выбирает поручение пользователя с учётом зависимостей карточки. Таблица не является приказом выполнить весь backlog. Новое наблюдение требуется для повторного исправления уже закрытой технической проблемы.
-
 ## Статусы и приоритеты
 
 | Статус | Значение |
@@ -56,7 +77,6 @@ G-019 принята автором 2026-10-10. Последующее напо�
 | `ready` | Зависимости выполнены; можно брать по поручению |
 | `pending` | Запланировано; ещё нужны предпосылки |
 | `in_progress` | Работа начата, критерии завершения ещё не выполнены |
-| `awaiting_playtest` | Техническая часть готова; требуется человеческая приёмка |
 | `blocked` | Указан конкретный блокер |
 | `done` | Выполнены критерии задачи в записанных границах приёмки |
 | `deferred` | Отложено с условием возврата |
@@ -65,12 +85,12 @@ P0 — crash/UB/broken build/corrupt state; P1 — приёмка slice; P2 — 
 
 ## Gameplay, engine и engineering health
 
-Порядок строк сохраняет происхождение tickets; порядок реализации определяется их зависимостями. Все статусы перенесены из прежней таблицы без изменения.
+Порядок строк сохраняет происхождение tickets; порядок реализации определяется их зависимостями.
 
 | ID | Задача | Приоритет | Статус | Карточка / evidence |
 | --- | --- | --- | --- | --- |
 | H-001 | Актуальный test baseline | P1 | `done` | [Детали](tickets/H-001.md) |
-| G-001 | Наблюдаемый полный проход | P1 | `awaiting_playtest` | [Детали](tickets/G-001.md) |
+| G-001 | Наблюдаемый полный проход | P1 | `done` | [Детали](tickets/G-001.md) |
 | G-002 | Начало и ориентирование | P1 | `done` | [Детали](tickets/G-002.md) |
 | E-001 | Полный локальный повтор встречи | P2 | `done` | [Детали](tickets/E-001.md) |
 | G-003 | Обратная связь оружия и угроз | P1 | `done` | [Детали](tickets/G-003.md) |
@@ -87,8 +107,8 @@ P0 — crash/UB/broken build/corrupt state; P1 — приёмка slice; P2 — 
 | G-007 | Большой полигон для развития механик | P1 | `done` | [Детали](tickets/E-002.md) |
 | G-008 | Три повторяемых боевых сценария на полигоне | P2 | `done` | [Детали](tickets/G-008.md) |
 | G-009 | Второе оружие с отдельной боевой ролью | P2 | `done` | [Детали](tickets/G-009.md) |
-| G-010 | Один новый противник по результатам испытаний | P2 | `awaiting_playtest` | [Детали](tickets/G-010.md) |
-| G-011 | Следующий короткий игровой эпизод | P2 | `awaiting_playtest` | [Детали](tickets/G-011.md) |
+| G-010 | Один новый противник по результатам испытаний | P2 | `done` | [Детали](tickets/G-010.md) |
+| G-011 | Следующий короткий игровой эпизод | P2 | `done` | [Детали](tickets/G-011.md) |
 | H-008 | Полный аудит производительности и очередь оптимизаций | P1 | `in_progress` | [Детали](tickets/H-008.md), [H-008-01](profiling/H-008-2026-10-14.md#h-008-01-implementation), [H-008-02](profiling/H-008-2026-10-14.md#h-008-02-implementation), [H-008-03](profiling/H-008-2026-10-14.md#h-008-03-implementation), [H-008-04](profiling/H-008-2026-10-14.md#h-008-04-implementation) |
 | H-009 | Проверяемый кандидат следующего эпизода | P2 | `pending` | [Детали](tickets/H-009.md) |
 | VK-014 | Ревью архитектуры после Vulkan cutover | P2 | `done` | [Детали](VULKAN_MIGRATION_PLAN.md) |
@@ -105,79 +125,79 @@ P0 — crash/UB/broken build/corrupt state; P1 — приёмка slice; P2 — 
 | E-012 / N4.3 | Native collision product и build/staging | P2 | `done` | [Детали](tickets/E-012.md) |
 | E-013 / N4.4 | Mesh-world movement/query parity и lifecycle | P2 | `done` | [Детали](tickets/E-013.md) |
 | E-014 / N4.5 | Collision authoring/debug и asset inspection | P2 | `done` | [Детали](tickets/E-014.md) |
-| G-012 / N4.6 | Короткий игровой участок с native collision | P2 | `awaiting_playtest` | [Детали](tickets/G-012.md) |
+| G-012 / N4.6 | Короткий игровой участок с native collision | P2 | `done` | [Детали](tickets/G-012.md) |
 | E-015 / N5 | Surface-aware impact feedback по потребности | P2 | `done` | [Детали](tickets/E-015.md) |
-| G-013 | Два тактических решения native-встречи | P2 | `awaiting_playtest` | [Детали](tickets/G-013.md) |
+| G-013 | Два тактических решения native-встречи | P2 | `done` | [Детали](tickets/G-013.md) |
 | E-016 | Обход препятствий rover под встречи главы | P2 | `done` | [Детали](tickets/E-016.md) |
-| G-014 | Native-встреча в существующем эпизоде | P2 | `awaiting_playtest` | [Детали](tickets/G-014.md) |
+| G-014 | Native-встреча в существующем эпизоде | P2 | `done` | [Детали](tickets/G-014.md) |
 | E-017 | Переиспользование актуальных irradiance products | P2 | `done` | [Детали](tickets/E-017.md) |
-| G-015 | Локальный retry смешанной встречи | P2 | `awaiting_playtest` | [Детали](tickets/G-015.md) |
+| G-015 | Локальный retry смешанной встречи | P2 | `done` | [Детали](tickets/G-015.md) |
 | E-018 | Подготовка GPU-ресурсов до первого игрового кадра | P2 | `done` | [Детали](tickets/E-018.md) |
-| G-016 | Доводка существующих сценариев по слепому тесту | P1 | `awaiting_playtest` | [Детали](tickets/G-016.md) |
-| G-017 / D4 | Контур охлаждения: следующий эпизод и production loop | P2 | `awaiting_playtest` | [Детали](tickets/G-017.md) |
+| G-016 | Доводка существующих сценариев по слепому тесту | P1 | `done` | [Детали](tickets/G-016.md) |
+| G-017 / D4 | Контур охлаждения: следующий эпизод и production loop | P2 | `done` | [Детали](tickets/G-017.md) |
 | G-018 | Сквозное прохождение семи готовых игровых карт | P2 | `done` | [Детали](tickets/G-018.md) |
 | G-019 | Полноценная глава: связный маршрут, угроза и задача | P1 | `done` | [Детали](tickets/G-019.md) |
-| G-020 | Живучесть врагов и роли двух оружий | P2 | `awaiting_playtest` | [Баланс и проверки](tickets/G-020.md) |
+| G-020 | Живучесть врагов и роли двух оружий | P2 | `done` | [Баланс и проверки](tickets/G-020.md) |
 
 ## Изображение, окружение и UI
 
-Статусы отдельных slices не изменены общей приёмкой G-019. Результаты и ограничения каждой строки — в [visual results](art/visual-slice-results.md); для VIS-43–46 есть [общая карточка UI](tickets/VIS-43-46.md).
+Результаты и ограничения каждой строки — в [visual results](art/visual-slice-results.md); для VIS-43–46 есть [общая карточка UI](tickets/VIS-43-46.md).
 
 | ID | Задача | Статус | Evidence |
 | --- | --- | --- | --- |
-| IMG-01 | Metallic/roughness maps | `awaiting_playtest` | [Отчёт](art/img01-03-materials-reflections-ao.md) |
-| IMG-02 | Static reflection probes | `awaiting_playtest` | [Отчёт](art/img01-03-materials-reflections-ao.md) |
-| IMG-03 | Material AO | `awaiting_playtest` | [Отчёт](art/img01-03-materials-reflections-ao.md) |
-| IMG-04 | Свет containment hall | `awaiting_playtest` | [Отчёт](art/img04-06-lighting-stability-emission.md) |
-| IMG-05 | Стабильность mapped-normal highlights | `awaiting_playtest` | [Отчёт](art/img04-06-lighting-stability-emission.md) |
-| IMG-06 | Native emissive maps | `awaiting_playtest` | [Отчёт](art/img04-06-lighting-stability-emission.md) |
+| IMG-01 | Metallic/roughness maps | `done` | [Отчёт](art/img01-03-materials-reflections-ao.md) |
+| IMG-02 | Static reflection probes | `done` | [Отчёт](art/img01-03-materials-reflections-ao.md) |
+| IMG-03 | Material AO | `done` | [Отчёт](art/img01-03-materials-reflections-ao.md) |
+| IMG-04 | Свет containment hall | `done` | [Отчёт](art/img04-06-lighting-stability-emission.md) |
+| IMG-05 | Стабильность mapped-normal highlights | `done` | [Отчёт](art/img04-06-lighting-stability-emission.md) |
+| IMG-06 | Native emissive maps | `done` | [Отчёт](art/img04-06-lighting-stability-emission.md) |
 | VIS-03 | Выход pressure_transfer | `done` | [Отчёт](art/pressure-transfer-visual-slice.md) |
-| VIS-04 | Стыки и обратные виды маршрута | `awaiting_playtest` | [Отчёт](art/pressure-transfer-visual-slice.md) |
+| VIS-04 | Стыки и обратные виды маршрута | `done` | [Отчёт](art/pressure-transfer-visual-slice.md) |
 | VIS-05 | Вход power_restoration | `done` | [Отчёт](art/power-restoration-visual-slice.md) |
 | VIS-06 | Служебные крылья power | `done` | [Отчёт](art/power-restoration-visual-slice.md) |
 | VIS-07 | Насосная power | `done` | [Отчёт](art/power-restoration-visual-slice.md) |
 | VIS-08 | Bench relay | `done` | [Отчёт](art/bench-cooling-visual-slice.md) |
 | VIS-09 | Cooling loop | `done` | [Отчёт](art/bench-cooling-visual-slice.md) |
 | VIS-10 | Cooling signage | `done` | [Отчёт](art/bench-cooling-visual-slice.md#vis-10--cooling-signage-2026-10-08) |
-| VIS-11 | Foundation intake | `awaiting_playtest` | [Отчёт](art/foundation-intake-visual-slice.md) |
+| VIS-11 | Foundation intake | `done` | [Отчёт](art/foundation-intake-visual-slice.md) |
 | VIS-12 | Foundation pump | `done` | [Отчёт](art/foundation-pump-visual-slice.md) |
 | VIS-13 | Occult lab B-17 | `done` | [Отчёт](art/b17-visual-slice.md) |
 | VIS-14 | Отделка B-17 и входного коридора | `done` | [Отчёт](art/vis14-16-facility-finish.md) |
 | VIS-15 | Соединения труб и вентиляции | `done` | [Отчёт](art/vis14-16-facility-finish.md) |
 | VIS-16 | Детали шкафов и насосных корпусов | `done` | [Отчёт](art/vis14-16-facility-finish.md) |
-| VIS-17 | Двери | `awaiting_playtest` | [Отчёт](art/vis17-19-interactive-hardware.md) |
-| VIS-18 | Интерактивное оборудование | `awaiting_playtest` | [Отчёт](art/vis17-19-interactive-hardware.md) |
+| VIS-17 | Двери | `done` | [Отчёт](art/vis17-19-interactive-hardware.md) |
+| VIS-18 | Интерактивное оборудование | `done` | [Отчёт](art/vis17-19-interactive-hardware.md) |
 | VIS-19 | Service key | `done` | [Отчёт](art/vis17-19-interactive-hardware.md) |
 | VIS-20 | Материалы архитектуры | `done` | [Отчёт](art/vis20-22-material-pass.md) |
 | VIS-21 | Масштаб UV и повтор текстур | `done` | [Отчёт](art/vis20-22-material-pass.md) |
 | VIS-22 | Normal maps и material factors | `done` | [Отчёт](art/vis20-22-material-pass.md) |
-| VIS-23 | Причинный износ | `awaiting_playtest` | [Отчёт](art/vis23-causal-wear.md) |
-| VIS-24 | Особые материалы | `awaiting_playtest` | [Отчёт](art/vis24-special-materials.md) |
+| VIS-23 | Причинный износ | `done` | [Отчёт](art/vis23-causal-wear.md) |
+| VIS-24 | Особые материалы | `done` | [Отчёт](art/vis24-special-materials.md) |
 | VIS-25 | Sector signage | `done` | [Отчёт](art/vis25-sector-signage.md) |
 | VIS-26 | Route signage | `done` | [Отчёт](art/vis26-route-signage.md) |
 | VIS-27 | Экраны и схемы | `done` | [Отчёт](art/vis27-28-instruments-language.md) |
 | VIS-28 | Язык обозначений | `done` | [Отчёт](art/vis27-28-instruments-language.md) |
-| VIS-29 | Свет помещений | `awaiting_playtest` | [Отчёт](art/vis29-room-lighting.md) |
-| VIS-30 | Корпуса и состояния светильников | `awaiting_playtest` | [Отчёт](art/vis30-light-fixtures.md) |
-| VIS-31 | Контакт и тени | `awaiting_playtest` | [Отчёт](art/vis31-33-contact-atmosphere-focus.md) |
-| VIS-32 | Атмосфера маршрута | `awaiting_playtest` | [Отчёт](art/vis31-33-contact-atmosphere-focus.md) |
-| VIS-33 | Визуальный фокус | `awaiting_playtest` | [Отчёт](art/vis31-33-contact-atmosphere-focus.md) |
-| VIS-34 | Служебный пистолет | `awaiting_playtest` | [Отчёт](art/vis34-service-pistol.md) |
-| VIS-35 | Дробовик | `awaiting_playtest` | [Отчёт](art/vis35-shotgun.md) |
-| VIS-36 | Pickups | `awaiting_playtest` | [Отчёт](art/vis36-38-pickups-security-scientist.md) |
-| VIS-37 | Противники | `awaiting_playtest` | [Отчёт](art/vis36-38-pickups-security-scientist.md) |
-| VIS-38 | Учёный | `awaiting_playtest` | [Отчёт](art/vis36-38-pickups-security-scientist.md) |
-| VIS-39 | Тело игрока | `awaiting_playtest` | [Отчёт](art/vis39-player-body.md) |
-| VIS-40 | Боевые эффекты | `awaiting_playtest` | [Отчёт](art/vis40-41-combat-environment-effects.md) |
-| VIS-41 | Эффекты окружения | `awaiting_playtest` | [Отчёт](art/vis40-41-combat-environment-effects.md) |
-| VIS-42 | Состояния оборудования | `awaiting_playtest` | [Отчёт](art/vis42-equipment-states.md) |
-| VIS-43 | Player HUD / RmlUi integration | `awaiting_playtest` | [Отчёт](tickets/VIS-43-46.md), [health feedback: done](tickets/VIS-43-46.md#health-hud-feedback--2026-10-18) |
-| VIS-44 | Меню и настройки | `awaiting_playtest` | [Отчёт](tickets/VIS-43-46.md) |
-| VIS-45 | Игровые экраны | `awaiting_playtest` | [Отчёт](tickets/VIS-43-46.md) |
-| VIS-46 | Разделение игры и developer UI | `awaiting_playtest` | [Отчёт](tickets/VIS-43-46.md) |
+| VIS-29 | Свет помещений | `done` | [Отчёт](art/vis29-room-lighting.md) |
+| VIS-30 | Корпуса и состояния светильников | `done` | [Отчёт](art/vis30-light-fixtures.md) |
+| VIS-31 | Контакт и тени | `done` | [Отчёт](art/vis31-33-contact-atmosphere-focus.md) |
+| VIS-32 | Атмосфера маршрута | `done` | [Отчёт](art/vis31-33-contact-atmosphere-focus.md) |
+| VIS-33 | Визуальный фокус | `done` | [Отчёт](art/vis31-33-contact-atmosphere-focus.md) |
+| VIS-34 | Служебный пистолет | `done` | [Отчёт](art/vis34-service-pistol.md) |
+| VIS-35 | Дробовик | `done` | [Отчёт](art/vis35-shotgun.md) |
+| VIS-36 | Pickups | `done` | [Отчёт](art/vis36-38-pickups-security-scientist.md) |
+| VIS-37 | Противники | `done` | [Отчёт](art/vis36-38-pickups-security-scientist.md) |
+| VIS-38 | Учёный | `done` | [Отчёт](art/vis36-38-pickups-security-scientist.md) |
+| VIS-39 | Тело игрока | `done` | [Отчёт](art/vis39-player-body.md) |
+| VIS-40 | Боевые эффекты | `done` | [Отчёт](art/vis40-41-combat-environment-effects.md) |
+| VIS-41 | Эффекты окружения | `done` | [Отчёт](art/vis40-41-combat-environment-effects.md) |
+| VIS-42 | Состояния оборудования | `done` | [Отчёт](art/vis42-equipment-states.md) |
+| VIS-43 | Player HUD / RmlUi integration | `done` | [Отчёт](tickets/VIS-43-46.md), [health feedback: done](tickets/VIS-43-46.md#health-hud-feedback--2026-10-18) |
+| VIS-44 | Меню и настройки | `done` | [Отчёт](tickets/VIS-43-46.md) |
+| VIS-45 | Игровые экраны | `done` | [Отчёт](tickets/VIS-43-46.md) |
+| VIS-46 | Разделение игры и developer UI | `done` | [Отчёт](tickets/VIS-43-46.md) |
 | VIS-47 | Asset chain | `done` | [Отчёт](VISUAL_REVAMP_AUDIT.md#vis-47--vis-50--проверка-pipeline-и-документации-2026-10-09) |
 | VIS-48 | Стоимость kit | `done` | [Отчёт](art/vis48-49-cost-and-review.md#vis-48-one-current-measurement) |
-| VIS-49 | Graphics regression / art review | `awaiting_playtest` | [Отчёт](art/vis48-49-cost-and-review.md) |
+| VIS-49 | Graphics regression / art review | `done` | [Отчёт](art/vis48-49-cost-and-review.md) |
 | VIS-50 | Pipeline documentation | `done` | [Отчёт](VISUAL_REVAMP_AUDIT.md#vis-47--vis-50--проверка-pipeline-и-документации-2026-10-09) |
 
 ## Проверки и обновление evidence
