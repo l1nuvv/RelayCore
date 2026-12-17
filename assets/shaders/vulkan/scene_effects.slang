@@ -157,16 +157,18 @@ float4 trace_screen(float3 position, float3 normal, float3 direction, float thic
         {
             int lastStep = min(step + 7, steps);
             float lastDistance = .06 * lastStep + .004 * lastStep * lastStep;
-            if (lastDistance > range) lastStep = step;
-            lastDistance = .06 * lastStep + .004 * lastStep * lastStep;
-            int empty = lastStep > step ? empty_depth_range(clip,
-                mul(frame.viewProjection, float4(origin + direction * lastDistance, 1)), thickness) : 0;
-            if (empty != 0)
+            // Do not project an endpoint outside the trace interval.
+            if (lastStep > step && lastDistance <= range)
             {
-                previousDelta = empty;
-                previousDistance = lastDistance;
-                step = lastStep;
-                continue;
+                int empty = empty_depth_range(clip,
+                    mul(frame.viewProjection, float4(origin + direction * lastDistance, 1)), thickness);
+                if (empty != 0)
+                {
+                    previousDelta = empty;
+                    previousDistance = lastDistance;
+                    step = lastStep;
+                    continue;
+                }
             }
         }
         float4 nd = float4(0, 0, 0, trace_depth(uv));
@@ -189,8 +191,8 @@ float4 trace_screen(float3 position, float3 normal, float3 direction, float thic
             float2 edge = min(uv, 1 - uv);
             float confidence = saturate(min(edge.x, edge.y) * 12)
                              * saturate(-dot(nd.xyz, direction) * 3) * (1 - smoothstep(range * .55, range, high));
-            if (nd.w <= 0 || abs(clip.w - nd.w) > .08
-                || (requireEligible && effectVelocity.SampleLevel(uv,0).w <= 0)) return 0;
+            if (nd.w <= 0 || abs(clip.w - nd.w) > .08 || confidence <= 0) return 0;
+            if (requireEligible && effectVelocity.SampleLevel(uv, 0).w <= 0) return 0;
             return float4(reflectionSource.SampleLevel(uv, 0).rgb, confidence);
         }
         previousDelta = delta;
@@ -223,23 +225,23 @@ float4 screen_reflection(float3 position, float3 normal, float3 direction, float
                   confidence / rays * (1 - smoothstep(.45, .85, roughness)));
 }
 
-float4 reconstruct_diffuse(float2 uv, float3 normal, float4 nd)
+float4 reconstruct_diffuse(int2 center, int2 size, float3 normal, float4 nd)
 {
-    uint width, height;
-    diffuseGI.GetDimensions(width,height);
-    int2 size = int2(width,height), center = int2(uv * float2(size));
+    // Reuse the three texel centers on each axis without changing tap order.
+    float3 u = (float3(center.x + int3(-1, 0, 1)) + .5) / float(size.x);
+    float3 v = (float3(center.y + int3(-1, 0, 1)) + .5) / float(size.y);
+    float depthTolerance = max(.05, nd.w * .01);
     float3 radiance = 0;
     float coverage = 0, total = 0;
     // Bilateral reconstruction rejects the opposite side of depth/normal edges.
     // Accumulate premultiplied radiance so misses retain fallback energy.
-    for (int y=-1; y<=1; ++y)
-        for (int x=-1; x<=1; ++x)
+    [unroll] for (int y=-1; y<=1; ++y)
+        [unroll] for (int x=-1; x<=1; ++x)
         {
             int2 q = center + int2(x,y);
-            if (any(q < 0) || any(q >= size)) continue;
-            float2 sampleUV = (float2(q)+.5)/float2(size);
-            float4 other = effectNormalDepth.SampleLevel(sampleUV,0);
-            if (other.w <= 0 || abs(other.w-nd.w) > max(.05,nd.w*.01) || dot(other.xyz,normal) < .9) continue;
+            if (any(uint2(q) >= uint2(size))) continue;
+            float4 other = effectNormalDepth.SampleLevel(float2(u[x+1], v[y+1]), 0);
+            if (other.w <= 0 || abs(other.w-nd.w) > depthTolerance || dot(other.xyz,normal) < .9) continue;
             float weight = 1.0 / (1 + x*x + y*y);
             float4 gi = diffuseGI.Load(int3(q,0));
             radiance += gi.rgb * gi.a * weight;
@@ -258,13 +260,15 @@ float3 screen_diffuse(float3 fallback, float3 base, float3 position, float3 norm
     if (nd.w <= 0 || abs(nd.w-clip.w) > max(.03, clip.w*.005) || dot(nd.xyz,normal) < .9) return fallback;
     uint width, height;
     diffuseGI.GetDimensions(width, height);
+    int2 size = int2(width, height);
+    int2 center = int2(uv * float2(size));
     float2 centerUV = (floor(pixel) + .5) / frame.viewportTimeDebug.xy;
     float4 gi;
     // A different MSAA receiver, sample footprint or mapped normal retains the original reconstruction.
     if (all(int2(uv * frame.viewportTimeDebug.xy) == int2(pixel)) && all(nd.xyz == normal)
-        && all(int2(uv * float2(width,height)) == int2(centerUV * float2(width,height))))
+        && all(center == int2(centerUV * float2(size))))
         gi = reconstructedGI.Load(int3(int2(pixel), 0));
-    else gi = reconstruct_diffuse(uv, normal, nd);
+    else gi = reconstruct_diffuse(center, size, normal, nd);
     if (gi.a < 0) return fallback;
     return fallback * (1 - gi.a) + base * gi.rgb;
 }
