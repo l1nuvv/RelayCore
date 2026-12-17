@@ -5369,7 +5369,7 @@ namespace RelayCore::render
                     vkCmdSetViewport(frame().commands, 0, 1, &viewport);
                     vkCmdSetScissor(frame().commands, 0, 1, &scissor);
                 }
-                if (frame().target->multisample_scene && viewmodel.empty())
+                if (frame().target->multisample_scene)
                     color.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
                 vkCmdBeginRendering(frame().commands, &rendering);
                 {
@@ -5377,34 +5377,19 @@ namespace RelayCore::render
                     for (const auto pass : {RenderPass::Opaque, RenderPass::Overlay, RenderPass::Transparent})
                         draw(items, camera, pass);
                 }
-                vkCmdEndRendering(frame().commands);
                 if (!viewmodel.empty())
                 {
                     RELAYCORE_PROFILE_VK_ZONE(frame().profiler, frame().commands, "Viewmodel");
-                    VkMemoryBarrier2 reuse{
-                        .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
-                        .srcStageMask = VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT,
-                        .srcAccessMask =
-                            VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-                        .dstStageMask = VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT,
-                        .dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT
-                                         | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT
-                                         | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT
+                    // Preserve world coverage and resolve color only once, after the weapon.
+                    const VkClearAttachment clear_depth{
+                        .aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT,
+                        .clearValue = depth.clearValue
                     };
-                    const VkDependencyInfo reuse_info{
-                        .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
-                        .memoryBarrierCount = 1,
-                        .pMemoryBarriers = &reuse
-                    };
-                    vkCmdPipelineBarrier2(frame().commands, &reuse_info);
-                    color.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-                    if (frame().target->multisample_scene)
-                        color.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-                    depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-                    vkCmdBeginRendering(frame().commands, &rendering);
+                    const VkClearRect rect{.rect = rendering.renderArea, .baseArrayLayer = 0, .layerCount = 1};
+                    vkCmdClearAttachments(frame().commands, 1, &clear_depth, 1, &rect);
                     draw(viewmodel, camera, RenderPass::Opaque, true);
-                    vkCmdEndRendering(frame().commands);
                 }
+                vkCmdEndRendering(frame().commands);
                 if (frame().inputs && frame().inputs->color_history)
                     record_color_history();
                 if (renderer_config.taa_enabled)
