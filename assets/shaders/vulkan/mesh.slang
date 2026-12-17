@@ -78,11 +78,12 @@ float3 probe_indirect(float3 position, float3 normal, float reflectionRoughness 
     // Recover low-frequency incident radiance from cosine/pi-convolved SH for reflections.
     // A roughness window suppresses high bands; these probes cannot represent sharp reflections.
     if (reflectionRoughness >= 0)
+    {
+        float firstBand = exp(-2.0*reflectionRoughness*reflectionRoughness) / (2.0/3.0);
+        float secondBand = exp(-6.0*reflectionRoughness*reflectionRoughness) / .25;
         for (uint sh=1; sh<9; ++sh)
-        {
-            float band = sh < 4 ? 2.0 : 6.0;
-            basis[sh] *= exp(-band*reflectionRoughness*reflectionRoughness) / (sh < 4 ? 2.0/3.0 : .25);
-        }
+            basis[sh] *= sh < 4 ? firstBand : secondBand;
+    }
     float3 result = 0;
     for (uint corner=0; corner<8; ++corner)
     {
@@ -213,11 +214,6 @@ float panel_seam_mask(float2 uv, float scale, float width)
 }
 
 #include "scene_postfx.slang"
-float2 rotate_vec2(float2 p,float angle)
-{
-    float c=cos(angle),s=sin(angle);
-    return float2(p.x*c-p.y*s,p.x*s+p.y*c);
-}
 float sample_directional(Sampler2D map, float4x4 projection, float3 normal, float3 position,
                          float4 parameters,int halfWidth,float jitter)
 {
@@ -229,13 +225,13 @@ float sample_directional(Sampler2D map, float4x4 projection, float3 normal, floa
     uint width,height;
     map.GetDimensions(width,height);
     float2 texel=1.0/float2(width,height);
-    float angle=hash12(floor(world.xz*1.75))*6.2831853;
+    float angle=jitter > 0 ? hash12(floor(world.xz*1.75))*6.2831853*jitter : 0;
+    float c=cos(angle),s=sin(angle);
     float visibility=0,weightSum=0;
-    for (int y=-2;y<=2;++y) for (int x=-2;x<=2;++x)
+    for (int y=-halfWidth;y<=halfWidth;++y) for (int x=-halfWidth;x<=halfWidth;++x)
     {
-        if (abs(x)>halfWidth || abs(y)>halfWidth) continue;
         float weight=float(halfWidth+1-abs(x))*float(halfWidth+1-abs(y));
-        float2 offset=rotate_vec2(float2(x,y),angle*max(jitter,0.0));
+        float2 offset=float2(x*c-y*s,x*s+y*c);
         float depth=map.SampleLevel(coord.xy+offset*texel*max(parameters.z,0.0001), 0).r;
         visibility+=(coord.z-bias<=depth ? 1.0 : 1-shadows.strengths.x)*weight;
         weightSum+=weight;
@@ -245,11 +241,14 @@ float sample_directional(Sampler2D map, float4x4 projection, float3 normal, floa
 float directional_visibility(float3 normal,float3 position,float fogDistance)
 {
     if (shadows.flags.x==0) return 1;
-    float a=sample_directional(shadowNear,shadows.viewProjection[0],normal,position,shadows.nearParameters,1,0);
-    if (shadows.flags.y==0) return a;
-    float b=sample_directional(shadowFar,shadows.viewProjection[1],normal,position,shadows.farParameters,2,1);
     float blend=max(shadows.cascade.y,0.0001);
-    return lerp(a,b,smoothstep(shadows.cascade.x-blend*0.5,shadows.cascade.x+blend*0.5,fogDistance));
+    float t=shadows.flags.y==0 ? 0 : smoothstep(shadows.cascade.x-blend*0.5,shadows.cascade.x+blend*0.5,fogDistance);
+    // Only the transition band needs both PCF kernels.
+    float a=1;
+    if (t<1) a=sample_directional(shadowNear,shadows.viewProjection[0],normal,position,shadows.nearParameters,1,0);
+    if (t==0) return a;
+    float b=sample_directional(shadowFar,shadows.viewProjection[1],normal,position,shadows.farParameters,2,1);
+    return t==1 ? b : lerp(a,b,t);
 }
 float point_depth(float3 ray,int light)
 {
@@ -306,6 +305,7 @@ float3 spot_radiance(float3 position,float3 geometricNormal,out float3 ray, bool
     float distanceToSpot=length(delta);
     ray=delta/max(distanceToSpot,0.001);
     float cone=smoothstep(0.899,0.951,dot(ray,shadows.spotDirection.xyz));
+    if (cone==0 || distanceToSpot>=shadows.spotPositionRange.w) return 0;
     float falloff=pow(saturate(1-distanceToSpot/shadows.spotPositionRange.w),1.5);
     float4 clip=mul(shadows.viewProjection[2],float4(position,1));
     float3 coord=clip.xyz/max(clip.w,0.001)*0.5+0.5;
@@ -374,7 +374,7 @@ float3 lit_color(float3 color, float3 normal, float3 geometricNormal, float3 rec
 #endif
     result *= ao;
     float directional = saturate(dot(normal, normalize(-materials.direction.xyz)));
-    float visibility=directional_visibility(geometricNormal,position,fogDistance);
+    float visibility=directional>0 ? directional_visibility(geometricNormal,position,fogDistance) : 1;
     result*=1-(1-visibility)*directional*saturate(normal.y)*shadows.strengths.z;
     result += color * materials.directionalColor.rgb * directional * visibility * materials.direction.w;
     for (uint mask = lightMask; mask != 0; mask &= mask - 1)
@@ -387,6 +387,7 @@ float3 lit_color(float3 color, float3 normal, float3 geometricNormal, float3 rec
         if (attenuation == 0) continue;
         attenuation = attenuation * attenuation * (3 - 2 * attenuation);
         float wrapped = saturate(dot(normal, direction) * materials.local.x + materials.local.y);
+        if (wrapped == 0) continue;
         result += color * lights.color[i].rgb * attenuation * wrapped * materials.local.z * local_visibility(i,delta,distanceToLight,max(lights.positionRadius[i].w,0.001),geometricNormal,receiverPlaneNormal,direction,attenuation);
     }
     result+=spot_contribution(color,normal,position,geometricNormal);
@@ -458,24 +459,29 @@ float3 metallic_roughness_color(float3 color, float3 normal, float3 geometricNor
     float nv = saturate(dot(normal,view));
     // Preserve the finite GGX lobe for authored roughness zero.
     float alpha = max(roughness * roughness, .0025), a2 = alpha * alpha;
-    result += environment * environment_brdf(f0,roughness,saturate(dot(normal,view)));
+    result += environment * environment_brdf(f0,roughness,nv);
     result *= ao;
+    // All direct GGX terms vanish for a back-facing view or light.
+    if (nv <= 0) return result;
     float3 direction = normalize(-materials.direction.xyz);
-    result += metallic_roughness_brdf(base,normal,view,direction,metallic,nv,a2,f0) * mr_linear(materials.directionalColor.rgb)
-              * materials.direction.w * directional_visibility(geometricNormal,position,fogDistance);
+    if (materials.direction.w != 0 && dot(normal,direction) > 0)
+        result += metallic_roughness_brdf(base,normal,view,direction,metallic,nv,a2,f0) * mr_linear(materials.directionalColor.rgb)
+                  * materials.direction.w * directional_visibility(geometricNormal,position,fogDistance);
     for (uint mask = lightMask; mask != 0; mask &= mask - 1)
     {
         uint i = firstbitlow(mask);
         float3 delta = lights.positionRadius[i].xyz-position;
         float distanceToLight = length(delta);
-        float3 lightDirection = distanceToLight > 0.0001 ? delta/distanceToLight : float3(0,1,0);
         float attenuation = saturate(1-distanceToLight/max(lights.positionRadius[i].w,0.001));
         if (attenuation == 0) continue;
+        float3 lightDirection = distanceToLight > 0.0001 ? delta/distanceToLight : float3(0,1,0);
+        if (dot(normal,lightDirection) <= 0) continue;
         attenuation = attenuation*attenuation*(3-2*attenuation);
         float visibility = local_visibility(i,delta,distanceToLight,max(lights.positionRadius[i].w,0.001),geometricNormal,receiverPlaneNormal,lightDirection,attenuation);
         result += metallic_roughness_brdf(base,normal,view,lightDirection,metallic,nv,a2,f0) * mr_linear(lights.color[i].rgb)
                   * attenuation * materials.local.z * visibility;
     }
+    if (shadows.flags.z == 0) return result;
     float3 ray;
     float3 spot = spot_radiance(position,geometricNormal,ray,true);
     result += metallic_roughness_brdf(base,normal,view,-ray,metallic,nv,a2,f0) * spot;

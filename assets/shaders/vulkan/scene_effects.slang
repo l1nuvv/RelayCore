@@ -89,7 +89,7 @@ int empty_depth_range(float4 firstClip, float4 lastClip, float thickness)
 
 float4 legacy_screen_reflection(float3 position, float3 normal, float3 direction, float roughness)
 {
-    if (frame.effects.y == 0 || (draw.flags & (2 | 4 | 32 | 64)) != 0 || roughness >= .65) return 0;
+    if (roughness >= .65) return 0;
     float3 origin = position + normal * .04;
     float previousDelta = -1;
     float previousDistance = 0;
@@ -145,6 +145,9 @@ float4 trace_screen(float3 position, float3 normal, float3 direction, float thic
     float3 origin = position + normal * .04;
     float previousDelta = -1;
     float previousDistance = 0;
+    // Glossy rays have no hierarchy skips. Step 1 cannot hit (distance < .15)
+    // and step 2 always replaces its depth state. Keep the viewport exit test.
+    bool glossy = !useHierarchy;
     for (int step = 1; step <= steps; ++step)
     {
         float distance = .06 * step + .004 * step * step;
@@ -152,6 +155,7 @@ float4 trace_screen(float3 position, float3 normal, float3 direction, float thic
         float4 clip = mul(frame.viewProjection, float4(origin + direction * distance, 1));
         float2 uv = effect_uv(clip);
         if (clip.w <= .05 || any(uv <= 0) || any(uv >= 1)) return 0;
+        if (glossy && step == 1) continue;
         // Hierarchy queries pay off for diffuse rays, but overlap heavily along glossy reflections.
         if (useHierarchy)
         {
@@ -206,18 +210,24 @@ float4 screen_reflection(float3 position, float3 normal, float3 direction, float
     if (frame.effects.y == 0 || (draw.flags & (2 | 4 | 32 | 64)) != 0) return 0;
     if (frame.effects.w == 0) return legacy_screen_reflection(position, normal, direction, roughness);
     if (roughness >= .85) return 0;
+    int rays = frame.effects.w > 1 ? 4 : 2;
+    // At zero cone width all rays coincide. Keep the original accumulation order.
+    float coneScale = roughness * roughness * .35;
     float3 tangent = normalize(cross(direction, abs(direction.y) < .9 ? float3(0,1,0) : float3(1,0,0)));
     float3 bitangent = cross(direction, tangent);
-    int rays = frame.effects.w > 1 ? 4 : 2;
+    float4 hit = 0;
     float3 radiance = 0;
     float confidence = 0;
     for (int ray = 0; ray < rays; ++ray)
     {
-        float angle = ray * 2.399963;
-        float cone = roughness * roughness * .35 * sqrt((ray + .5) / rays);
-        float3 d = normalize(direction + cone * (tangent * cos(angle) + bitangent * sin(angle)));
-        if (dot(d, normal) <= 0) continue;
-        float4 hit = trace_screen(position, normal, d, .12, frame.effects.w > 1 ? 56 : 40, 9, false);
+        if (ray == 0 || coneScale != 0)
+        {
+            float angle = ray * 2.399963;
+            float cone = coneScale * sqrt((ray + .5) / rays);
+            float3 d = normalize(direction + cone * (tangent * cos(angle) + bitangent * sin(angle)));
+            if (dot(d, normal) <= 0) continue;
+            hit = trace_screen(position, normal, d, .12, frame.effects.w > 1 ? 56 : 40, 9, false);
+        }
         radiance += hit.rgb * hit.a;
         confidence += hit.a;
     }
@@ -292,7 +302,7 @@ float3 volumetric_color(float3 surface, float3 position, float3 normal, float fo
         float distance = (step + .5) * stepLength;
         float3 p = frame.cameraPosition.xyz + ray * (distance / max(lengthRay, .0001));
         float3 incident = fogColor;
-        if (shadows.flags.x != 0)
+        if (shadows.flags.x != 0 && materials.direction.w != 0)
             incident += directionalColor * materials.direction.w * directional_visibility(normal, p, distance) * .25;
         float3 spotRay;
         incident += spot_radiance(p, normal, spotRay, linearColor) * .25;
