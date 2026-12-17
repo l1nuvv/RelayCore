@@ -6,6 +6,7 @@
 #include "relaygame/world_inspector.h"
 
 #include <doctest/doctest.h>
+#include <glm/geometric.hpp>
 
 #include "native_collision_fixture.h"
 #include "scoped_temp_directory.h"
@@ -185,7 +186,8 @@ TEST_CASE("native opening drives shots LOS rover movement focus doors and trigge
             REQUIRE(surface);
             CHECK(shot.combat.world_impact->object.kind == WorldObjectKind::CollisionMesh);
             CHECK(shot.combat.world_impact->surface == surface->surface);
-            CHECK(shot.combat.world_impact->position == surface->position);
+            // The weapon and the 8 m probe reconstruct the hit from different ray fractions.
+            CHECK(glm::distance(shot.combat.world_impact->position, surface->position) < 1e-6F);
             CHECK(shot.combat.world_impact->normal == surface->normal);
         }
         enemies[0].state.mode = RelayGame::EnemyMode::Idle;

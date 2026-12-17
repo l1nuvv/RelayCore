@@ -40,6 +40,7 @@ namespace RelayCore::physics
 
     auto WorldQuery::dynamic_overlap(const Aabb& bounds) const -> bool
     {
+        RELAYCORE_PROFILE_FUNCTION();
         for (const auto colliders : {colliders_[1], colliders_[2]})
             for (const auto& collider : colliders)
                 if (overlaps(bounds, collider.bounds, 0))
@@ -51,6 +52,7 @@ namespace RelayCore::physics
     WorldQuery::local_static(const Aabb& bounds, std::vector<WorldCollider>& candidates, bool* remained_in_bounds) const
         -> WorldQuery
     {
+        RELAYCORE_PROFILE_FUNCTION();
         candidates.clear();
         candidates.reserve(colliders_[0].size());
         for (const auto& collider : colliders_[0])

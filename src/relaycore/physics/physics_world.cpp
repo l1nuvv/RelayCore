@@ -9,7 +9,7 @@
 
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
-#include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Body/BodyLockInterface.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/RayCast.h>
@@ -190,6 +190,20 @@ namespace RelayCore::physics
             added = true;
         }
 
+        // All bodies are published together at construction and stay immutable until destruction.
+        auto queries() const -> const JPH::NarrowPhaseQuery&
+        {
+            return system.GetNarrowPhaseQueryNoLock();
+        }
+
+        auto body_for_hit(const JPH::BodyID& id) const -> const JPH::Body&
+        {
+            const auto* body = system.GetBodyLockInterfaceNoLock().TryGetBody(id);
+            if (!body)
+                throw std::logic_error("PhysicsWorld: static query body disappeared");
+            return *body;
+        }
+
         auto
         hit(const JPH::Body& body,
             const JPH::SubShapeID& sub_shape,
@@ -293,12 +307,9 @@ namespace RelayCore::physics
             return {};
         const JPH::RRayCast ray{to_jolt(origin), to_jolt(direction * max_distance)};
         JPH::RayCastResult result;
-        if (!impl_->system.GetNarrowPhaseQuery().CastRay(ray, result, {}, QueryLayers{mask}))
+        if (!impl_->queries().CastRay(ray, result, {}, QueryLayers{mask}))
             return {};
-        const JPH::BodyLockRead lock{impl_->system.GetBodyLockInterface(), result.mBodyID};
-        if (!lock.Succeeded())
-            throw std::logic_error("PhysicsWorld: static ray body disappeared");
-        const auto& body = lock.GetBody();
+        const auto& body = impl_->body_for_hit(result.mBodyID);
         const auto point = ray.GetPointOnRay(result.mFraction);
         const auto normal = result.mFraction == 0
                                 ? glm::vec3{}
@@ -345,7 +356,7 @@ namespace RelayCore::physics
         JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> collector;
         const MeshBodies mesh_filter{impl_->boxes.size()};
         const JPH::BodyFilter all_bodies;
-        impl_->system.GetNarrowPhaseQuery().CastShape(
+        impl_->queries().CastShape(
             cast,
             settings,
             JPH::RVec3::sZero(),
@@ -357,11 +368,8 @@ namespace RelayCore::physics
         if (!collector.HadHit())
             return {};
         const auto& result = collector.mHit;
-        const JPH::BodyLockRead lock{impl_->system.GetBodyLockInterface(), result.mBodyID2};
-        if (!lock.Succeeded())
-            throw std::logic_error("PhysicsWorld: static cast body disappeared");
         return impl_->hit(
-            lock.GetBody(),
+            impl_->body_for_hit(result.mBodyID2),
             result.mSubShapeID2,
             result.mFraction * glm::length(displacement),
             result.mFraction,
@@ -380,7 +388,7 @@ namespace RelayCore::physics
         JPH::CollideShapeSettings settings;
         settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
         JPH::ClosestHitCollisionCollector<JPH::CollideShapeCollector> collector;
-        impl_->system.GetNarrowPhaseQuery().CollideShape(
+        impl_->queries().CollideShape(
             &shape,
             JPH::Vec3::sReplicate(1),
             JPH::RMat44::sTranslation(to_jolt(centre)),
@@ -393,11 +401,8 @@ namespace RelayCore::physics
         if (!collector.HadHit())
             return {};
         const auto& result = collector.mHit;
-        const JPH::BodyLockRead lock{impl_->system.GetBodyLockInterface(), result.mBodyID2};
-        if (!lock.Succeeded())
-            throw std::logic_error("PhysicsWorld: static overlap body disappeared");
         return impl_->hit(
-            lock.GetBody(),
+            impl_->body_for_hit(result.mBodyID2),
             result.mSubShapeID2,
             0,
             0,

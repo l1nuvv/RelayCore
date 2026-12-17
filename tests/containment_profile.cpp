@@ -70,6 +70,9 @@ namespace
                             "update_bytes,render_count,render_bytes,ui_count,ui_bytes\n";
 #endif
             start_stage(services);
+#if defined(TRACY_ENABLE)
+            std::cout << "tracy_port=" << TracyPort << '\n';
+#endif
         }
         void on_event(const SDL_Event& event, RelayCore::EngineServices& services) override
         {
@@ -103,6 +106,10 @@ namespace
             const double frame_ms = std::chrono::duration<double, std::milli>(now - previous_update_).count();
             previous_update_ = now;
             elapsed_ = std::chrono::duration<double>(now - stage_beginning_).count();
+#if defined(TRACY_ENABLE)
+            if (!captures_ && !diagnostics_ && stage_ != 6)
+                mark_timing_frame(elapsed_ > .5 && elapsed_ < stage_seconds_);
+#endif
             if (diagnostics_ && stage_ == 6 ? resized_ >= 15 && elapsed_ >= transition_at_ : elapsed_ >= stage_seconds_)
             {
                 const auto& player = services.renderer().player_diagnostics();
@@ -242,11 +249,39 @@ namespace
         }
         void on_shutdown(RelayCore::EngineServices& services) noexcept override
         {
+#if defined(TRACY_ENABLE)
+            mark_timing_frame(false);
+#endif
             if (game_)
                 game_->on_shutdown(services);
         }
 
     private:
+#if defined(TRACY_ENABLE)
+        // The application frame containing the transition also loads the next map.
+        // End the measured update interval before that work enters section statistics.
+        void mark_timing_frame(bool active)
+        {
+            static constexpr char frame_name[] = "Containment settled";
+            if (section_)
+            {
+                FrameMarkEnd(frame_name);
+                if (!active)
+                {
+                    TracySectionLeave(section_);
+                    section_ = 0;
+                }
+            }
+            if (active)
+            {
+                // csvexport includes the frame starting immediately before section entry.
+                FrameMarkStart(frame_name);
+                if (!section_)
+                    section_ = TracySectionEnter("pass %d/%s", pass_, stages[stage_].name);
+            }
+        }
+        uint32_t section_ = 0;
+#endif
         void sample_memory(RelayCore::EngineServices& services, const char* boundary)
         {
             RELAYCORE_PROFILE_ZONE_N("ContainmentProfile::memory_boundary");

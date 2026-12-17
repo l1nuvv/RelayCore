@@ -109,7 +109,6 @@ namespace RelayCore::physics
 
     auto overlaps(const Aabb& a, const Aabb& b, const float epsilon) -> bool
     {
-        RELAYCORE_PROFILE_FUNCTION();
         return a.maxs.x > (b.mins.x + epsilon) && a.mins.x < (b.maxs.x - epsilon) && a.maxs.y > (b.mins.y + epsilon)
                && a.mins.y < (b.maxs.y - epsilon) && a.maxs.z > (b.mins.z + epsilon) && a.mins.z < (b.maxs.z - epsilon);
     }

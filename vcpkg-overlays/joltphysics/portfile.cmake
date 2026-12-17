@@ -1,8 +1,8 @@
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO jrouwe/JoltPhysics
-    REF "v5.6.0"
-    SHA512 bc6f2436bef91a6ffd09eee98186be645f6e9a9b3f65a7a645abf00432ac40ada03320c1fe946661817a94eda372cf8d88e4889991cdd25f1c16ecf9a4486677
+    REF "v${VERSION}"
+    SHA512 bacc3bba8b91f63c5e18c2fb1eb9e56b3d301214cf465c30ceca8995aeb016a24e8fcfc9d3f52f6458e03727707b14438b40127acb348b22b3ebd780623ec5f2
     HEAD_REF master
 )
 
@@ -31,6 +31,9 @@ vcpkg_cmake_configure(
         -DJPH_USE_DX12=OFF
         -DJPH_USE_VK=OFF
         -DJPH_USE_MTL=OFF
+        -DJPH_USE_CPU_COMPUTE=ON
+        -DENABLE_OBJECT_STREAM=ON
+        -DFLOATING_POINT_EXCEPTIONS_ENABLED=ON
         -DDOUBLE_PRECISION=OFF
         -DUSE_SSE4_1=OFF
         -DUSE_SSE4_2=OFF

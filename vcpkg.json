@@ -1,7 +1,7 @@
 {
   "name": "relaycore",
   "version-string": "1.4.1",
-  "builtin-baseline": "a42757564758c60651ebc616d9b000b7b91249ef",
+  "builtin-baseline": "128b6e2fda15c95abecae4d5185bdb97510e2903",
   "description": "Starter project for a small retro indoor FPS / engine-programming prototype using SDL3, Vulkan, GLM, spdlog, ImGui, miniaudio, doctest, Tracy, and toml++.",
   "license": "MIT",
   "supports": "windows",
