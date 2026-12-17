@@ -602,7 +602,24 @@ namespace RelayCore
             state_->frame_backend->append_player_ui(*player_ui_);
         }
         if (developer_frame_active_)
-            state_->frame_backend->append_ui(imgui_overlay_.finish_frame());
+        {
+            // Empty ImGui frames still need Render(), but submitting them stalls the scene queue.
+            auto* draw_data = imgui_overlay_.finish_frame();
+            if (!draw_data)
+                return;
+            if (draw_data->CmdListsCount == 0)
+            {
+                // The Vulkan backend also services texture requests without draw commands.
+                if (!draw_data->Textures
+                    || std::none_of(draw_data->Textures->begin(), draw_data->Textures->end(), [](const auto* texture) {
+                           return texture->Status == ImTextureStatus_WantCreate
+                                  || texture->Status == ImTextureStatus_WantUpdates
+                                  || texture->Status == ImTextureStatus_WantDestroy;
+                       }))
+                    return;
+            }
+            state_->frame_backend->append_ui(draw_data);
+        }
     }
 
     void Renderer::set_world_diagnostics(const render::WorldDiagnostics& diagnostics) noexcept
