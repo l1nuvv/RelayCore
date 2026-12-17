@@ -150,12 +150,6 @@
       "targets": ["relaycore_tests", "relaycore_audio_lifetime"]
     },
     {
-      "name": "graphics-baseline-debug",
-      "displayName": "Build Graphics Baseline (Debug)",
-      "configurePreset": "msvc-debug",
-      "targets": ["relaycore_vulkan_mesh_tests"]
-    },
-    {
       "name": "graphics-debug",
       "displayName": "Build Graphics Tests (Debug)",
       "configurePreset": "msvc-debug",
@@ -300,29 +294,6 @@
   ],
   "workflowPresets": [
     {
-      "name": "tests-debug-workflow",
-      "steps": [
-        { "type": "configure", "name": "msvc-debug" },
-        { "type": "build", "name": "tests-debug" },
-        { "type": "test", "name": "test-debug" }
-      ]
-    },
-    {
-      "name": "validation-debug-workflow",
-      "steps": [
-        { "type": "configure", "name": "msvc-debug" },
-        { "type": "build", "name": "validation-debug" },
-        { "type": "test", "name": "validation-debug" }
-      ]
-    },
-    {
-      "name": "demo-debug-workflow",
-      "steps": [
-        { "type": "configure", "name": "msvc-debug" },
-        { "type": "build", "name": "demo-debug" }
-      ]
-    },
-    {
       "name": "debug-discipline-workflow",
       "steps": [
         { "type": "configure", "name": "msvc-debug" },
@@ -334,65 +305,12 @@
       ]
     },
     {
-      "name": "tests-relwithdebinfo-workflow",
-      "steps": [
-        { "type": "configure", "name": "msvc-relwithdebinfo" },
-        { "type": "build", "name": "tests-relwithdebinfo" },
-        { "type": "test", "name": "test-relwithdebinfo" }
-      ]
-    },
-    {
-      "name": "validation-relwithdebinfo-workflow",
-      "steps": [
-        { "type": "configure", "name": "msvc-relwithdebinfo" },
-        { "type": "build", "name": "validation-relwithdebinfo" },
-        { "type": "test", "name": "validation-relwithdebinfo" }
-      ]
-    },
-    {
-      "name": "demo-relwithdebinfo-workflow",
-      "steps": [
-        { "type": "configure", "name": "msvc-relwithdebinfo" },
-        { "type": "build", "name": "demo-relwithdebinfo" }
-      ]
-    },
-    {
       "name": "relwithdebinfo-discipline-workflow",
       "steps": [
         { "type": "configure", "name": "msvc-relwithdebinfo" },
         { "type": "build", "name": "tests-relwithdebinfo" },
         { "type": "test", "name": "test-relwithdebinfo" },
         { "type": "build", "name": "demo-relwithdebinfo" }
-      ]
-    },
-    {
-      "name": "demo-dev-workflow",
-      "steps": [
-        { "type": "configure", "name": "msvc-dev" },
-        { "type": "build", "name": "demo-dev" }
-      ]
-    },
-    {
-      "name": "tests-asan-workflow",
-      "steps": [
-        { "type": "configure", "name": "msvc-asan" },
-        { "type": "build", "name": "tests-asan" },
-        { "type": "test", "name": "test-asan" }
-      ]
-    },
-    {
-      "name": "validation-asan-workflow",
-      "steps": [
-        { "type": "configure", "name": "msvc-asan" },
-        { "type": "build", "name": "validation-asan" },
-        { "type": "test", "name": "validation-asan" }
-      ]
-    },
-    {
-      "name": "demo-asan-workflow",
-      "steps": [
-        { "type": "configure", "name": "msvc-asan" },
-        { "type": "build", "name": "demo-asan" }
       ]
     },
     {
