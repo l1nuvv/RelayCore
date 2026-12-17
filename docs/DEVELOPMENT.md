@@ -213,6 +213,13 @@ use a separate run without that flag for performance measurements. These short
 camera-sweep/combat sequences do not constitute a continuous human playthrough.
 Commands, local budgets and hardware limits: [VK14-14](renderer/VK14-14.md).
 
+Для VIS-51 запустите `relaycore_containment_profile --quality-preset high --hall-captures`
+из отдельной рабочей папки. Повторите с `low` и `balanced`. Этот режим изолирует ввод,
+скрывает HUD и записывает по 25 BMP от входа до стекла (`observation-0…24`)
+и от входа в зал до поворота к кнопке (`return-0…24`). Движется камера,
+игрок остаётся в точке соответствующего этапа. Время симуляции зависит от
+скорости вывода. Эти кадры служат для проверки ракурсов, замеры выполняются отдельно.
+
 Для native-2K timing добавьте `--native-2k --no-captures --scripted-input-only`.
 Fixture переключается в desktop fullscreen в начале каждого pass и требует
 фактический drawable 2560×1440; другой размер завершает запуск с ошибкой.

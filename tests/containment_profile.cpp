@@ -25,6 +25,12 @@
 namespace
 {
     using Clock = std::chrono::steady_clock;
+    enum class MotionCapture {
+        None,
+        Gameplay,
+        Hall
+    };
+
     struct Stage {
         const char* name;
         glm::vec3 position, target;
@@ -39,12 +45,15 @@ namespace
         Stage{"resize", {0, .01F, 9}, {0, 2, 34}},
     };
 
+    constexpr glm::vec3 observation_entrance{0, .01F, 4};
+    constexpr glm::vec3 hall_approach{-7.65F, .01F, 24.3F};
+
     class ContainmentProfile final : public RelayCore::AppDelegate {
     public:
         ContainmentProfile(
             std::filesystem::path output,
             RelayGame::GraphicsPreset preset,
-            bool motion_captures,
+            MotionCapture motion,
             std::filesystem::path settings,
             bool captures,
             bool scripted_input,
@@ -54,10 +63,9 @@ namespace
             bool health_feedback,
             bool native_2k
         ) :
-            output_(std::move(output)), preset_(preset), motion_captures_(motion_captures),
-            settings_path_(std::move(settings)), captures_(captures), scripted_input_(scripted_input), passes_(passes),
-            stage_seconds_(stage_seconds), diagnostics_(diagnostics), health_feedback_(health_feedback),
-            native_2k_(native_2k)
+            output_(std::move(output)), preset_(preset), motion_(motion), settings_path_(std::move(settings)),
+            captures_(captures), scripted_input_(scripted_input), passes_(passes), stage_seconds_(stage_seconds),
+            diagnostics_(diagnostics), health_feedback_(health_feedback), native_2k_(native_2k)
         {}
 
         void on_startup(RelayCore::EngineServices& services) override
@@ -101,6 +109,11 @@ namespace
             {
                 RELAYCORE_PROFILE_ZONE_N("ContainmentProfile::isolate_input");
                 SDL_ResetKeyboard();
+            }
+            if (motion_ == MotionCapture::Hall)
+            {
+                capture_hall_approach(frame, services);
+                return;
             }
             const auto now = Clock::now();
             const double frame_ms = std::chrono::duration<double, std::milli>(now - previous_update_).count();
@@ -148,7 +161,8 @@ namespace
             captured_previous_frame_ = false;
             if (capturing)
                 capture(services, stages[stage_].name);
-            if (motion_captures_ && pass_ == 0 && stage_ < 2 && elapsed_ >= next_motion_ && elapsed_ < 3)
+            if (motion_ == MotionCapture::Gameplay && pass_ == 0 && stage_ < 2 && elapsed_ >= next_motion_
+                && elapsed_ < 3)
             {
                 capture(services, std::string{"motion-"} + stages[stage_].name + "-" + std::to_string(motion_frame_++));
                 next_motion_ += .125;
@@ -223,7 +237,9 @@ namespace
 #if defined(RELAYCORE_PROFILE_ALLOCATIONS)
             const auto before = RelayCore::test::allocation_sample();
 #endif
-            if (health_feedback_ && stage_ != 5)
+            if (motion_ == MotionCapture::Hall)
+                services.renderer().player_ui().set_hud({});
+            else if (health_feedback_ && stage_ != 5)
             {
                 RELAYCORE_PROFILE_ZONE_N("HUD profile snapshot");
                 const double phase = std::fmod(elapsed_, 2.0);
@@ -257,6 +273,41 @@ namespace
         }
 
     private:
+        void capture_hall_approach(const RelayCore::FrameInfo& frame, RelayCore::EngineServices& services)
+        {
+            // Read back the preceding rendered frame. Keep the camera samples independent of readback speed.
+            constexpr int steps = 24;
+            if (motion_frame_ > 0)
+                capture(services, std::string{stages[stage_].name} + "-" + std::to_string(motion_frame_ - 1));
+            if (motion_frame_ > steps)
+            {
+                if (stage_ == 3)
+                {
+                    services.request_quit();
+                    return;
+                }
+                game_->return_to_menu(services);
+                game_->on_shutdown(services);
+                stage_ = 3;
+                start_stage(services);
+            }
+            game_->on_update(frame, services);
+            const float t = static_cast<float>(motion_frame_++) / steps;
+            auto& camera = services.camera();
+            constexpr glm::vec3 eye{0, 1.62F, 0};
+            if (stage_ == 0)
+            {
+                camera.set_position(observation_entrance + eye + glm::vec3{0, 0, 6 * t});
+                camera.set_target(stages[0].target);
+            } else
+            {
+                camera.set_position(glm::mix(hall_approach, glm::vec3{-7, .01F, 26}, t) + eye);
+                const auto hall = glm::normalize(stages[3].target - camera.position());
+                const auto button = glm::normalize(glm::vec3{-5.6F, 1.4F, 26} - camera.position());
+                camera.set_target(camera.position() + glm::mix(hall, button, glm::smoothstep(.5F, 1.0F, t)));
+            }
+        }
+
 #if defined(TRACY_ENABLE)
         // The application frame containing the transition also loads the next map.
         // End the measured update interval before that work enters section statistics.
@@ -437,6 +488,8 @@ namespace
             }
             auto save = seed.capture_saved_game(0, false);
             save.player.position = stages[stage_].position;
+            if (motion_ == MotionCapture::Hall)
+                save.player.position = stage_ == 0 ? observation_entrance : hall_approach;
             const auto direction =
                 glm::normalize(stages[stage_].target - save.player.position - glm::vec3{0, 1.62F, 0});
             save.player.view_angles = {std::atan2(direction.z, direction.x), std::asin(direction.y)};
@@ -514,7 +567,7 @@ namespace
         RelayCore::test::ScopedTempDirectory isolated_;
         std::filesystem::path output_;
         RelayGame::GraphicsPreset preset_;
-        bool motion_captures_;
+        MotionCapture motion_;
         std::filesystem::path settings_path_;
         bool captures_;
         bool scripted_input_;
@@ -539,8 +592,8 @@ int main(int argc, char** argv)
 {
     auto preset = RelayGame::GraphicsPreset::Custom;
     std::string preset_name = "baseline";
-    bool motion_captures = false, captures = true, scripted_input = false, diagnostics = false, health_feedback = false;
-    bool native_2k = false;
+    MotionCapture motion = MotionCapture::None;
+    bool captures = true, scripted_input = false, diagnostics = false, health_feedback = false, native_2k = false;
     int passes = 2;
     double stage_seconds = 4;
     std::filesystem::path settings_path, config_path;
@@ -560,9 +613,12 @@ int main(int argc, char** argv)
                 stage_seconds = parsed;
         } else if (option == "--diagnostics")
             diagnostics = true;
-        else if (option == "--motion-captures")
-            motion_captures = true;
-        else if (option == "--no-captures")
+        else if (option == "--motion-captures" || option == "--hall-captures")
+        {
+            if (motion != MotionCapture::None)
+                return 1;
+            motion = option == "--hall-captures" ? MotionCapture::Hall : MotionCapture::Gameplay;
+        } else if (option == "--no-captures")
             captures = false;
         else if (option == "--scripted-input-only")
             scripted_input = true;
@@ -593,8 +649,14 @@ int main(int argc, char** argv)
         } else
             return 1;
     }
-    if ((motion_captures && !captures) || (diagnostics && captures) || stage_seconds < 4)
+    if ((motion != MotionCapture::None && !captures) || (diagnostics && captures) || stage_seconds < 4)
         return 1;
+    if (motion == MotionCapture::Hall)
+    {
+        if (health_feedback)
+            return 1;
+        scripted_input = true;
+    }
     const auto output = std::filesystem::current_path() / "containment-profile";
     std::filesystem::create_directories(output);
     RelayCore::log::init({.logs_directory = (output / "logs").string(), .enable_timestamped_log = false});
@@ -624,13 +686,14 @@ int main(int argc, char** argv)
         std::cout << "containment_profile; width=" << window["width"].value_or(0)
                   << "; height=" << window["height"].value_or(0) << "; quality=" << preset_name
                   << "; settings=" << settings_path << "; config=" << config_path << "; captures=" << captures
-                  << "; motion_captures=" << motion_captures << "; scripted_input=" << scripted_input
-                  << "; health_feedback=" << health_feedback << "; camera_sweeps_only\n";
+                  << "; motion_captures=" << (motion == MotionCapture::Gameplay)
+                  << "; scripted_input=" << scripted_input << "; health_feedback=" << health_feedback
+                  << "; hall_captures=" << (motion == MotionCapture::Hall) << "; camera_sweeps_only\n";
         RelayCore::Application app{
             std::make_unique<ContainmentProfile>(
                 output,
                 preset,
-                motion_captures,
+                motion,
                 settings_path,
                 captures,
                 scripted_input,
