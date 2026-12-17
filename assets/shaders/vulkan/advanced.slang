@@ -34,7 +34,7 @@ float4 gi_fragment(float4 pixel : SV_Position) : SV_Target
     {
         float r = sqrt((ray + .5) / samples), angle = ray * 2.399963 + rotation;
         float3 direction = tangent * (r * cos(angle)) + bitangent * (r * sin(angle)) + nd.xyz * sqrt(1 - r*r);
-        float4 hit = trace_screen(position, nd.xyz, direction, .08, frame.lighting.x > 1 ? 32 : 20, 3, true);
+        float4 hit = trace_screen(position, nd.xyz, direction, .08, frame.lighting.x > 1 ? 32 : 20, 3, true, true);
         radiance += min(hit.rgb, float3(8)) * hit.a;
         coverage += hit.a;
     }

@@ -139,7 +139,7 @@ float4 legacy_screen_reflection(float3 position, float3 normal, float3 direction
     return 0;
 }
 
-float4 trace_screen(float3 position, float3 normal, float3 direction, float thickness, int steps, float range, bool requireEligible = false)
+float4 trace_screen(float3 position, float3 normal, float3 direction, float thickness, int steps, float range, bool useHierarchy, bool requireEligible = false)
 {
 
     float3 origin = position + normal * .04;
@@ -152,18 +152,22 @@ float4 trace_screen(float3 position, float3 normal, float3 direction, float thic
         float4 clip = mul(frame.viewProjection, float4(origin + direction * distance, 1));
         float2 uv = effect_uv(clip);
         if (clip.w <= .05 || any(uv <= 0) || any(uv >= 1)) return 0;
-        int lastStep = min(step + 7, steps);
-        float lastDistance = .06 * lastStep + .004 * lastStep * lastStep;
-        if (lastDistance > range) lastStep = step;
-        lastDistance = .06 * lastStep + .004 * lastStep * lastStep;
-        int empty = lastStep > step ? empty_depth_range(clip,
-            mul(frame.viewProjection, float4(origin + direction * lastDistance, 1)), thickness) : 0;
-        if (empty != 0)
+        // Hierarchy queries pay off for diffuse rays, but overlap heavily along glossy reflections.
+        if (useHierarchy)
         {
-            previousDelta = empty;
-            previousDistance = lastDistance;
-            step = lastStep;
-            continue;
+            int lastStep = min(step + 7, steps);
+            float lastDistance = .06 * lastStep + .004 * lastStep * lastStep;
+            if (lastDistance > range) lastStep = step;
+            lastDistance = .06 * lastStep + .004 * lastStep * lastStep;
+            int empty = lastStep > step ? empty_depth_range(clip,
+                mul(frame.viewProjection, float4(origin + direction * lastDistance, 1)), thickness) : 0;
+            if (empty != 0)
+            {
+                previousDelta = empty;
+                previousDistance = lastDistance;
+                step = lastStep;
+                continue;
+            }
         }
         float4 nd = float4(0, 0, 0, trace_depth(uv));
         if (nd.w <= 0) { previousDelta = -1; previousDistance = distance; continue; }
@@ -211,7 +215,7 @@ float4 screen_reflection(float3 position, float3 normal, float3 direction, float
         float cone = roughness * roughness * .35 * sqrt((ray + .5) / rays);
         float3 d = normalize(direction + cone * (tangent * cos(angle) + bitangent * sin(angle)));
         if (dot(d, normal) <= 0) continue;
-        float4 hit = trace_screen(position, normal, d, .12, frame.effects.w > 1 ? 56 : 40, 9);
+        float4 hit = trace_screen(position, normal, d, .12, frame.effects.w > 1 ? 56 : 40, 9, false);
         radiance += hit.rgb * hit.a;
         confidence += hit.a;
     }
