@@ -443,30 +443,6 @@ namespace RelayGame
         transient_hud_event_.total_seconds = transient_hud_event_.remaining_seconds;
     }
 
-    void GameWorldRuntime::push_mission_status_event(
-        const RelayGame::MissionStatus& mission,
-        const RelayCore::render::HudEventStyle style,
-        const float duration_seconds
-    )
-    {
-        RELAYCORE_PROFILE_FUNCTION();
-        if (!mission.active && !mission.completed)
-        {
-            return;
-        }
-
-        std::string text = mission.title.empty()
-                               ? (mission.completed ? std::string{"Задача выполнена"} : std::string{"Задача обновлена"})
-                               : mission.title;
-        if (!mission.detail.empty())
-        {
-            text += "\n";
-            text += mission.detail;
-        }
-
-        push_transient_hud_event(std::move(text), style, duration_seconds);
-    }
-
     void GameWorldRuntime::respawn_player_at_spawn() noexcept
     {
         RELAYCORE_PROFILE_FUNCTION();

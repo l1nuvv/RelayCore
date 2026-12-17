@@ -264,6 +264,7 @@ int main(int argc, char** argv)
                 renderer.end_ui();
                 save_capture("apparatus-" + name);
             };
+        runtime.debug_update_mission(RelayCore::physics::make_player_aabb({0, .01F, 9}, .3F, 1.8F));
         const auto before_combat = runtime.capture_saved_game(0, false);
         capture("enemy-health", {-21, 1.65F, 19}, {-21, .6F, 23});
         (void) runtime.debug_apply_player_fire({-21, .6F, 19}, {0, 0, 1});
@@ -420,7 +421,6 @@ int main(int argc, char** argv)
         if (runtime.containment()->state.mode != RelayGame::GuardianMode::Contained)
             throw std::runtime_error("Runtime failed to finish restored containment");
         capture("contained");
-        runtime.debug_update_mission(RelayCore::physics::make_player_aabb({0, .01F, 9}, .3F, 1.8F));
         for (int i = 0; i < 250; ++i)
             runtime.update({.delta_seconds = 1.0 / 120}, services);
         runtime.debug_set_player_position({0, .01F, 49});
@@ -446,9 +446,29 @@ int main(int argc, char** argv)
         shooter.position = {-22, .01F, 51.5F};
         shooter.last_seen = {-26, .01F, 51};
         shooter.health = 84;
+        shooter.yaw = -97;
+        shooter.mode = RelayGame::EnemyMode::Chasing;
+        shooter.timer = 0;
+        combat.restore_saved_game(combat_save);
+        renderer.set_diagnostics_visible(true);
+        const auto cue_count = [&] {
+            combat.publish_diagnostics(renderer);
+            return renderer.audio_diagnostics().one_shot_count;
+        };
+        const auto before_warning = cue_count();
+        combat.update({.delta_seconds = 1.0 / 120}, services);
+        if (combat.enemies()[2].state.mode != RelayGame::EnemyMode::Windup || cue_count() != before_warning + 1
+            || renderer.audio_diagnostics().last_one_shot_path
+                   != RelayCore::core::asset_path(config.gameplay.audio.threat_windup).string())
+            throw std::runtime_error("Shooter must signal its attack exactly once");
         shooter.mode = RelayGame::EnemyMode::Windup;
         shooter.timer = .35F;
-        shooter.yaw = -97;
+        combat.restore_saved_game(combat_save);
+        const auto restored_count = cue_count();
+        combat.update({.delta_seconds = 1.0 / 120}, services);
+        if (cue_count() != restored_count)
+            throw std::runtime_error("Continue replayed the shooter warning");
+        renderer.set_diagnostics_visible(false);
         combat.restore_saved_game(combat_save);
         const auto combat_capture = [&](const char* name) {
             renderer.camera().set_position({-26, 1.66F, 53});

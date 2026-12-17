@@ -27,6 +27,8 @@ namespace RelayGame
     };
 
     struct ContainmentEncounter {
+        static constexpr float strike_radius = 1.5F;
+
         int entity_index = -1;
         glm::vec3 home{};
         RelayCore::physics::Aabb trap{};
@@ -35,8 +37,11 @@ namespace RelayGame
         [[nodiscard]] auto bounds() const -> RelayCore::physics::Aabb;
         [[nodiscard]] auto collider() const -> RelayCore::physics::WorldCollider;
         [[nodiscard]] auto capture_available(std::span<const std::string> activated) const -> bool;
-        void sync_usables(std::span<RelayCore::gameplay::RuntimeUsable> usables, std::span<const std::string> activated)
-            const;
+        void sync_usables(
+            std::span<RelayCore::gameplay::RuntimeUsable> usables,
+            std::span<const std::string> activated,
+            std::span<const std::string> inventory
+        ) const;
         void update(
             RelayCore::physics::WorldQuery world,
             const RelayCore::physics::Aabb& player_bounds,
@@ -51,7 +56,9 @@ namespace RelayGame
         void reset_threat_after_death();
         [[nodiscard]] auto validate_state(const ContainmentState& saved, std::span<const std::string> activated) const
             -> bool;
-        [[nodiscard]] auto status_text(std::span<const std::string> activated) const -> std::string;
+        [[nodiscard]] auto
+        status_text(std::span<const std::string> activated, std::span<const std::string> inventory) const
+            -> std::string;
     };
 
     [[nodiscard]] auto build_containment_encounter(

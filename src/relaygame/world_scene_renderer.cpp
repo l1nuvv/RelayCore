@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstdint>
 #include <glm/common.hpp>
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/vec4.hpp>
@@ -29,6 +30,22 @@ namespace RelayGame
     namespace
     {
         constexpr std::size_t kMaxActiveLocalLights = RelayCore::render::kMaxLocalLights;
+
+        auto make_strike_disc() -> RelayCore::render::CpuColorMeshData
+        {
+            constexpr std::uint32_t segments = 64;
+            constexpr glm::vec3 up{0, 1, 0};
+            RelayCore::render::CpuColorMeshData mesh;
+            mesh.vertices.push_back({.normal = up});
+            for (std::uint32_t i = 0; i < segments; ++i)
+            {
+                const float angle = glm::two_pi<float>() * static_cast<float>(i) / segments;
+                const glm::vec3 edge{std::sin(angle), 0, std::cos(angle)};
+                mesh.vertices.push_back({.position = edge * ContainmentEncounter::strike_radius, .normal = up});
+                mesh.indices.insert(mesh.indices.end(), {0, i + 1, (i + 1) % segments + 1});
+            }
+            return mesh;
+        }
 
         [[nodiscard]] auto normalize_plane(const glm::vec4& plane) -> glm::vec4
         {
@@ -711,18 +728,16 @@ namespace RelayGame
             bullet_impact_meshes_[material].initialize(mark);
         }
         turret_shot_mesh_.initialize(turret_shot_mesh_data);
-        constexpr std::array<glm::vec3, 4> containment_colors{
-            {{.46F, .32F, .26F}, {.24F, .28F, .26F}, {.9F, .3F, .08F}, {.2F, .8F, .3F}}
-        };
+        constexpr glm::vec3 warning{.9F, .3F, .08F};
+        constexpr std::array<glm::vec3, 3> containment_colors{{warning, warning, {.2F, .8F, .3F}}};
         for (std::size_t i = 0; i < containment_meshes_.size(); ++i)
         {
-            auto mesh = RelayCore::render::make_color_box_mesh_data();
+            auto mesh = i == 0 ? make_strike_disc() : RelayCore::render::make_color_box_mesh_data();
             for (auto& vertex : mesh.vertices)
             {
                 vertex.color =
                     RelayCore::render::visual_rgb_for_pipeline(containment_colors[i], scene_data.color_pipeline_mode);
-                vertex.material_kind =
-                    static_cast<float>(i == 0 ? RelayCore::SurfaceMaterial::Rubber : RelayCore::SurfaceMaterial::Metal);
+                vertex.material_kind = static_cast<float>(RelayCore::SurfaceMaterial::Metal);
             }
             containment_meshes_[i].initialize(mesh);
         }

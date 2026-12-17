@@ -349,12 +349,6 @@ namespace RelayGame
 
         void push_transient_hud_event(std::string text, RelayCore::render::HudEventStyle style, float duration_seconds);
 
-        void push_mission_status_event(
-            const RelayGame::MissionStatus& mission,
-            RelayCore::render::HudEventStyle style,
-            float duration_seconds
-        );
-
         [[nodiscard]] auto advance_dead_player_state(float sim_delta_seconds) noexcept -> bool;
 
         void respawn_player_at_spawn() noexcept;

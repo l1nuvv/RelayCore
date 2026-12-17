@@ -118,10 +118,6 @@ namespace RelayGame
             config.gameplay.controls.use.empty() ? std::string{"E"} : config.gameplay.controls.use;
         configure_audio_cues(config.gameplay.audio);
         audio_state_ = {};
-        if (const RelayGame::MissionStatus mission = mission_runtime_.status(); mission.active && !mission.completed)
-        {
-            push_mission_status_event(mission, RelayCore::render::HudEventStyle::Neutral, 2.8F);
-        }
         sync_door_audio_state();
         player_controller_.set_config(build_player_controller_config(config));
         player_controller_.initialize(spawn_position, spawn_view_angles);
@@ -731,7 +727,7 @@ namespace RelayGame
                 activated_target_ids_,
                 enemy_blockers_
             );
-            containment_->sync_usables(usables_, activated_target_ids_);
+            containment_->sync_usables(usables_, activated_target_ids_, inventory_item_ids_);
         }
     }
 
@@ -1031,8 +1027,7 @@ namespace RelayGame
             return;
         }
 
-        const auto mission_before = mission_runtime_.snapshot();
-        const bool mission_was_complete = mission_before.completed;
+        const bool mission_was_complete = mission_runtime_.snapshot().completed;
         RelayCore::gameplay::collect_blocking_doors(doors_, player_controller_.player_bounds(), dynamic_blockers_);
         for (const auto& enemy : enemies_)
             if (enemy.state.mode != EnemyMode::Dead)
@@ -1143,7 +1138,7 @@ namespace RelayGame
         combat_state_.active_hazard_contacts = combat_result.hazard_contacts;
         combat_state_.hazard_contact_last_step = combat_result.hazard_contacts > 0;
         combat_state_.turret_shots_last_frame += combat_result.turret_shots;
-        if (combat_state_.player.alive && (enemy_threats.windups > 0 || combat_result.turret_windups > 0))
+        if (combat_state_.player.alive && combat_result.turret_windups > 0)
             play_gameplay_audio(services, audio_cues_.threat_windup);
         if (combat_result.turret_shots > 0)
         {
@@ -1177,22 +1172,8 @@ namespace RelayGame
             activated_target_ids_,
             signaled_target_ids_
         );
-        const auto mission_after = mission_runtime_.snapshot();
-        if (!mission_was_complete && mission_after.completed)
-        {
+        if (!mission_was_complete && mission_runtime_.snapshot().completed)
             play_gameplay_audio(services, audio_cues_.mission_complete);
-            const auto status = mission_runtime_.status();
-            push_transient_hud_event(
-                status.title.empty() ? std::string{"Задача выполнена"} : status.title,
-                RelayCore::render::HudEventStyle::Success,
-                2.6F
-            );
-        } else if (mission_after.active && !mission_after.completed
-                   && (!mission_before.active || mission_after.current_step != mission_before.current_step))
-        {
-            RELAYCORE_PROFILE_FUNCTION();
-            push_mission_status_event(mission_runtime_.status(), RelayCore::render::HudEventStyle::Neutral, 2.4F);
-        }
     }
 
     void GameWorldRuntime::refresh_runtime_usables_and_focus()
@@ -1205,7 +1186,7 @@ namespace RelayGame
                 usable.required_item.empty() || has_inventory_item(std::string_view{usable.required_item});
         }
         if (containment_)
-            containment_->sync_usables(usables_, activated_target_ids_);
+            containment_->sync_usables(usables_, activated_target_ids_, inventory_item_ids_);
         RelayCore::gameplay::rebuild_usable_spatial_index(usables_, usable_spatial_index_);
         refresh_interaction_focus();
     }
