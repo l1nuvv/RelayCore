@@ -74,6 +74,8 @@ namespace RelayCore
         std::vector<render::RenderItem> items;
         std::vector<render::RenderItem> shadow_casters;
         std::vector<render::RenderItem> viewmodel;
+        bool cache_for_pause = false;
+        std::optional<glm::mat4> paused_view;
 
         ~State() noexcept
         {
@@ -275,6 +277,7 @@ namespace RelayCore
 
     void Renderer::reset_render_history() noexcept
     {
+        state_->paused_view.reset();
         if (state_->backend)
             state_->backend->reset_history();
     }
@@ -341,12 +344,23 @@ namespace RelayCore
 
     void Renderer::begin_frame()
     {
+        state_->cache_for_pause = false;
         irradiance_probes_.reset();
         reflection_probe_.reset();
         state_->frame_backend.reset();
         state_->items.clear();
         state_->shadow_casters.clear();
         state_->viewmodel.clear();
+    }
+
+    auto Renderer::begin_paused_scene() -> bool
+    {
+        state_->cache_for_pause = true;
+        if (!state_->paused_view || *state_->paused_view != camera_.view_projection_matrix()
+            || !state_->backend->restore_paused_frame(viewport_width_, viewport_height_))
+            return false;
+        state_->frame_backend = state_->backend;
+        return true;
     }
 
     void Renderer::draw_render_queue(
@@ -380,8 +394,13 @@ namespace RelayCore
             camera_,
             viewport_width_,
             viewport_height_,
-            state_->viewmodel
+            state_->viewmodel,
+            state_->cache_for_pause
         );
+        if (state_->cache_for_pause)
+            state_->paused_view = camera_.view_projection_matrix();
+        else
+            state_->paused_view.reset();
         world_diagnostics_.shadow_enabled = config_.shadow_enabled;
         world_diagnostics_.shadow_cascade_count = config_.shadow_enabled ? static_cast<std::uint32_t>(2) : 0U;
         world_diagnostics_.indirect_bounce_strength = std::max(config_.indirect_bounce_strength, 0.0F);

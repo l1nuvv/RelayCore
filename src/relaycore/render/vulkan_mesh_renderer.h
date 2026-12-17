@@ -126,8 +126,10 @@ namespace RelayCore::render
             const PerspectiveCamera& camera,
             int width,
             int height,
-            std::span<const RenderItem> viewmodel = {}
+            std::span<const RenderItem> viewmodel = {},
+            bool cache_for_pause = false
         );
+        [[nodiscard]] auto restore_paused_frame(int width, int height) -> bool;
         void append_ui(ImDrawData* ui);
         void append_player_ui(PlayerUi& ui);
         [[nodiscard]] auto capture_prepared_image() -> CpuRgbaTextureData;

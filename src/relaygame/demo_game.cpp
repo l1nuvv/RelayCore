@@ -281,6 +281,8 @@ namespace RelayGame
     void DemoGame::on_render(const RelayCore::FrameInfo& frame, RelayCore::EngineServices& services)
     {
         RELAYCORE_PROFILE_ZONE_N("DemoGame::on_render");
+        if (screen_ == Screen::Paused && services.renderer().begin_paused_scene())
+            return;
         services.renderer().set_scene_time(scene_time_);
         services.renderer().set_spot_light(
             {.position = services.camera().position(),

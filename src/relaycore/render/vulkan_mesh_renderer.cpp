@@ -514,7 +514,7 @@ namespace RelayCore::render
                     size,
                     VK_FORMAT_R8G8B8A8_UNORM,
                     VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT
-                        | (compute_tone_mapping ? VK_IMAGE_USAGE_STORAGE_BIT : 0u),
+                        | VK_IMAGE_USAGE_TRANSFER_DST_BIT | (compute_tone_mapping ? VK_IMAGE_USAGE_STORAGE_BIT : 0u),
                     VK_IMAGE_ASPECT_COLOR_BIT,
                     display_format
                 );
@@ -819,7 +819,7 @@ namespace RelayCore::render
                         VK_IMAGE_TYPE_2D,
                         VK_IMAGE_TILING_OPTIMAL,
                         VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT
-                            | VK_IMAGE_USAGE_STORAGE_BIT,
+                            | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_STORAGE_BIT,
                         VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT,
                         &support
                     );
@@ -1304,6 +1304,8 @@ namespace RelayCore::render
             bool resolution_sample_pending = false;
             float rendered_scale = 1;
             std::unique_ptr<MeshTarget> target;
+            // Every slot keeps the source alive until its last copy has completed.
+            std::shared_ptr<MeshImage> paused_scene;
             std::unique_ptr<InputTarget> inputs;
             VulkanBuffer instances, indirect_commands;
             VulkanBuffer visible_instances, culling_batches, gpu_commands;
@@ -4303,6 +4305,27 @@ namespace RelayCore::render
             input_barrier(*target.trace_depth, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         }
 
+        void copy_pause_image(const MeshImage& source, MeshImage& destination)
+        {
+            const auto extent = frame().target->extent;
+            input_barrier(destination, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+            const VkImageCopy copy{
+                .srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                .extent = {extent.width, extent.height, 1}
+            };
+            vkCmdCopyImage(
+                frame().commands,
+                source.image,
+                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                destination.image,
+                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                1,
+                &copy
+            );
+            input_barrier(destination, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+        }
+
         void record_color_history()
         {
             RELAYCORE_PROFILE_VK_ZONE(frame().profiler, frame().commands, "Color history");
@@ -5009,7 +5032,8 @@ namespace RelayCore::render
             const std::span<const RenderItem> viewmodel,
             const bool capture,
             ImDrawData* ui,
-            const std::span<const RenderItem> shadow_casters
+            const std::span<const RenderItem> shadow_casters,
+            const bool cache_for_pause = false
         ) -> CpuRgbaTextureData
         {
             if (width <= 0 || height <= 0)
@@ -5017,6 +5041,7 @@ namespace RelayCore::render
             if (static_cast<uint32_t>(width) > max_target_width || static_cast<uint32_t>(height) > max_target_height)
                 throw std::invalid_argument("Vulkan mesh target exceeds the device framebuffer/image limits");
             select_frame(!needs_inputs() && (capture || ui));
+            frame().paused_scene.reset();
             const float scale =
                 renderer_config.dynamic_resolution_enabled ? resolution.scale : renderer_config.render_scale;
             frame().rendered_scale = scale;
@@ -5430,6 +5455,18 @@ namespace RelayCore::render
                 transfer.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
                 dependency.imageMemoryBarrierCount = 1;
                 vkCmdPipelineBarrier2(frame().commands, &dependency);
+                if (cache_for_pause)
+                {
+                    auto image = std::make_shared<MeshImage>(device);
+                    image->initialize(
+                        display_extent,
+                        VK_FORMAT_R8G8B8A8_UNORM,
+                        VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                        VK_IMAGE_ASPECT_COLOR_BIT
+                    );
+                    copy_pause_image(frame().target->color, *image);
+                    frame().paused_scene = std::move(image);
+                }
                 if (capture)
                     record_readback();
             }
@@ -5655,10 +5692,32 @@ namespace RelayCore::render
         const PerspectiveCamera& camera,
         int width,
         int height,
-        std::span<const RenderItem> viewmodel
+        std::span<const RenderItem> viewmodel,
+        const bool cache_for_pause
     )
     {
-        static_cast<void>(state_->render(items, camera, width, height, viewmodel, false, nullptr, shadow_casters));
+        static_cast<void>(
+            state_->render(items, camera, width, height, viewmodel, false, nullptr, shadow_casters, cache_for_pause)
+        );
+    }
+    auto VulkanMeshRenderer::restore_paused_frame(const int width, const int height) -> bool
+    {
+        const auto matches = [width, height](const auto& slot) {
+            return slot.target && int(slot.target->extent.width) == width && int(slot.target->extent.height) == height;
+        };
+        auto image = state_->frame().paused_scene;
+        if (!image || !matches(state_->frame()))
+            return false;
+
+        // After a resize the other slot may still have the old extent.
+        const auto next = (state_->frame_index + 1) % state_->frames.size();
+        state_->select_frame(!matches(state_->frames[next]));
+        auto& slot = state_->frame();
+        slot.paused_scene = std::move(image);
+        state_->begin_commands();
+        state_->copy_pause_image(*slot.paused_scene, slot.target->color);
+        state_->submit_and_wait(false);
+        return true;
     }
     void VulkanMeshRenderer::append_ui(ImDrawData* ui)
     {

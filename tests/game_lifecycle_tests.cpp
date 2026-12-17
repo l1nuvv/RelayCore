@@ -311,6 +311,17 @@ namespace
                 game.on_render(frame, services);
                 return renderer.capture_frame();
             };
+            const auto paused = scene_image();
+            require(draw().pixels != paused.pixels, "Pause menu did not overlay the scene");
+            renderer.begin_frame();
+            require(renderer.begin_paused_scene(), "Pause did not retain the scene across UI composition");
+            require(
+                renderer.capture_frame().pixels == paused.pixels,
+                "Pause cache changed pixels or included the menu"
+            );
+            renderer.reset_render_history();
+            renderer.begin_frame();
+            require(!renderer.begin_paused_scene(), "History reset retained a stale paused scene");
             const auto shadow_contrast = [&](const char* name) {
                 auto shadowed = scene_image();
                 auto unshadowed_config = renderer.config();
