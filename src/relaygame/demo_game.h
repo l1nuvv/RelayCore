@@ -31,6 +31,11 @@ namespace RelayGame
 
         void on_shutdown(RelayCore::EngineServices& services) noexcept override;
 
+        [[nodiscard]] auto frame_rate_limit() const noexcept -> unsigned override
+        {
+            return screen_ == Screen::Paused ? 60U : 0U;
+        }
+
         [[nodiscard]] auto has_custom_ui() const noexcept -> bool override
         {
             return editor_.active() || screen_ != Screen::Playing;

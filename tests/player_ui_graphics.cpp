@@ -204,6 +204,7 @@ int main(int argc, char** argv)
             element->DispatchEvent("change", {});
             game.on_update({}, services);
         };
+        require(delegate->frame_rate_limit() == 0, "Main menu inherited the pause limit");
         const auto branded_menu = draw("branding");
         {
             auto& ui = renderer.player_ui();
@@ -310,13 +311,16 @@ int main(int argc, char** argv)
             "New Game leaked menu input ownership"
         );
         game.on_update(frame, services);
+        require(delegate->frame_rate_limit() == 0, "Gameplay inherited the pause limit");
         (void) draw("gameplay");
         const auto initial = renderer.player_diagnostics();
         key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
         require(!window.relative_mouse_mode() && renderer.player_ui().captures_input(), "Pause did not block gameplay");
+        require(delegate->frame_rate_limit() == 60, "Pause must limit presentation to 60 FPS");
         (void) draw("pause");
         require(control("settings-button")->Focus(), "Menu button cannot receive keyboard focus");
         key(SDL_SCANCODE_RETURN, SDLK_RETURN);
+        require(delegate->frame_rate_limit() == 60, "Pause settings lost the frame limit");
         (void) draw("settings");
         require(control("volume")->IsVisible(true), "Keyboard did not open settings");
         change("volume", "0.35");
@@ -435,6 +439,7 @@ int main(int argc, char** argv)
         key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
         (void) draw("");
         click("resume");
+        require(delegate->frame_rate_limit() == 0, "Resume retained the pause limit");
         require(
             window.relative_mouse_mode() && !renderer.player_ui().captures_input(),
             "Resume click leaked menu ownership"
