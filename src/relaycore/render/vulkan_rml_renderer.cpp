@@ -83,6 +83,7 @@ namespace RelayCore::render
             std::vector<Draw> draws;
         };
         std::vector<std::shared_ptr<Snapshot>> snapshots;
+        std::shared_ptr<Snapshot> current_snapshot;
         uintptr_t next_handle = 1;
         uintptr_t white = 0;
         VkExtent2D extent{};
@@ -275,6 +276,7 @@ namespace RelayCore::render
     VulkanRmlRenderer::~VulkanRmlRenderer() = default;
     void VulkanRmlRenderer::begin_frame(int width, int height)
     {
+        state_->current_snapshot.reset();
         state_->draws.clear();
         state_->extent = {uint32_t(width), uint32_t(height)};
         state_->scissor = {{0, 0}, state_->extent};
@@ -395,15 +397,19 @@ namespace RelayCore::render
     }
     auto VulkanRmlRenderer::retain_render_resources() const -> std::shared_ptr<const void>
     {
-        // The scene slot owns this snapshot until its UI submission completes.
+        // Unchanged menus can share one immutable snapshot across in-flight slots.
+        if (state_->current_snapshot)
+            return state_->current_snapshot;
         for (auto& snapshot : state_->snapshots)
             if (snapshot.use_count() == 1)
             {
                 snapshot->draws = state_->draws;
+                state_->current_snapshot = snapshot;
                 return snapshot;
             }
         auto snapshot = std::make_shared<State::Snapshot>(State::Snapshot{state_->gpu, state_->draws});
         state_->snapshots.push_back(snapshot);
+        state_->current_snapshot = snapshot;
         return snapshot;
     }
     void VulkanRmlRenderer::EnableScissorRegion(bool enable)

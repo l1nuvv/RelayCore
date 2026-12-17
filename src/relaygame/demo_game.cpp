@@ -161,6 +161,7 @@ namespace RelayGame
             services.audio_system().set_paused(!window_focused_);
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_RETURN)
         {
+            menu_bindings_dirty_ = true;
             if (screen_ == Screen::MainMenu && !show_settings_ && !confirm_new_game_
                 && !services.renderer().player_ui().has_focused_control())
             {
@@ -178,6 +179,7 @@ namespace RelayGame
         {
             if (services.renderer().ui_available())
             {
+                menu_bindings_dirty_ = true;
                 if (show_settings_)
                     show_settings_ = false;
                 else if (screen_ == Screen::Playing || screen_ == Screen::Editor || screen_ == Screen::Paused)

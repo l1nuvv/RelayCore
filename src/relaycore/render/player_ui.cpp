@@ -39,6 +39,7 @@ namespace RelayCore::render
         std::unordered_map<std::string, std::string> property_cache;
         std::unordered_set<Rml::FontFaceHandle> prepared_fonts;
         bool initialized = false;
+        bool menu_draws_valid = false;
         struct HealthFeedback {
             float previous = 0, maximum = 0, target = 0, shown = 0, ghost = 0;
             float speed = 0, ghost_speed = 0, hold = 0, flash = 0;
@@ -53,6 +54,8 @@ namespace RelayCore::render
             {
                 if (menu)
                 {
+                    for (const auto* type : {"scroll", "focus", "blur"})
+                        menu->RemoveEventListener(type, this, true);
                     menu->RemoveEventListener("click", this);
                     menu->RemoveEventListener("change", this);
                     menu->RemoveEventListener("keydown", this);
@@ -66,6 +69,9 @@ namespace RelayCore::render
         }
         void ProcessEvent(Rml::Event& event) override
         {
+            menu_draws_valid = false;
+            if (event.GetType() == "scroll" || event.GetType() == "focus" || event.GetType() == "blur")
+                return;
             auto* element = event.GetTargetElement();
             while (element && !element->HasAttribute("data-action"))
                 element = element->GetParentNode();
@@ -122,6 +128,8 @@ namespace RelayCore::render
         state_->finale = state_->context->LoadDocument(core::asset_path("ui/finale.rml").string());
         if (!state_->hud || !state_->menu || !state_->finale)
             throw std::runtime_error("Cannot load player RML documents from assets/ui");
+        for (const auto* type : {"scroll", "focus", "blur"})
+            state_->menu->AddEventListener(type, state_.get(), true);
         state_->menu->AddEventListener("click", state_.get());
         state_->menu->AddEventListener("change", state_.get());
         state_->menu->AddEventListener("keydown", state_.get());
@@ -131,6 +139,7 @@ namespace RelayCore::render
     {
         if (state_->screen == screen)
             return;
+        state_->menu_draws_valid = false;
         state_->screen = screen;
         reset_hud_feedback();
         for (int button = 0; button < 3; ++button)
@@ -155,6 +164,7 @@ namespace RelayCore::render
         if (!inserted && it->second == text)
             return;
         it->second = text;
+        state_->menu_draws_valid = false;
         state_->element(id)->SetInnerRML(Rml::StringUtilities::EncodeRml(text));
     }
     void PlayerUi::set_visible(const std::string& id, bool visible)
@@ -162,13 +172,17 @@ namespace RelayCore::render
         auto* element = state_->element(id);
         const auto display = visible ? "block" : "none";
         if (element->GetProperty<Rml::String>("display") != display)
+        {
+            state_->menu_draws_valid = false;
             element->SetProperty("display", display);
+        }
     }
     void PlayerUi::set_disabled(const std::string& id, bool disabled)
     {
         auto* element = state_->element(id);
         if (element->HasAttribute("disabled") == disabled)
             return;
+        state_->menu_draws_valid = false;
         if (disabled)
             element->SetAttribute("disabled", "");
         else
@@ -188,7 +202,10 @@ namespace RelayCore::render
         if (!control)
             throw std::runtime_error("Player UI value target is not a form control: " + id);
         if (control->GetValue() != value)
+        {
+            state_->menu_draws_valid = false;
             control->SetValue(value);
+        }
     }
     auto PlayerUi::consume_actions() -> std::vector<PlayerUiAction>
     {
@@ -229,6 +246,7 @@ namespace RelayCore::render
         }
         if (captures_input())
         {
+            state_->menu_draws_valid = false;
             if (event.type == SDL_EVENT_TEXT_EDITING)
                 state_->ime.HandleEdit(event.edit);
             else
@@ -241,6 +259,11 @@ namespace RelayCore::render
     void PlayerUi::prepare(int width, int height)
     {
         RELAYCORE_PROFILE_ZONE_N("RmlUi update/render");
+        // Keep recording the last menu draw list until input, bindings or RmlUi's timer require a redraw.
+        if (state_->menu_draws_valid && state_->context->GetDimensions() == Rml::Vector2i{width, height}
+            && state_->context->GetNextUpdateDelay() > 0)
+            return;
+        state_->menu_draws_valid = captures_input();
         state_->renderer.begin_frame(width, height);
         state_->context->SetDimensions({width, height});
         // Documents use dp; pointer input and viewport use framebuffer pixels, converted by the SDL backend.
@@ -257,6 +280,7 @@ namespace RelayCore::render
     }
     void PlayerUi::prepare_fonts(int width, int height)
     {
+        state_->menu_draws_valid = false;
         RELAYCORE_PROFILE_ZONE_N("RmlUi prepare fonts");
         state_->context->SetDimensions({width, height});
         const float fit = std::min(float(width) / 1280.0F, float(height) / 720.0F);

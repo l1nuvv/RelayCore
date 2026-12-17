@@ -196,6 +196,7 @@ namespace RelayGame
     {
         for (const auto& action : services.renderer().player_ui().consume_actions())
         {
+            menu_bindings_dirty_ = true;
             const auto source_screen = screen_;
             const auto& name = action.name;
             if (name == "continue" && screen_ == Screen::MainMenu && disk_save_)
@@ -360,6 +361,7 @@ namespace RelayGame
         }
         if (update_check_.valid() && update_check_.wait_for(std::chrono::seconds{0}) == std::future_status::ready)
         {
+            menu_bindings_dirty_ = true;
             try
             {
                 update_release_ = update_check_.get();
@@ -373,6 +375,9 @@ namespace RelayGame
     }
     void DemoGame::draw_pause_menu(RelayCore::EngineServices& services)
     {
+        if (!menu_bindings_dirty_)
+            return;
+        menu_bindings_dirty_ = false;
         auto& ui = services.renderer().player_ui();
         const bool main = screen_ == Screen::MainMenu, complete = screen_ == Screen::Complete;
         const auto& level = main ? new_game_level_ : runtime_.level_path();

@@ -90,6 +90,7 @@ namespace RelayGame
         std::string progress_message_;
         Screen screen_ = Screen::MainMenu;
         bool progress_enabled_ = false;
+        bool menu_bindings_dirty_ = true;
         bool show_settings_ = false;
         bool confirm_new_game_ = false;
         bool save_file_exists_ = false;

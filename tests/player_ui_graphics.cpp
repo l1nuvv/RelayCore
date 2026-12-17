@@ -205,6 +205,18 @@ int main(int argc, char** argv)
             game.on_update({}, services);
         };
         const auto branded_menu = draw("branding");
+        {
+            auto& ui = renderer.player_ui();
+            game.on_update(frame, services);
+            (void) draw("");
+            const auto stable = ui.retain_render_resources();
+            game.on_update(frame, services);
+            (void) draw("");
+            require(ui.retain_render_resources() == stable, "Idle menu rebuilt its draw list");
+            Rml::GetContext("player")->RequestNextUpdate(0);
+            ui.prepare(branded_menu.width, branded_menu.height);
+            require(ui.retain_render_resources() != stable, "Menu ignored scheduled RmlUi update");
+        }
         Rml::Rectanglef seal_bounds;
         require(
             Rml::ElementUtilities::GetBoundingBox(seal_bounds, control("seal"), Rml::BoxArea::Content),

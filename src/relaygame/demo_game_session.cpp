@@ -16,6 +16,7 @@ namespace RelayGame
         }
         runtime_.set_paused(screen != Screen::Playing || !window_focused_, services);
         screen_ = screen;
+        menu_bindings_dirty_ = true;
         update_frame_context(services);
         services.renderer().player_ui().set_screen(
             screen == Screen::Playing  ? RelayCore::render::PlayerUiScreen::Hud
