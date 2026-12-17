@@ -7,7 +7,7 @@ ownership to [ARCHITECTURE.md](ARCHITECTURE.md), and open product/GPU acceptance
 to the [roadmap](PLAYABLE_SLICE_ROADMAP.md). Earlier GL phases below are historical;
 this plan is not permission to execute additional work.
 
-Basis: repository snapshot `1.3.4` supplied 2026-09-30. Current source/tests and `AGENTS.MD` override stale details. Long-term engine direction is in `docs/ENGINE_ARCHITECTURE_REFERENCE.md`.
+Basis: repository snapshot `1.3.4` supplied 2026-09-30. Current source/tests and `AGENTS.md` override stale details. Long-term engine direction is in `docs/ENGINE_ARCHITECTURE_REFERENCE.md`.
 
 Отдельное направление 2026-10-11 — [модернизация renderer](RENDERER_MODERNIZATION_PLAN.md): снят технический baseline G-019, реализованы lifetime/scheduling VK14-03/04. С 2026-10-12 runtime требует Vulkan 1.4 без 1.3 fallback. Проверки и открытые gates записаны в плане; новые эффекты и зависимости пока не реализованы. Историческая parity migration ниже остаётся завершённой.
 

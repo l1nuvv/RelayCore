@@ -182,7 +182,7 @@ P0 — crash/UB/broken build/corrupt state; P1 — приёмка slice; P2 — 
 
 ## Проверки и обновление evidence
 
-Workflow и автоматические логические коммиты задаёт [AGENTS](../AGENTS.MD#git-and-handoff); выбор build/tests — [DEVELOPMENT](DEVELOPMENT.md#узкие-проверки) и [verify skill](../.agents/skills/relaycore-verify/SKILL.md). После работы обновите статус здесь, а в карточке запишите дату, изменённые пути, точные команды, результат и оставшиеся gates. Не копируйте полный лог в обзорные документы.
+Workflow и автоматические логические коммиты задаёт [AGENTS](../AGENTS.md#git-and-handoff); выбор build/tests — [DEVELOPMENT](DEVELOPMENT.md#узкие-проверки) и [verify skill](../.agents/skills/relaycore-verify/SKILL.md). После работы обновите статус здесь, а в карточке запишите дату, изменённые пути, точные команды, результат и оставшиеся gates. Не копируйте полный лог в обзорные документы.
 
 Человеческий протокол фиксирует идентичность сборки, знакомство игрока с картой, время/смерти/затруднения, обычное движение и sprint, звук, Continue/retry и решение каждого открытого критерия. Scripted routes и технические кадры не доказывают pacing или понятность. Performance требует сопоставимого measured before/after.
 

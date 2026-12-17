@@ -1,6 +1,6 @@
 # Agent task guide
 
-Detailed requirements moved from [AGENTS.MD](../AGENTS.MD). Read only the section required by the current task, as routed there. Paths in backticks are relative to the repository root. These requirements remain binding for the relevant work; this document is not a task queue.
+Detailed requirements moved from [AGENTS.md](../AGENTS.md). Read only the section required by the current task, as routed there. Paths in backticks are relative to the repository root. These requirements remain binding for the relevant work; this document is not a task queue.
 
 ## Task and continuation formats
 

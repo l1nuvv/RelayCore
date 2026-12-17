@@ -1,6 +1,6 @@
 # RelayCore — стратегия разработки
 
-Здесь находятся устойчивые продуктовые решения и условия расширения движка. Текущие статусы и implementation evidence принадлежат [gameplay/content roadmap](PLAYABLE_SLICE_ROADMAP.md) и [renderer-плану](RENDERER_MODERNIZATION_PLAN.md); команды — [DEVELOPMENT](DEVELOPMENT.md), правила работы — [AGENTS](../AGENTS.MD). Документ не запускает реализацию автоматически.
+Здесь находятся устойчивые продуктовые решения и условия расширения движка. Текущие статусы и implementation evidence принадлежат [gameplay/content roadmap](PLAYABLE_SLICE_ROADMAP.md) и [renderer-плану](RENDERER_MODERNIZATION_PLAN.md); команды — [DEVELOPMENT](DEVELOPMENT.md), правила работы — [AGENTS](../AGENTS.md). Документ не запускает реализацию автоматически.
 
 ## Development strategy — 2026-10-07
 
@@ -40,7 +40,7 @@ Brief «Контур сдерживания»: игрок готовит апп�
 2. Зафиксировать наблюдаемую проблему, consumer и критерий результата. Исправлять подтверждённую причину.
 3. Реализовать минимальный законченный шаг, сохранив ownership и совместимость текущего контента.
 4. Проверить узкий сценарий; человеческую приёмку и performance проверять соответствующим видом evidence.
-5. Обновить owning status/report и сделать логический коммит по [AGENTS](../AGENTS.MD#git-and-handoff).
+5. Обновить owning status/report и сделать логический коммит по [AGENTS](../AGENTS.md#git-and-handoff).
 
 Открытые внешние gates не закрываются техническим тестом. При отсутствии игрока или другого GPU допустима независимая отдельно порученная работа с явно сохранёнными ограничениями.
 

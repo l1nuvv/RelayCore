@@ -55,8 +55,8 @@
 - Name semantic phase frames.
 - Key visibility or material-transfer states deliberately; do not let material appear without a readable source.
 
-## Export
+## GLB delivery only
 
 - Save the source `.blend`.
-- Export GLB with named objects, actions, materials, and transforms preserved.
+- Preserve required names, materials and transforms. RelayCore native assets are static.
 - Re-import the GLB in a clean Blender process before reporting final counts.

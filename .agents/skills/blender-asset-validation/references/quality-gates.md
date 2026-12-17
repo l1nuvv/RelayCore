@@ -1,13 +1,16 @@
 # Quality gates
 
-## Universal hard gates
+## Mesh inspection
 
 - Blender process exits successfully within the timeout.
 - At least one non-empty mesh exists.
 - No non-finite vertex coordinates or object transforms exist.
 - Required deliverables are written.
-- GLB can be imported into a new Blender process.
-- Required object, material, action, and anchor names survive export.
+
+## Export delivery only
+
+- The requested export imports into a new Blender process.
+- Required object, material, action and anchor names survive where supported by the target format.
 
 ## Contextual geometry checks
 

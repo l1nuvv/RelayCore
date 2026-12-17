@@ -17,7 +17,7 @@ Do not load these documents for an unrelated narrow gameplay/UI/release fix whos
 Precedence:
 
 1. user's current request;
-2. `AGENTS.MD`;
+2. `AGENTS.md`;
 3. current code/tests/runtime/profiler evidence;
 4. `docs/PLAYABLE_SLICE_ROADMAP.md` for the active gameplay/product queue;
 5. `docs/VULKAN_MIGRATION_PLAN.md` for the graphics-backend migration;
@@ -564,7 +564,7 @@ For content/world evolution:
 
 ## 12. Hard architecture rules
 
-General engine/game/tooling ownership, anti-slop and dependency rules belong to [AGENTS](../AGENTS.MD#implementation). Additional importer constraints:
+General engine/game/tooling ownership, anti-slop and dependency rules belong to [AGENTS](../AGENTS.md#implementation). Additional importer constraints:
 
 - Keep Source 2 decoding/conversion in offline tooling; no Source 2 classes/file parsing or special branches in generic runtime APIs.
 - Import output must be native RelayCore data usable without the source engine. Unsupported source features require an import report, not a silently degraded contract.
@@ -607,7 +607,7 @@ Do not claim correctness from compilation alone. Do not optimize without measure
 
 ## 15. Agent workflow
 
-Follow [AGENTS](../AGENTS.MD) and read only the relevant capability/owning contract. Classify the selected work as parity, native capability, importer tooling or measured optimization. Keep Source 2 conversion in tooling; extend the existing owner before creating a parallel mechanism. Use the verification ladder above for the actual affected boundary and record evidence in the owning ticket/report.
+Follow [AGENTS](../AGENTS.md) and read only the relevant capability/owning contract. Classify the selected work as parity, native capability, importer tooling or measured optimization. Keep Source 2 conversion in tooling; extend the existing owner before creating a parallel mechanism. Use the verification ladder above for the actual affected boundary and record evidence in the owning ticket/report.
 
 ## 16. Research references
 

@@ -1,57 +1,30 @@
 ---
 name: relaycore-rmlui
-description: Author and debug the implemented RmlUi game HUD, menus and screens in RelayCore with SDL3 and Vulkan. Use for RML/RCSS, C++ presentation data, UI input/focus and rendering. Exclude ImGui editor/diagnostics changes except coexistence checks.
+description: Edit or debug RelayCore player HUD, menus and finale in RmlUi, including bindings, input and Vulkan composition.
 ---
 
-# RelayCore RmlUi
+# Player UI
 
-Use RmlUi for player-facing UI work requested by the owner. RmlUi 6.3 and the VIS-43–46 technical integration are implemented; human visual acceptance remains a separate gate in the roadmap. Retain ImGui for editor, diagnostics and developer tools. This skill does not authorize new UI features or repeating the migration.
+Start with [UI authoring and staging](../../../docs/DEVELOPMENT.md#игровой-ui-rmlui-63) and the affected screen. Player UI uses RmlUi 6.3. ImGui owns editor and developer tools. For migration or acceptance work use [VIS-43–46](../../../docs/tickets/VIS-43-46.md) and its protocol. Preserve the distinction between technical completion and human acceptance.
 
-## Scope and evidence
+## Layout and assets
 
-For routine HUD/RML/RCSS corrections start with the affected authored files, player UI source, direct callers and nearest tests; read the UI authoring/staging section of `docs/DEVELOPMENT.md` as needed. For ownership, rendering or input changes read the relevant `docs/ARCHITECTURE.md` and `docs/DEVELOPMENT.md` sections plus [references/integration.md](references/integration.md). Read the roadmap introduction/status and `docs/tickets/VIS-43-46.md` with its linked protocol for VIS-43–46 migration regressions, acceptance or changes to those contracts; routine layout edits do not require the migration history. Read `docs/DEPENDENCY_STACK.md` for dependency changes, and `docs/ENGINE_ARCHITECTURE_REFERENCE.md` for new capability boundaries. For visual decisions use `relaycore-art-direction` and `docs/ART_DIRECTION.md` when needed. Repository paths here are relative to the repository root.
+- Edit `assets/ui/{hud,menu,finale}.rml` and `player.rcss`. Follow the screen's vocabulary, focus, hover, pressed, disabled and error states. Keep gameplay sightlines clear. For style decisions use [player UI direction](../../../docs/ART_DIRECTION.md#player-facing-ui--owner-direction-2026-10-09).
+- Verify [RML](https://mikke89.github.io/RmlUiDoc/pages/rml.html) and [RCSS](https://mikke89.github.io/RmlUiDoc/pages/rcss.html) against the installed release. Online examples can track master. Rectangular scissor and transforms are supported. Rounded overflow, transformed clipping, layers and filters are outside the current adapter.
+- Check font family, weights and Cyrillic coverage. Use UTF-8. Images resolve relative to the RML file. Supply straight-alpha BMP for the SDL loader, which premultiplies on upload. Keep PNG/SVG for authoring.
+- Build `relaycore_demo` to sync changed documents, styles, fonts and UI shaders. Restart the game to reload persistent documents. Verify the staged root when source edits seem to have no effect.
 
-Start at the affected screen and direct callers. Current ownership anchors, to recheck against source:
+## Behavior and integration
 
-- `assets/ui/{hud,menu,finale}.rml` and nearby RCSS: authored player screens.
-- `src/relaycore/render/player_ui.h`, `.cpp` and `player_ui_data.h`: persistent RmlUi context/documents, RelayCore-owned presentation/actions and input ownership.
-- `src/relaycore/render/vulkan_rml_renderer.cpp`: geometry/textures, draw order and UI GPU lifetime.
-- `src/relaygame/demo_game_menu.cpp`: menu presentation and existing actions/settings.
-- `src/relaycore/render/renderer.cpp`: frame and presentation integration.
-- `src/relaycore/debug/imgui_overlay.cpp`: SDL events and ImGui capture; inspect event dispatch callers before changing arbitration.
+For ownership changes see [Player UI](../../../docs/ARCHITECTURE.md#player-ui-ownership-rmlui-63) and the relevant [integration notes](references/integration.md). Use the installed headers and backend sources. For dependency changes follow [dependency policy](../../../docs/DEPENDENCY_STACK.md) and record the selected version, features and limitations. Preserve RelayCore's SDL window, Vulkan device and presentation ownership.
 
-VIS-43 owns foundation/HUD; VIS-44–45 own further screens; VIS-46 records ordinary play without ImGui tools. These are completed technical slices with their recorded acceptance limits. Fix or extend only the requested screen/behavior.
+- `src/relaycore/render/player_ui.*` owns persistent documents, Rml types, bindings and callbacks. `player_ui_data.h` carries game-owned presentation and actions. Keep bound storage alive through model teardown. Register and bind before document load, then dirty changed top-level variables before `Context::Update()`. Update `data-for` via the model. Escape text passed to markup APIs.
+- Apply game actions outside event dispatch. Check `src/relaygame/demo_game_menu.cpp` for Continue, saves and settings. Teardown must detach listeners and models before callback targets expire.
+- Trace SDL dispatch through `src/relaycore/debug/imgui_overlay.cpp` and the active owner. Modal menus block gameplay even on unconsumed events. Verify release handling, focus, pause/resume and DPI-scaled hit targets.
+- `src/relaycore/render/vulkan_rml_renderer.cpp` and `renderer.cpp` own resources and composition after scene display conversion, before ImGui. Preserve premultiplied alpha, draw order and GPU retirement.
 
-## Dependency and backend
+## Choose evidence by change
 
-Read [references/integration.md](references/integration.md) for dependency adoption, lifecycle, backend adaptation or rendering/input debugging. Use the selected release's headers, CMake and backend source as API authority: online documentation follows master and may differ from the installed version.
+Use [verification](../relaycore-verify/SKILL.md) for relevant `graphics.game_hud`, `graphics.player_ui`, `graphics.game_lifecycle`, HDR or color cases. Review actual before/after frames for appearance. Exercise changed states, long Russian text and multiline objectives. For shared layout cover 1280×720, 1920×1080, 2560×1440, resize and high DPI.
 
-Verify the actual vcpkg baseline/port, SDL3/Vulkan support and Windows/MSVC build. Record the exact selected version, features, integration cost and limitations in the owning ticket and `docs/DEPENDENCY_STACK.md`. Follow manifest/overlay policy. Upstream sample backends are adaptation sources; a standalone sample does not prove integration into RelayCore. SDL GPU is a separate path from the project's direct Vulkan renderer.
-
-For a requested backend or ownership change, verify the real HUD and an interactive screen with long Russian text. Reuse the implemented foundation and preserve RelayCore window/device/swapchain ownership. Do not add Lua, a browser runtime, an event bus or a general UI framework merely to use RmlUi.
-
-## Data and actions
-
-Keep `Rml::*`, documents, model handles and callbacks within UI implementation. Supply minimal RelayCore-owned presentation data independent of diagnostics structs. Game owns state/actions; render/UI owns layout, GPU resources and submission. UI bindings must not become another gameplay state authority.
-
-Prefer persistent documents and small data bindings to rebuilding markup every frame. Register types and bind variables before loading the document. Bound storage and callback targets must outlive their model; never bind temporary frame snapshots. Mark changed top-level variables dirty before `Context::Update()`. Remove models/listeners and invalidate document references during screen/session teardown. See the official [model contract](https://mikke89.github.io/RmlUiDoc/pages/data_bindings/model.html).
-
-Translate callbacks into explicit existing game actions at a safe update boundary. Avoid loading levels, replacing the renderer or destroying the active screen within event dispatch. Preserve Continue/new game/save/load/settings semantics and errors.
-
-## RML/RCSS and fonts
-
-Author structure in RML and layout/style in RCSS. Consult the official [RML manual](https://mikke89.github.io/RmlUiDoc/pages/rml.html) and [RCSS manual/property index](https://mikke89.github.io/RmlUiDoc/pages/rcss.html) for supported syntax; browser HTML/CSS/JavaScript behavior is not a guarantee.
-
-Use nearby authored conventions and share colors, spacing and typography only where actual screens need reuse. Show focus, hover, pressed, disabled and error states. Preserve sightlines and avoid duplicate large objective/event cards. Do not invent ammunition displays, minimaps or inventory grids without a gameplay need.
-
-Load explicit font assets with Cyrillic coverage and required weights; RmlUi has no default font. Check load results and family names. Use UTF-8 and test long labels, multiline objectives and missing glyphs. Route RML, RCSS, textures and fonts through the actual asset-root/staging mechanism. Use `relaycore-assets` when changing delivery.
-
-Treat variable strings as text; escape them before APIs that interpret markup. Do not manually restructure elements controlled by `data-for`; update the model. Attach binding attributes before document attachment. See [binding limitations](https://mikke89.github.io/RmlUiDoc/pages/data_bindings.html).
-
-Author effects only when the renderer supports them: transforms, rounded clipping, shadows and blur may require optional callbacks. Successful parsing is not visual evidence.
-
-## Verification
-
-Use `relaycore-verify` for affected build/tests and run `git diff --check`. Record actual automated results and before/after frames in the owning ticket. Check HUD states, menu actions, input ownership, long Russian text, 1280×720/1920×1080/2560×1440, high DPI, resize, pause/resume and game/editor/diagnostics transitions. Verify ordinary game UI with ImGui tools disabled, developer access with them enabled, and SDR/HDR composition after scene tone mapping.
-
-Exercise GPU retirement, presentation recreation and repeated screen/session transitions when their ownership changes. Report skipped checks and missing runtime evidence. Readability in motion remains a human playtest gate; compilation is not visual acceptance. Update `docs/ARCHITECTURE.md` for implemented contracts only. Do not package unless requested.
+For integration changes exercise HUD and an interactive screen, ordinary play with tools off and editor/diagnostics transitions with tools on. Check repeated session transitions, presentation recreation and SDR/HDR composition where affected. Preserve ticket-specific gates including human readability in motion.
