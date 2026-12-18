@@ -139,66 +139,96 @@ float4 legacy_screen_reflection(float3 position, float3 normal, float3 direction
     return 0;
 }
 
+float4 refine_screen_hit(float3 origin, float3 direction, float low, float high, float range, bool requireEligible)
+{
+    float4 clip, nd;
+    float2 uv;
+    for (int refine = 0; refine < 5; ++refine)
+    {
+        float mid = (low + high) * .5;
+        clip = mul(frame.viewProjection, float4(origin + direction * mid, 1));
+        uv = effect_uv(clip);
+        nd = float4(0, 0, 0, trace_depth(uv));
+        if (nd.w > 0 && clip.w >= nd.w) high = mid; else low = mid;
+    }
+    clip = mul(frame.viewProjection, float4(origin + direction * high, 1));
+    uv = effect_uv(clip);
+    nd = effectNormalDepth.SampleLevel(uv, 0);
+    float2 edge = min(uv, 1 - uv);
+    float confidence = saturate(min(edge.x, edge.y) * 12)
+                     * saturate(-dot(nd.xyz, direction) * 3) * (1 - smoothstep(range * .55, range, high));
+    if (nd.w <= 0 || abs(clip.w - nd.w) > .08 || confidence <= 0) return 0;
+    if (requireEligible && effectVelocity.SampleLevel(uv, 0).w <= 0) return 0;
+    return float4(reflectionSource.SampleLevel(uv, 0).rgb, confidence);
+}
+
 float4 trace_screen(float3 position, float3 normal, float3 direction, float thickness, int steps, float range, bool useHierarchy, bool requireEligible = false)
 {
 
     float3 origin = position + normal * .04;
     float previousDelta = -1;
     float previousDistance = 0;
-    // Glossy rays have no hierarchy skips. Step 1 cannot hit (distance < .15)
-    // and step 2 always replaces its depth state. Keep the viewport exit test.
-    bool glossy = !useHierarchy;
     for (int step = 1; step <= steps; ++step)
     {
         float distance = .06 * step + .004 * step * step;
         if (distance > range) break;
+        // Glossy rays advance linearly. Issue four independent depth reads before
+        // testing crossings, retaining the first hit or viewport exit in ray order.
+        if (!useHierarchy)
+        {
+            float4 distances, depths, clipW;
+            bool4 outside;
+            [unroll]
+            for (int i = 0; i < 4; ++i)
+            {
+                int s = step + i;
+                distances[i] = .06 * s + .004 * s * s;
+                float4 point = mul(frame.viewProjection, float4(origin + direction * distances[i], 1));
+                float2 coord = effect_uv(point);
+                clipW[i] = point.w;
+                outside[i] = s > steps || distances[i] > range || point.w <= .05 || any(coord <= 0) || any(coord >= 1);
+                depths[i] = trace_depth(coord);
+            }
+            float4 deltas = select(depths > 0, clipW - depths, float4(-1));
+            float4 before = float4(previousDelta, deltas.xyz);
+            bool4 hits = (before < 0) & (deltas >= 0) & (deltas < thickness) & (distances > .15);
+            bool4 stop = hits | outside;
+            if (!any(stop))
+            {
+                previousDelta = deltas.w;
+                previousDistance = distances.w;
+                step += 3;
+                continue;
+            }
+            int lane = stop.x ? 0 : stop.y ? 1 : stop.z ? 2 : 3;
+            if (outside[lane]) return 0;
+            previousDistance = float4(previousDistance, distances.xyz)[lane];
+            return refine_screen_hit(origin, direction, previousDistance, distances[lane], range, requireEligible);
+        }
         float4 clip = mul(frame.viewProjection, float4(origin + direction * distance, 1));
         float2 uv = effect_uv(clip);
         if (clip.w <= .05 || any(uv <= 0) || any(uv >= 1)) return 0;
-        if (glossy && step == 1) continue;
         // Hierarchy queries pay off for diffuse rays, but overlap heavily along glossy reflections.
-        if (useHierarchy)
+        int lastStep = min(step + 7, steps);
+        float lastDistance = .06 * lastStep + .004 * lastStep * lastStep;
+        // Do not project an endpoint outside the trace interval.
+        if (lastStep > step && lastDistance <= range)
         {
-            int lastStep = min(step + 7, steps);
-            float lastDistance = .06 * lastStep + .004 * lastStep * lastStep;
-            // Do not project an endpoint outside the trace interval.
-            if (lastStep > step && lastDistance <= range)
+            int empty = empty_depth_range(clip,
+                mul(frame.viewProjection, float4(origin + direction * lastDistance, 1)), thickness);
+            if (empty != 0)
             {
-                int empty = empty_depth_range(clip,
-                    mul(frame.viewProjection, float4(origin + direction * lastDistance, 1)), thickness);
-                if (empty != 0)
-                {
-                    previousDelta = empty;
-                    previousDistance = lastDistance;
-                    step = lastStep;
-                    continue;
-                }
+                previousDelta = empty;
+                previousDistance = lastDistance;
+                step = lastStep;
+                continue;
             }
         }
         float4 nd = float4(0, 0, 0, trace_depth(uv));
         if (nd.w <= 0) { previousDelta = -1; previousDistance = distance; continue; }
         float delta = clip.w - nd.w;
         if (previousDelta < 0 && delta >= 0 && delta < thickness && distance > .15)
-        {
-            float low = previousDistance, high = distance;
-            for (int refine = 0; refine < 5; ++refine)
-            {
-                float mid = (low + high) * .5;
-                clip = mul(frame.viewProjection, float4(origin + direction * mid, 1));
-                uv = effect_uv(clip);
-                nd = float4(0, 0, 0, trace_depth(uv));
-                if (nd.w > 0 && clip.w >= nd.w) high = mid; else low = mid;
-            }
-            clip = mul(frame.viewProjection, float4(origin + direction * high, 1));
-            uv = effect_uv(clip);
-            nd = effectNormalDepth.SampleLevel(uv, 0);
-            float2 edge = min(uv, 1 - uv);
-            float confidence = saturate(min(edge.x, edge.y) * 12)
-                             * saturate(-dot(nd.xyz, direction) * 3) * (1 - smoothstep(range * .55, range, high));
-            if (nd.w <= 0 || abs(clip.w - nd.w) > .08 || confidence <= 0) return 0;
-            if (requireEligible && effectVelocity.SampleLevel(uv, 0).w <= 0) return 0;
-            return float4(reflectionSource.SampleLevel(uv, 0).rgb, confidence);
-        }
+            return refine_screen_hit(origin, direction, previousDistance, distance, range, requireEligible);
         previousDelta = delta;
         previousDistance = distance;
     }
