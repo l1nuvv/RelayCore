@@ -3,12 +3,15 @@
 #include "relaycore/render/bake_triangles.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
+#include <execution>
 #include <fstream>
 #include <glm/geometric.hpp>
 #include <limits>
 #include <numbers>
+#include <numeric>
 #include <stdexcept>
 
 namespace RelayCore::render
@@ -63,6 +66,12 @@ namespace RelayCore::render
                 for (int x = 0; x < 2; ++x)
                 {
                     const auto q = cell + glm::ivec2{x, y};
+                    const float weight = (x ? fraction.x : 1 - fraction.x) * (y ? fraction.y : 1 - fraction.y);
+                    if (static_cast<unsigned>(q.x) < size && static_cast<unsigned>(q.y) < size)
+                    {
+                        color += glm::vec3{p.mips[mip][face * size * size + q.y * size + q.x]} * weight;
+                        continue;
+                    }
                     // Cross-face taps keep the prefilter continuous at cube edges.
                     const auto [tap_face, tap_uv] =
                         face_uv(reflection_face_direction(face, (glm::vec2{q} + .5F) / static_cast<float>(size)));
@@ -71,7 +80,6 @@ namespace RelayCore::render
                         glm::ivec2{0},
                         glm::ivec2{static_cast<int>(size) - 1}
                     );
-                    const float weight = (x ? fraction.x : 1 - fraction.x) * (y ? fraction.y : 1 - fraction.y);
                     color += glm::vec3{p.mips[mip][tap_face * size * size + tap.y * size + tap.x]} * weight;
                 }
             return color;
@@ -162,11 +170,12 @@ namespace RelayCore::render
         -> ReflectionProbe
     {
         ReflectionProbe p{s, reflection_source_signature(scene, s, ambient), {}};
-        detail::BakeTriangles<detail::ProbeBake::reflection> triangles{scene.triangles};
+        const detail::BakeTriangles<detail::ProbeBake::reflection> triangles{scene.triangles};
         p.mips.resize(std::bit_width(s.resolution));
         p.mips[0].resize(6 * s.resolution * s.resolution);
-        std::size_t backfaces = 0;
-        for (std::uint32_t face = 0; face < 6; ++face)
+        constexpr std::array faces{0U, 1U, 2U, 3U, 4U, 5U};
+        std::array<std::size_t, 6> backfaces{};
+        const auto capture_face = [&](std::uint32_t face) {
             for (std::uint32_t y = 0; y < s.resolution; ++y)
                 for (std::uint32_t x = 0; x < s.resolution; ++x)
                 {
@@ -179,7 +188,7 @@ namespace RelayCore::render
                     {
                         const auto normal = glm::normalize(glm::cross(hit->b - hit->a, hit->c - hit->a));
                         if (glm::dot(normal, direction) > 0)
-                            ++backfaces;
+                            ++backfaces[face];
                         else
                         {
                             radiance = hit->diffuse * ambient;
@@ -204,15 +213,30 @@ namespace RelayCore::render
                     }
                     p.mips[0][face * s.resolution * s.resolution + y * s.resolution + x] = {radiance, 1};
                 }
-        require(backfaces < p.mips[0].size() / 2, "reflection probe is inside geometry; move its position");
+        };
+        // Finish all six faces before filtering, since edge taps read neighbouring faces.
+        std::for_each(std::execution::par, faces.begin(), faces.end(), capture_face);
+        require(
+            std::accumulate(backfaces.begin(), backfaces.end(), std::size_t{}) < p.mips[0].size() / 2,
+            "reflection probe is inside geometry; move its position"
+        );
+        std::vector<glm::vec3> half_vectors(s.samples);
         for (std::size_t mip = 1; mip < p.mips.size(); ++mip)
         {
             const auto size = s.resolution >> mip;
             const float roughness = static_cast<float>(mip) / static_cast<float>(p.mips.size() - 1);
             const float alpha = roughness * roughness;
+            for (std::uint32_t i = 0; i < s.samples; ++i)
+            {
+                const float u = (static_cast<float>(i) + .5F) / static_cast<float>(s.samples);
+                const float phi = 2 * pi * std::fmod(static_cast<float>(i) * .61803398875F, 1.F);
+                const float cosine = std::sqrt((1 - u) / (1 + (alpha * alpha - 1) * u));
+                const float sine = std::sqrt(std::max(0.F, 1 - cosine * cosine));
+                half_vectors[i] = {sine * std::cos(phi), sine * std::sin(phi), cosine};
+            }
             auto& pixels = p.mips[mip];
             pixels.resize(6 * size * size);
-            for (std::uint32_t face = 0; face < 6; ++face)
+            const auto filter_face = [&](std::uint32_t face) {
                 for (std::uint32_t y = 0; y < size; ++y)
                     for (std::uint32_t x = 0; x < size; ++x)
                     {
@@ -224,13 +248,9 @@ namespace RelayCore::render
                         const auto b = glm::cross(n, t);
                         glm::vec3 sum{};
                         float weight = 0;
-                        for (std::uint32_t i = 0; i < s.samples; ++i)
+                        for (const auto& sample : half_vectors)
                         {
-                            const float u = (static_cast<float>(i) + .5F) / static_cast<float>(s.samples);
-                            const float phi = 2 * pi * std::fmod(static_cast<float>(i) * .61803398875F, 1.F);
-                            const float cosine = std::sqrt((1 - u) / (1 + (alpha * alpha - 1) * u));
-                            const float sine = std::sqrt(std::max(0.F, 1 - cosine * cosine));
-                            const auto h = t * (sine * std::cos(phi)) + b * (sine * std::sin(phi)) + n * cosine;
+                            const auto h = t * sample.x + b * sample.y + n * sample.z;
                             const auto l = 2 * glm::dot(n, h) * h - n;
                             const float nl = std::max(0.F, glm::dot(n, l));
                             if (nl > 0)
@@ -241,6 +261,8 @@ namespace RelayCore::render
                         }
                         pixels[face * size * size + y * size + x] = {sum / weight, 1};
                     }
+            };
+            std::for_each(std::execution::par, faces.begin(), faces.end(), filter_face);
         }
         validate_reflection_probe(p);
         return p;

@@ -28,6 +28,10 @@ TEST_CASE("reflection cube captures room faces and filters roughness reproducibl
     const auto sharp = sample_reflection_probe(p, {0, 0, 1}, 0);
     CHECK(sharp.x == doctest::Approx(1.6));
     CHECK(sharp.y == doctest::Approx(.2));
+    // A sharp sample on the +X/+Z edge must blend both captured faces equally.
+    const auto side = sample_reflection_probe(p, {1, 0, 0}, 0);
+    const auto edge = sample_reflection_probe(p, {1, 0, 1}, 0);
+    CHECK(glm::length(edge - (side + sharp) * .5F) < 1.e-6F);
     const auto rough = sample_reflection_probe(p, {0, 0, 1}, 1);
     CHECK(rough.x < sharp.x);
     CHECK(rough.z > sharp.z);
