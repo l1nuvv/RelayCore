@@ -45,6 +45,27 @@ intensity = 2
     $output = (& $Baker $level $Authoring $product 2>&1) -join "`n"
     Assert ($LASTEXITCODE -eq 0 -and $output.Contains('baked 8 probes')) "Stale product was reused: $output"
     Assert ((Get-FileHash -LiteralPath $product).Hash -ne $hash) 'Changed light did not change the product.'
+    $depfile = Join-Path $fixture 'probe dependencies.d'
+    $prop = @'
+[[entity]]
+classname = "prop_static"
+model = "models/service_cylinder.rcmodel"
+origin = [20,0,0]
+'@
+    Set-Content -LiteralPath $level -Value ($source + "`n" + $prop)
+    $output = (& $Baker $level $Authoring $product $depfile 2>&1) -join "`n"
+    Assert ($LASTEXITCODE -eq 0 -and $output.Contains('baked 8 probes')) "Prop bake failed: $output"
+    $dependencies = Get-Content -LiteralPath $depfile -Raw
+    Assert ($dependencies.Contains('/models/service_cylinder.rcmodel')) 'Missing static prop dependency.'
+    Assert ($dependencies.Contains('RelayCore\ irradiance\ ')) 'Unescaped space in output path.'
+    Set-Content -LiteralPath $depfile -Value 'stale'
+    $output = (& $Baker $level $Authoring $product $depfile 2>&1) -join "`n"
+    Assert ($LASTEXITCODE -eq 0 -and $output.Contains('reused 8 probes')) "Prop reuse failed: $output"
+    Assert ((Get-Content -LiteralPath $depfile -Raw) -ceq $dependencies) 'Reuse did not refresh dependencies.'
+    Set-Content -LiteralPath $level -Value $source
+    $output = (& $Baker $level $Authoring $product $depfile 2>&1) -join "`n"
+    Assert ($LASTEXITCODE -eq 0 -and $output.Contains('baked 8 probes')) "Prop removal failed: $output"
+    Assert (!(Get-Content -LiteralPath $depfile -Raw).Contains('.rcmodel')) 'Removed model is still a dependency.'
     [IO.File]::WriteAllBytes($product, [byte[]](1, 2, 3))
     $output = (& $Baker $level $Authoring $product 2>&1) -join "`n"
     Assert ($LASTEXITCODE -ne 0 -and $output.Contains('invalid irradiance product size')) "Malformed product rejection differs: $output"

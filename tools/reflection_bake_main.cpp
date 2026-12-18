@@ -7,11 +7,14 @@
 #include <algorithm>
 #include <iostream>
 
+#include "bake_depfile.h"
+
 int main(int argc, char** argv)
 {
-    if (argc != 4)
+    if (argc != 4 && argc != 5)
     {
-        std::cerr << "usage: relaycore_reflection_bake level.toml render_authoring.toml output.rcreflection\n";
+        std::cerr
+            << "usage: relaycore_reflection_bake level.toml render_authoring.toml output.rcreflection [depfile]\n";
         return 1;
     }
     try
@@ -31,6 +34,8 @@ int main(int argc, char** argv)
             RelayCore::render::ColorPipelineMode::hardware_srgb
         );
         const auto inputs = RelayGame::build_world_irradiance_scene(prepared, authoring);
+        if (argc == 5)
+            RelayCore::tools::write_bake_depfile(argv[4], argv[3], prepared);
         const auto ambient = glm::vec3{authoring.lighting.ambient_floor};
         const auto signature = RelayCore::render::reflection_source_signature(inputs, source->settings, ambient);
         if (std::filesystem::exists(argv[3]))

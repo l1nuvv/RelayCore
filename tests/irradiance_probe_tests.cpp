@@ -192,3 +192,29 @@ TEST_CASE("irradiance visibility keeps the first triangle on equal distance hits
     std::swap(scene.triangles[1], scene.triangles[3]);
     CHECK_FALSE(bake_irradiance_probes(scene, settings).probes == reference.probes);
 }
+
+TEST_CASE("irradiance visibility preserves authored hit order across spatial leaves")
+{
+    IrradianceBakeScene scene;
+    // The right-centred floor is authored first. Its overlapping left-centred
+    // counterpart sorts into the first BVH leaf, with four distant triangles
+    // on either side forcing the two floor triangles into separate leaves.
+    scene.triangles.push_back({{-64, -1, -64}, {-64, -1, 64}, {256, -1, 0}, {.8F, 0, 0}});
+    scene.triangles.push_back({{-256, -1, 0}, {64, -1, 64}, {64, -1, -64}, {.8F, 0, 0}});
+    for (const float side : {-1.F, 1.F})
+        for (int i = 0; i < 4; ++i)
+        {
+            const float x = side * (1024.F + 16.F * static_cast<float>(i));
+            scene.triangles.push_back({{x, -1, 0}, {x, -1, 1}, {x + 1, -1, 0}, {.8F, 0, 0}});
+        }
+    scene.lights.push_back({{0, 1, 0}, {8, 8, 8}, 12});
+    const IrradianceProbeSettings settings{{-1, 0, -1}, {1, 2, 1}, {2, 2, 2}, 64};
+    const auto reference = bake_irradiance_probes(scene, settings);
+    CHECK(sample_irradiance_probes(reference, {0, .2F, 0}, {0, -1, 0}).x > 0);
+    // All lit floor points lie within the overlap. Equal-distance hits must
+    // therefore retain the red authored triangle despite visiting blue first.
+    scene.triangles[1].diffuse = {0, 0, .8F};
+    CHECK(bake_irradiance_probes(scene, settings).probes == reference.probes);
+    std::swap(scene.triangles[0], scene.triangles[1]);
+    CHECK_FALSE(bake_irradiance_probes(scene, settings).probes == reference.probes);
+}

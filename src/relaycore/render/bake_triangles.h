@@ -1,0 +1,146 @@
+#pragma once
+
+#include "relaycore/render/irradiance_probes.h"
+
+#include <algorithm>
+#include <cmath>
+#include <glm/common.hpp>
+#include <glm/geometric.hpp>
+#include <limits>
+#include <numeric>
+
+namespace RelayCore::render::detail
+{
+    inline auto intersect(glm::vec3 origin, glm::vec3 direction, const IrradianceTriangle& t) -> float
+    {
+        const auto e1 = t.b - t.a, e2 = t.c - t.a;
+        const auto p = glm::cross(direction, e2);
+        const float determinant = glm::dot(e1, p);
+        if (std::abs(determinant) < 1.e-8F)
+            return std::numeric_limits<float>::infinity();
+        const auto delta = origin - t.a, q = glm::cross(delta, e1);
+        const float u = glm::dot(delta, p) / determinant, v = glm::dot(direction, q) / determinant;
+        const float distance = glm::dot(e2, q) / determinant;
+        return u < 0 || v < 0 || u + v > 1 || distance <= .001F ? std::numeric_limits<float>::infinity() : distance;
+    }
+
+    enum class ProbeBake {
+        reflection,
+        irradiance
+    };
+
+    // Preserve each baker's hit and tie rules independently of the shared BVH.
+    template<ProbeBake bake>
+    class BakeTriangles {
+        struct Node {
+            glm::vec3 mins{}, maxs{};
+            std::size_t begin = 0, end = 0, left = 0, right = 0;
+        };
+        const std::vector<IrradianceTriangle>& triangles_;
+        std::vector<std::size_t> indices_;
+        std::vector<Node> nodes_;
+        auto build(std::size_t begin, std::size_t end) -> std::size_t
+        {
+            const auto index = nodes_.size();
+            Node node{
+                glm::vec3{std::numeric_limits<float>::max()},
+                glm::vec3{std::numeric_limits<float>::lowest()},
+                begin,
+                end
+            };
+            for (auto i = begin; i < end; ++i)
+            {
+                const auto& t = triangles_[indices_[i]];
+                node.mins = glm::min(node.mins, glm::min(t.a, glm::min(t.b, t.c)));
+                node.maxs = glm::max(node.maxs, glm::max(t.a, glm::max(t.b, t.c)));
+            }
+            if constexpr (bake == ProbeBake::irradiance)
+            {
+                // Keep grazing hits and equal-distance candidates despite slab rounding.
+                const auto padding = 16.F * std::numeric_limits<float>::epsilon()
+                                     * glm::max(glm::vec3{1}, glm::max(glm::abs(node.mins), glm::abs(node.maxs)));
+                node.mins -= padding;
+                node.maxs += padding;
+            }
+            nodes_.push_back(node);
+            if (end - begin > 8)
+            {
+                const auto extent = node.maxs - node.mins;
+                const int axis = extent.x > extent.y ? (extent.x > extent.z ? 0 : 2) : (extent.y > extent.z ? 1 : 2);
+                const auto middle = begin + (end - begin) / 2;
+                std::nth_element(
+                    indices_.begin() + begin,
+                    indices_.begin() + middle,
+                    indices_.begin() + end,
+                    [&](auto a, auto b) {
+                        const auto& x = triangles_[a];
+                        const auto& y = triangles_[b];
+                        return x.a[axis] + x.b[axis] + x.c[axis] < y.a[axis] + y.b[axis] + y.c[axis];
+                    }
+                );
+                nodes_[index].left = build(begin, middle);
+                nodes_[index].right = build(middle, end);
+            }
+            return index;
+        }
+        void
+        hit(std::size_t index,
+            glm::vec3 origin,
+            glm::vec3 direction,
+            float& distance,
+            const IrradianceTriangle*& triangle) const
+        {
+            const auto& node = nodes_[index];
+            float near = 0, far = distance;
+            for (int axis = 0; axis < 3; ++axis)
+            {
+                if (bake == ProbeBake::irradiance ? direction[axis] == 0 : std::abs(direction[axis]) < 1.e-8F)
+                {
+                    if (origin[axis] < node.mins[axis] || origin[axis] > node.maxs[axis])
+                        return;
+                } else
+                {
+                    const float a = (node.mins[axis] - origin[axis]) / direction[axis];
+                    const float b = (node.maxs[axis] - origin[axis]) / direction[axis];
+                    near = std::max(near, std::min(a, b));
+                    far = std::min(far, std::max(a, b));
+                    if (near > far)
+                        return;
+                }
+            }
+            if (node.left)
+            {
+                hit(node.left, origin, direction, distance, triangle);
+                hit(node.right, origin, direction, distance, triangle);
+            } else
+                for (auto i = node.begin; i < node.end; ++i)
+                {
+                    const auto& t = triangles_[indices_[i]];
+                    const auto candidate = intersect(origin, direction, t);
+                    // Reflection historically resolves ties in traversal order.
+                    if (candidate < distance
+                        || (bake == ProbeBake::irradiance && candidate == distance && triangle && &t < triangle))
+                    {
+                        distance = candidate;
+                        triangle = &t;
+                    }
+                }
+        }
+
+    public:
+        explicit BakeTriangles(const std::vector<IrradianceTriangle>& triangles) :
+            triangles_(triangles), indices_(triangles.size())
+        {
+            std::iota(indices_.begin(), indices_.end(), 0);
+            if (!indices_.empty())
+                build(0, indices_.size());
+        }
+        auto hit(glm::vec3 origin, glm::vec3 direction, float& distance) const -> const IrradianceTriangle*
+        {
+            const IrradianceTriangle* triangle = nullptr;
+            if (!nodes_.empty())
+                hit(0, origin, direction, distance, triangle);
+            return triangle;
+        }
+    };
+} // namespace RelayCore::render::detail
