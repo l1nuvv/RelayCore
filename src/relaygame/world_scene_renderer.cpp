@@ -1048,12 +1048,11 @@ namespace RelayGame
                 std::ranges::any_of(
                     usables,
                     [](const auto& usable) {
-                        return usable.name == "containment_fire" && (!usable.locked || usable.consumed);
+                        return usable.name == "containment_fire" && !usable.locked && !usable.consumed;
                     }
                 ),
                 std::ranges::find(activated_targets, "limiter_ready") != activated_targets.end(),
-                std::ranges::find(activated_targets, "grip_ready") != activated_targets.end(),
-                camera.position()
+                std::ranges::find(activated_targets, "grip_ready") != activated_targets.end()
             );
         render_turrets(camera, turrets);
         for (std::size_t i = 0; i < bullet_impact_marks.size(); ++i)
@@ -1177,6 +1176,16 @@ namespace RelayGame
                     || std::ranges::find(activated_targets, entry.required_target) != activated_targets.end())
                 {
                     auto light = entry.light;
+                    if (containment && entry.required_target == "grip_ready")
+                    {
+                        const auto& state = containment->state;
+                        if (state.mode == GuardianMode::Windup)
+                            light.color = glm::vec3{1.6F, .28F, .06F} * (1 - state.timer / .9F);
+                        else if (containment->capture_available(activated_targets))
+                            light.color = glm::vec3{.3F, 1.45F, .62F};
+                        else if (state.mode == GuardianMode::Capturing)
+                            light.color = glm::vec3{1.3F, .62F, .14F};
+                    }
                     const auto index = static_cast<int>(&entry - local_lights_.data());
                     const auto state = std::ranges::find(environment, index, &EnvironmentEffect::light_index);
                     if (state != environment.end())

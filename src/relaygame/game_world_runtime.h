@@ -227,6 +227,15 @@ namespace RelayGame
             std::filesystem::path impact_hard{};
             std::filesystem::path impact_metal{};
             std::filesystem::path threat_windup{};
+            std::filesystem::path contactor{};
+            std::filesystem::path drive_start{};
+            std::filesystem::path guardian_lift{};
+            std::filesystem::path guardian_slam{};
+            std::filesystem::path pressure_release{};
+            std::filesystem::path clutch{};
+            std::filesystem::path brake{};
+            std::filesystem::path bolts{};
+
             std::filesystem::path rover_attack{};
             std::filesystem::path turret_fire{};
             std::filesystem::path turret_destroyed{};

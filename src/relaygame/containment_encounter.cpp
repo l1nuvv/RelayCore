@@ -26,6 +26,56 @@ namespace RelayGame
         }
     } // namespace
 
+    auto containment_pose(const ContainmentState& state) -> ContainmentPose
+    {
+        const auto ease = [](float t) {
+            t = std::clamp(t, 0.F, 1.F);
+            return t * t * (3 - 2 * t);
+        };
+        const float drive = state.grip_fraction;
+        const float stroke = state.capture_fraction;
+        // Fast approach, then a short loaded stroke against the shoulder restraint.
+        const float press = ease((stroke - .48F) / .48F);
+        const float travel = 1.4F * ease(drive) + 1.2F * ease(stroke / .52F) + 1.04F * press;
+        const float load =
+            drive < 1 ? ease(drive * 5) * ease((1 - drive) * 5) : ease(stroke * 6) * ease((1 - stroke) * 7);
+        float lift = 0, impact = 0;
+        if (state.mode == GuardianMode::Windup)
+        {
+            const float elapsed = .9F - state.timer;
+            lift = ease(elapsed / .63F);
+            impact = ease((elapsed - .66F) / .24F);
+        } else if (state.mode == GuardianMode::Recovery || state.mode == GuardianMode::Capturing)
+        {
+            const float remaining =
+                state.mode == GuardianMode::Recovery ? state.timer : state.recovery_at_capture - 2 * stroke;
+            const float age = 4 - remaining;
+            lift = 1 - ease((age - .18F) / 2.9F);
+            impact = lift;
+        }
+        return {
+            6.5F - travel,
+            press,
+            (-.14F * lift + .61F * impact) * (1 - press),
+            (-2.03F * lift + .86F * impact) * (1 - press) - .32F * press,
+            load
+        };
+    }
+
+    auto ContainmentEncounter::head() const -> glm::vec3
+    {
+        auto center = (trap.mins + trap.maxs) * .5F;
+        center.y = containment_pose(state).grip_y;
+        return center;
+    }
+
+    void ContainmentEncounter::begin_capture()
+    {
+        state.recovery_at_capture = state.timer;
+        state.mode = GuardianMode::Capturing;
+        state.timer = 0;
+    }
+
     auto ContainmentEncounter::bounds() const -> RelayCore::physics::Aabb
     {
         return {state.position + glm::vec3{-1.05F, 0, -1.05F}, state.position + glm::vec3{1.05F, 3.6F, 1.05F}};
@@ -80,8 +130,7 @@ namespace RelayGame
         if (has(activated, "containment_engaged") && state.mode != GuardianMode::Contained
             && state.mode != GuardianMode::Capturing)
         {
-            state.mode = GuardianMode::Capturing;
-            state.timer = 0;
+            begin_capture();
         }
         if (state.mode == GuardianMode::Capturing)
         {
@@ -104,6 +153,12 @@ namespace RelayGame
         auto delta = target - state.position;
         delta.y = 0;
         const auto distance = glm::length(delta);
+        if (state.mode == GuardianMode::Windup || (state.mode == GuardianMode::Pursuing && sees && distance > .01F))
+        {
+            const auto aim = state.mode == GuardianMode::Windup ? state.strike_target - state.position : delta;
+            const float turn = std::remainder(std::atan2(aim.x, aim.z) - state.yaw, 6.2831853F);
+            state.yaw = std::remainder(state.yaw + std::clamp(turn, -6.F * dt, 6.F * dt), 6.2831853F);
+        }
         if (state.mode == GuardianMode::Windup)
         {
             if (state.timer == 0)
@@ -170,6 +225,7 @@ namespace RelayGame
         if (state.mode == GuardianMode::Capturing || state.mode == GuardianMode::Contained)
             return;
         state.position = home;
+        state.yaw = 3.14159265F;
         state.strike_target = {};
         state.timer = 0;
         state.mode = GuardianMode::Watching;
@@ -187,9 +243,10 @@ namespace RelayGame
         const bool engaged = saved.mode == GuardianMode::Capturing || saved.mode == GuardianMode::Contained;
         const bool in_trap = saved.position.x > trap.mins.x + 1.05F && saved.position.x < trap.maxs.x - 1.05F
                              && saved.position.z > trap.mins.z + 1.05F && saved.position.z < trap.maxs.z - 1.05F;
-        return finite(saved.position) && finite(saved.strike_target) && saved.position.x >= -9 && saved.position.x <= 9
-               && saved.position.z >= 16 && saved.position.z <= 39 && saved.position.y >= -.01F
-               && saved.position.y <= .31F
+        return std::isfinite(saved.yaw) && std::abs(saved.yaw) <= 3.142F && saved.recovery_at_capture >= 0
+               && saved.recovery_at_capture <= 4 && finite(saved.position) && finite(saved.strike_target)
+               && saved.position.x >= -9 && saved.position.x <= 9 && saved.position.z >= 16 && saved.position.z <= 39
+               && saved.position.y >= -.01F && saved.position.y <= .31F
                && static_cast<unsigned>(saved.mode) <= static_cast<unsigned>(GuardianMode::Contained)
                && std::isfinite(saved.timer) && saved.timer >= 0 && saved.timer <= 4 && (timed || saved.timer == 0)
                && (saved.mode != GuardianMode::Windup || saved.timer <= .9F)

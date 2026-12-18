@@ -24,7 +24,19 @@ namespace RelayGame
         float grip_fraction = 0;
         float capture_fraction = 0;
         GuardianMode mode = GuardianMode::Watching;
+        float yaw = 3.14159265F;
+        float recovery_at_capture = 0;
     };
+
+    struct ContainmentPose {
+        float grip_y;
+        float compression;
+        float pitch;
+        float arm;
+        float load;
+    };
+
+    [[nodiscard]] auto containment_pose(const ContainmentState& state) -> ContainmentPose;
 
     struct ContainmentEncounter {
         static constexpr float strike_radius = 1.5F;
@@ -52,6 +64,8 @@ namespace RelayGame
             std::vector<std::string>& activated,
             std::span<const RelayCore::physics::WorldCollider> actors = {}
         );
+        [[nodiscard]] auto head() const -> glm::vec3;
+        void begin_capture();
         void suppress();
         void reset_threat_after_death();
         [[nodiscard]] auto validate_state(const ContainmentState& saved, std::span<const std::string> activated) const

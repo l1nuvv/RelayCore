@@ -172,13 +172,8 @@ namespace RelayGame
         );
 
         void render_scientist(const ScientistPose& pose);
-        void render_containment(
-            const ContainmentEncounter& encounter,
-            bool ready,
-            bool limiter_installed,
-            bool powered,
-            glm::vec3 player_position
-        );
+        void
+        render_containment(const ContainmentEncounter& encounter, bool ready, bool limiter_installed, bool powered);
 
         void render_doors(
             const RelayCore::render::PerspectiveCamera& camera,

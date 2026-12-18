@@ -168,6 +168,13 @@ namespace RelayGame
         update_world_environment(environment_, activated_target_ids_, delta_seconds);
         if (!spatial_audio_ready_)
             return;
+        if (containment_)
+        {
+            const auto& state = containment_->state;
+            const float gain = containment_pose(state).load * (state.mode == GuardianMode::Windup ? .18F : .55F);
+            services.audio_system().set_spatial_loop_volume(environment_.size(), gain);
+            services.audio_system().set_spatial_loop_volume(environment_.size() + 1, gain);
+        }
         services.audio_system().set_listener(services.camera().position(), services.camera().forward());
         for (std::size_t index = 0; index < environment_.size(); ++index)
         {

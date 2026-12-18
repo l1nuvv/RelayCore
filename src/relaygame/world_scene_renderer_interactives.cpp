@@ -338,29 +338,20 @@ namespace RelayGame
         const ContainmentEncounter& encounter,
         bool ready,
         bool limiter_installed,
-        bool powered,
-        glm::vec3 player_position
+        bool powered
     )
     {
         const auto& state = encounter.state;
-        const float crouch = state.capture_fraction;
-        const float reach = state.mode == GuardianMode::Windup ? 1.0F - state.timer / .9F : 0;
-        const auto direction =
-            (state.mode == GuardianMode::Pursuing ? player_position : state.strike_target) - state.position;
-        const bool aimed = state.mode == GuardianMode::Windup || state.mode == GuardianMode::Recovery
-                           || state.mode == GuardianMode::Capturing || state.mode == GuardianMode::Contained
-                           || state.mode == GuardianMode::Pursuing;
-        const float yaw = aimed && glm::length(glm::vec2{direction.x, direction.z}) > .01F
-                              ? std::atan2(direction.x, direction.z)
-                              : glm::pi<float>();
-        auto body = glm::rotate(glm::translate(glm::mat4{1}, state.position), yaw, glm::vec3{0, 1, 0});
-        body = glm::scale(body, {1, 1 - crouch * .30F, 1});
+        const auto pose = containment_pose(state);
+        auto body = glm::rotate(glm::translate(glm::mat4{1}, state.position), state.yaw, glm::vec3{0, 1, 0});
+        body = glm::rotate(body, pose.pitch, glm::vec3{1, 0, 0});
+        body = glm::scale(body, {1, 1 - pose.compression * .33F, 1});
         queue_interactive_model(*containment_models_[0], body, true);
-        auto arm = glm::translate(body, {.52F, 2.88F, -.16F});
-        arm = glm::rotate(arm, glm::radians(-65.0F * reach), glm::vec3{1, 0, 0});
+        auto arm = glm::translate(body, {.3436F, 2.9104F, -.1885F});
+        arm = glm::rotate(arm, pose.arm, glm::vec3{1, 0, 0});
         queue_interactive_model(*containment_models_[1], arm, true);
         const auto center = (encounter.trap.mins + encounter.trap.maxs) * .5F;
-        const float grip_y = 6.5F - state.grip_fraction * 1.4F - state.capture_fraction * 2.4F;
+        const float grip_y = pose.grip_y;
         queue_interactive_model(
             *containment_models_[2],
             glm::translate(glm::mat4{1}, {center.x, grip_y, center.z}),
@@ -383,13 +374,33 @@ namespace RelayGame
         {
             const glm::vec3 center_on_floor{state.strike_target.x, .265F, state.strike_target.z};
             render_queue_.push(containment_meshes_[0], glm::translate(glm::mat4{1}, center_on_floor));
+            render_queue_.items().back().emissive_factor = glm::vec3{.7F, .09F, .01F} * (1 - state.timer / .9F);
             record_render_draw(RelayCore::render::RenderPass::Opaque, containment_meshes_[0].index_count() / 3);
         }
-        render_queue_.push(
-            containment_meshes_[ready ? 2 : 1],
-            make_centered_box_model_matrix({-5.5F, 2.2F, 29}, glm::vec3{.15F})
-        );
-        record_render_draw(RelayCore::render::RenderPass::Opaque, 12);
+        const bool locked = state.mode == GuardianMode::Contained;
+        const bool engaged = state.mode == GuardianMode::Capturing;
+        const bool armed = powered && limiter_installed && state.grip_fraction == 1;
+        const auto lamp = [&](glm::vec3 position, bool green, float strength) {
+            render_queue_.push(
+                containment_meshes_[green ? 2 : 1],
+                make_centered_box_model_matrix(position, {.13F, .11F, .19F})
+            );
+            render_queue_.items().back().emissive_factor =
+                (green ? glm::vec3{.14F, 1.F, .37F} : glm::vec3{1.F, .28F, .03F}) * strength;
+            record_render_draw(RelayCore::render::RenderPass::Opaque, 12);
+        };
+        if (powered)
+            lamp({23, 5.62F, 32}, state.grip_fraction == 1, .45F + .55F * pose.load);
+        lamp({-5.5F, 2.2F, 29}, armed, powered ? .45F + .55F * pose.load : 0.F);
+        if (ready || engaged || locked)
+            lamp({-5.54F, 1.72F, 26}, ready && !engaged, locked ? .15F : 1.F);
+        if (powered)
+            for (float side : {-1.F, 1.F})
+                lamp(
+                    {center.x + side * 2.6F, grip_y - .48F, center.z - 1.21F},
+                    locked || (ready && !engaged),
+                    locked ? .4F : .5F + .5F * pose.load
+                );
     }
 
     void WorldSceneRenderer::queue_interactive_model(

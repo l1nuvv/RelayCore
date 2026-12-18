@@ -151,6 +151,14 @@ namespace RelayGame
         player_controller_.apply_camera(camera);
         services.audio_system().preload_one_shots(player_sounds_);
         const std::array combat_cues{
+            audio_cues_.contactor,
+            audio_cues_.drive_start,
+            audio_cues_.guardian_lift,
+            audio_cues_.guardian_slam,
+            audio_cues_.pressure_release,
+            audio_cues_.clutch,
+            audio_cues_.brake,
+            audio_cues_.bolts,
             audio_cues_.weapon_fire,
             audio_cues_.shotgun_fire,
             audio_cues_.weapon_hit,
@@ -183,6 +191,14 @@ namespace RelayGame
                 loops.push_back(
                     {path.empty() ? std::filesystem::path{} : RelayCore::core::asset_path(path), effect.origin}
                 );
+            }
+            if (containment_)
+            {
+                const auto pump =
+                    std::ranges::find(usables_, "grip_service", &RelayCore::gameplay::RuntimeUsable::name);
+                const auto path = RelayCore::core::asset_path("audio/combat/hydraulics.wav");
+                loops.push_back({path, pump->origin});
+                loops.push_back({path, (containment_->trap.mins + containment_->trap.maxs) * .5F + glm::vec3{0, 2, 0}});
             }
             services.audio_system().configure_spatial_loops(loops);
             update_ambient_audio(services);
@@ -522,8 +538,7 @@ namespace RelayGame
         );
         if (containment_ && event.primary_applied && event.target == "containment_engaged")
         {
-            containment_->state.mode = GuardianMode::Capturing;
-            containment_->state.timer = 0;
+            containment_->begin_capture();
         }
         return event;
     }
@@ -1096,11 +1111,33 @@ namespace RelayGame
         play_door_state_change_audio(services);
         sync_door_audio_state();
 
-        const auto guardian_before = containment_ ? containment_->state.mode : GuardianMode::Watching;
+        const auto before = containment_ ? containment_->state : ContainmentState{};
         const auto health_before_guardian = combat_state_.player.health;
         update_containment(sim_delta_seconds);
-        if (containment_ && containment_->state.mode == GuardianMode::Windup && guardian_before != GuardianMode::Windup)
-            play_gameplay_audio(services, audio_cues_.threat_windup);
+        if (containment_)
+        {
+            const auto& state = containment_->state;
+            if (before.grip_fraction < .05F && state.grip_fraction >= .05F)
+            {
+                const auto pump =
+                    std::ranges::find(usables_, "grip_service", &RelayCore::gameplay::RuntimeUsable::name);
+                play_gameplay_audio(services, audio_cues_.drive_start, pump->origin);
+            }
+            if (before.grip_fraction < 1 && state.grip_fraction == 1)
+            {
+                const auto pump =
+                    std::ranges::find(usables_, "grip_service", &RelayCore::gameplay::RuntimeUsable::name);
+                play_gameplay_audio(services, audio_cues_.brake, pump->origin);
+            }
+            if (state.mode == GuardianMode::Windup && before.mode != state.mode)
+                play_gameplay_audio(services, audio_cues_.guardian_lift, state.position + glm::vec3{0, 2.8F, 0});
+            if (before.mode == GuardianMode::Windup && state.mode == GuardianMode::Recovery)
+                play_gameplay_audio(services, audio_cues_.guardian_slam, state.strike_target);
+            if (before.mode == GuardianMode::Recovery && before.timer > 3.75F && state.timer <= 3.75F)
+                play_gameplay_audio(services, audio_cues_.pressure_release, state.position + glm::vec3{0, 2, 0});
+            if (before.mode == GuardianMode::Capturing && state.mode == GuardianMode::Contained)
+                play_gameplay_audio(services, audio_cues_.bolts, containment_->head());
+        }
         if (combat_state_.player.health < health_before_guardian)
             play_gameplay_audio(services, audio_cues_.player_hurt);
         const float health_before_enemies = combat_state_.player.health;
