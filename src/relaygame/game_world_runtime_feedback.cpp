@@ -65,6 +65,10 @@ namespace RelayGame
                                       ? audio_cues_.panel_press
                                       : RelayCore::core::asset_path(gameplay_audio.weapon_fire);
         audio_cues_.shotgun_fire = RelayCore::core::asset_path("audio/combat/shotgun_fire.wav");
+        audio_cues_.impact_glass = RelayCore::core::asset_path("audio/combat/impact_glass.wav");
+        audio_cues_.impact_crate = RelayCore::core::asset_path("audio/combat/impact_crate.wav");
+        audio_cues_.pump_back = RelayCore::core::asset_path("audio/combat/pump_back.wav");
+        audio_cues_.pump_forward = RelayCore::core::asset_path("audio/combat/pump_forward.wav");
         audio_cues_.impact_hard = RelayCore::core::asset_path("audio/combat/impact_hard.wav");
         audio_cues_.impact_metal = RelayCore::core::asset_path("audio/combat/impact_metal.wav");
         audio_cues_.weapon_hit = gameplay_audio.weapon_hit.empty()
@@ -226,21 +230,38 @@ namespace RelayGame
             services,
             selected_weapon_ == PlayerWeapon::Shotgun ? audio_cues_.shotgun_fire : audio_cues_.weapon_fire
         );
-        if (selected_weapon_ == PlayerWeapon::Shotgun)
-            player_controller_.apply_weapon_recoil(.035F * camera_motion_);
         const auto impacts = weapon_impact_feedback(std::span{attack.rays.data(), attack.ray_count});
+        if (impacts.glass)
+            play_gameplay_audio(services, audio_cues_.impact_glass, impacts.glass->position);
+        if (impacts.crate)
+            play_gameplay_audio(services, audio_cues_.impact_crate, impacts.crate->position);
         if (impacts.hard)
             play_gameplay_audio(services, audio_cues_.impact_hard, impacts.hard->position);
         if (impacts.metal)
             play_gameplay_audio(services, audio_cues_.impact_metal, impacts.metal->position);
+        std::optional<glm::vec3> contact, destruction;
         for (std::size_t i = 0; i < attack.ray_count; ++i)
-            if (attack.rays[i].killed_turret)
-                apply_combat_target_event(attack.rays[i].target_event);
-        if (attack.enemy_index >= 0 || fire_result.hit_turret)
-            play_gameplay_audio(services, audio_cues_.weapon_hit);
+        {
+            const auto& ray = attack.rays[i];
+            if (ray.killed_turret)
+                apply_combat_target_event(ray.target_event);
+            if (!ray.actor_contact)
+                continue;
+            const auto& actor = *ray.actor_contact;
+            if (!contact)
+                contact = actor.position;
+            if (!destruction
+                && (ray.killed_turret
+                    || (actor.kind == RelayCore::gameplay::CombatActorKind::Enemy
+                        && enemies_[static_cast<std::size_t>(actor.index)].state.mode == EnemyMode::Dead)))
+                destruction = actor.position;
+        }
+        if (contact)
+            play_gameplay_audio(services, audio_cues_.weapon_hit, contact);
+        if (destruction)
+            play_gameplay_audio(services, audio_cues_.turret_destroyed, destruction);
         if (attack.killed_enemy)
         {
-            play_gameplay_audio(services, audio_cues_.turret_destroyed);
             push_transient_hud_event(
                 "Охранный робот выведен из строя",
                 RelayCore::render::HudEventStyle::Success,
@@ -254,7 +275,6 @@ namespace RelayGame
 
         if (fire_result.killed_turret)
         {
-            play_gameplay_audio(services, audio_cues_.turret_destroyed);
             const RelayCore::gameplay::RuntimeTurret& turret =
                 combat_state_.turrets[static_cast<std::size_t>(fire_result.turret_index)];
             const std::string label = turret.label.empty() ? turret.name : turret.label;
@@ -479,6 +499,9 @@ namespace RelayGame
             containment_->reset_threat_after_death();
         player_controller_.initialize(position, view_angles);
         player_feedback_.reset();
+        combat_state_.pellet_traces = {};
+        combat_state_.shotgun_cycle_remaining_seconds = 0;
+        combat_state_.pistol_cycle_remaining_seconds = 0;
         RelayCore::gameplay::respawn_player_combat_state(combat_state_.player);
         refresh_runtime_usables_and_focus();
     }

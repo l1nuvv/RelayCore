@@ -6,6 +6,7 @@
 #include "relaycore/platform/window.h"
 #include "relaycore/render/renderer.h"
 #include "relaygame/demo_game.h"
+#include "relaygame/player_controller_config.h"
 
 #include <SDL3/SDL.h>
 #include <array>
@@ -217,9 +218,18 @@ int main(int argc, char** argv)
     const bool profile = std::ranges::any_of(arguments, [](std::string_view arg) {
         return arg == "--profile";
     });
-    const bool transfer = std::ranges::any_of(arguments, [](std::string_view arg) {
-        return arg == "--pressure-transfer";
+    const bool moving_fire = std::ranges::any_of(arguments, [](std::string_view arg) {
+        return arg == "--moving-fire";
     });
+    const bool rover_fire = std::ranges::any_of(arguments, [](std::string_view arg) {
+        return arg == "--rover-fire";
+    });
+    const bool rover_motion = moving_fire || rover_fire || std::ranges::any_of(arguments, [](std::string_view arg) {
+                                  return arg == "--rover-motion";
+                              });
+    const bool transfer = rover_motion || std::ranges::any_of(arguments, [](std::string_view arg) {
+                              return arg == "--pressure-transfer";
+                          });
     const bool overhaul = std::ranges::any_of(arguments, [](std::string_view arg) {
         return arg == "--overhaul";
     });
@@ -268,23 +278,51 @@ int main(int argc, char** argv)
         config.gameplay.level_path = cooling    ? "levels/cooling_loop.toml"
                                      : transfer ? "levels/pressure_transfer.toml"
                                                 : "levels/bench_relay.toml";
-        config.window.width = 1280;
-        config.window.height = 720;
+        config.window.width = rover_motion ? 1920 : 1280;
+        config.window.height = rover_motion ? 1080 : 720;
         config.window.high_dpi = false;
         config.window.vsync = false;
-        config.audio.enabled = false;
+        config.audio.enabled = moving_fire || rover_fire;
         config.renderer.imgui.enabled = true;
-        config.renderer.hdr_enabled = true;
+        config.renderer.hdr_enabled = !rover_motion;
         RelayCore::Window window{config.window};
         if (!profile)
             SDL_HideWindow(window.handle());
         RelayCore::Renderer renderer{config.renderer, RelayCore::render::ColorPipelineMode::hardware_srgb};
         renderer.initialize(window);
-        renderer.on_resize(1280, 720);
+        renderer.on_resize(config.window.width, config.window.height);
         RelayCore::AudioSystem audio{config.audio};
+        if (config.audio.enabled)
+        {
+            audio.initialize();
+            std::cout << "combat_audio_initialized=" << audio.is_initialized() << '\n';
+            audio.set_master_volume(0);
+        }
         bool running = true;
         RelayCore::EngineServices services{config, window, renderer, audio, running};
-        auto saves = cooling                ? cooling_saves(config.gameplay)
+        const auto motion_saves = [&] {
+            RelayCore::test::PressureRoute route{config.gameplay};
+            route.reach_mixed();
+            route.position = {28, .01F, 34.8F};
+            route.auto_fire = false;
+            auto state = route.save();
+            if (rover_fire)
+                state.world.selected_weapon = RelayGame::PlayerWeapon::Shotgun;
+            const auto delta = glm::normalize(
+                state.enemies[1].position + glm::vec3{0, .45F, 0} - state.player.position - glm::vec3{0, 1.65F, 0}
+            );
+            state.player.view_angles = {std::atan2(delta.z, delta.x), std::asin(delta.y)};
+            if (moving_fire)
+            {
+                state.world.selected_weapon = RelayGame::PlayerWeapon::Precise;
+                state.player.position.y += .35F;
+                state.player.velocity = {1.5F, 2.F, 0};
+                state.player.grounded = false;
+            }
+            return std::array{state, state, state, state};
+        };
+        auto saves = rover_motion           ? motion_saves()
+                     : cooling              ? cooling_saves(config.gameplay)
                      : transfer && overhaul ? transfer_overhaul_saves(config.gameplay)
                      : transfer             ? transfer_saves(config.gameplay, atmosphere || exit_corridor || junctions)
                                             : bench_saves(config.gameplay);
@@ -452,7 +490,8 @@ int main(int argc, char** argv)
                                  : mounting_views ? std::array{"service", "gallery", "notice", "fan"}
                                                   : std::array{"entry", "distance", "cover", "powered"};
         const std::string capture_directory =
-            cooling && atmosphere         ? "cooling-signage-captures"
+            rover_motion                  ? "rover-motion-captures"
+            : cooling && atmosphere       ? "cooling-signage-captures"
             : !transfer && mounting_views ? (cooling ? "cooling-mounting-captures" : "bench-mounting-captures")
             : !transfer && visual_slice   ? (cooling ? "cooling-visual-captures" : "bench-visual-captures")
             : cooling                     ? "cooling-loop-captures"
@@ -468,11 +507,11 @@ int main(int argc, char** argv)
                                                               : "pressure-transfer-captures")
                                           : "bench-relay-captures";
         std::filesystem::create_directories(capture_directory);
-        std::cout << "workload=" << workload
-                  << "; resolution=1280x720; vsync=off; hdr=on; pipeline=hardware_srgb; shadows="
-                  << config.renderer.shadow_enabled << '\n';
-        for (int pass = 0; pass < 2; ++pass)
-            for (std::size_t stage = 0; stage < saves.size(); ++stage)
+        std::cout << "workload=" << workload << "; resolution=" << config.window.width << "x" << config.window.height
+                  << "; vsync=off; hdr=" << config.renderer.hdr_enabled
+                  << "; pipeline=hardware_srgb; shadows=" << config.renderer.shadow_enabled << '\n';
+        for (int pass = 0; pass < (rover_motion ? 1 : 2); ++pass)
+            for (std::size_t stage = 0; stage < (rover_motion ? 1 : saves.size()); ++stage)
             {
                 RELAYCORE_PROFILE_ZONE_N("BenchRelay::state");
                 RELAYCORE_PROFILE_PLOT("bench_relay_pass", pass);
@@ -502,7 +541,9 @@ int main(int argc, char** argv)
                             throw std::runtime_error("Bench relay run cancelled");
                     const auto now = Clock::now();
                     const RelayCore::FrameInfo frame{
-                        .delta_seconds = profile && frames > 0 ? std::min(ms(previous, now) / 1000, .1) : 1.0 / 120,
+                        .delta_seconds = rover_motion            ? 1.0 / 60
+                                         : profile && frames > 0 ? std::min(ms(previous, now) / 1000, .1)
+                                                                 : 1.0 / 120,
                         .elapsed_seconds = ms(beginning, now) / 1000,
                         .frame_index = frames
                     };
@@ -510,11 +551,20 @@ int main(int argc, char** argv)
                     const auto start = Clock::now();
                     renderer.begin_frame();
                     const auto begun = Clock::now();
+                    if ((moving_fire && frames % 15 == 0)
+                        || (rover_fire && (frames == 12 || frames == 66 || frames == 120 || frames == 174)))
+                    {
+                        SDL_Event fire{};
+                        fire.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+                        fire.button.button =
+                            RelayGame::build_player_controller_config(config).bindings.primary_attack_button;
+                        game.on_event(fire, services);
+                    }
                     game.on_update(frame, services);
                     const auto updated = Clock::now();
                     game.on_render(frame, services);
                     renderer.finish_scene();
-                    if (renderer.begin_ui(frame, audio, game.has_custom_ui()))
+                    if (!rover_fire && renderer.begin_ui(frame, audio, game.has_custom_ui()))
                     {
                         game.on_ui(services);
                         renderer.end_ui();
@@ -533,7 +583,7 @@ int main(int argc, char** argv)
                     for (std::size_t i = 0; i < times.size(); ++i)
                         timings[i].push_back(times[i]);
                     RELAYCORE_PROFILE_PLOT("bench_relay_draws", renderer.world_diagnostics().draw_calls);
-                    if (!profile && frames == 2 && pass == 0)
+                    if (!profile && pass == 0 && (rover_motion ? frames % 4 == 0 : frames == 2))
                     {
                         const auto image = renderer.capture_frame();
                         auto* surface = SDL_CreateSurfaceFrom(
@@ -546,14 +596,17 @@ int main(int argc, char** argv)
                         if (!surface
                             || !SDL_SaveBMP(
                                 surface,
-                                (capture_directory + "/" + std::string{names[stage]} + ".bmp").c_str()
+                                (capture_directory + "/"
+                                 + (rover_motion ? std::to_string(1000 + frames / 4) : std::string{names[stage]})
+                                 + ".bmp")
+                                    .c_str()
                             ))
                             throw std::runtime_error(SDL_GetError());
                         SDL_DestroySurface(surface);
                     }
                     RELAYCORE_PROFILE_FRAME();
                     ++frames;
-                } while (profile ? ms(beginning, Clock::now()) < 2000 : frames < 4);
+                } while (rover_motion ? frames < 240 : profile ? ms(beginning, Clock::now()) < 2000 : frames < 4);
                 const std::array labels{"frame_ms", "begin_wait_ms", "update_ms", "render_ui_ms", "present_ms"};
                 for (std::size_t i = 0; i < timings.size(); ++i)
                     report(labels[i], std::move(timings[i]));

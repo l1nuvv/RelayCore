@@ -224,6 +224,10 @@ namespace RelayGame
             std::filesystem::path weapon_fire{};
             std::filesystem::path shotgun_fire{};
             std::filesystem::path weapon_hit{};
+            std::filesystem::path impact_glass{};
+            std::filesystem::path impact_crate{};
+            std::filesystem::path pump_back{};
+            std::filesystem::path pump_forward{};
             std::filesystem::path impact_hard{};
             std::filesystem::path impact_metal{};
             std::filesystem::path threat_windup{};

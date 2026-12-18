@@ -27,7 +27,7 @@ namespace RelayGame
         auto pistol_transform(const RelayCore::render::PerspectiveCamera& camera, float elapsed, float refire)
             -> glm::mat4
         {
-            const float recoil = std::sin(glm::pi<float>() * glm::clamp(elapsed / glm::min(refire, .18F), 0.F, 1.F));
+            const float recoil = weapon_kick(elapsed, .022F, glm::min(refire, pistol_recovery_seconds));
             auto model = glm::translate(weapon_basis(camera), {.12F, -.13F + recoil * .012F, -.34F + recoil * .020F});
             model = glm::rotate(model, std::atan(.12F / 11.66F), glm::vec3{0, 1, 0});
             return glm::rotate(model, std::atan(.083F / 11.66F) + recoil * .13F, glm::vec3{1, 0, 0});
@@ -35,10 +35,39 @@ namespace RelayGame
 
         auto shotgun_transform(const RelayCore::render::PerspectiveCamera& camera, float elapsed) -> glm::mat4
         {
-            const float recoil = std::sin(glm::pi<float>() * glm::clamp(elapsed / .14F, 0.F, 1.F));
-            auto model = glm::translate(weapon_basis(camera), {.19F, -.18F + recoil * .008F, -.60F + recoil * .035F});
+            const float recoil = weapon_kick(elapsed, .038F, shotgun_recovery_seconds);
+            auto model = glm::translate(weapon_basis(camera), {.19F, -.18F + recoil * .018F, -.60F + recoil * .065F});
             model = glm::rotate(model, std::atan(.19F / 11.4F), glm::vec3{0, 1, 0});
-            return glm::rotate(model, std::atan(.19645F / 11.4F) + recoil * .055F, glm::vec3{1, 0, 0});
+            return glm::rotate(model, std::atan(.19645F / 11.4F) + recoil * .10F, glm::vec3{1, 0, 0});
+        }
+
+        auto apply_viewmodel_motion(glm::mat4 model, const ViewmodelMotion& motion) -> glm::mat4
+        {
+            model = glm::translate(model, motion.offset - glm::vec3{0, motion.switch_drop(), 0});
+            model = glm::rotate(model, motion.angles.x, glm::vec3{1, 0, 0});
+            model = glm::rotate(model, motion.angles.y, glm::vec3{0, 1, 0});
+            return glm::rotate(model, motion.angles.z, glm::vec3{0, 0, 1});
+        }
+
+        void queue_casing(
+            RelayCore::render::RenderQueue& queue,
+            const RelayCore::render::StaticColorMesh& mesh,
+            glm::mat4 basis,
+            float age,
+            bool shotgun
+        )
+        {
+            const float t = age - (shotgun ? .30F : .025F);
+            if (t < 0 || t > .145F)
+                return;
+            basis =
+                glm::translate(basis, glm::vec3{.025F + 1.55F * t, .035F + .45F * t - 3.F * t * t, -.12F + .15F * t});
+            basis = glm::rotate(basis, t * 24.F, glm::vec3{0, 0, 1});
+            queue.push(
+                mesh,
+                glm::scale(basis, glm::vec3{.009F, .009F, shotgun ? .03F : .018F}),
+                RelayCore::render::RenderPass::Opaque
+            );
         }
 
         void queue_muzzle_flash(
@@ -47,7 +76,8 @@ namespace RelayGame
             glm::mat4 model,
             glm::vec3 muzzle,
             float age,
-            float duration
+            float duration,
+            float scale = 1.F
         )
         {
             if (age < 0 || age >= duration)
@@ -60,7 +90,7 @@ namespace RelayGame
                 flash = glm::translate(flash, {0, 0, -.025F * fade});
                 queue.push(
                     mesh,
-                    glm::scale(flash, glm::vec3{.055F, .009F, .065F} * fade),
+                    glm::scale(flash, glm::vec3{.047F, .008F, .06F} * scale * fade),
                     RelayCore::render::RenderPass::Overlay,
                     nullptr,
                     false
@@ -246,12 +276,9 @@ namespace RelayGame
     ) -> std::span<const RelayCore::render::RenderItem>
     {
         const float elapsed = refire_seconds - cycle_remaining_seconds;
-        const float slide =
-            cycle_remaining_seconds > 0
-                ? .028F * std::sin(glm::pi<float>() * glm::clamp(elapsed / glm::min(refire_seconds, .10F), 0.0F, 1.0F))
-                : 0;
-        const auto model =
-            pistol_transform(camera, cycle_remaining_seconds > 0 ? elapsed : refire_seconds, refire_seconds);
+        const float slide = cycle_remaining_seconds > 0 ? pistol_slide_travel(elapsed) : 0;
+        auto model = pistol_transform(camera, cycle_remaining_seconds > 0 ? elapsed : refire_seconds, refire_seconds);
+        model = apply_viewmodel_motion(model, viewmodel_motion_);
         pistol_viewmodel_.clear();
         for (std::size_t index = 0; index < pistol_models_.size(); ++index)
         {
@@ -279,6 +306,8 @@ namespace RelayGame
         }
         if (cycle_remaining_seconds > 0)
             queue_muzzle_flash(pistol_viewmodel_, player_shot_mesh_, model, {0, .047F, -.174F}, elapsed, .045F);
+        if (cycle_remaining_seconds > 0)
+            queue_casing(pistol_viewmodel_, casing_mesh_, model, elapsed, false);
         return pistol_viewmodel_.items();
     }
 
@@ -299,11 +328,10 @@ namespace RelayGame
         float cycle_remaining_seconds
     ) -> std::span<const RelayCore::render::RenderItem>
     {
-        const float elapsed = .85F - cycle_remaining_seconds;
-        const float pump = cycle_remaining_seconds > 0
-                               ? .07F * std::sin(glm::pi<float>() * glm::clamp((elapsed - .18F) / .54F, 0.0F, 1.0F))
-                               : 0;
-        const auto model = shotgun_transform(camera, cycle_remaining_seconds > 0 ? elapsed : .85F);
+        const float elapsed = shotgun_refire_seconds - cycle_remaining_seconds;
+        const float pump = cycle_remaining_seconds > 0 ? shotgun_pump_travel(elapsed) : 0;
+        auto model = shotgun_transform(camera, cycle_remaining_seconds > 0 ? elapsed : shotgun_refire_seconds);
+        model = apply_viewmodel_motion(model, viewmodel_motion_);
         shotgun_viewmodel_.clear();
         for (std::size_t index = 0; index < shotgun_view_models_.size(); ++index)
         {
@@ -330,7 +358,17 @@ namespace RelayGame
             }
         }
         if (cycle_remaining_seconds > 0)
-            queue_muzzle_flash(shotgun_viewmodel_, player_shot_mesh_, model, {0, -.01645F, -.680F}, elapsed, .055F);
+            queue_muzzle_flash(
+                shotgun_viewmodel_,
+                player_shot_mesh_,
+                model,
+                {0, -.01645F, -.680F},
+                elapsed,
+                .055F,
+                1.65F
+            );
+        if (cycle_remaining_seconds > 0)
+            queue_casing(shotgun_viewmodel_, casing_mesh_, model, elapsed, true);
         return shotgun_viewmodel_.items();
     }
 
@@ -774,12 +812,17 @@ namespace RelayGame
                 trace.impact->normal,
                 age,
                 pellet ? .06F : .16F,
-                weapon_impact_is_metal(trace.impact->surface)
+                trace.impact->surface,
+                pellet ? .72F : 1.F,
+                pellet
             );
         const float visible_seconds = hostile ? .08F : (pellet ? .055F : .065F);
         if (age >= visible_seconds)
             return;
-        const auto weapon = pellet ? shotgun_transform(camera, age) : pistol_transform(camera, age, .24F);
+        const auto weapon = apply_viewmodel_motion(
+            pellet ? shotgun_transform(camera, age) : pistol_transform(camera, age, .24F),
+            viewmodel_motion_
+        );
         const glm::vec3 muzzle = pellet ? glm::vec3{0, -.01645F, -.680F} : glm::vec3{0, .047F, -.174F};
         const glm::vec3 visual_start =
             hostile ? trace.start : trace.start + glm::vec3{weapon * glm::vec4{muzzle, 1}} - camera.position();
@@ -833,8 +876,9 @@ namespace RelayGame
         glm::vec3 normal,
         float age,
         float duration,
-        bool metal,
-        float scale
+        RelayCore::SurfaceMaterial surface,
+        float scale,
+        bool pellet
     )
     {
         if (age < 0 || age >= duration)
@@ -844,20 +888,28 @@ namespace RelayGame
         const auto reference = std::abs(normal.y) > .95F ? glm::vec3{0, 0, 1} : glm::vec3{0, 1, 0};
         const auto right = glm::normalize(glm::cross(normal, reference));
         const auto up = glm::cross(normal, right);
-        const float speed = metal ? 1.15F : .55F;
-        for (int i = 0; i < (metal ? 6 : 4); ++i)
+        const bool glass = surface == RelayCore::SurfaceMaterial::Glass;
+        const bool wood = surface == RelayCore::SurfaceMaterial::Crate;
+        const bool metal = weapon_impact_is_metal(surface);
+        const float speed = metal ? 1.45F : glass ? .91F : wood ? .77F : .55F;
+        const auto& mesh = metal ? turret_shot_mesh_ : wood ? casing_mesh_ : glass ? pellet_mesh_ : dust_mesh_;
+        const float length = metal ? .058F : wood ? .045F : glass ? .023F : .024F;
+        const float width = metal ? .004F : wood ? .006F : glass ? .011F : .016F + age * .12F;
+        for (int i = 0; i < (pellet ? 2 : metal ? 6 : 4); ++i)
         {
             const float angle = i * 2.399963F;
             const auto velocity =
                 (normal * (.5F + i * .09F) + right * std::cos(angle) * .65F + up * std::sin(angle) * .65F) * speed;
-            const auto end =
-                origin + (normal * .012F + velocity * (age + .018F) - glm::vec3{0, 2.5F * age * age, 0}) * scale;
-            const auto start = end - glm::normalize(velocity) * (metal ? .06F : .018F) * fade * scale;
+            // Keep both endpoints on the exposed side, even on floors and sloped faces.
+            const auto exposed = [&](glm::vec3 offset) {
+                return origin + (offset + normal * std::max(0.F, width - glm::dot(offset, normal))) * scale;
+            };
+            const auto tip = normal * .012F + velocity * (age + .018F) - glm::vec3{0, 2.5F * age * age, 0};
             render_effect_streak(
-                start,
-                end,
-                (metal ? .004F : .009F) * fade * scale,
-                metal ? turret_shot_mesh_ : pellet_mesh_
+                exposed(tip - glm::normalize(velocity) * length * fade),
+                exposed(tip),
+                width * fade * scale,
+                mesh
             );
         }
     }

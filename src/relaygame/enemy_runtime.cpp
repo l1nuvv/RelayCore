@@ -32,6 +32,36 @@ namespace RelayGame
         return RelayCore::physics::make_player_aabb(state.position, .42F, .95F);
     }
 
+    void update_enemy_presentation(RuntimeEnemy& enemy, const glm::vec3& displacement, const float dt)
+    {
+        if (dt <= 0)
+            return;
+        auto& pose = enemy.presentation;
+        const auto& state = enemy.state;
+        if (!pose.initialized)
+        {
+            pose.yaw = state.yaw;
+            pose.initialized = true;
+        }
+        const float previous_speed = pose.speed;
+        pose.speed = glm::length(glm::vec2{displacement.x, displacement.z}) / dt;
+        const float turn = std::remainder(state.yaw - pose.yaw, 360.F);
+        const float heading_step = turn * (1 - std::exp(-18.F * dt));
+        pose.yaw = std::remainder(pose.yaw + heading_step, 360.F);
+        const float yaw = glm::radians(pose.yaw);
+        const float travel = displacement.x * std::sin(yaw) + displacement.z * std::cos(yaw);
+        for (std::size_t i = 0; i < pose.wheel_angles.size(); ++i)
+        {
+            const float side = i < 2 ? -1.F : 1.F;
+            const float wheel_travel = travel - side * .32F * glm::radians(heading_step);
+            pose.wheel_angles[i] = std::remainder(pose.wheel_angles[i] + wheel_travel / .20F, 6.2831853F);
+        }
+        const float acceleration = (pose.speed - previous_speed) / dt;
+        const float preload = state.mode == EnemyMode::Windup ? -.055F : 0.F;
+        const float target_pitch = std::clamp(acceleration * -.006F + preload, -.10F, .10F);
+        pose.pitch += (target_pitch - pose.pitch) * (1 - std::exp(-14.F * dt));
+    }
+
     auto build_enemies(const RelayCore::BlockoutLevel& level) -> std::vector<RuntimeEnemy>
     {
         std::vector<RuntimeEnemy> result;
@@ -181,6 +211,7 @@ namespace RelayGame
                                 enemy.state.position
                             ));
                         enemy.shot_trace = {.start = eye, .end = eye + ray * distance, .remaining_seconds = .08F};
+                        result.shot_position = state.position + glm::vec3{0, .5F, 0};
                         ++result.shots;
                     }
                     state.mode = EnemyMode::Recovery;
@@ -191,6 +222,7 @@ namespace RelayGame
                     state.timer = .22F;
                 } else
                 {
+                    result.strike_position = state.position + glm::vec3{0, .5F, 0};
                     ++result.strikes;
                     if (sees && in_range)
                         static_cast<void>(
@@ -215,6 +247,7 @@ namespace RelayGame
                     state.timer = enemy.ranged_attack ? .7F : .45F;
                     if (enemy.lunge_attack || enemy.ranged_attack)
                         state.yaw = glm::degrees(std::atan2(to_player.x, to_player.y));
+                    result.windup_position = state.position + glm::vec3{0, .5F, 0};
                     ++result.windups;
                 } else if (state.mode == EnemyMode::Chasing)
                 {
@@ -243,6 +276,7 @@ namespace RelayGame
             {
                 if (state.timer == 0)
                 {
+                    result.strike_position = state.position + glm::vec3{0, .5F, 0};
                     ++result.strikes;
                     if (sees && in_range)
                         static_cast<void>(
@@ -270,7 +304,9 @@ namespace RelayGame
                 collision,
                 true
             );
+            const auto displacement = moved.position - state.position;
             state.position = moved.position;
+            update_enemy_presentation(enemy, displacement, dt);
             if (moved.grounded || moved.hit_y)
                 state.vertical_speed = 0;
         }
@@ -432,7 +468,7 @@ namespace RelayGame
         auto shot = player;
         shot.weapon_damage = 14;
         shot.weapon_range = 14;
-        shot.weapon_refire_seconds = .85F;
+        shot.weapon_refire_seconds = shotgun_refire_seconds;
         std::array<RelayCore::physics::Aabb, 7> killed_bounds{};
         std::size_t killed_count = 0;
         for (std::size_t i = 0; i < spread.size(); ++i)

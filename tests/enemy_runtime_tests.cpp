@@ -7,6 +7,7 @@
 #include "relaygame/level_editor_document.h"
 #include "relaygame/player_feedback.h"
 
+#include <cmath>
 #include <doctest/doctest.h>
 
 #include "scoped_temp_directory.h"
@@ -986,6 +987,19 @@ TEST_CASE("weapon impacts select the nearest real surface per family for both we
     REQUIRE(feedback.hard);
     CHECK(feedback.metal->distance == 3);
     CHECK(feedback.hard->distance == 2);
+    rays[0].world_impact->surface = SurfaceMaterial::Glass;
+    rays[1].world_impact->surface = SurfaceMaterial::Glass;
+    rays[2].world_impact->surface = SurfaceMaterial::Crate;
+    rays[3].fired = true;
+    rays[3].world_impact->surface = static_cast<SurfaceMaterial>(255);
+    const auto mixed = RelayGame::weapon_impact_feedback(rays);
+    REQUIRE(mixed.glass);
+    REQUIRE(mixed.crate);
+    REQUIRE(mixed.hard);
+    CHECK(mixed.glass->distance == 3);
+    CHECK(mixed.crate->distance == 2);
+    CHECK(mixed.hard->distance == 1);
+    CHECK_FALSE(mixed.metal);
 }
 
 TEST_CASE("shotgun can destroy multiple turrets with one event per target")
@@ -1365,4 +1379,38 @@ TEST_CASE("enemy HUD projects health and actual damage with visibility and resto
     level.solids.push_back({{-1, 0, 1}, {1, 3, 2}, RelayCore::SurfaceMaterial::Metal});
     auto blocked = build(level);
     CHECK(blocked.build_hud_presentation(&camera).world_markers.empty());
+}
+
+TEST_CASE("rover presentation follows resolved travel and recovers at supported frame rates")
+{
+    for (const int fps : {30, 60, 120, 144})
+    {
+        CAPTURE(fps);
+        RelayGame::RuntimeEnemy enemy;
+        enemy.state.mode = RelayGame::EnemyMode::Chasing;
+        const float dt = 1.F / fps;
+        for (int frame = 0; frame < fps; ++frame)
+            RelayGame::update_enemy_presentation(enemy, {0, 0, dt}, dt);
+        CHECK(enemy.presentation.speed == doctest::Approx(1));
+        for (const float angle : enemy.presentation.wheel_angles)
+            CHECK(angle == doctest::Approx(std::remainder(5.F, 6.2831853F)).epsilon(.0001));
+        const auto angles = enemy.presentation.wheel_angles;
+        for (int frame = 0; frame < fps; ++frame)
+            RelayGame::update_enemy_presentation(enemy, {}, dt);
+        CHECK(enemy.presentation.speed == 0);
+        CHECK(std::abs(enemy.presentation.pitch) < .0001F);
+        CHECK(enemy.presentation.wheel_angles == angles);
+        enemy.state.mode = RelayGame::EnemyMode::Windup;
+        enemy.state.yaw = 90;
+        for (int frame = 0; frame < fps; ++frame)
+            RelayGame::update_enemy_presentation(enemy, {}, dt);
+        CHECK(enemy.presentation.yaw == doctest::Approx(90).epsilon(.0001));
+        CHECK(enemy.presentation.pitch < -.05F);
+        CHECK(enemy.presentation.wheel_angles[0] != enemy.presentation.wheel_angles[2]);
+        const auto paused = enemy.presentation;
+        RelayGame::update_enemy_presentation(enemy, {0, 0, 1}, 0);
+        CHECK(enemy.presentation.wheel_angles == paused.wheel_angles);
+        CHECK(enemy.presentation.yaw == paused.yaw);
+        CHECK(enemy.presentation.pitch == paused.pitch);
+    }
 }

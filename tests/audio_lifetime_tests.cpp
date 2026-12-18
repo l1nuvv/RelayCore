@@ -47,6 +47,11 @@ int main()
                 for (const auto& cue : std::array{
                          cues.weapon_fire,
                          std::string{"audio/combat/shotgun_fire.wav"},
+                         std::string{"audio/combat/rover_motor.wav"},
+                         std::string{"audio/combat/pump_back.wav"},
+                         std::string{"audio/combat/pump_forward.wav"},
+                         std::string{"audio/combat/impact_crate.wav"},
+                         std::string{"audio/combat/impact_glass.wav"},
                          std::string{"audio/combat/impact_hard.wav"},
                          std::string{"audio/combat/impact_metal.wav"},
                          std::string{"audio/environment/steam.wav"},

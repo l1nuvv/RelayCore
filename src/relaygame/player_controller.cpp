@@ -418,11 +418,6 @@ namespace RelayGame
         return selection;
     }
 
-    void GroundedPlayerController::apply_weapon_recoil(float radians) noexcept
-    {
-        pitch_radians_ = glm::clamp(pitch_radians_ + radians, -kPitchClamp, kPitchClamp);
-    }
-
     auto GroundedPlayerController::consume_inspector_pin_pressed() noexcept -> bool
     {
         RELAYCORE_PROFILE_FUNCTION();

@@ -29,7 +29,16 @@ namespace RelayGame
         EnemyMode mode = EnemyMode::Idle;
     };
 
+    struct EnemyPresentation {
+        bool initialized = false;
+        float yaw = 0;
+        float pitch = 0;
+        float speed = 0;
+        std::array<float, 4> wheel_angles{};
+    };
+
     struct RuntimeEnemy {
+        EnemyPresentation presentation{};
         EnemyState state;
         float detection_range = 10;
         float move_speed = 1.6F;
@@ -51,12 +60,17 @@ namespace RelayGame
         RelayCore::gameplay::CombatHitFeedback hit_feedback{};
     };
 
+    void update_enemy_presentation(RuntimeEnemy& enemy, const glm::vec3& displacement, float dt);
+
     [[nodiscard]] auto build_enemies(const RelayCore::BlockoutLevel& level) -> std::vector<RuntimeEnemy>;
     [[nodiscard]] auto enemy_bounds(const EnemyState& state) -> RelayCore::physics::Aabb;
     struct EnemyThreatResult {
         std::uint32_t windups = 0;
         std::uint32_t strikes = 0;
         std::uint32_t shots = 0;
+        glm::vec3 windup_position{};
+        glm::vec3 strike_position{};
+        glm::vec3 shot_position{};
     };
 
     auto update_enemies(

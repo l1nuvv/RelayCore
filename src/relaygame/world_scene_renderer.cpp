@@ -423,14 +423,33 @@ namespace RelayGame
             if (mesh.cpu_data())
                 resources.push(mesh, glm::mat4{1});
         };
-        for (const auto* mesh : {&door_guide_mesh_,       &panel_mesh_,           &scientist_thigh_mesh_,
-                                 &scientist_shin_mesh_,   &scientist_shoe_mesh_,  &scientist_coat_mesh_,
-                                 &panel_blocked_mesh_,    &panel_highlight_mesh_, &panel_success_mesh_,
-                                 &panel_warning_mesh_,    &pickup_mesh_,          &pickup_highlight_mesh_,
-                                 &inspector_usable_mesh_, &inspector_door_mesh_,  &inspector_trigger_mesh_,
-                                 &inspector_solid_mesh_,  &inspector_hit_mesh_,   &player_shot_mesh_,
-                                 &pellet_mesh_,           &turret_shot_mesh_,     &turret_warning_mesh_,
-                                 &fan_frame_mesh_,        &fan_rotor_mesh_,       &steam_mesh_})
+        for (const auto* mesh :
+             {&door_guide_mesh_,
+              &panel_mesh_,
+              &scientist_thigh_mesh_,
+              &scientist_shin_mesh_,
+              &scientist_shoe_mesh_,
+              &scientist_coat_mesh_,
+              &panel_blocked_mesh_,
+              &panel_highlight_mesh_,
+              &panel_success_mesh_,
+              &panel_warning_mesh_,
+              &pickup_mesh_,
+              &pickup_highlight_mesh_,
+              &inspector_usable_mesh_,
+              &inspector_door_mesh_,
+              &inspector_trigger_mesh_,
+              &inspector_solid_mesh_,
+              &inspector_hit_mesh_,
+              &player_shot_mesh_,
+              &pellet_mesh_,
+              &turret_shot_mesh_,
+              &turret_warning_mesh_,
+              &fan_frame_mesh_,
+              &fan_rotor_mesh_,
+              &steam_mesh_,
+              &dust_mesh_,
+              &casing_mesh_})
             add_mesh(*mesh);
         for (const auto& mesh : containment_meshes_)
             add_mesh(mesh);
@@ -451,6 +470,8 @@ namespace RelayGame
         for (const auto* model :
              {&enemy_model_, &destroyed_enemy_model_, &power_fuse_model_, &turret_model_, &destroyed_turret_model_})
             add_model(*model);
+        for (const auto& wheel : rover_wheel_models_)
+            add_model(wheel);
         for (const auto* model : {&enemy_model_, &turret_model_})
             if (*model)
             {
@@ -511,9 +532,11 @@ namespace RelayGame
     {
         RELAYCORE_PROFILE_FUNCTION();
         props_.clear();
+        viewmodel_motion_ = {};
         panel_presentations_ = scene_data.panel_presentations;
         pickup_surfaces_ = scene_data.pickup_surfaces;
         enemy_model_.reset();
+        rover_wheel_models_ = {};
         destroyed_enemy_model_.reset();
         power_fuse_model_.reset();
         service_key_model_.reset();
@@ -548,12 +571,20 @@ namespace RelayGame
         if (scene_data.has_enemies)
         {
             enemy_model_ = models.load(
-                RelayCore::core::asset_path("models/security_rover.obj"),
+                RelayCore::core::asset_path("models/security_rover_body.obj"),
                 RelayCore::core::asset_path("models/security_rover.bmp"),
                 scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
                     ? RelayCore::render::TextureEncoding::srgb
                     : RelayCore::render::TextureEncoding::linear
             );
+            for (std::size_t i = 0; i < rover_wheel_models_.size(); ++i)
+                rover_wheel_models_[i] = models.load(
+                    RelayCore::core::asset_path("models/security_rover_wheel_" + std::to_string(i) + ".obj"),
+                    RelayCore::core::asset_path("models/security_rover.bmp"),
+                    scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
+                        ? RelayCore::render::TextureEncoding::srgb
+                        : RelayCore::render::TextureEncoding::linear
+                );
             destroyed_enemy_model_ = models.load(
                 RelayCore::core::asset_path("models/security_rover_destroyed.obj"),
                 RelayCore::core::asset_path("models/security_rover.bmp"),
@@ -613,7 +644,9 @@ namespace RelayGame
             pistol_part_count += pistol_models_[index]->parts.size();
         }
         pistol_viewmodel_.clear();
-        pistol_viewmodel_.reserve(pistol_part_count);
+        // Three flash streaks and one ejected case can overlap.
+        constexpr std::size_t transient_parts = 4;
+        pistol_viewmodel_.reserve(pistol_part_count + transient_parts);
         const std::array shotgun_view_paths{"models/shotgun_view_body.rcmodel", "models/shotgun_view_pump.rcmodel"};
         std::size_t shotgun_part_count = 0;
         for (std::size_t index = 0; index < shotgun_view_paths.size(); ++index)
@@ -625,7 +658,7 @@ namespace RelayGame
             shotgun_part_count += shotgun_view_models_[index]->parts.size();
         }
         shotgun_viewmodel_.clear();
-        shotgun_viewmodel_.reserve(shotgun_part_count);
+        shotgun_viewmodel_.reserve(shotgun_part_count + transient_parts);
         for (const auto& prop : scene_data.props)
         {
             const auto encoding = scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
@@ -692,6 +725,29 @@ namespace RelayGame
         inspector_trigger_mesh_.initialize(inspector_trigger_mesh_data);
         inspector_solid_mesh_.initialize(inspector_solid_mesh_data);
         inspector_hit_mesh_.initialize(inspector_hit_mesh_data);
+        // Small fragments need visible facets even against unlit panels. Keep them below tracer brightness.
+        auto fragment = RelayCore::render::make_color_box_mesh_data();
+        for (auto& vertex : fragment.vertices)
+        {
+            const auto brass = vertex.position.y > 0 ? glm::vec3{.60F, .40F, .18F} : glm::vec3{.31F, .18F, .08F};
+            vertex.color = RelayCore::render::visual_rgb_for_pipeline(brass, scene_data.color_pipeline_mode);
+            vertex.material_kind = static_cast<float>(RelayCore::surface_material_count() + 2);
+        }
+        casing_mesh_.initialize(fragment);
+        for (auto& vertex : fragment.vertices)
+        {
+            const float shade = vertex.position.z > 0 ? .35F : .53F;
+            vertex.color = RelayCore::render::visual_rgb_for_pipeline(
+                {shade, shade * .95F, shade * .86F},
+                scene_data.color_pipeline_mode
+            );
+            if (vertex.position.z > 0)
+            {
+                vertex.position.x *= .35F;
+                vertex.position.y *= .6F;
+            }
+        }
+        dust_mesh_.initialize(fragment);
         player_shot_mesh_.initialize(player_shot_mesh_data);
         pellet_mesh_.initialize(pellet_mesh_data);
         for (std::size_t material = 0; material < bullet_impact_meshes_.size(); ++material)
@@ -700,7 +756,10 @@ namespace RelayGame
             const auto core =
                 RelayCore::render::visual_rgb_for_pipeline({0.025F, 0.023F, 0.021F}, scene_data.color_pipeline_mode);
             const auto rim = RelayCore::render::visual_rgb_for_pipeline(
-                material == 0 ? glm::vec3{0.38F, 0.35F, 0.31F} : glm::vec3{0.16F, 0.15F, 0.13F},
+                material == 3   ? glm::vec3{.68F, .82F, .87F}
+                : material == 2 ? glm::vec3{.61F, .39F, .19F}
+                : material == 0 ? glm::vec3{0.38F, 0.35F, 0.31F}
+                                : glm::vec3{0.16F, 0.15F, 0.13F},
                 scene_data.color_pipeline_mode
             );
             mark.vertices.push_back({{0, 0, 0}, core, {0, 0, 1}, static_cast<float>(RelayCore::SurfaceMaterial::Matte)}
@@ -797,7 +856,9 @@ namespace RelayGame
         render_chunks_.clear();
         render_chunks_.shrink_to_fit();
         props_.clear();
+        viewmodel_motion_ = {};
         enemy_model_.reset();
+        rover_wheel_models_ = {};
         destroyed_enemy_model_.reset();
         power_fuse_model_.reset();
         shotgun_world_model_.reset();
@@ -831,6 +892,8 @@ namespace RelayGame
         inspector_solid_mesh_ = RelayCore::render::StaticColorMesh{};
         inspector_hit_mesh_ = RelayCore::render::StaticColorMesh{};
         player_shot_mesh_ = RelayCore::render::StaticColorMesh{};
+        dust_mesh_ = {};
+        casing_mesh_ = {};
         pellet_mesh_ = RelayCore::render::StaticColorMesh{};
         bullet_impact_meshes_ = {};
         turret_shot_mesh_ = RelayCore::render::StaticColorMesh{};
@@ -1064,7 +1127,9 @@ namespace RelayGame
                 const auto& door = doors[mark.hit.object.index];
                 position += door.open_offset * door.open_fraction;
             }
-            const auto normal = mark.hit.normal;
+            if (!(glm::dot(mark.hit.normal, mark.hit.normal) > .0001F))
+                continue;
+            const auto normal = glm::normalize(mark.hit.normal);
             const auto tangent =
                 glm::normalize(glm::cross(std::abs(normal.y) < 0.9F ? glm::vec3{0, 1, 0} : glm::vec3{1, 0, 0}, normal));
             const auto bitangent = glm::cross(normal, tangent);
@@ -1074,7 +1139,11 @@ namespace RelayGame
             transform[1] = glm::vec4{(bitangent * std::cos(angle) - tangent * std::sin(angle)) * mark.radius, 0};
             transform[2] = glm::vec4{normal, 0};
             transform[3] = glm::vec4{position + normal * 0.025F, 1};
-            const auto& mesh = bullet_impact_meshes_[weapon_impact_is_metal(mark.hit.surface) ? 1 : 0];
+            const auto& mesh = bullet_impact_meshes_
+                [mark.hit.surface == RelayCore::SurfaceMaterial::Glass   ? 3
+                 : mark.hit.surface == RelayCore::SurfaceMaterial::Crate ? 2
+                 : weapon_impact_is_metal(mark.hit.surface)              ? 1
+                                                                         : 0];
             render_queue_.push(mesh, transform, RelayCore::render::RenderPass::Opaque, nullptr, false);
             render_queue_.items().back().casts_shadow = false;
             record_render_draw(
@@ -1096,7 +1165,31 @@ namespace RelayGame
                 const auto& state = enemy.state;
                 const bool hit = state.mode != EnemyMode::Dead && enemy.hit_feedback.remaining_seconds > 0;
                 auto transform = glm::translate(glm::mat4{1}, state.position);
-                transform = glm::rotate(transform, glm::radians(state.yaw), glm::vec3{0, 1, 0});
+                const bool live_rover = !enemy.ranged_attack && state.mode != EnemyMode::Dead;
+                const float yaw = live_rover && enemy.presentation.initialized ? enemy.presentation.yaw : state.yaw;
+                transform = glm::rotate(transform, glm::radians(yaw), glm::vec3{0, 1, 0});
+                if (live_rover)
+                {
+                    for (std::size_t i = 0; i < rover_wheel_models_.size(); ++i)
+                    {
+                        const auto& wheel = rover_wheel_models_[i];
+                        if (!wheel)
+                            continue;
+                        auto wheel_transform =
+                            glm::translate(transform, glm::vec3{i < 2 ? -.32F : .32F, .21F, i % 2 == 0 ? -.22F : .22F});
+                        wheel_transform =
+                            glm::rotate(wheel_transform, enemy.presentation.wheel_angles[i], glm::vec3{1, 0, 0});
+                        render_queue_
+                            .push(wheel->mesh, wheel_transform, RelayCore::render::RenderPass::Opaque, &wheel->texture);
+                        record_render_draw(
+                            RelayCore::render::RenderPass::Opaque,
+                            static_cast<std::uint32_t>(wheel->mesh.index_count() / 3)
+                        );
+                    }
+                    transform = glm::translate(transform, glm::vec3{0, .4F, 0});
+                    transform = glm::rotate(transform, enemy.presentation.pitch, glm::vec3{1, 0, 0});
+                    transform = glm::translate(transform, glm::vec3{0, -.4F, 0});
+                }
                 if (enemy.ranged_attack)
                     queue_interactive_model(
                         *shooter_models_[state.mode == EnemyMode::Dead ? 1 : 0],
@@ -1135,7 +1228,7 @@ namespace RelayGame
                         );
                     }
                 }
-                if ((state.mode == EnemyMode::Windup && std::sin(state.timer * 24) >= 0)
+                if ((state.mode == EnemyMode::Windup && (!enemy.ranged_attack || std::sin(state.timer * 24) >= 0))
                     || state.mode == EnemyMode::Lunging || state.mode == EnemyMode::Recovery)
                 {
                     const auto& signal = rover_signal_meshes_[state.mode == EnemyMode::Recovery ? 1 : 0];

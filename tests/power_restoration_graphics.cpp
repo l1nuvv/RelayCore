@@ -16,6 +16,7 @@
 #include "relaygame/game_version.h"
 #include "relaygame/level_editor.h"
 #include "relaygame/level_session_builder.h"
+#include "relaygame/player_settings.h"
 #include "relaygame/usable_interaction.h"
 #include "relaygame/world_irradiance.h"
 #include "relaygame/world_scene_renderer.h"
@@ -219,8 +220,9 @@ namespace
 int main(int argc, char** argv)
 {
     const bool hit_feedback = argc > 1 && std::string_view{argv[1]}.starts_with("--hit-feedback");
-    const bool effect_views = argc > 1 && std::string_view{argv[1]}.starts_with("--effect-views");
-    const bool effect_sdr = effect_views && std::string_view{argv[1]} == "--effect-views-sdr";
+    const bool combat_sequence = argc == 3 && std::string_view{argv[1]} == "--combat-sequence";
+    const bool effect_views = combat_sequence || (argc > 1 && std::string_view{argv[1]}.starts_with("--effect-views"));
+    const bool effect_sdr = combat_sequence || (effect_views && std::string_view{argv[1]} == "--effect-views-sdr");
     const bool body_views = argc > 1 && std::string_view{argv[1]}.starts_with("--body-views");
     const bool character_views = argc > 1 && std::string_view{argv[1]}.starts_with("--character-views");
     const bool profile_views = argc > 1 && std::string_view{argv[1]} == "--profile-views";
@@ -296,6 +298,33 @@ int main(int argc, char** argv)
         auto config = RelayCore::core::load_engine_config(config_path);
         config.window.width = width;
         config.window.height = height;
+        if (combat_sequence)
+        {
+            config.window.width = 1920;
+            config.window.height = 1080;
+            RelayGame::PlayerSettings settings;
+            const std::string_view quality = argv[2];
+            if (quality != "low" && quality != "balanced" && quality != "high")
+                throw std::runtime_error("Expected low, balanced or high");
+            RelayGame::apply_graphics_preset(
+                settings,
+                quality == "low"    ? RelayGame::GraphicsPreset::Low
+                : quality == "high" ? RelayGame::GraphicsPreset::High
+                                    : RelayGame::GraphicsPreset::Balanced
+            );
+            config.renderer.hdr_enabled = settings.hdr_enabled;
+            config.renderer.bloom_enabled = settings.bloom_enabled;
+            config.renderer.ssao_enabled = settings.ssao_enabled;
+            config.renderer.ssr_enabled = settings.ssr_enabled;
+            config.renderer.volumetrics_enabled = settings.volumetrics_enabled;
+            config.renderer.ssgi_quality = settings.ssgi_quality;
+            config.renderer.reflection_quality = settings.reflection_quality;
+            config.renderer.dof_quality = settings.dof_quality;
+            config.renderer.motion_blur_quality = settings.motion_blur_quality;
+            config.renderer.taa_enabled = settings.taa_enabled;
+            config.renderer.render_scale = settings.render_scale;
+            config.renderer.dynamic_resolution_enabled = settings.dynamic_resolution_enabled;
+        }
         config.window.high_dpi = false;
         config.window.vsync = false;
         config.renderer.imgui.enabled = true;
@@ -311,14 +340,15 @@ int main(int argc, char** argv)
             config.renderer.postfx_contrast = 1;
         }
         RelayCore::Window window{config.window};
-        SDL_HideWindow(window.handle());
+        if (!combat_sequence)
+            SDL_HideWindow(window.handle());
         RelayCore::Renderer renderer{
             config.renderer,
             (hdr || lighting_sdr || effect_sdr || hit_feedback) ? RelayCore::render::ColorPipelineMode::hardware_srgb
                                                                 : RelayCore::render::ColorPipelineMode::legacy_gamma
         };
         renderer.initialize(window);
-        renderer.on_resize(width, height);
+        renderer.on_resize(config.window.width, config.window.height);
         if (hit_feedback)
         {
             const auto directory = std::filesystem::path{"power-captures"} / (hdr ? "hit-hdr" : "hit-sdr");
@@ -390,7 +420,10 @@ int main(int argc, char** argv)
                 RelayCore::gameplay::tick_combat_state(.08F, player, stationary);
                 // Keep transforms fixed so this comparison isolates the material reset.
                 if (!mobile.empty())
+                {
                     mobile[0].state = RelayGame::build_enemies(level)[kind].state;
+                    mobile[0].presentation = {};
+                }
                 if (std::abs(draw("expired") - normal) > .02)
                     throw std::runtime_error("Hit feedback did not restore normal appearance");
             }
@@ -459,6 +492,67 @@ int main(int argc, char** argv)
                 std::filesystem::path{"power-captures"} / (hdr ? "impact-marks-hdr.bmp" : "impact-marks-sdr.bmp")
             );
             scene.shutdown();
+            // Compare identical shots against adjacent material samples with no HUD or weapon.
+            using M = RelayCore::SurfaceMaterial;
+            const std::array samples{M::Concrete, M::Metal, M::Crate, M::Glass};
+            RelayCore::BlockoutLevel panels;
+            for (int i = 0; i < 4; ++i)
+            {
+                const float left = static_cast<float>(i) - 2.F;
+                panels.solids.push_back({{left, 0, -2.1F}, {left + 1, 3, -2.F}, samples[i]});
+            }
+            RelayGame::WorldSceneRenderer gallery;
+            gallery.initialize(
+                RelayGame::build_prepared_world_scene_data(
+                    panels,
+                    renderer.authoring_config(),
+                    renderer.color_pipeline_mode()
+                ),
+                renderer.static_models()
+            );
+            const RelayCore::test::WorldQueryFixture query{panels, {}};
+            for (int i = 0; i < 4; ++i)
+            {
+                const glm::vec3 eye{static_cast<float>(i) - 1.5F, 1.5F, -1.1F};
+                renderer.camera().set_position(eye);
+                renderer.camera().set_target(eye + glm::vec3{0, 0, -1});
+                RelayCore::gameplay::PlayerCombatState player;
+                const auto hit = RelayCore::gameplay::apply_player_fire(query, eye, {0, 0, -1}, player, {});
+                if (!hit.world_impact || hit.world_impact->surface != samples[i])
+                    throw std::runtime_error("Impact sample missed its material");
+                const std::array marks{RelayGame::BulletImpactMark{*hit.world_impact}};
+                for (int age : {25, 100, 250})
+                {
+                    player.shot_trace.remaining_seconds = .25F - static_cast<float>(age) / 1000;
+                    renderer.begin_frame();
+                    gallery.render(
+                        renderer,
+                        renderer.camera(),
+                        0,
+                        {},
+                        {},
+                        {},
+                        -1,
+                        {},
+                        false,
+                        {},
+                        {},
+                        {},
+                        {},
+                        &player,
+                        {},
+                        nullptr,
+                        marks
+                    );
+                    (void) capture(
+                        renderer,
+                        std::filesystem::path{"power-captures"}
+                            / (std::string{hdr ? "contact-hdr-" : "contact-sdr-"} + std::to_string(i) + "-"
+                               + std::to_string(age) + ".bmp")
+                    );
+                }
+            }
+            gallery.shutdown();
             std::cout << "weapon_impacts=passed; pistol and seven pellets visible after traces expire\n";
             return 0;
         }
@@ -489,79 +583,101 @@ int main(int argc, char** argv)
                                                const RelayCore::gameplay::PlayerCombatState* player = nullptr,
                                                std::span<const RelayCore::gameplay::CombatShotTrace> pellets = {},
                                                int weapon = 0) {
-                    renderer.camera().set_position(eye);
-                    renderer.camera().set_target(target);
-                    renderer.begin_frame();
-                    scene.render(
-                        renderer,
-                        renderer.camera(),
-                        0,
-                        session.doors,
-                        turrets,
-                        session.usables,
-                        -1,
-                        {},
-                        false,
-                        {},
-                        {},
-                        environment,
-                        {},
-                        player,
-                        pellets
-                    );
-                    if (weapon == 1)
-                        scene.render_pistol_viewmodel(
-                            renderer,
-                            renderer.camera(),
-                            player->weapon_cooldown_remaining_seconds,
-                            player->weapon_refire_seconds
-                        );
-                    if (weapon == 2)
-                        scene.render_shotgun_viewmodel(
-                            renderer,
-                            renderer.camera(),
-                            player->weapon_cooldown_remaining_seconds
-                        );
-                    return capture(renderer, directory / (std::string{map} + "-" + name + ".bmp"));
-                };
-                for (std::size_t index = 0; index < environment.size(); ++index)
-                {
-                    if (environment[index].kind == RelayGame::EnvironmentKind::Lamp
-                        || environment[index].kind == RelayGame::EnvironmentKind::Decal)
-                        continue;
-                    const auto origin = environment[index].origin;
-                    const float yaw = glm::radians(environment[index].angles.x);
-                    const glm::vec3 outward{std::sin(yaw), 0, std::cos(yaw)};
-                    const glm::vec3 side{outward.z, 0, -outward.x};
-                    const auto eye = origin + outward * 2.2F + glm::vec3{0, -.2F, 0};
-                    const auto name = "effect-" + std::to_string(index);
-                    for (auto& effect : environment)
-                        if (effect.kind != RelayGame::EnvironmentKind::Lamp)
-                            effect.strength = 0;
-                    const auto off = render_effect(name + "-off", eye, origin);
-                    auto& effect = environment[index];
-                    effect.strength = 1;
-                    for (const float age : {.08F, .22F, .36F, .70F})
+                    const int frames = combat_sequence && weapon == 2 ? 32 : 1;
+                    for (int f = 0; f < frames; ++f)
                     {
-                        effect.age = age;
-                        effect.phase = age * 8;
-                        const auto on = render_effect(name + "-" + std::to_string(int(age * 100)), eye, origin);
-                        if (age == .08F && std::abs(on - off) < .00001)
-                            throw std::runtime_error(std::string{map} + " " + name + " is hidden at its source");
+                        const auto start = SDL_GetPerformanceCounter();
+                        renderer.camera().set_position(eye);
+                        renderer.camera().set_target(target);
+                        renderer.begin_frame();
+                        scene.render(
+                            renderer,
+                            renderer.camera(),
+                            0,
+                            session.doors,
+                            turrets,
+                            session.usables,
+                            -1,
+                            {},
+                            false,
+                            {},
+                            {},
+                            environment,
+                            {},
+                            player,
+                            pellets
+                        );
+                        if (weapon == 1)
+                            scene.render_pistol_viewmodel(
+                                renderer,
+                                renderer.camera(),
+                                player->weapon_cooldown_remaining_seconds,
+                                player->weapon_refire_seconds
+                            );
+                        if (weapon == 2)
+                            scene.render_shotgun_viewmodel(
+                                renderer,
+                                renderer.camera(),
+                                player->weapon_cooldown_remaining_seconds
+                            );
+                        if (f + 1 < frames)
+                        {
+                            renderer.finish_scene();
+                            const auto rendered = SDL_GetPerformanceCounter();
+                            if (!renderer.present())
+                                throw std::runtime_error("present");
+                            const auto presented = SDL_GetPerformanceCounter();
+                            if (f >= 6)
+                                std::cout << "sample " << (rendered - start) * 1000. / SDL_GetPerformanceFrequency()
+                                          << " " << (presented - start) * 1000. / SDL_GetPerformanceFrequency() << "\n";
+                        }
                     }
-                    render_effect(name + "-side", origin + outward * 1.4F + side * .8F, origin);
-                    effect.active = true;
-                    effect.elapsed = 10;
-                    const std::vector<std::string> stop_targets = effect.stop_target.empty()
-                                                                      ? std::vector<std::string>{}
-                                                                      : std::vector<std::string>{effect.stop_target};
-                    RelayGame::update_world_environment(std::span{&effect, 1}, stop_targets, .15F);
-                    render_effect(name + "-coast", eye, origin);
-                    RelayGame::update_world_environment(std::span{&effect, 1}, stop_targets, 6);
-                    render_effect(name + "-stopped", eye, origin);
-                    if (effect.strength >= .02F)
-                        throw std::runtime_error("Repair/isolation did not stop an environment effect");
-                }
+                    return capture(
+                        renderer,
+                        directory / (std::string{map} + "-" + name + ".bmp"),
+                        config.window.width,
+                        config.window.height
+                    );
+                };
+                if (!combat_sequence)
+                    for (std::size_t index = 0; index < environment.size(); ++index)
+                    {
+                        if (environment[index].kind == RelayGame::EnvironmentKind::Lamp
+                            || environment[index].kind == RelayGame::EnvironmentKind::Decal)
+                            continue;
+                        const auto origin = environment[index].origin;
+                        const float yaw = glm::radians(environment[index].angles.x);
+                        const glm::vec3 outward{std::sin(yaw), 0, std::cos(yaw)};
+                        const glm::vec3 side{outward.z, 0, -outward.x};
+                        const auto eye = origin + outward * 2.2F + glm::vec3{0, -.2F, 0};
+                        const auto name = "effect-" + std::to_string(index);
+                        for (auto& effect : environment)
+                            if (effect.kind != RelayGame::EnvironmentKind::Lamp)
+                                effect.strength = 0;
+                        const auto off = render_effect(name + "-off", eye, origin);
+                        auto& effect = environment[index];
+                        effect.strength = 1;
+                        for (const float age : {.08F, .22F, .36F, .70F})
+                        {
+                            effect.age = age;
+                            effect.phase = age * 8;
+                            const auto on = render_effect(name + "-" + std::to_string(int(age * 100)), eye, origin);
+                            if (age == .08F && std::abs(on - off) < .00001)
+                                throw std::runtime_error(std::string{map} + " " + name + " is hidden at its source");
+                        }
+                        render_effect(name + "-side", origin + outward * 1.4F + side * .8F, origin);
+                        effect.active = true;
+                        effect.elapsed = 10;
+                        const std::vector<std::string> stop_targets =
+                            effect.stop_target.empty() ? std::vector<std::string>{}
+                                                       : std::vector<std::string>{effect.stop_target};
+                        RelayGame::update_world_environment(std::span{&effect, 1}, stop_targets, .15F);
+                        render_effect(name + "-coast", eye, origin);
+                        RelayGame::update_world_environment(std::span{&effect, 1}, stop_targets, 6);
+                        render_effect(name + "-stopped", eye, origin);
+                        if (effect.strength >= .02F)
+                            throw std::runtime_error("Repair/isolation did not stop an environment effect");
+                    }
                 if (std::string_view{map} == "power_restoration")
                 {
                     for (auto& effect : environment)
@@ -572,7 +688,7 @@ int main(int argc, char** argv)
                     if (turrets.empty())
                         throw std::runtime_error("Effect review requires the return turret");
                     render_effect("combat-idle", eye, target, turrets);
-                    for (const float age : {0.F, .025F, .055F, .10F, .18F, .25F})
+                    for (const float age : {0.F, .025F, .055F, .10F, .18F, .25F, .35F, .50F, .62F, .85F})
                     {
                         RelayCore::gameplay::PlayerCombatState player;
                         (void) RelayCore::gameplay::apply_player_fire(
@@ -616,6 +732,11 @@ int main(int argc, char** argv)
                             attack.pellet_traces,
                             2
                         );
+                        if (combat_sequence)
+                        {
+                            turrets = session.combat.turrets;
+                            continue;
+                        }
                         turrets[0].shot_trace = {target + glm::vec3{.32F, .008F, 0}, eye, std::max(0.F, .08F - age)};
                         turrets[0].fire_flash_remaining_seconds = std::max(0.F, .16F - age);
                         render_effect(
@@ -662,6 +783,8 @@ int main(int argc, char** argv)
                     }
                 }
                 scene.shutdown();
+                if (combat_sequence)
+                    return 0;
             }
             review_glass_steam(renderer, directory);
             return 0;
@@ -3020,7 +3143,8 @@ int main(int argc, char** argv)
                 event.type = SDL_EVENT_KEY_DOWN;
                 event.key.scancode = SDL_SCANCODE_F7;
                 lab_game.on_event(event, lab_services);
-                lab_game.on_update(game_frame, lab_services);
+                // Compare the same instant of the idle animation across reloads.
+                lab_game.on_update({.delta_seconds = 0}, lab_services);
             };
             reload_lab();
             if (renderer.iteration_diagnostics().last_reload_succeeded)

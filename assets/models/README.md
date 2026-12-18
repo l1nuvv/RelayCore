@@ -29,6 +29,11 @@ blender --background --factory-startup --disable-autoexec 'Stevens Model 520.ble
 исходник — `security_rover_source.png`, геометрия —
 `scripts/build-security-rover.py`. Робот размещается в редакторе как
 `enemy_rover`, модель и текстура загружаются через кэш рендерера.
+`security_rover_body.obj` and `security_rover_wheel_0.obj` through
+`security_rover_wheel_3.obj` are generated from the same source geometry and UVs.
+The runtime pitches the body around its suspension and rotates individual wheels
+around their axles from resolved travel after collision, using a 0.20 m rolling
+radius. The complete static OBJ remains as a reference.
 `security_rover_destroyed.obj` — отдельная модель обломков: корпус завален на бок,
 верхний блок и два колеса отброшены. Она использует ту же диффузную текстуру и
 создаётся тем же скриптом. Мёртвый робот не участвует в столкновениях и бою.

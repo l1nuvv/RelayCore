@@ -95,6 +95,7 @@ namespace RelayCore
         };
         void configure_spatial_loops(std::span<const SpatialLoop> loops);
         void clear_spatial_loops() noexcept;
+        void update_spatial_loop(std::size_t index, glm::vec3 position, float volume, float pitch);
         void set_spatial_loop_volume(std::size_t index, float volume);
         void set_listener(glm::vec3 position, glm::vec3 forward) noexcept;
 

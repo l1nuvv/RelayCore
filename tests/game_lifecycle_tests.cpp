@@ -946,7 +946,11 @@ int main(int argc, char** argv)
         }
         const bool previous_advanced_diagnostics = renderer.advanced_diagnostics_visible();
         renderer.set_advanced_diagnostics_visible(true);
-        for (const auto material : {RelayCore::SurfaceMaterial::Concrete, RelayCore::SurfaceMaterial::Metal})
+        for (const auto material :
+             {RelayCore::SurfaceMaterial::Concrete,
+              RelayCore::SurfaceMaterial::Metal,
+              RelayCore::SurfaceMaterial::Glass,
+              RelayCore::SurfaceMaterial::Crate})
         {
             RelayCore::BlockoutLevel level;
             level.solids.push_back({{-5, -.2F, -5}, {5, 0, 5}, RelayCore::SurfaceMaterial::Concrete});
@@ -972,8 +976,10 @@ int main(int argc, char** argv)
             impacts.on_event(fire, services);
             impacts.update({.delta_seconds = 1.0 / 120}, services);
             impacts.publish_diagnostics(renderer);
-            const auto expected =
-                material == RelayCore::SurfaceMaterial::Metal ? "impact_metal.wav" : "impact_hard.wav";
+            const auto expected = material == RelayCore::SurfaceMaterial::Glass   ? "impact_glass.wav"
+                                  : material == RelayCore::SurfaceMaterial::Crate ? "impact_crate.wav"
+                                  : material == RelayCore::SurfaceMaterial::Metal ? "impact_metal.wav"
+                                                                                  : "impact_hard.wav";
             require(impacts.player_combat_state().shots_fired == 1, "Impact fixture did not fire from input");
             require(impacts.pistol_cycle_remaining_seconds() > 0, "Successful SDL shot did not animate the pistol");
             require(
@@ -981,6 +987,39 @@ int main(int argc, char** argv)
                     && std::filesystem::path{renderer.audio_diagnostics().last_one_shot_path}.filename() == expected,
                 "World impact did not dispatch the matching cue after the weapon report"
             );
+            if (material == RelayCore::SurfaceMaterial::Metal)
+            {
+                save.world.inventory_item_ids.push_back("weapon_shotgun");
+                impacts.restore_saved_game(save);
+                require(impacts.select_weapon(RelayGame::PlayerWeapon::Shotgun), "Cannot select pump fixture");
+                impacts.on_event(fire, services);
+                const auto advance = [&](int frames) {
+                    for (int i = 0; i < frames; ++i)
+                        impacts.update({.delta_seconds = 1.0 / 120}, services);
+                    impacts.publish_diagnostics(renderer);
+                };
+                advance(12);
+                const auto count = renderer.audio_diagnostics().one_shot_count;
+                require(impacts.shotgun_cycle_remaining_seconds() > .7F, "Shotgun failed to start");
+                impacts.set_paused(true, services);
+                advance(60);
+                require(renderer.audio_diagnostics().one_shot_count == count, "Pump played during pause");
+                impacts.set_paused(false, services);
+                advance(18);
+                require(
+                    renderer.audio_diagnostics().one_shot_count == count + 1
+                        && std::filesystem::path{renderer.audio_diagnostics().last_one_shot_path}.filename()
+                               == "pump_back.wav",
+                    "Pump extraction was missed or repeated"
+                );
+                advance(90);
+                require(
+                    renderer.audio_diagnostics().one_shot_count == count + 2
+                        && std::filesystem::path{renderer.audio_diagnostics().last_one_shot_path}.filename()
+                               == "pump_forward.wav",
+                    "Chambering was missed or repeated"
+                );
+            }
             impacts.shutdown(services);
         }
         renderer.set_advanced_diagnostics_visible(previous_advanced_diagnostics);
