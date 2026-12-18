@@ -2,6 +2,7 @@
 
 #include "relaycore/core/profiling.h"
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -13,6 +14,10 @@
 #include <memory>
 #include <stdexcept>
 #include <type_traits>
+
+#if defined(_M_X64) || defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 
 namespace RelayCore::render
 {
@@ -26,6 +31,41 @@ namespace RelayCore::render
         {
             if (!condition)
                 throw std::runtime_error(message);
+        }
+
+        // A mask match proves all 16 texels valid. Check mixed blocks and the tail individually.
+        auto valid_texels(const CpuRgbaTextureData& image, std::uint32_t sufficient_bits, const auto& valid) -> bool
+        {
+            const auto* pixel = image.pixels.data();
+            const auto* end = pixel + image.pixels.size();
+#if defined(_M_X64) || defined(__SSE2__)
+            const auto mask = _mm_set1_epi32(std::bit_cast<int>(sufficient_bits));
+#else
+            static_cast<void>(sufficient_bits);
+#endif
+            while (pixel < end)
+            {
+                constexpr std::ptrdiff_t block_bytes = 64;
+#if defined(_M_X64) || defined(__SSE2__)
+                if (end - pixel >= block_bytes)
+                {
+                    const auto* block = reinterpret_cast<const __m128i*>(pixel);
+                    const auto first = _mm_and_si128(_mm_loadu_si128(block), _mm_loadu_si128(block + 1));
+                    const auto second = _mm_and_si128(_mm_loadu_si128(block + 2), _mm_loadu_si128(block + 3));
+                    const auto common = _mm_and_si128(first, second);
+                    if (_mm_movemask_epi8(_mm_cmpeq_epi32(_mm_and_si128(common, mask), mask)) == 0xffff)
+                    {
+                        pixel += block_bytes;
+                        continue;
+                    }
+                }
+#endif
+                const auto* block_end = pixel + std::min(end - pixel, block_bytes);
+                for (; pixel < block_end; pixel += 4)
+                    if (!valid(pixel))
+                        return false;
+            }
+            return true;
         }
 
         auto finite(const glm::vec3 value) -> bool
@@ -194,10 +234,16 @@ namespace RelayCore::render
                 image.pixels.size() == static_cast<std::size_t>(image.width) * image.height * 4,
                 "model base-color RGBA byte count differs from dimensions"
             );
-            const auto* image_end = image.pixels.data() + image.pixels.size();
-            for (const auto* pixel = image.pixels.data(); pixel < image_end; pixel += 4)
-                if (pixel[3] != 255)
-                    throw std::runtime_error("model base-color must be opaque");
+            require(
+                valid_texels(
+                    image,
+                    0xff000000U,
+                    [](const auto* pixel) {
+                        return pixel[3] == 255;
+                    }
+                ),
+                "model base-color must be opaque"
+            );
             bytes += 72 + image.pixels.size();
             for (const auto factor :
                  {material.emissive_factor.x, material.emissive_factor.y, material.emissive_factor.z})
@@ -248,14 +294,15 @@ namespace RelayCore::render
                     normal.pixels.size() == static_cast<std::size_t>(normal.width) * normal.height * 4,
                     "model normal-map RGBA byte count differs from dimensions"
                 );
-                const auto* normal_end = normal.pixels.data() + normal.pixels.size();
-                for (const auto* pixel = normal.pixels.data(); pixel < normal_end; pixel += 4)
-                {
+                // B >= 192 implies decoded Z >= 129/255, sufficient for both tests.
+                const auto valid_normal = [](const auto* pixel) {
                     const int x = 2 * pixel[0] - 255, y = 2 * pixel[1] - 255, z = 2 * pixel[2] - 255;
-                    // Decoded n = (2*RGB - 255)/255: |n| > 1/2 iff 4*dot(numerator,numerator) > 255^2.
-                    if (4 * (x * x + y * y + z * z) <= 255 * 255 || z <= 0)
-                        throw std::runtime_error("normal-map texel must encode a nonzero +Z tangent-space normal");
-                }
+                    return z > 0 && 4 * (x * x + y * y + z * z) > 255 * 255;
+                };
+                require(
+                    valid_texels(normal, 0x00c00000U, valid_normal),
+                    "normal-map texel must encode a nonzero +Z tangent-space normal"
+                );
                 bytes += normal.pixels.size();
             }
         }

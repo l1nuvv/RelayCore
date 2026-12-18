@@ -1,8 +1,12 @@
 #include "relaycore/core/paths.h"
+#include "relaycore/render/authored_color.h"
 #include "relaycore/render/model_asset.h"
+#include "relaycore/render/render_authoring_config.h"
 #include "relaycore/render/static_model.h"
 #include "relaygame/level_editor_document.h"
 #include "relaygame/static_props.h"
+#include "relaygame/world_irradiance.h"
+#include "relaygame/world_scene_renderer.h"
 
 #include <doctest/doctest.h>
 #include <fstream>
@@ -443,4 +447,80 @@ TEST_CASE("native base color validation checks opacity through the final texel")
     CHECK_NOTHROW(validate_model_asset(model));
     model.materials[0].base_color.pixels.back() = 254;
     CHECK_THROWS_WITH_AS(validate_model_asset(model), doctest::Contains("must be opaque"), std::runtime_error);
+}
+
+TEST_CASE("native texture validation covers every lane, mixed blocks and partial tails")
+{
+    auto model = triangle_model();
+    model.meshes[0].has_tangents = true;
+    for (auto& vertex : model.meshes[0].geometry.vertices)
+        vertex.tangent = {1, 0, 0, 1};
+    auto& material = model.materials.front();
+    material.base_color = {33, 1, std::vector<std::uint8_t>(33 * 4, 255)};
+    material.normal = CpuRgbaTextureData{33, 1, std::vector<std::uint8_t>(33 * 4, 128)};
+    auto& normals = material.normal->pixels;
+    for (std::size_t i = 2; i < normals.size(); i += 4)
+        normals[i] = 192;
+    CHECK_NOTHROW(validate_model_asset(model));
+    for (std::size_t i = 0; i < normals.size(); i += 4)
+    {
+        CAPTURE(i);
+        material.base_color.pixels[i + 3] = 254;
+        CHECK_THROWS_WITH(validate_model_asset(model), doctest::Contains("must be opaque"));
+        material.base_color.pixels[i + 3] = 255;
+        normals[i + 2] = 191;
+        CHECK_THROWS_WITH(validate_model_asset(model), doctest::Contains("normal-map texel"));
+        normals[i] = 255;
+        CHECK_NOTHROW(validate_model_asset(model));
+        normals[i + 2] = 127;
+        CHECK_THROWS_WITH(validate_model_asset(model), doctest::Contains("normal-map texel"));
+        normals[i] = 128;
+        normals[i + 2] = 192;
+    }
+}
+
+TEST_CASE("probe material reflectance matches ordered scalar sums and part bindings")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto path = temp.path() / "materials.rcmodel";
+    auto model = triangle_model();
+    model.materials.clear();
+    model.parts.clear();
+    std::vector<glm::vec3> expected;
+    for (int material = 0; material < 4; ++material)
+    {
+        ModelMaterial m;
+        m.base_color = {257, 1, {}};
+        glm::vec3 sum{};
+        for (int i = 0; i < 257; ++i)
+        {
+            for (int channel = 0; channel < 3; ++channel)
+            {
+                const auto value = static_cast<std::uint8_t>(i * (channel + 1) + 37 * material);
+                m.base_color.pixels.push_back(value);
+                sum[channel] += srgb_channel_to_linear(static_cast<float>(value) / 255.F);
+            }
+            m.base_color.pixels.push_back(255);
+        }
+        auto mean = sum / 257.F;
+        if (material == 2)
+        {
+            m.metallic_roughness = MetallicRoughness{.3F, .8F};
+            m.metallic_roughness_map = CpuRgbaTextureData{2, 1, {0, 0, 31, 255, 0, 0, 224, 255}};
+            mean *= .96F * (1 - .8F * .5F);
+        }
+        expected.push_back(mean);
+        model.materials.push_back(std::move(m));
+    }
+    for (auto index : {2U, 0U, 3U, 1U})
+        model.parts.push_back({0, index});
+    write_model_asset(path, model);
+    RelayGame::PreparedWorldSceneData scene;
+    scene.color_pipeline_mode = ColorPipelineMode::hardware_srgb;
+    scene.props.resize(1);
+    scene.props.front().model = path;
+    const auto inputs = RelayGame::build_world_irradiance_scene(scene, RenderAuthoringConfig{});
+    REQUIRE(inputs.triangles.size() == model.parts.size());
+    for (std::size_t i = 0; i < model.parts.size(); ++i)
+        CHECK(inputs.triangles[i].diffuse == expected[model.parts[i].material]);
 }

@@ -176,9 +176,8 @@ namespace RelayGame
                     throw std::runtime_error("irradiance bake supports compiled .rcmodel static props only");
                 auto asset = read_model_asset(path);
                 RELAYCORE_PROFILE_ZONE_N("Probe material reflectance");
-                model.reflectance.reserve(asset.materials.size());
-                for (const auto& material : asset.materials)
-                {
+                model.reflectance.resize(asset.materials.size());
+                const auto reflectance = [&](const ModelMaterial& material) {
                     float red = 0, green = 0, blue = 0;
                     const auto* lookup = srgb_bytes.data();
                     const auto* end = material.base_color.pixels.data() + material.base_color.pixels.size();
@@ -204,8 +203,15 @@ namespace RelayGame
                         }
                         mean *= .96F * (1 - metallic);
                     }
-                    model.reflectance.push_back(mean);
-                }
+                    return mean;
+                };
+                std::transform(
+                    std::execution::par,
+                    asset.materials.begin(),
+                    asset.materials.end(),
+                    model.reflectance.begin(),
+                    reflectance
+                );
                 model.meshes = std::move(asset.meshes);
                 model.parts = std::move(asset.parts);
             } catch (...)
