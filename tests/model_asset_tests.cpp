@@ -91,6 +91,45 @@ TEST_CASE("native model product is deterministic and preserves geometry/material
     );
 }
 
+TEST_CASE("native model reader rejects truncated arrays and invalid decoded data")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto path = temp.path() / "read arrays.rcmodel";
+    write_model_asset(path, triangle_model());
+    auto bytes = read_bytes(path);
+    // V6 fixture: file header, mesh header, three vertices, three indices and base-color dimensions.
+    constexpr std::size_t vertices = 20 + 12;
+    constexpr std::size_t indices = vertices + 3 * 64;
+    constexpr std::size_t rgba = indices + 3 * 4 + 8;
+    REQUIRE(bytes.size() > rgba + 4);
+    const auto write_prefix = [&](std::size_t length) {
+        std::ofstream(path, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(length));
+    };
+    for (auto length : {indices - 1, indices + 11, rgba + 3, bytes.size() - 1})
+    {
+        CAPTURE(length);
+        write_prefix(length);
+        CHECK_THROWS_WITH_AS(
+            static_cast<void>(read_model_asset(path)),
+            doctest::Contains("truncated"),
+            std::runtime_error
+        );
+    }
+    bytes[rgba + 3] = 0;
+    write_prefix(bytes.size());
+    CHECK_THROWS_WITH_AS(static_cast<void>(read_model_asset(path)), doctest::Contains("opaque"), std::runtime_error);
+    bytes[rgba + 3] = static_cast<char>(255);
+    // Set the first position component to positive infinity in little-endian binary32.
+    bytes[vertices + 2] = static_cast<char>(128);
+    bytes[vertices + 3] = 127;
+    write_prefix(bytes.size());
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(read_model_asset(path)),
+        doctest::Contains("finite position"),
+        std::runtime_error
+    );
+}
+
 TEST_CASE("native model validation rejects invalid geometry/material/part before writing")
 {
     const auto source = triangle_model();
