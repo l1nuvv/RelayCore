@@ -101,6 +101,28 @@ TEST_CASE("irradiance products are deterministic versioned and reject malformed 
     CHECK_THROWS_WITH(validate_irradiance_settings(volume.settings), "irradiance grid exceeds 64 probes");
 }
 
+TEST_CASE("irradiance model failures follow authored prop order")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    RelayGame::PreparedWorldSceneData scene;
+    scene.props.resize(3);
+    scene.props[0].model = temp.path() / "first.rcmodel";
+    scene.props[1].model = temp.path() / "second.rcmodel";
+    scene.props[2].model = scene.props[0].model;
+    std::ofstream(scene.props[1].model, std::ios::binary) << "invalid";
+    const auto authoring = load_default_render_authoring_config();
+    CHECK_THROWS_WITH(
+        static_cast<void>(RelayGame::build_world_irradiance_scene(scene, authoring)),
+        doctest::Contains("first.rcmodel")
+    );
+    std::swap(scene.props[0], scene.props[1]);
+    CHECK_THROWS_WITH(
+        static_cast<void>(RelayGame::build_world_irradiance_scene(scene, authoring)),
+        doctest::Contains("second.rcmodel")
+    );
+}
+
 TEST_CASE("native irradiance products reject stale geometry lights and settings in either display mode")
 {
     RelayCore::test::ScopedTempDirectory temp;

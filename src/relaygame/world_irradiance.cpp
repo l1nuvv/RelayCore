@@ -1,6 +1,7 @@
 #include "relaygame/world_irradiance.h"
 
 #include "relaycore/core/paths.h"
+#include "relaycore/core/profiling.h"
 #include "relaycore/render/authored_color.h"
 #include "relaycore/render/model_asset.h"
 #include "relaygame/world_scene_renderer.h"
@@ -8,6 +9,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <exception>
+#include <execution>
 #include <glm/geometric.hpp>
 #include <sstream>
 #include <stdexcept>
@@ -126,6 +129,7 @@ namespace RelayGame
     ) -> RelayCore::render::IrradianceBakeScene
     {
         using namespace RelayCore::render;
+        RELAYCORE_PROFILE_ZONE_N("Prepare probe scene");
         IrradianceBakeScene result;
         const auto append = [&](const CpuColorMeshData& mesh, const glm::mat4& transform, glm::vec3 factor) {
             for (std::size_t i = 0; i < mesh.indices.size(); i += 3)
@@ -148,9 +152,6 @@ namespace RelayGame
                 );
             }
         };
-        for (const auto& chunk : scene.blockout.chunks)
-            if (!chunk.transparent)
-                append(chunk.mesh, glm::mat4{1}, glm::vec3{1});
         const auto srgb_bytes = [] {
             std::array<float, 256> values{};
             for (std::size_t i = 0; i < values.size(); ++i)
@@ -158,22 +159,25 @@ namespace RelayGame
             return values;
         }();
         struct BakeModel {
-            ModelAssetData asset;
+            std::vector<MeshAsset> meshes;
+            std::vector<ModelPart> parts;
             std::vector<glm::vec3> reflectance;
+            std::exception_ptr error;
         };
         // One preparation owns this cache; every new load rereads assets and validates their current signature.
         std::unordered_map<std::filesystem::path, BakeModel> models;
         for (const auto& prop : scene.props)
-        {
-            if (prop.model.extension() != ".rcmodel")
-                throw std::runtime_error("irradiance bake supports compiled .rcmodel static props only");
-            auto [found, inserted] = models.try_emplace(prop.model);
-            auto& model = found->second;
-            if (inserted)
+            models.try_emplace(prop.model);
+        const auto prepare_model = [&](auto& entry) {
+            auto& [path, model] = entry;
+            try
             {
-                model.asset = read_model_asset(prop.model);
-                model.reflectance.reserve(model.asset.materials.size());
-                for (const auto& material : model.asset.materials)
+                if (path.extension() != ".rcmodel")
+                    throw std::runtime_error("irradiance bake supports compiled .rcmodel static props only");
+                auto asset = read_model_asset(path);
+                RELAYCORE_PROFILE_ZONE_N("Probe material reflectance");
+                model.reflectance.reserve(asset.materials.size());
+                for (const auto& material : asset.materials)
                 {
                     float red = 0, green = 0, blue = 0;
                     const auto* lookup = srgb_bytes.data();
@@ -202,10 +206,41 @@ namespace RelayGame
                     }
                     model.reflectance.push_back(mean);
                 }
+                model.meshes = std::move(asset.meshes);
+                model.parts = std::move(asset.parts);
+            } catch (...)
+            {
+                model.error = std::current_exception();
             }
-            for (const auto& part : model.asset.parts)
+        };
+        {
+            RELAYCORE_PROFILE_ZONE_N("Prepare probe models");
+            std::for_each(std::execution::par, models.begin(), models.end(), prepare_model);
+        }
+
+        // Report failures and emit triangles in authored order, regardless of worker completion order.
+        std::size_t triangle_count = 0;
+        for (const auto& chunk : scene.blockout.chunks)
+            if (!chunk.transparent)
+                triangle_count += chunk.mesh.indices.size() / 3;
+        for (const auto& prop : scene.props)
+        {
+            const auto& model = models.at(prop.model);
+            if (model.error)
+                std::rethrow_exception(model.error);
+            for (const auto& part : model.parts)
+                triangle_count += model.meshes[part.mesh].geometry.indices.size() / 3;
+        }
+        result.triangles.reserve(triangle_count);
+        for (const auto& chunk : scene.blockout.chunks)
+            if (!chunk.transparent)
+                append(chunk.mesh, glm::mat4{1}, glm::vec3{1});
+        for (const auto& prop : scene.props)
+        {
+            const auto& model = models.at(prop.model);
+            for (const auto& part : model.parts)
                 append(
-                    model.asset.meshes[part.mesh].geometry,
+                    model.meshes[part.mesh].geometry,
                     prop.transform * part.transform,
                     model.reflectance[part.material]
                 );
