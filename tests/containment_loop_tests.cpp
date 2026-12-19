@@ -8,6 +8,34 @@
 #include "scoped_temp_directory.h"
 #include "scoped_test_logger.h"
 
+TEST_CASE("containment room ambience follows both routes and resolves on fresh entry")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    RelayCore::test::ContainmentLoopRoute route;
+    const auto& zones = route.session.audio_zones;
+    int current = -1;
+    const auto visit = [&](float x, float z, std::string_view expected) {
+        const RelayCore::physics::Aabb listener{{x - .3F, 0, z - .3F}, {x + .3F, 1.8F, z + .3F}};
+        current = RelayGame::find_active_audio_zone(zones, listener, current);
+        REQUIRE(current >= 0);
+        CHECK(current == RelayGame::find_active_audio_zone(zones, listener));
+        const auto& zone = zones.at(static_cast<std::size_t>(current));
+        CHECK(zone.name == expected);
+        CHECK(std::filesystem::is_regular_file(zone.loop_path));
+    };
+    visit(-22, 10, "containment_standby");
+    visit(-24, 17, "workshop_drive");
+    visit(-16, 27, "archive_air");
+    visit(-24, 50, "archive_air");
+    visit(0, 50, "containment_standby");
+    visit(19, 48, "lab_circulation");
+    visit(0, 50, "containment_standby");
+    visit(-17, 51, "archive_air");
+    visit(-16, 24, "workshop_drive");
+    visit(-10, 20, "containment_standby");
+}
+
 TEST_CASE("containment graybox branches stairs shortcut and final passage are walkable")
 {
     RelayCore::test::ScopedTempDirectory temp;

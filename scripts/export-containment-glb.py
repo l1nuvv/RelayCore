@@ -10,9 +10,10 @@ import importlib.util
 import sys
 import tomllib
 
+import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("power", ROOT / "scripts/export-power-restoration-glb.py")
@@ -177,6 +178,11 @@ def shooter(m, destroyed=False):
 
 
 def lining(m):
+    m["ceramic"] = h.material("containment_porcelain", (.43, .54, .52), .36)
+    m["opal"] = h.material("containment_opal_diffuser", (.75, .76, .69), .45)
+    shader = m["opal"].node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Emission Color"].default_value = (.87, .91, .77, 1)
+    shader.inputs["Emission Strength"].default_value = .85
     level = tomllib.loads((ROOT / "assets/levels/containment_loop.toml").read_text(encoding="utf-8"))
     for solid in level["solid_group"][0]["boxes"]:
         x, y, z = solid["origin"]
@@ -188,14 +194,11 @@ def lining(m):
                 B("Dado folded cap", (x, 1.175, z), (w+.047, .03, d+.047), m["steel"], .002)
         if x in (-20, -15) and height == 2.9:
             for side in (-1, 1):
-                B("Archive cabinet side", (x+side*.616, 1.45, z), (.035, 2.9, 5.02), m["paint"])
-                for dy in (.45, 1.18, 1.91, 2.64):
-                    B("Recessed archive drawer", (x+side*.640, dy, z), (.015, .66, 4.88), m["blue"], .003)
-                    for dz in (-1.8, -.6, .6, 1.8):
-                        B("Drawer handle", (x+side*.66, dy, z+dz), (.035, .07, .34), m["steel"])
+                record_bank(x, z, side, m)
             B("Archive top cap", (x, 2.92, z), (1.25, .06, 5.05), m["steel"])
         if height == 1.2 and w == 3 and d == 2:
-            B("Workbench folded top", (x, 1.225, z), (3.04, .05, 2.04), m["steel"])
+            if z not in (46, 50):
+                B("Workbench folded top", (x, 1.225, z), (3.04, .05, 2.04), m["steel"])
             for side in (-1, 1):
                 B("Service cabinet front", (x, .62, z+side*1.015), (2.94, 1.08, .035), m["paint"])
                 for dx in (-.95, 0, .95):
@@ -209,7 +212,7 @@ def lining(m):
             continue
         x, y, z = entity["origin"]
         B("Suspended fixture tray", (x, y+.16, z), (1.5, .12, .40), m["steel"])
-        B("Fixture diffuser", (x, y+.08, z), (1.38, .04, .29), m["ivory"])
+        B("Fixture diffuser", (x, y+.08, z), (1.38, .04, .29), m["opal"] if z in (18, 34, 49, 50) and abs(x) > 12 else m["ivory"])
         for dx in (-.55, .55):
             ceiling = 4.125 if -6 < x < 6 and z < 12 else 7.98
             R("Fixture hanger", (x+dx, y+.23, z), (x+dx, ceiling, z), .016, m["steel"], 12)
@@ -324,7 +327,151 @@ def papers(x, y, z, m):
         B("Job sheet ruled record", (x-.02, y+.031, z-.09+row*.03), (.20-row*.012, .001, .003), m["dark"], 0)
 
 
+def service_hoist(m):
+    # Travelling trolley on the west bay rail. Keep the pickup and both sightlines clear.
+    x, z = -24.85, 19.62
+    for y in (3.74, 4.02):
+        B("Crane beam flange", (-22, y, z), (11.68, .065, .32), m["ochre"], .009)
+    B("Crane beam web", (-22, 3.88, z), (11.68, .24, .07), m["ochre"], .006)
+    for anchor in (-27.5, -21.5, -16.5):
+        B("Rail suspension", (anchor, 6, z), (.12, 4, .14), m["steel"])
+        B("Rail saddle", (anchor, 4.12, z), (.42, .16, .30), m["dark"])
+    B("Reduction gearbox", (x, 3.43, z), (.88, .47, .58), m["ochre"], .065)
+    for side in (-1, 1):
+        for dx in (-.29, .29):
+            R("Trolley wheel", (x+dx, 3.84, z+side*.06), (x+dx, 3.84, z+side*.18), .10, m["dark"], 20)
+            B("Trolley cheek", (x+dx, 3.65, z+side*.21), (.15, .57, .07), m["steel"], .018)
+            R("Axle", (x+dx, 3.84, z+side*.16), (x+dx, 3.84, z+side*.26), .042, m["brass"], 12)
+        R("Lift wire", (x+side*.105, 3.2, z), (x+side*.105, 2.56, z), .017, m["dark"], 12)
+    R("Lower sheave", (x, 2.56, z-.085), (x, 2.56, z+.085), .13, m["red"])
+    R("Sheave pin", (x, 2.56, z-.10), (x, 2.56, z+.10), .055, m["steel"], 16)
+    cable("Forged hook", [(x, 2.46, z), (x, 2.36, z), (x-.09, 2.28, z),
+          (x-.09, 2.20, z), (x, 2.14, z), (x+.09, 2.17, z), (x+.13, 2.26, z)], .038, m["steel"])
+    # The rear bench carries a motor under repair, with its shaft facing the aisle.
+    x, y, z = -19.05, 1.50, 23.52
+    B("Motor shoe", (x, 1.30, z), (.68, .10, .46), m["dark"], .015)
+    R("Stator housing", (x-.30, y, z), (x+.30, y, z), .20, m["paint"])
+    for i in range(8):
+        a = x-.28+i*.075
+        R("Cooling fin", (a, y, z), (a+.026, y, z), .227, m["paint"], 20)
+    R("Drive journal", (x-.47, y, z), (x-.30, y, z), .067, m["steel"])
+    R("Winding", (x+.30, y, z), (x+.38, y, z), .155, m["brass"])
+    B("Insulating service mat", (-24, 1.251, 18.94), (1.36, .002, .59), m["ochre"], .004)
+
+
+def record_bank(x, z, side, m):
+    # Slotted card holders interrupt the long drawer bands. Flat folded edges
+    # on the repeated parts keep the cost of the twelve elevations bounded.
+    # Batch the sheet metal by part to avoid hundreds of operator/depsgraph updates.
+    parts = {}
+
+    def face(name, offset, y, dz, size, material):
+        key = (name, material)
+        if key not in parts:
+            parts[key] = bmesh.new()
+        w, height, depth = size
+        transform = Matrix.Translation((x+side*offset, -z-dz, y)) @ Matrix.Diagonal((w, depth, height, 1))
+        bmesh.ops.create_cube(parts[key], size=1, matrix=transform, calc_uvs=False)
+
+    face("Archive cabinet side", .616, 1.45, 0, (.035, 2.9, 5.02), "paint")
+    for dz in (-1.2, 0, 1.2):
+        face("Vertical drawer reveal", .65, 1.45, dz, (.01, 2.8, .035), "dark")
+    for row, y in enumerate((.45, 1.14, 1.83, 2.52)):
+        face("Recessed archive drawer", .640, y, 0, (.015, .63, 4.88), "blue")
+        for col, dz in enumerate((-1.8, -.6, .6, 1.8)):
+            face("Recessed pull", .66, y, dz, (.034, .105, .38), "dark")
+            face("Folded finger lip", .681, y+.04, dz, (.022, .03, .38), "steel")
+            face("Index frame", .654, y+.19, dz, (.023, .15, .35), "brass")
+            face("File card", .668, y+.19, dz, (.01, .10, .30),
+                 "ochre" if (row+col+int(z/8)) % 5 == 0 else "ivory")
+
+    for (name, material), mesh in parts.items():
+        data = bpy.data.meshes.new(name)
+        mesh.to_mesh(data)
+        mesh.free()
+        data.materials.append(m[material])
+        bpy.context.collection.objects.link(bpy.data.objects.new(name, data))
+
+
+def issue_desk(m):
+    for side in (-1, 1):
+        x = -24 + side*.46
+        B("Issue station upright", (x, 1.54, 51.34), (.07, 1.44, .08), m["brass"])
+        B("Lamp arm", (x, 2.23, 51.14), (.07, .075, .48), m["dark"])
+    B("Document light shade", (-24, 2.21, 50.98), (1.06, .13, .29), m["paint"], .025)
+    B("Document light", (-24, 2.14, 50.98), (.95, .025, .21), m["opal"])
+    for z in (48.1, 49.9):
+        B("Shelf bracket rail", (-27.81, 2.18, z), (.08, 1.36, .06), m["dark"])
+    for i in range(3):
+        y = 1.76+i*.43
+        B("Records shelf", (-27.61, y, 49), (.48, .04, 2.4), m["steel"])
+        for j in range(9):
+            z = 47.96+j*.234
+            if (i, j) in ((0, 4), (1, 7), (2, 1)):
+                continue
+            B("Cloth file box", (-27.60, y+.19, z), (.40, .34, .22),
+              m[("ochre", "blue", "paint")[(i+j//4)%3]], .008)
+            B("Box docket", (-27.396, y+.23, z), (.01, .13, .14), m["ivory"], 0)
+            R("Finger hole", (-27.4, y+.095, z), (-27.39, y+.095, z), .025, m["dark"], 12)
+
+
+def field_cooling(m):
+    # Supply and return risers on the apparatus bench, with an overhead extraction plenum.
+    B("Extraction hood", (20, 3.17, 46), (3.05, .32, 1.26), m["ceramic"], .055)
+    B("Intake shadow", (20, 3.005, 46), (2.86, .03, 1.09), m["dark"], .012)
+    for side in (-1, 1):
+        B("Sealed task strip", (20, 2.975, 46+side*.46), (2.72, .04, .12), m["opal"])
+        for i in range(4):
+            B("Intake vane", (20, 2.98, 46+side*(.05+.094*i)), (2.68, .04, .035), m["steel"], .004)
+        R("Extraction duct", (20+side*.81, 3.3, 46), (20+side*.81, 8, 46), .255, m["steel"])
+        for y in (3.38, 4.9, 6.4, 7.94):
+            collar("Clamp band", (20+side*.81, y, 46), .26, m["ceramic"], .031)
+    for j, z in enumerate((45.63, 46.37)):
+        x = 18.80
+        R("Buffer vessel", (x, 1.25, z), (x, 2.05, z), .17, m["ceramic"])
+        ellipsoid("Spun end", (x, 2.05, z), (.34, .23, .34), m["ceramic"])
+        for y in (1.30, 1.91):
+            collar("Retaining band", (x, y, z), .173, m["steel"], .021)
+        collar("Circuit colour", (x, 1.78, z), .17, m["blue" if j else "red"], .025)
+        R("Union", (x, 2.13, z), (x, 2.24, z), .079, m["brass"], 12)
+        R("Coolant riser", (x, 2.22, z), (x, 3.04, z), .041, m["steel"], 16)
+        cable("Insulated return", [(x+.13, 1.52, z), (19.09, 1.52, z),
+              (19.18, 1.37, z), (19.34, 1.34, 46+(z-46)*.36), (19.44, 1.34, 46)], .021, m["dark"])
+    for x, z in ((20, 46), (24, 50)):
+        B("Washable work surface", (x, 1.228, z), (3.07, .044, 2.07), m["ceramic"], .012)
+        for side in (-1, 1):
+            B("Instrument end cover", (x+side*1.51, .66, z), (.04, 1.07, 1.98), m["ceramic"], .016)
+            for i in range(6):
+                B("Cabinet vent", (x+side*1.533, .72+i*.055, z), (.009, .022, 1.14), m["dark"], 0)
+
+
 def workshop(m):
+    service_hoist(m)
+    for x, z in ((-24, 19), (-18, 23)):
+        for side in (-1, 1):
+            B("Bench end plate", (x+side*1.51, .64, z), (.032, 1.10, 1.94), m["blue"])
+            for dz in (-.88, .88):
+                B("Bench leg angle", (x+side*1.53, .60, z+dz), (.045, 1.2, .10), m["dark"])
+            B("Service access hatch", (x+side*1.53, .62, z), (.03, .78, 1.18), m["paint"])
+            for i in range(4):
+                B("Service louvre", (x+side*1.55, .76+i*.056, z), (.022, .024, .86), m["steel"], .004)
+    for x in (-16.07, -13.93):
+        B("Folded service jamb", (x, 1.59, 26), (.15, 3.18, .38), m["steel"], .008)
+        B("Jamb guard", (x, .64, 26), (.18, 1.28, .42), m["ochre"], .012)
+        for y in (.83, 1.06):
+            B("Guard band", (x, y, 26), (.19, .072, .43), m["dark"], .004)
+    B("Service lintel", (-15, 3.27, 26), (2.29, .14, .39), m["steel"])
+    for y in (3.38, 3.54):
+        R("Extractor conduit", (-27.84, y, 25.67), (-18, y, 25.67), .052, m["steel"], 16)
+        for x in (-27, -25, -23, -21, -19):
+            B("Conduit clip", (x, y, 25.72), (.06, .14, .24), m["paint"])
+    B("Fan junction", (-18, 3.48, 25.72), (.36, .30, .26), m["dark"], .018)
+    R("Fan power drop", (-18, 3.34, 25.72), (-18, 3.08, 25.72), .033, m["dark"], 12)
+    B("Bench shade", (-23.25, 3.06, 18.55), (2.25, .18, .42), m["ochre"], .028)
+    B("Bench diffuser", (-23.25, 2.96, 18.55), (2.12, .04, .33), m["opal"])
+    for x in (-24.15, -22.35):
+        R("Shade suspension", (x, 3.14, 18.55), (x, 8, 18.55), .021, m["steel"], 12)
+
     repair_tools(-18.1, 1.25, 22.75, m)
     # The left side of the pickup worktop remains empty around the shotgun.
     repair_tools(-23.0, 1.25, 19.35, m)
@@ -340,11 +487,24 @@ def workshop(m):
 
 
 def archive(m):
+    issue_desk(m)
+    # The stair side is the long elevation opposite row A.
+    for z in (33, 35, 37, 39):
+        height = (z-30)*.425
+        B("Stair side batten", (-22.47, height/2, z), (.075, height, .075), m["paint"])
+    B("Stair kick strip", (-22.46, .09, 34.8), (.09, .18, 8.4), m["dark"])
+    S("<  ISSUE / C-19", (-22.42, 1.62, 36), 2.10, m, "+x")
+    for z in (35.15, 36.85):
+        R("Wayfinding stud", (-22.5, 1.62, z), (-22.42, 1.62, z), .025, m["steel"], 12)
     for x, row in ((-20, "A"), (-15, "B")):
         for index, z in enumerate((32, 40, 48), 1):
             for side in (-1, 1):
                 B("Archive cabinet end panel", (x, 1.45, z+side*2.53),
                   (1.25, 2.9, .04), m["paint"], .005)
+                B("Stack stripe", (x, 2.06, z+side*2.556), (1.24, .12, .018),
+                  m["ochre" if row == "A" else "red"], .003)
+                for dy in (.15, 2.79):
+                    B("End reinforcement", (x, dy, z+side*2.556), (1.25, .09, .024), m["steel"], .004)
                 S(f"{row}-{index:02} / C-19", (x, 2.43, z+side*2.565), 1.16,
                   m, "+z" if side > 0 else "-z")
     B("Dossier cabinet folded shell", (-24, 1.31, 45), (2.53, 2.62, 2.03), m["paint"], .012)
@@ -361,8 +521,17 @@ def archive(m):
 
 
 def laboratory(m):
+    field_cooling(m)
+    for z in (47.93, 52.07):
+        B("Lab portal lining", (12, 1.6, z), (.39, 3.2, .14), m["ceramic"])
+        B("Portal gasket", (12, .45, z), (.41, .9, .15), m["dark"])
+    B("Lab portal header", (12, 3.26, 50), (.39, .14, 4.28), m["ceramic"])
+    for z in (48.42, 49.58):
+        R("Rack exhaust connection", (27.65, 2.1, z), (27.65, 3.58, z), .065, m["steel"], 20)
+        B("Duct collar", (27.72, 3.55, z), (.28, .14, .18), m["ceramic"])
+        B("Rack air return", (27.72, 2.1, z), (.28, .2, .32), m["blue"])
     papers(24.1, 1.25, 49.45, m)
-    S("FIELD ANALYSIS / C-19", (22, 3.12, 53.79), 3.4, m)
+    S("FIELD ANALYSIS / C-19", (24.3, 3.12, 53.79), 3.4, m)
     cable("Bench field sensor lead", [(19.5, 1.40, 46.25), (19.65, 1.257, 46.60),
           (20.1, 1.257, 46.70), (20.35, 1.32, 46.65)], .008, m["dark"])
     cable("Laboratory instrument wall feed", [(27.4, .16, 49.35), (27.7, .10, 49.35),
@@ -425,7 +594,7 @@ def final_contacts(m):
     for x in (-25, -23):
         R("Dossier header support", (x, 2.62, 45), (x, 2.67, 45), .024, m["steel"], 12)
     for x, y, z in ((-25.1, 3.10, 53.79), (-22.9, 3.10, 53.79),
-                    (20.7, 3.12, 53.79), (23.3, 3.12, 53.79)):
+                    (23, 3.12, 53.79), (25.6, 3.12, 53.79)):
         R("Archive lab sign wall standoff", (x, y, z+.015), (x, y, 53.85), .02, m["steel"], 12)
     for x in (23.2, 24.8):
         R("Drive plate standoff", (x, 5.20, 30.94), (x, 5.20, 30.95), .024, m["steel"], 12)

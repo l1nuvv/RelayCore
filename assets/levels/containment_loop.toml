@@ -483,23 +483,23 @@ intensity = 1.15
 [[entity]]
 classname = "render_light"
 origin = [-20, 3.5, 18]
-color = [0.71, 0.64, 0.45]
-radius = 14
-intensity = 1.4
+color = [1, 0.74, 0.46]
+radius = 11
+intensity = 2.35
 
 [[entity]]
 classname = "render_light"
-origin = [-23, 3.5, 32]
-color = [0.68, 0.7, 0.61]
-radius = 12
-intensity = 1.4
+origin = [-17.5, 3.5, 34]
+color = [0.72, 0.88, 0.82]
+radius = 10
+intensity = 3.6
 
 [[entity]]
 classname = "render_light"
 origin = [-24, 3.5, 50]
-color = [0.68, 0.7, 0.61]
-radius = 12
-intensity = 1.4
+color = [0.85, 0.89, 0.74]
+radius = 10
+intensity = 2.2
 
 [[entity]]
 classname = "render_light"
@@ -540,6 +540,10 @@ intensity = 3.6
 [[entity_group]]
 classname = "render_light"
 entries = [
+  # Hoist bench, cassette issue lamp and extraction hood.
+  { origin = [-23.25, 2.85, 18.55], color = [1, 0.68, 0.33], radius = 5.6, intensity = 4.4 },
+  { origin = [-24, 2.05, 50.91], color = [1, 0.84, 0.55], radius = 3.4, intensity = 2.9 },
+  { origin = [20, 2.82, 46], color = [0.55, 0.85, 1], radius = 6.4, intensity = 3.65 },
   { origin = [0, 3.15, 40.3], color = [0.53, 0.86, 1], radius = 7, intensity = 5.6 },
   { origin = [-6.35, 3.88, 26], color = [1, 0.79, 0.52], radius = 4.8, intensity = 5.8 },
   { origin = [-4.2, 3.6, 9.55], color = [1, 0.79, 0.55], radius = 4.6, intensity = 2.2 },
@@ -583,6 +587,48 @@ size = [56, 8, 60]
 loop = "audio/environment/electrical.wav"
 volume = 0.06
 
+# Each zone replaces standby. Equipment loops use the spatial mixer and wall occlusion.
+[[entity]]
+classname = "audio_zone"
+name = "workshop_drive"
+origin = [-20, 2, 19]
+size = [15.8, 4, 13.8]
+priority = 1
+loop = "audio/environment/drive.wav"
+volume = 0.18
+
+[[entity]]
+classname = "audio_zone"
+name = "archive_air"
+origin = [-20, 2, 40]
+size = [15.8, 4, 27.8]
+priority = 1
+loop = "audio/environment/ventilation.wav"
+volume = 0.055
+
+[[entity]]
+classname = "audio_zone"
+name = "lab_circulation"
+origin = [20, 2, 48]
+size = [15.8, 4, 11.8]
+priority = 1
+loop = "audio/environment/steam.wav"
+volume = 0.12
+
+[[entity]]
+classname = "world_effect"
+kind = "fan"
+origin = [-18, 2.46, 25.73]
+angles = [180, 0, 0]
+scale = 1.35
+
+[[entity]]
+classname = "world_effect"
+kind = "fan"
+origin = [27.73, 2.85, 49]
+angles = [270, 0, 0]
+scale = 1.1
+
 [[entity]]
 classname = "containment_apparatus"
 origin = [0, 0.01, 34]
@@ -624,10 +670,10 @@ entries = [
 
 [[entity]]
 classname = "render_light"
-origin = [22, 3.5, 47]
-color = [0.68, 0.7, 0.61]
-radius = 7
-intensity = 1.2
+origin = [23.5, 3.5, 49]
+color = [0.64, 0.85, 1]
+radius = 9
+intensity = 3.6
 
 # Observation and hall equipment. Physical ownership is explicit for floor furniture.
 [[entity]]

@@ -709,6 +709,27 @@ int main(int argc, char** argv)
         combat.restore_saved_game(combat_save);
         combat_capture("shooter-destroyed");
 
+        if (config.audio.enabled)
+        {
+            // Load each room from disk with the previous loop still active.
+            combat.prepare_level_session_activation(services, false);
+            combat.activate_level_session(services);
+            const auto check_loop = [&](glm::vec3 position, const char* path) {
+                combat_save.player.position = position;
+                const auto slot = isolated.path() / "room.toml";
+                RelayGame::write_saved_game(slot, combat_save);
+                combat.restore_saved_game(RelayGame::load_saved_game(slot));
+                for (int i = 0; i < 60; ++i)
+                    combat.update({.delta_seconds = 1.0 / 120}, services);
+                if (!audio.has_active_loop() || audio.current_loop_path() != RelayCore::core::asset_path(path))
+                    throw std::runtime_error(std::string{"Incorrect ambience after Continue: "} + path);
+            };
+            check_loop({-24, .01F, 17}, "audio/environment/drive.wav");
+            check_loop({-24, .01F, 49}, "audio/environment/ventilation.wav");
+            check_loop({19, .01F, 48}, "audio/environment/steam.wav");
+            check_loop({0, .01F, 49}, "audio/environment/electrical.wav");
+        }
+
         phase("gameplay_views_and_checks");
         std::cout << "test_captures=" << capture_count << "; render_or_readback_ms=" << capture_ms
                   << "; bmp_ms=" << bmp_ms << '\n';

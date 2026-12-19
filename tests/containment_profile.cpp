@@ -14,6 +14,7 @@
 #include <cmath>
 #include <fstream>
 #include <iostream>
+#include <numeric>
 #include <stdexcept>
 #include <toml++/toml.hpp>
 
@@ -28,7 +29,8 @@ namespace
     enum class MotionCapture {
         None,
         Gameplay,
-        Hall
+        Hall,
+        Rooms
     };
 
     struct Stage {
@@ -43,6 +45,61 @@ namespace
         Stage{"retry", {-26, .01F, 51}, {-17.5F, 1.2F, 51.5F}},
         Stage{"pause", {0, .01F, 9}, {0, 2, 34}},
         Stage{"resize", {0, .01F, 9}, {0, 2, 34}},
+    };
+
+    struct RoomView {
+        float x, z, tx, ty, tz;
+        auto position() const -> glm::vec3
+        {
+            return {x, 1.63F, z};
+        }
+        auto target() const -> glm::vec3
+        {
+            return {tx, ty, tz};
+        }
+    };
+    constexpr int room_steps = 32;
+    struct RoomSweep {
+        const char* name;
+        RoomView views[9];
+    };
+    constexpr std::array rooms{
+        RoomSweep{
+            "workshop",
+            {{-8, 14, -21, 1.5F, 16},
+             {-12, 14, -22, 1.5F, 17},
+             {-17, 15, -24, 1.5F, 19},
+             {-23, 17, -24, 1.28F, 19},
+             {-21, 19, -18, 1.5F, 23},
+             {-18, 20, -15, 1.6F, 26},
+             {-15, 24, -15, 1.6F, 28},
+             {-15, 26, -18, 1.5F, 20},
+             {-15, 20, -10, 1.5F, 20}}
+        },
+        RoomSweep{
+            "archive",
+            {{-15, 24, -15, 1.5F, 29},
+             {-15, 26, -17.5F, 1.5F, 34},
+             {-17.5F, 29, -18, 1.5F, 40},
+             {-17.5F, 36, -24, 1.6F, 40},
+             {-22, 36, -22, 1.6F, 49},
+             {-22, 48, -24, 1.3F, 51},
+             {-24, 49.4F, -24, 1, 51},
+             {-22, 52, -12, 1.5F, 51},
+             {-17, 51.6F, -24, 1.4F, 51}}
+        },
+        RoomSweep{
+            "laboratory",
+            {{10, 50, 20, 1.6F, 46},
+             {12, 50, 20, 1.6F, 46},
+             {15, 49, 20, 1.6F, 46},
+             {18, 48, 19.5F, 1.6F, 46},
+             {19.6F, 47.6F, 19.6F, 1.55F, 46},
+             {22, 48, 24, 1.5F, 50},
+             {24, 48, 27, 1.6F, 49},
+             {22, 48, 12, 1.6F, 50},
+             {16, 50, 10, 1.6F, 50}}
+        },
     };
 
     constexpr glm::vec3 observation_entrance{0, .01F, 4};
@@ -123,6 +180,48 @@ namespace
             if (!captures_ && !diagnostics_ && stage_ != 6)
                 mark_timing_frame(elapsed_ > .5 && elapsed_ < stage_seconds_);
 #endif
+            if (motion_ == MotionCapture::Rooms)
+            {
+                if (captures_ && motion_frame_ > 0)
+                    capture(services, std::string{stage_name()} + "-" + std::to_string(motion_frame_ - 1));
+                if (captures_ ? motion_frame_ <= room_steps : elapsed_ < stage_seconds_)
+                {
+                    if (!captures_ && elapsed_ > .5)
+                    {
+                        frames_.push_back(frame_ms);
+                        const auto& world = services.renderer().world_diagnostics();
+                        draws_ += world.draw_calls;
+                        triangles_ += world.triangles;
+                        lights_ += world.local_light_count;
+                    }
+                    game_->on_update(frame, services);
+                    sweep_room(services);
+                    return;
+                }
+                if (!captures_)
+                {
+                    report_frames();
+                    const double count = static_cast<double>(frames_.size());
+                    std::cout << "scene; stage=" << stage_name() << "; draws=" << draws_ / count
+                              << "; triangles=" << triangles_ / count << "; lights=" << lights_ / count << '\n';
+                    draws_ = triangles_ = lights_ = 0;
+                    if (diagnostics_)
+                        sample_memory(services, "stage-end");
+                }
+                game_->return_to_menu(services);
+                game_->on_shutdown(services);
+                if (++stage_ == rooms.size())
+                {
+                    stage_ = 0;
+                    if (captures_ || ++pass_ == passes_)
+                    {
+                        services.request_quit();
+                        return;
+                    }
+                }
+                start_stage(services);
+                return;
+            }
             if (diagnostics_ && stage_ == 6 ? resized_ >= 15 && elapsed_ >= transition_at_ : elapsed_ >= stage_seconds_)
             {
                 const auto& player = services.renderer().player_diagnostics();
@@ -160,11 +259,11 @@ namespace
                 frames_.push_back(frame_ms);
             captured_previous_frame_ = false;
             if (capturing)
-                capture(services, stages[stage_].name);
+                capture(services, stage_name());
             if (motion_ == MotionCapture::Gameplay && pass_ == 0 && stage_ < 2 && elapsed_ >= next_motion_
                 && elapsed_ < 3)
             {
-                capture(services, std::string{"motion-"} + stages[stage_].name + "-" + std::to_string(motion_frame_++));
+                capture(services, std::string{"motion-"} + stage_name() + "-" + std::to_string(motion_frame_++));
                 next_motion_ += .125;
             }
             if (stage_ == 1 && elapsed_ >= next_shot_)
@@ -237,7 +336,7 @@ namespace
 #if defined(RELAYCORE_PROFILE_ALLOCATIONS)
             const auto before = RelayCore::test::allocation_sample();
 #endif
-            if (motion_ == MotionCapture::Hall)
+            if (motion_ == MotionCapture::Hall || motion_ == MotionCapture::Rooms)
                 services.renderer().player_ui().set_hud({});
             else if (health_feedback_ && stage_ != 5)
             {
@@ -273,12 +372,29 @@ namespace
         }
 
     private:
+        auto stage_name() const -> const char*
+        {
+            return motion_ == MotionCapture::Rooms ? rooms[stage_].name : stages[stage_].name;
+        }
+        void sweep_room(RelayCore::EngineServices& services)
+        {
+            const auto& views = rooms[stage_].views;
+            const float t = captures_ ? float(motion_frame_++) / room_steps
+                                      : float(std::max(0., elapsed_ - .5) / (stage_seconds_ - .5));
+            const float u = t * (std::size(views) - 1);
+            const auto i = std::min(size_t(u), std::size(views) - 2);
+            const auto a = views[i], b = views[i + 1];
+            auto& camera = services.camera();
+            camera.set_position(glm::mix(a.position(), b.position(), u - float(i)));
+            camera.set_target(glm::mix(a.target(), b.target(), u - float(i)));
+        }
+
         void capture_hall_approach(const RelayCore::FrameInfo& frame, RelayCore::EngineServices& services)
         {
             // Read back the preceding rendered frame. Keep the camera samples independent of readback speed.
             constexpr int steps = 24;
             if (motion_frame_ > 0)
-                capture(services, std::string{stages[stage_].name} + "-" + std::to_string(motion_frame_ - 1));
+                capture(services, std::string{stage_name()} + "-" + std::to_string(motion_frame_ - 1));
             if (motion_frame_ > steps)
             {
                 if (stage_ == 3)
@@ -328,7 +444,7 @@ namespace
                 // csvexport includes the frame starting immediately before section entry.
                 FrameMarkStart(frame_name);
                 if (!section_)
-                    section_ = TracySectionEnter("pass %d/%s", pass_, stages[stage_].name);
+                    section_ = TracySectionEnter("pass %d/%s", pass_, stage_name());
             }
         }
         uint32_t section_ = 0;
@@ -337,7 +453,7 @@ namespace
         {
             RELAYCORE_PROFILE_ZONE_N("ContainmentProfile::memory_boundary");
             const auto label =
-                std::to_string(pass_) + "/" + stages[stage_].name + "/" + boundary + "/" + std::to_string(resized_);
+                std::to_string(pass_) + "/" + stage_name() + "/" + boundary + "/" + std::to_string(resized_);
             services.renderer().log_memory_usage(label);
 #if defined(RELAYCORE_PROFILE_ALLOCATIONS)
             const auto sample = RelayCore::test::allocation_sample();
@@ -490,10 +606,13 @@ namespace
             save.player.position = stages[stage_].position;
             if (motion_ == MotionCapture::Hall)
                 save.player.position = stage_ == 0 ? observation_entrance : hall_approach;
-            const auto direction =
-                glm::normalize(stages[stage_].target - save.player.position - glm::vec3{0, 1.62F, 0});
-            save.player.view_angles = {std::atan2(direction.z, direction.x), std::asin(direction.y)};
-            if (stage_ == 2 || stage_ == 4)
+            auto target = stages[stage_].target;
+            if (motion_ == MotionCapture::Rooms)
+            {
+                const auto& view = rooms[stage_].views[0];
+                save.player.position = {view.x, .01F, view.z};
+                target = view.target();
+            } else if (stage_ == 2 || stage_ == 4)
             {
                 auto& shooter = save.enemies.at(2);
                 shooter.position = {-17.5F, .01F, 51.5F};
@@ -503,9 +622,11 @@ namespace
                 if (stage_ == 4)
                     save.world.player_combat.health = 1;
             }
-            const auto directory = isolated_.path() / (std::to_string(pass_) + stages[stage_].name);
+            const auto direction = glm::normalize(target - save.player.position - glm::vec3{0, 1.62F, 0});
+            save.player.view_angles = {std::atan2(direction.z, direction.x), std::asin(direction.y)};
+            const auto directory = isolated_.path() / (std::to_string(pass_) + stage_name());
             RelayGame::write_saved_game(directory / "progress.toml", save);
-            RelayGame::PlayerSettings settings{.vsync = false, .hdr_enabled = true};
+            RelayGame::PlayerSettings settings{.vsync = false, .hdr_enabled = motion_ != MotionCapture::Rooms};
             if (!settings_path_.empty())
                 settings = RelayGame::load_player_settings(settings_path_, settings);
             RelayGame::apply_graphics_preset(settings, preset_);
@@ -515,6 +636,15 @@ namespace
             game_->begin_episode(true, services);
             if (game_->has_custom_ui())
                 throw std::runtime_error("Chapter disk Continue did not enter gameplay");
+            if (motion_ == MotionCapture::Rooms)
+            {
+                // The detached camera can see the spawn point on the way back.
+                // Noclip hides the first-person legs and coat at that position.
+                SDL_Event event{};
+                event.type = SDL_EVENT_KEY_DOWN;
+                event.key.scancode = SDL_GetScancodeFromName(services.config().gameplay.controls.toggle_noclip.c_str());
+                game_->on_event(event, services);
+            }
             if (stage_ == 5)
             {
                 SDL_Event event{};
@@ -539,7 +669,7 @@ namespace
             if (diagnostics_)
                 sample_memory(services, "stage-start");
             const auto extent = services.window().pixel_extent();
-            std::cout << "pass=" << pass_ << "; stage=" << stages[stage_].name << "; pixel_width=" << extent.width
+            std::cout << "pass=" << pass_ << "; stage=" << stage_name() << "; pixel_width=" << extent.width
                       << "; pixel_height=" << extent.height << "; refresh_hz=" << services.window().refresh_rate_hz()
                       << "; vsync=" << services.window().vsync_enabled() << "; fov=" << settings.fov
                       << "; scale=" << settings.render_scale
@@ -551,7 +681,9 @@ namespace
             if (frames_.empty())
                 throw std::runtime_error("Chapter stage produced no settled frames");
             std::ranges::sort(frames_);
-            std::cout << "frame; pass=" << pass_ << "; stage=" << stages[stage_].name << "; samples=" << frames_.size()
+            std::cout << "frame; pass=" << pass_ << "; stage=" << stage_name() << "; samples=" << frames_.size()
+                      << "; mean_ms="
+                      << std::accumulate(frames_.begin(), frames_.end(), 0.) / static_cast<double>(frames_.size())
                       << "; p50_ms=" << frames_[frames_.size() / 2] << "; p95_ms=" << frames_[frames_.size() * 95 / 100]
                       << "; p99_ms=" << frames_[frames_.size() * 99 / 100] << "; max_ms=" << frames_.back() << '\n';
         }
@@ -583,6 +715,7 @@ namespace
         int pass_ = 0, resized_ = -1;
         double elapsed_ = 0, next_shot_ = .8, transition_at_ = 0;
         double next_motion_ = 1;
+        double draws_ = 0, triangles_ = 0, lights_ = 0;
         int motion_frame_ = 0;
         bool captured_ = false, captured_previous_frame_ = false;
     };
@@ -613,6 +746,8 @@ int main(int argc, char** argv)
                 stage_seconds = parsed;
         } else if (option == "--diagnostics")
             diagnostics = true;
+        else if (option == "--room-sweeps" && motion == MotionCapture::None)
+            motion = MotionCapture::Rooms;
         else if (option == "--motion-captures" || option == "--hall-captures")
         {
             if (motion != MotionCapture::None)
@@ -649,9 +784,10 @@ int main(int argc, char** argv)
         } else
             return 1;
     }
-    if ((motion != MotionCapture::None && !captures) || (diagnostics && captures) || stage_seconds < 4)
+    if ((motion != MotionCapture::None && motion != MotionCapture::Rooms && !captures) || (diagnostics && captures)
+        || stage_seconds < 4)
         return 1;
-    if (motion == MotionCapture::Hall)
+    if (motion == MotionCapture::Hall || motion == MotionCapture::Rooms)
     {
         if (health_feedback)
             return 1;
@@ -677,7 +813,7 @@ int main(int argc, char** argv)
             window.insert_or_assign("high_dpi", false);
         }
         window.insert_or_assign("vsync", false);
-        config["render"].as_table()->insert_or_assign("hdr_enabled", true);
+        config["render"].as_table()->insert_or_assign("hdr_enabled", motion != MotionCapture::Rooms);
         const auto path = temp.path() / "engine.toml";
         {
             std::ofstream file{path};
@@ -688,6 +824,7 @@ int main(int argc, char** argv)
                   << "; settings=" << settings_path << "; config=" << config_path << "; captures=" << captures
                   << "; motion_captures=" << (motion == MotionCapture::Gameplay)
                   << "; scripted_input=" << scripted_input << "; health_feedback=" << health_feedback
+                  << "; room_sweeps=" << (motion == MotionCapture::Rooms)
                   << "; hall_captures=" << (motion == MotionCapture::Hall) << "; camera_sweeps_only\n";
         RelayCore::Application app{
             std::make_unique<ContainmentProfile>(
