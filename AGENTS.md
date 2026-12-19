@@ -26,6 +26,8 @@ Use the [implementation constraints](docs/AGENT_TASK_GUIDE.md#implementation) an
 
 ## Build and verification
 
+- Default to one targeted build and one representative runtime check. Use multiple graphics presets only when explicitly requested. Reuse the same executable across settings, combine checks where possible, and repeat only the affected case when a specific failure or changed input requires it. Avoid repeated game launches and full preset sweeps during iteration.
+
 - After a coherent change, run the narrowest relevant local checks. Reuse the existing build tree and build affected targets incrementally. Reconfigure only for a configuration or dependency need or a specific diagnostic. Preserve caches, user presets and generated data when troubleshooting.
 - For nontrivial selection or failures use [verification](.agents/skills/relaycore-verify/SKILL.md) and the [build guide](docs/AGENT_TASK_GUIDE.md#build-and-verification). Expand for shared contracts, unresolved failures or requested coverage. Repeat successful checks only when inputs or evidence change.
 - For prose and instructions check affected links, anchors and skill metadata. Validate tool configuration with its own tooling. Skip the engine build for these changes. Inspect the task diff and run `git diff --check`.
