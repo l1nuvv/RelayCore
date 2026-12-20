@@ -6,9 +6,18 @@ RelayCore is a C++20 engine and a GoldSource-inspired indoor FPS under one-devel
 
 - Implement the requested outcome through verification and local commit. Reviews and analysis are read-only. Resolve routine choices from the existing product. Ask only when missing information changes the result materially. Honor explicit approval points and continue independent work.
 - Work solo unless the user requests delegation. Leave model and effort selection to the user.
-- Start at the affected owner, direct callers and nearest tests. Widen for a concrete unanswered question. Respect ignore files. Avoid repository-wide ignore bypasses and recursive PowerShell enumeration from the root. Address ignored build files by specific path.
-- Prefer current source, presets, test registrations and runtime evidence to historical plans. Confirm a suspected defect before changing behavior. Keep large logs local and extract failures, counts and paths. Reuse unchanged findings across turns, rechecking only affected facts after edits or interruptions.
+- Prefer current source, presets, test registrations and runtime evidence to historical plans. Confirm a suspected defect before changing behavior.
 - For gameplay, milestones, architecture, rendering, dependencies, setup or design, use the [owner guide](docs/AGENT_TASK_GUIDE.md#evidence-and-scope). Consult the [docs index](docs/README.md) if ownership is unclear. Preserve acceptance criteria, decisions, provenance and evidence limits in the owning ticket. Plans and reference scenes confer no additional scope.
+
+## Context and tool use
+
+- Use `agent-skills:context-engineering` when starting a substantial investigation, switching subsystems or revising agent instructions. Keep the goal, constraints, owner and evidence in context. Reuse confirmed findings and recheck only affected facts after changes or interruptions. Load each relevant skill once per conversation.
+- Start with `rg --files` and `rg -n` scoped to the affected owner, direct callers and nearest tests. Read matching ranges. Widen for a concrete unanswered question. Respect ignore files. Avoid repository-wide ignore bypasses and recursive PowerShell enumeration from the root. Address ignored build files by specific path.
+- Use Graphify for unclear cross-module dependencies or impact analysis. Query a relevant local graph with `graphify explain "Symbol" --graph <graph.json>` or `graphify path "A" "B" --graph <graph.json>`. Check paths, overloads and edges against current source with `rg`. Missing edges do not prove absence.
+- If repeated queries justify indexing and no current graph covers the task, copy only relevant tracked source files into a dedicated ignored directory under `build/`, preserving relative paths. From the project root run `graphify update <directory> --no-cluster` for local code extraction. Reuse `<directory>/graphify-out/graph.json` while inputs match. Keep generated data out of source and Git. Skip indexing for simple lookups and read-only reviews.
+- Use `ponytail:ponytail` for implementation, refactoring and code review. Prefer existing helpers and the smallest complete change. Cover affected callers, fixtures and tests. The task's acceptance criteria and verification requirements still apply.
+- If available, use RTK for verbose command summaries and Repomix for a bounded set of related files when joint inspection is necessary. Preserve original exit codes, failures, skips and diagnostics. Save large raw logs locally and report counts, relevant errors and paths. Never infer success from filtered output.
+- When a tool or skill is unavailable, continue with scoped searches, direct reads and native commands. Do not install tools, send code to external services or generate repository-wide context bundles for routine work. Claim token savings only against a comparable baseline.
 
 ## Implementation
 
