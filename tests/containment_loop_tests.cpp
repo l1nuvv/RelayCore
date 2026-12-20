@@ -273,6 +273,37 @@ TEST_CASE("containment cassette can be installed before repairing the drive")
     route.lure_and_capture();
 }
 
+TEST_CASE("containment disk continue preserves a kill and the unused cassette during drive repair")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    auto runtime = containment_runtime();
+    auto encounter = runtime.capture_saved_game(0, false);
+    encounter.enemies.at(0).health = 1;
+    runtime.restore_saved_game(encounter);
+    (void) runtime.debug_apply_player_fire({-21, .6F, 19}, {0, 0, 1});
+    REQUIRE(runtime.enemies()[0].state.mode == RelayGame::EnemyMode::Dead);
+    REQUIRE(use(runtime, "limiter_cassette") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
+    REQUIRE(use(runtime, "grip_service") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
+    runtime.debug_update_containment(.25F);
+    const auto fraction = runtime.containment()->state.grip_fraction;
+    REQUIRE(fraction > 0);
+    REQUIRE(fraction < 1);
+    const auto slot = temp.path() / "progress.toml";
+    RelayGame::write_saved_game(slot, runtime.capture_saved_game(12, true));
+
+    auto resumed = containment_runtime();
+    resumed.restore_saved_game(RelayGame::load_saved_game(slot));
+    CHECK(resumed.enemies()[0].state.mode == RelayGame::EnemyMode::Dead);
+    CHECK(resumed.player_combat_state().kills == 1);
+    CHECK(resumed.containment()->state.grip_fraction == doctest::Approx(fraction));
+    CHECK(use(resumed, "limiter_cassette") == RelayCore::gameplay::UseInteractionOutcome::None);
+    CHECK(use(resumed, "limiter_socket") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
+    CHECK(use(resumed, "limiter_socket") == RelayCore::gameplay::UseInteractionOutcome::None);
+    resumed.debug_update_containment(.25F);
+    CHECK(resumed.containment()->state.grip_fraction > fraction);
+}
+
 TEST_CASE("containment drive eases under load and presses only after approach")
 {
     RelayGame::ContainmentState state;

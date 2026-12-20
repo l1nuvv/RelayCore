@@ -856,7 +856,8 @@ namespace
                 restored_log.find("Campaign completed:", event + 1) == std::string::npos,
                 "Continue or shutdown emitted a false runtime completion"
             );
-            std::cout << "campaign_route=passed (seven chapters, six transitions, disk continue, carried player state, "
+            std::cout << "campaign_route=passed (" << maps.size() << " chapters, " << maps.size() - 1
+                      << " transitions, disk continue, carried player state, "
                          "final completion)\n";
         } catch (const std::exception& error)
         {
