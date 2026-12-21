@@ -497,10 +497,28 @@ namespace RelayGame
                 throw std::runtime_error("Старт игрока нельзя удалить.");
             const auto name = property(entity, "targetname");
             if (!name.empty())
-                for (const auto& other : level_.entities)
+            {
+                const bool is_entry = entity.classname == "level_entry";
+                const bool is_door = entity.classname == "gameplay_entity" && property(entity, "kind") == "door";
+                for (std::size_t i = 0; i < level_.entities.size(); ++i)
+                {
+                    const auto& other = level_.entities[i];
                     for (const char* key : {"target", "chain_target", "required_target"})
                         if (property(other, key) == name)
                             throw std::runtime_error("Объект используется другим объектом: " + name);
+
+                    const char* local_link = nullptr;
+                    if (is_entry && other.classname == "mission_step")
+                        local_link = "retry_entry";
+                    if (is_door && other.classname == "episode_end")
+                        local_link = "close_door";
+                    if (local_link && property(other, local_link) == name)
+                        throw std::runtime_error(
+                            "Нельзя удалить «" + name + "»: объект #" + std::to_string(i + 1) + " ссылается на него через "
+                            + other.classname + "." + local_link
+                        );
+                }
+            }
         }
         checkpoint();
         if (selection_->entity)

@@ -12,6 +12,25 @@
 #include "scoped_temp_directory.h"
 #include "scoped_test_logger.h"
 
+namespace
+{
+    auto editor_entity(
+        const RelayGame::LevelEditorDocument& document,
+        std::string_view classname,
+        const char* key,
+        std::string_view value
+    ) -> RelayGame::EditorSelection
+    {
+        const auto& entities = document.level().entities;
+        const auto it = std::ranges::find_if(entities, [&](const auto& item) {
+            const auto property = item.properties.find(key);
+            return item.classname == classname && property != item.properties.end() && property->second == value;
+        });
+        REQUIRE(it != entities.end());
+        return {true, static_cast<std::size_t>(it - entities.begin())};
+    }
+}
+
 TEST_CASE("editor decals attach to surfaces and survive save reload undo")
 {
     RelayCore::test::ScopedTempDirectory temp;
@@ -272,6 +291,88 @@ TEST_CASE("renaming a cooling loop entry keeps mission respawns linked through p
     for (std::size_t i = 0; i < retry_count; ++i)
         CHECK(reopened.level.entities[first_retry + i].properties.at("retry_entry") == new_name);
     CHECK(reopened.level.entities[exit].properties.at("next_entry") == external_entry);
+}
+
+TEST_CASE("editor delete protects the local Cooling Loop mission retry entry")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto source = RelayCore::core::asset_path("levels/cooling_loop.toml");
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(source));
+    const auto preview = [&] {
+        const RelayCore::core::GameplayConfig config;
+        return RelayGame::LevelSessionBuilder{config}.build_for_editor_preview(document.level(), source);
+    };
+    const auto original = preview();
+    REQUIRE(original.retry_spawns.size() == 1);
+    constexpr auto retry_name = "isolated_retry";
+    const auto entry = editor_entity(document, "level_entry", "targetname", retry_name);
+    document.select(entry);
+    const auto revision = document.revision();
+    CHECK_THROWS_WITH(document.erase(), doctest::Contains("mission_step.retry_entry"));
+    CHECK(document.selection() == entry);
+    CHECK(document.revision() == revision);
+    CHECK_FALSE(document.dirty());
+    CHECK(document.level().entities.size() == original.level.entities.size());
+    CHECK_NOTHROW(static_cast<void>(preview()));
+    REQUIRE(document.selection() == entry);
+    REQUIRE(preview().retry_spawns.size() == 1);
+    CHECK(preview().retry_spawns[0].position == original.retry_spawns[0].position);
+    document.undo();
+    CHECK(document.revision() == revision);
+
+    document.select(editor_entity(document, "mission_step", "retry_entry", retry_name));
+    document.erase();
+    document.select(editor_entity(document, "level_entry", "targetname", retry_name));
+    document.erase();
+    CHECK(preview().retry_spawns.empty());
+    CHECK(document.level().entities.size() == original.level.entities.size() - 2);
+    document.undo();
+    CHECK(document.selection() == entry);
+    document.undo();
+    REQUIRE(preview().retry_spawns.size() == 1);
+    document.select(entry);
+    CHECK_THROWS_WITH(document.erase(), doctest::Contains("isolated_retry"));
+    document.redo();
+    document.redo();
+    CHECK(preview().retry_spawns.empty());
+    CHECK(document.level().entities.size() == original.level.entities.size() - 2);
+}
+
+TEST_CASE("editor delete protects the Foundation Pump ending door independently of panels and mission steps")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto source = RelayCore::core::asset_path("levels/foundation_pump.toml");
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(source));
+    const auto preview = [&] {
+        const RelayCore::core::GameplayConfig config;
+        return RelayGame::LevelSessionBuilder{config}.build_for_editor_preview(document.level(), source);
+    };
+    constexpr auto door = "pump_door";
+    document.add_door({2, 0, 7});
+    const auto replacement = document.level().entities[document.selection()->index].properties.at("targetname");
+    document.select(editor_entity(document, "gameplay_entity", "targetname", "pump_button"));
+    document.set_property("target", replacement);
+    document.select(editor_entity(document, "mission_step", "target", door));
+    document.erase();
+    const auto before = preview();
+    REQUIRE(before.ending.has_value());
+    CHECK(before.doors.at(before.ending->closing_door).name == door);
+
+    const auto selection = editor_entity(document, "gameplay_entity", "targetname", door);
+    document.select(selection);
+    const auto blocked_revision = document.revision();
+    CHECK_THROWS_WITH(document.erase(), doctest::Contains("episode_end.close_door"));
+    CHECK(document.selection() == selection);
+    CHECK(document.revision() == blocked_revision);
+    CHECK_NOTHROW(static_cast<void>(preview()));
+    REQUIRE(document.selection() == selection);
+    const auto preserved = preview();
+    REQUIRE(preserved.ending.has_value());
+    CHECK(preserved.doors.at(preserved.ending->closing_door).name == door);
 }
 
 TEST_CASE("editor floor placement uses the selected object's bottom and undo restores height")
