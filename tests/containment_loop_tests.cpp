@@ -521,6 +521,29 @@ TEST_CASE("containment bullets suppress but never kill and walls prevent strikes
     CHECK(health_after_strike(1.2F, 32.7F) == 100);
 }
 
+TEST_CASE("containment pressure release follows recovery through the clamp transition")
+{
+    RelayGame::ContainmentEncounter encounter;
+    encounter.state.mode = RelayGame::GuardianMode::Recovery;
+    encounter.state.timer = 4.F;
+    const auto start = encounter.state;
+    auto release = start;
+    release.timer = 3.75F;
+    CHECK_FALSE(RelayGame::containment_pressure_release_due(start, start));
+    CHECK(RelayGame::containment_pressure_release_due(start, release));
+
+    encounter.begin_capture();
+    CHECK_FALSE(RelayGame::containment_pressure_release_due(start, encounter.state));
+    const auto early_capture = encounter.state;
+    encounter.state.capture_fraction = 0.125F;
+    CHECK(RelayGame::containment_pressure_release_due(early_capture, encounter.state));
+    CHECK_FALSE(RelayGame::containment_pressure_release_due(encounter.state, encounter.state));
+
+    encounter.state = release;
+    encounter.begin_capture();
+    CHECK_FALSE(RelayGame::containment_pressure_release_due(release, encounter.state));
+}
+
 TEST_CASE("containment malformed apparatus definitions fail with actionable errors")
 {
     RelayCore::test::ScopedTempDirectory temp;

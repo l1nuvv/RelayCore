@@ -1159,7 +1159,7 @@ namespace RelayGame
                 play_gameplay_audio(services, audio_cues_.guardian_lift, state.position + glm::vec3{0, 2.8F, 0});
             if (before.mode == GuardianMode::Windup && state.mode == GuardianMode::Recovery)
                 play_gameplay_audio(services, audio_cues_.guardian_slam, state.strike_target);
-            if (before.mode == GuardianMode::Recovery && before.timer > 3.75F && state.timer <= 3.75F)
+            if (containment_pressure_release_due(before, state))
                 play_gameplay_audio(services, audio_cues_.pressure_release, state.position + glm::vec3{0, 2, 0});
             if (before.mode == GuardianMode::Capturing && state.mode == GuardianMode::Contained)
                 play_gameplay_audio(services, audio_cues_.bolts, containment_->head());
