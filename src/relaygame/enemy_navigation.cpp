@@ -106,6 +106,8 @@ namespace RelayGame
             previous.fill(-1);
             std::array<bool, 18> visited{};
             distance[0] = 0;
+            const bool find_firing_position = enemy.ranged_attack && !enemy.seeking_last_seen;
+            const auto stop_at = find_firing_position ? count : end;
             for (std::size_t pass = 0; pass < count; ++pass)
             {
                 std::size_t current = count;
@@ -113,7 +115,9 @@ namespace RelayGame
                     if (!visited[i] && distance[i] < std::numeric_limits<float>::max()
                         && (current == count || distance[i] < distance[current]))
                         current = i;
-                if (current == count)
+                // Once the goal is selected, later relaxations cannot change its settled route.
+                // A ranged enemy choosing a firing position still needs all reachable waypoints.
+                if (current >= stop_at)
                     break;
                 visited[current] = true;
                 for (std::size_t next = 1; next < count; ++next)
@@ -140,7 +144,7 @@ namespace RelayGame
                 }
             }
             auto destination = end;
-            if (enemy.ranged_attack && !enemy.seeking_last_seen)
+            if (find_firing_position)
             {
                 float best = std::numeric_limits<float>::max();
                 const auto target = goal + glm::vec3{0, target_eye_height, 0};

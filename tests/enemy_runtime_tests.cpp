@@ -310,6 +310,31 @@ TEST_CASE("mobile shooter searches remembered position without learning an unsee
     CHECK(player.health == 100);
 }
 
+TEST_CASE("ranged navigation can choose a firing waypoint discovered after the goal is settled")
+{
+    auto level = room();
+    level.solids.push_back({{1.1F, 0, -.05F}, {2.1F, 2, .05F}, RelayCore::SurfaceMaterial::Metal});
+    auto enemies = RelayGame::build_enemies(level);
+    auto& enemy = enemies.front();
+    const glm::vec3 corner{-1, .01F, 1};
+    const glm::vec3 firing_point{2.4F, .01F, -3};
+    const glm::vec3 goal{0, .01F, 2};
+    enemy.route_points = {corner, firing_point};
+    const RelayCore::test::WorldQueryFixture world{level};
+    RelayGame::prepare_enemy_navigation(world, enemies);
+
+    auto melee = enemy;
+    static_cast<void>(RelayGame::enemy_route_velocity(world, melee, goal, 1.65F, 1.F / 120));
+    REQUIRE(melee.route_count == 1);
+    CHECK(melee.route[0] == goal);
+
+    enemy.ranged_attack = true;
+    static_cast<void>(RelayGame::enemy_route_velocity(world, enemy, goal, 1.65F, 1.F / 120));
+    REQUIRE(enemy.route_count == 2);
+    CHECK(enemy.route[0] == corner);
+    CHECK(enemy.route[1] == firing_point);
+}
+
 TEST_CASE("mobile shooter finds a reachable firing angle after player disappears behind cover")
 {
     auto level = room();
