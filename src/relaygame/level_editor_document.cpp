@@ -425,9 +425,15 @@ namespace RelayGame
         level_.entities.at(selection_->index).properties[key] = value;
         if (!old_name.empty() && old_name != value)
             for (auto& entity : level_.entities)
+            {
                 for (const char* link : {"target", "chain_target", "required_target", "stop_target", "close_door"})
                     if (property(entity, link) == old_name)
                         entity.properties[link] = value;
+                if (selected.classname == "level_entry" && entity.classname == "mission_step")
+                    if (const auto retry = entity.properties.find("retry_entry");
+                        retry != entity.properties.end() && retry->second == old_name)
+                        retry->second = value;
+            }
         changed();
     }
 

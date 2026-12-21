@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <doctest/doctest.h>
+#include <string_view>
 
 #include "scoped_temp_directory.h"
 #include "scoped_test_logger.h"
@@ -193,6 +194,84 @@ TEST_CASE("editor flattened episode preserves the full mission and authored valu
         REQUIRE(door != session.doors.end());
         CHECK(door->state == RelayCore::gameplay::DoorState::Opening);
     }
+}
+
+TEST_CASE("renaming a cooling loop entry keeps mission respawns linked through preview and save")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto source = RelayCore::core::asset_path("levels/cooling_loop.toml");
+    constexpr auto old_name = "isolated_retry";
+    constexpr auto new_name = "isolated_retry_renamed";
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(source));
+    const auto index_of = [&](std::string_view classname, const char* key, std::string_view value) {
+        const auto& entities = document.level().entities;
+        const auto found = std::ranges::find_if(entities, [&](const auto& entity) {
+            const auto property = entity.properties.find(key);
+            return entity.classname == classname && property != entity.properties.end() && property->second == value;
+        });
+        REQUIRE(found != entities.end());
+        return static_cast<std::size_t>(found - entities.begin());
+    };
+    const auto property = [&](std::size_t index, const char* key) -> const std::string& {
+        return document.level().entities[index].properties.at(key);
+    };
+    const auto entry = index_of("level_entry", "targetname", old_name);
+    const auto first_retry = index_of("mission_step", "retry_entry", old_name);
+    const auto exit = index_of("level_exit", "next_entry", "campaign_arrival");
+    const auto external_map = property(exit, "next_map");
+    const auto spawn = document.level().entities[entry].origin;
+    RelayCore::core::GameplayConfig config;
+    const RelayGame::LevelSessionBuilder builder{config};
+    std::size_t retry_count = 1;
+    std::string_view external_entry = "campaign_arrival";
+    SUBCASE("the shipped link is intact")
+    {}
+    SUBCASE("two local steps share the checkpoint and an external reference uses the same name")
+    {
+        REQUIRE(document.level().entities[first_retry + 1].classname == "mission_step");
+        document.select(RelayGame::EditorSelection{true, first_retry + 1});
+        document.set_property("retry_entry", old_name);
+        ++retry_count;
+        document.select(RelayGame::EditorSelection{true, exit});
+        document.set_property("next_entry", old_name);
+        external_entry = old_name;
+    }
+    const auto verify = [&](const std::string& name) {
+        CHECK(property(entry, "targetname") == name);
+        for (std::size_t i = 0; i < retry_count; ++i)
+            CHECK(property(first_retry + i, "retry_entry") == name);
+        CHECK(property(exit, "next_map") == external_map);
+        CHECK(property(exit, "next_entry") == external_entry);
+        const auto preview = builder.build(document.level(), source);
+        REQUIRE(preview.retry_spawns.size() == retry_count);
+        for (const auto& retry : preview.retry_spawns)
+            CHECK(retry.position == spawn);
+    };
+    verify(old_name);
+    document.select(RelayGame::EditorSelection{true, entry});
+    const auto revision = document.revision();
+    CHECK_THROWS(document.set_property("targetname", "campaign_arrival"));
+    CHECK(document.revision() == revision);
+    verify(old_name);
+    document.set_property("targetname", new_name);
+    verify(new_name);
+    document.undo();
+    verify(old_name);
+    document.redo();
+    verify(new_name);
+
+    const auto destination = temp.path() / "cooling_loop.toml";
+    static_cast<void>(builder.build(document.level(), destination));
+    document.save(destination);
+    const auto reopened = builder.build(destination);
+    REQUIRE(reopened.retry_spawns.size() == retry_count);
+    for (const auto& retry : reopened.retry_spawns)
+        CHECK(retry.position == spawn);
+    for (std::size_t i = 0; i < retry_count; ++i)
+        CHECK(reopened.level.entities[first_retry + i].properties.at("retry_entry") == new_name);
+    CHECK(reopened.level.entities[exit].properties.at("next_entry") == external_entry);
 }
 
 TEST_CASE("editor floor placement uses the selected object's bottom and undo restores height")
