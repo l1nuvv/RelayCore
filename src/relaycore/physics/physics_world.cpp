@@ -96,6 +96,31 @@ namespace RelayCore::physics
             std::size_t box_count_;
         };
 
+        class SeparatingMeshContacts final : public JPH::CollideShapeCollector {
+        public:
+            SeparatingMeshContacts(JPH::Vec3Arg displacement, float skin) : displacement_(displacement), skin_(skin) {}
+
+            void AddHit(const JPH::CollideShapeResult& contact) override
+            {
+                found_ = true;
+                // Contact reports the axis that would move the world shape out of the player.
+                if (!(std::abs(contact.mPenetrationDepth) <= skin_)
+                    || !(contact.mPenetrationAxis.Dot(displacement_) < 0))
+                {
+                    separating_ = false;
+                    ForceEarlyOut();
+                }
+            }
+
+            [[nodiscard]] auto can_leave() const noexcept -> bool { return found_ && separating_; }
+
+        private:
+            JPH::Vec3 displacement_;
+            float skin_;
+            bool found_ = false;
+            bool separating_ = true;
+        };
+
         auto to_jolt(const glm::vec3& value) -> JPH::Vec3
         {
             return {value.x, value.y, value.z};
@@ -400,6 +425,29 @@ namespace RelayCore::physics
             from_jolt(result.mContactPointOn2),
             from_jolt(-result.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero()))
         );
+    }
+
+    auto PhysicsWorld::separating_from_shallow_mesh_contact(
+        const glm::vec3& centre, const glm::vec3& half_extents, const glm::vec3& displacement, const float skin
+    ) const -> bool
+    {
+        const JPH::BoxShape shape{to_jolt(half_extents), 0};
+        JPH::CollideShapeSettings settings;
+        settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
+        settings.mMaxSeparationDistance = skin;
+        SeparatingMeshContacts contacts{to_jolt(displacement), skin};
+        impl_->queries().CollideShape(
+            &shape,
+            JPH::Vec3::sReplicate(1),
+            JPH::RMat44::sTranslation(to_jolt(centre)),
+            settings,
+            JPH::RVec3::sZero(),
+            contacts,
+            {},
+            QueryLayers{WorldQueryMask::World},
+            MeshBodies{impl_->boxes.size()}
+        );
+        return contacts.can_leave();
     }
 
     auto

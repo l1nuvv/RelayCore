@@ -54,6 +54,9 @@ namespace RelayCore::physics
             WorldQueryMask mask,
             bool meshes_only
         ) const -> std::optional<WorldQueryHit>;
+        [[nodiscard]] auto separating_from_shallow_mesh_contact(
+            const glm::vec3& centre, const glm::vec3& half_extents, const glm::vec3& displacement, float skin
+        ) const -> bool;
         struct Impl;
         std::unique_ptr<Impl> impl_;
     };
