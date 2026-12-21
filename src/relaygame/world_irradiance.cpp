@@ -9,12 +9,14 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <exception>
 #include <execution>
 #include <glm/geometric.hpp>
 #include <sstream>
 #include <stdexcept>
 #include <unordered_map>
+#include <vector>
 
 namespace RelayGame
 {
@@ -131,25 +133,45 @@ namespace RelayGame
         using namespace RelayCore::render;
         RELAYCORE_PROFILE_ZONE_N("Prepare probe scene");
         IrradianceBakeScene result;
+        std::vector<glm::vec3> transformed_positions;
         const auto append = [&](const CpuColorMeshData& mesh, const glm::mat4& transform, glm::vec3 factor) {
-            for (std::size_t i = 0; i < mesh.indices.size(); i += 3)
+            const auto transform_vertex = [&](const ColorVertex& vertex) {
+                return glm::vec3{transform * glm::vec4{vertex.position, 1}};
+            };
+            const auto emit_triangles = [&](const auto& position) {
+                for (std::size_t i = 0; i < mesh.indices.size(); i += 3)
+                {
+                    const auto ai = mesh.indices.at(i), bi = mesh.indices.at(i + 1), ci = mesh.indices.at(i + 2);
+                    const auto& a = mesh.vertices.at(ai);
+                    const auto& b = mesh.vertices.at(bi);
+                    const auto& c = mesh.vertices.at(ci);
+                    const auto to_linear = [&](glm::vec3 color) {
+                        return scene.color_pipeline_mode == ColorPipelineMode::hardware_srgb
+                                   ? color
+                                   : srgb_visual_rgb_to_linear(color);
+                    };
+                    // Area-independent diffuse approximation; fine texture detail stays at runtime.
+                    const auto diffuse = (to_linear(a.color) + to_linear(b.color) + to_linear(c.color)) / 3.F * factor;
+                    result.triangles.push_back(
+                        {position(ai, a), position(bi, b), position(ci, c),
+                         glm::clamp(diffuse, glm::vec3{0}, glm::vec3{1})}
+                    );
+                }
+            };
+            if (mesh.indices.size() > mesh.vertices.size())
             {
-                const auto& a = mesh.vertices.at(mesh.indices.at(i));
-                const auto& b = mesh.vertices.at(mesh.indices.at(i + 1));
-                const auto& c = mesh.vertices.at(mesh.indices.at(i + 2));
-                const auto to_linear = [&](glm::vec3 color) {
-                    return scene.color_pipeline_mode == ColorPipelineMode::hardware_srgb
-                               ? color
-                               : srgb_visual_rgb_to_linear(color);
-                };
-                // Area-independent per-triangle diffuse approximation; fine texture/normal detail stays at runtime.
-                const auto diffuse = (to_linear(a.color) + to_linear(b.color) + to_linear(c.color)) / 3.F * factor;
-                result.triangles.push_back(
-                    {glm::vec3{transform * glm::vec4{a.position, 1}},
-                     glm::vec3{transform * glm::vec4{b.position, 1}},
-                     glm::vec3{transform * glm::vec4{c.position, 1}},
-                     glm::clamp(diffuse, glm::vec3{0}, glm::vec3{1})}
-                );
+                transformed_positions.clear();
+                transformed_positions.reserve(mesh.vertices.size());
+                for (const auto& vertex : mesh.vertices)
+                    transformed_positions.push_back(transform_vertex(vertex));
+                emit_triangles([&](std::uint32_t index, const ColorVertex&) {
+                    return transformed_positions[index];
+                });
+            } else
+            {
+                emit_triangles([&](std::uint32_t, const ColorVertex& vertex) {
+                    return transform_vertex(vertex);
+                });
             }
         };
         const auto srgb_bytes = [] {

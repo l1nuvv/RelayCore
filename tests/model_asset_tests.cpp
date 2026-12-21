@@ -8,6 +8,8 @@
 #include "relaygame/world_irradiance.h"
 #include "relaygame/world_scene_renderer.h"
 
+#include <bit>
+#include <cstdint>
 #include <doctest/doctest.h>
 #include <fstream>
 #include <glm/ext/matrix_transform.hpp>
@@ -560,6 +562,47 @@ TEST_CASE("native texture validation covers every lane, mixed blocks and partial
         CHECK_THROWS_WITH(validate_model_asset(model), doctest::Contains("normal-map texel"));
         normals[i] = 128;
         normals[i + 2] = 192;
+    }
+}
+
+TEST_CASE("probe scene keeps transformed positions and order for reused indexed meshes")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto path = temp.path() / "instanced.rcmodel";
+    auto model = triangle_model();
+    model.meshes[0].geometry = make_color_box_mesh_data();
+    const auto& mesh = model.meshes.front().geometry;
+    REQUIRE(mesh.indices.size() > mesh.vertices.size());
+    write_model_asset(path, model);
+
+    RelayGame::PreparedWorldSceneData scene;
+    scene.color_pipeline_mode = ColorPipelineMode::hardware_srgb;
+    scene.props.resize(2);
+    scene.props[0].model = path;
+    scene.props[1].model = path;
+    scene.props[1].transform = glm::rotate(
+        glm::translate(glm::mat4{1}, {-5.0F, 2.0F, 1.0F}), 0.6F, glm::vec3{0, 1, 0}
+    );
+    const auto input = RelayGame::build_world_irradiance_scene(scene, RenderAuthoringConfig{});
+    REQUIRE(input.triangles.size() == 2 * mesh.indices.size() / 3);
+    std::size_t next = 0;
+    for (const auto& prop : scene.props)
+    {
+        const auto matrix = prop.transform * model.parts.front().transform;
+        for (std::size_t i = 0; i < mesh.indices.size(); i += 3)
+        {
+            const auto& triangle = input.triangles[next++];
+            const glm::vec3 positions[]{triangle.a, triangle.b, triangle.c};
+            for (std::size_t j = 0; j < 3; ++j)
+            {
+                const auto& vertex = mesh.vertices.at(mesh.indices.at(i + j));
+                const auto expected = glm::vec3{matrix * glm::vec4{vertex.position, 1}};
+                for (int axis = 0; axis < 3; ++axis)
+                    CHECK(
+                        std::bit_cast<std::uint32_t>(positions[j][axis]) == std::bit_cast<std::uint32_t>(expected[axis])
+                    );
+            }
+        }
     }
 }
 
