@@ -573,8 +573,16 @@ namespace
             (void) draw();
             activate_menu("Настройки");
             choose_range("SDR");
-            activate_menu("Сохранить настройки");
+            const auto settings_path = player_path / "player_settings.toml";
+            require(
+                RelayGame::load_player_settings(settings_path, {}).hdr_enabled,
+                "The pending SDR choice was saved before the window closed"
+            );
             game.on_shutdown(services);
+            require(
+                !RelayGame::load_player_settings(settings_path, {}).hdr_enabled,
+                "Closing the window lost the applied SDR choice"
+            );
 
             renderer.commit_live_content_reload(renderer.prepare_live_content_reload(
                 config.renderer,
@@ -582,6 +590,7 @@ namespace
                 RelayCore::render::ColorPipelineMode::legacy_gamma
             ));
             game.on_startup(services);
+            require(!renderer.config().hdr_enabled, "Restart did not restore the SDR choice");
             game.begin_episode(false, services);
             game.enter_editor(services);
             key(SDL_SCANCODE_ESCAPE);

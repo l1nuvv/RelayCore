@@ -361,6 +361,18 @@ namespace RelayGame
             log_effective_settings(services);
         } catch (...)
         {}
+        if (settings_dirty_)
+        {
+            // Closing the window bypasses the menu's quit button.
+            try
+            {
+                save_player_settings(settings_path_, settings_);
+                settings_dirty_ = false;
+            } catch (const std::exception& error)
+            {
+                RelayCore::log::error("[gameplay] Player settings on shutdown: {}", error.what());
+            }
+        }
         if (screen_ == Screen::Playing || screen_ == Screen::Paused)
             static_cast<void>(save_progress());
         runtime_.shutdown(services);

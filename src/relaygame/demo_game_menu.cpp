@@ -242,6 +242,7 @@ namespace RelayGame
                        || name == "dynamic-resolution" || name == "ssgi-quality" || name == "reflection-quality"
                        || name == "dof-quality" || name == "motion-blur-quality" || name == "graphics-preset")
             {
+                const auto previous = settings_;
                 if (name == "graphics-preset")
                     apply_graphics_preset(settings_, static_cast<GraphicsPreset>(std::stoi(action.value)));
                 if (name == "volume")
@@ -298,7 +299,6 @@ namespace RelayGame
                     || settings_.render_scale != 1 || settings_.dynamic_resolution_enabled || settings_.ssgi_quality
                     || settings_.dof_quality || settings_.motion_blur_quality)
                     settings_.hdr_enabled = true;
-                settings_dirty_ = true;
                 try
                 {
                     apply_player_settings(services);
@@ -319,6 +319,7 @@ namespace RelayGame
                     settings_.dynamic_resolution_enabled = services.renderer().config().dynamic_resolution_enabled;
                     settings_message_ = error.what();
                 }
+                settings_dirty_ = settings_dirty_ || settings_ != previous;
             } else if (name == "check-update" && !update_check_.valid() && can_update_game())
             {
                 update_release_.reset();
