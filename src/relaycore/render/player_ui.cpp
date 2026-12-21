@@ -80,7 +80,7 @@ namespace RelayCore::render
             if (event.GetType() == "keydown" && element->GetTagName() == "button")
             {
                 const auto key = event.GetParameter<int>("key_identifier", Rml::Input::KI_UNKNOWN);
-                if (key == Rml::Input::KI_RETURN || key == Rml::Input::KI_SPACE)
+                if (key == Rml::Input::KI_RETURN || key == Rml::Input::KI_NUMPADENTER || key == Rml::Input::KI_SPACE)
                 {
                     element->Click();
                     event.StopPropagation();
@@ -246,6 +246,8 @@ namespace RelayCore::render
         }
         if (captures_input())
         {
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_KP_ENTER && event.key.repeat)
+                return;
             state_->menu_draws_valid = false;
             if (event.type == SDL_EVENT_TEXT_EDITING)
                 state_->ime.HandleEdit(event.edit);

@@ -988,8 +988,22 @@ namespace
             game.has_custom_ui() && RelayGame::load_saved_game(progress).world.mission.completed,
             "Reaching the upper threshold must persist the ordinary mission completion"
         );
+        const auto keypad_enter = [&](bool repeat = false) {
+            SDL_Event key{};
+            key.type = SDL_EVENT_KEY_DOWN;
+            key.key.scancode = SDL_SCANCODE_KP_ENTER;
+            key.key.key = SDLK_KP_ENTER;
+            key.key.repeat = repeat;
+            renderer.process_event(key);
+            game.on_event(key, services);
+            game.on_update(frame, services);
+        };
         const auto completed_save = read_file(progress);
-        game.return_to_menu(services);
+        require(menu()->Focus(), "Countercurrent completion document did not receive focus");
+        keypad_enter(true);
+        require(menu()->GetElementById("complete-actions")->IsVisible(), "Repeated keypad Enter left completion");
+        keypad_enter();
+        require(menu()->GetElementById("main-actions")->IsVisible(), "Keypad Enter did not return to the main menu");
         require(
             menu()->GetElementById("save-summary")->GetInnerRML().starts_with("Сохранено: задачи уровня выполнены"),
             "The completed Countercurrent save must not invent a second stage"
@@ -1000,6 +1014,15 @@ namespace
                 && menu()->GetElementById("complete-title")->GetInnerRML() == "Верхняя дверь достигнута",
             "Continue must return to the real Countercurrent completion screen"
         );
+        require(
+            menu()->GetElementById("complete-menu")->Focus(), "Countercurrent completion button did not receive focus"
+        );
+        keypad_enter(true);
+        require(
+            menu()->GetElementById("complete-actions")->IsVisible(), "Repeated keypad Enter clicked the focused button"
+        );
+        keypad_enter();
+        require(menu()->GetElementById("main-actions")->IsVisible(), "Keypad Enter did not click the focused button");
         game.on_shutdown(services);
         require(read_file(progress) == completed_save, "Menu or Continue rewrote the completed progress");
     }
