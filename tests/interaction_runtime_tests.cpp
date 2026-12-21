@@ -1608,30 +1608,41 @@ TEST_CASE("shipped test_room use flow preserves required item and terminal activ
     const glm::vec3 shot_origin = turrets[0].origin + glm::vec3{-1.8F, 0.0F, -1.2F};
     const glm::vec3 shot_direction = turrets[0].origin - shot_origin;
 
-    const auto first_shot = RelayCore::gameplay::apply_player_fire(
-        RelayCore::test::WorldQueryFixture{level, doors},
-        shot_origin,
-        shot_direction,
-        player_combat,
-        turrets
-    );
-    CHECK(first_shot.fired);
-    CHECK(first_shot.hit_turret);
-    CHECK_FALSE(first_shot.killed_turret);
+    const auto fire = [&] {
+        return RelayCore::gameplay::apply_player_fire(
+            RelayCore::test::WorldQueryFixture{level, doors},
+            shot_origin,
+            shot_direction,
+            player_combat,
+            turrets
+        );
+    };
+    const float damage = player_combat.weapon_damage;
+    REQUIRE(damage > 0.0F);
+    REQUIRE(turrets[0].health > damage);
+    // Follow the authored health instead of assuming a fixed number of hits.
+    for (float health = turrets[0].health; health > damage; health -= damage)
+    {
+        const auto shot = fire();
+        REQUIRE(shot.fired);
+        REQUIRE(shot.hit_turret);
+        CHECK_FALSE(shot.killed_turret);
+        REQUIRE(turrets[0].health < health);
+        CHECK(turrets[0].health == doctest::Approx(health - damage));
+        CHECK(shot.target_event.target.empty());
+        CHECK(terminal->locked);
+        RelayCore::gameplay::tick_combat_state(player_combat.weapon_refire_seconds, player_combat, turrets);
+    }
 
-    RelayCore::gameplay::tick_combat_state(0.30F, player_combat, turrets);
-    const auto second_shot = RelayCore::gameplay::apply_player_fire(
-        RelayCore::test::WorldQueryFixture{level, doors},
-        shot_origin,
-        shot_direction,
-        player_combat,
-        turrets
-    );
-    CHECK(second_shot.fired);
-    CHECK(second_shot.hit_turret);
-    CHECK(second_shot.killed_turret);
-    CHECK(RelayCore::gameplay::signal_target(second_shot.target_event.target, doors, usables));
-    signaled_target_ids.push_back(second_shot.target_event.target);
+    const auto final_shot = fire();
+    REQUIRE(final_shot.fired);
+    REQUIRE(final_shot.hit_turret);
+    REQUIRE(final_shot.killed_turret);
+    CHECK(turrets[0].health == 0.0F);
+    REQUIRE(final_shot.target_event.action == RelayCore::gameplay::CombatTargetActionKind::SignalTarget);
+    REQUIRE(final_shot.target_event.target == terminal->name);
+    REQUIRE(RelayCore::gameplay::signal_target(final_shot.target_event.target, doors, usables));
+    signaled_target_ids.push_back(final_shot.target_event.target);
 
     CHECK(
         RelayGame::apply_usable_interaction(
