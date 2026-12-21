@@ -11,6 +11,7 @@
 #include <limits>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace RelayCore::render
 {
@@ -182,51 +183,51 @@ namespace RelayCore::render
                 resource->mins = glm::min(resource->mins, position);
                 resource->maxs = glm::max(resource->maxs, position);
             }
-        for (const auto& material : data.materials)
+        for (auto& material : data.materials)
         {
-            const auto& image = material.base_color;
             resource->materials.emplace_back();
             auto& surface = resource->materials.back();
-            surface.base_color.initialize_rgba(image.width, image.height, image.pixels, encoding);
+            surface.base_color.initialize_rgba(std::move(material.base_color), encoding);
             if (material.normal)
-            {
-                const auto& normal = *material.normal;
-                surface.normal.initialize_rgba(normal.width, normal.height, normal.pixels, TextureEncoding::linear);
-            }
+                surface.normal.initialize_rgba(std::move(*material.normal), TextureEncoding::linear);
             surface.normal_scale = material.normal_scale;
             surface.metallic_roughness = material.metallic_roughness;
             if (material.metallic_roughness_map)
-            {
-                const auto& map = *material.metallic_roughness_map;
                 surface.metallic_roughness_map
-                    .initialize_rgba(map.width, map.height, map.pixels, TextureEncoding::linear);
-            }
+                    .initialize_rgba(std::move(*material.metallic_roughness_map), TextureEncoding::linear);
             if (material.occlusion)
-            {
-                const auto& map = *material.occlusion;
-                surface.occlusion.initialize_rgba(map.width, map.height, map.pixels, TextureEncoding::linear);
-            }
+                surface.occlusion.initialize_rgba(std::move(*material.occlusion), TextureEncoding::linear);
             surface.occlusion_strength = material.occlusion_strength;
             if (material.emissive)
-            {
-                const auto& map = *material.emissive;
-                surface.emissive.initialize_rgba(map.width, map.height, map.pixels, TextureEncoding::srgb);
-            }
+                surface.emissive.initialize_rgba(std::move(*material.emissive), TextureEncoding::srgb);
             surface.emissive_factor = material.emissive_factor;
         }
         for (auto& mesh : data.meshes)
         {
             // Product vertex colours are linear; legacy rendering works in visual sRGB.
             if (encoding == TextureEncoding::linear)
+            {
+                const auto to_visual = [](float value) {
+                    return value <= .0031308F ? value * 12.92F : 1.055F * std::pow(value, 1.0F / 2.4F) - .055F;
+                };
+                const glm::vec3 linear_white{1.0F};
+                // Models without authored vertex colours commonly use white for every vertex.
+                // Reuse the same formula's result, not a separately rounded endpoint.
+                const glm::vec3 visual_white{to_visual(linear_white.x)};
                 for (auto& vertex : mesh.geometry.vertices)
-                    for (int channel = 0; channel < 3; ++channel)
+                {
+                    if (vertex.color == linear_white)
                     {
-                        const auto value = vertex.color[channel];
-                        vertex.color[channel] =
-                            value <= .0031308F ? value * 12.92F : 1.055F * std::pow(value, 1.0F / 2.4F) - .055F;
+                        vertex.color = visual_white;
+                        continue;
                     }
+                    for (int channel = 0; channel < 3; ++channel)
+                        vertex.color[channel] = to_visual(vertex.color[channel]);
+                }
+            }
             resource->meshes.emplace_back();
-            resource->meshes.back().initialize(mesh.geometry);
+            // The product reader validated the geometry; the conversion above only changes colours.
+            resource->meshes.back().initialize_native_geometry(std::move(mesh.geometry));
         }
         resource->parts = std::move(data.parts);
         staged.resource = resource;

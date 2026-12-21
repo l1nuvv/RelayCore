@@ -414,6 +414,16 @@ namespace RelayCore::gameplay
 
     auto InteractionDescriptorBuilder::build() const -> InteractionDescriptorSet
     {
+        return build({});
+    }
+
+    auto InteractionDescriptorBuilder::build(const std::string_view excluded_classname) const -> InteractionDescriptorSet
+    {
+        const auto kind_of = [excluded_classname](const EntitySpawnData& entity) {
+            return !excluded_classname.empty() && entity.classname == excluded_classname
+                       ? DescriptorEntityKind::Unknown
+                       : parse_entity_kind(entity);
+        };
         InteractionDescriptorSet descriptors{};
         descriptors.doors.reserve(level_.entities.size());
         descriptors.triggers.reserve(level_.entities.size());
@@ -423,7 +433,7 @@ namespace RelayCore::gameplay
         for (std::size_t entity_index = 0; entity_index < level_.entities.size(); ++entity_index)
         {
             const EntitySpawnData& entity = level_.entities[entity_index];
-            if (parse_entity_kind(entity) != DescriptorEntityKind::Door)
+            if (kind_of(entity) != DescriptorEntityKind::Door)
             {
                 continue;
             }
@@ -468,7 +478,7 @@ namespace RelayCore::gameplay
         for (std::size_t entity_index = 0; entity_index < level_.entities.size(); ++entity_index)
         {
             const EntitySpawnData& entity = level_.entities[entity_index];
-            const DescriptorEntityKind kind = parse_entity_kind(entity);
+            const DescriptorEntityKind kind = kind_of(entity);
             if (kind == DescriptorEntityKind::Unknown || kind == DescriptorEntityKind::Door)
             {
                 continue;

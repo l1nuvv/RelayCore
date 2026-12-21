@@ -391,9 +391,9 @@ namespace RelayGame
             desired_source_kind = "global";
         }
 
+        // The selected source is stable even while the backend is disabled or retrying playback.
         const bool ambient_source_changed = next_zone_index != audio_state_.active_zone_index
-                                            || desired_source_kind != audio_state_.active_source_kind
-                                            || desired_loop_path != audio_state_.active_loop_path;
+                                            || desired_source_kind != audio_state_.active_source_kind;
 
         if (desired_loop_path.empty())
         {

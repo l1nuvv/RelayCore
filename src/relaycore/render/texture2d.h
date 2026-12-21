@@ -33,6 +33,7 @@ namespace RelayCore::render
         auto operator=(Texture2D&& other) noexcept -> Texture2D&;
 
         void initialize_rgba(int width, int height, std::span<const std::uint8_t> pixels, TextureEncoding encoding);
+        void initialize_rgba(CpuRgbaTextureData&& data, TextureEncoding encoding);
 
         [[nodiscard]] auto cpu_data() const noexcept -> const std::shared_ptr<const CpuRgbaTextureData>&
         {

@@ -12,6 +12,9 @@
 #include <cstdint>
 #include <cstring>
 #include <glm/common.hpp>
+#include <limits>
+#include <memory>
+#include <utility>
 
 namespace RelayCore::render
 {
@@ -165,6 +168,47 @@ namespace RelayCore::render
             };
         }
 
+        [[nodiscard]] auto valid_atlas_dimensions(const int width, const int height) -> bool
+        {
+            return width > 0 && height > 0 && width % kAtlasColumns == 0 && height % kAtlasRows == 0;
+        }
+
+        [[nodiscard]] auto try_convert_atlas_pixels(SDL_Surface& source, CpuRgbaTextureData& atlas) -> bool
+        {
+            // The authored BMP is a plain 32-bit sRGB surface. Keep SDL's surface
+            // conversion for formats/features that need more than a raw pixel conversion.
+            if (!valid_atlas_dimensions(source.w, source.h) || source.w > std::numeric_limits<int>::max() / 4
+                || (source.format != SDL_PIXELFORMAT_ARGB8888 && source.format != SDL_PIXELFORMAT_XRGB8888
+                    && source.format != SDL_PIXELFORMAT_RGBA32)
+                || SDL_MUSTLOCK(&source) || SDL_SurfaceHasColorKey(&source)
+                || SDL_GetSurfaceColorspace(&source) != SDL_COLORSPACE_SRGB)
+            {
+                return false;
+            }
+
+            const int row_bytes = source.w * 4;
+            const auto pitch = static_cast<std::size_t>(row_bytes);
+            const auto rows = static_cast<std::size_t>(source.h);
+            if (rows > atlas.pixels.max_size() / pitch)
+            {
+                return false;
+            }
+
+            atlas.width = source.w;
+            atlas.height = source.h;
+            atlas.pixels.resize(pitch * rows);
+            return SDL_ConvertPixels(
+                source.w,
+                source.h,
+                source.format,
+                source.pixels,
+                source.pitch,
+                SDL_PIXELFORMAT_RGBA32,
+                atlas.pixels.data(),
+                row_bytes
+            );
+        }
+
         [[nodiscard]] auto generate_blockout_texture_atlas(const RenderAuthoringConfig& authoring_config)
             -> CpuRgbaTextureData
         {
@@ -191,16 +235,24 @@ namespace RelayCore::render
     auto load_blockout_texture_atlas(const std::filesystem::path& path) -> std::optional<CpuRgbaTextureData>
     {
         RELAYCORE_PROFILE_FUNCTION();
-        SDL_Surface* loaded_surface = SDL_LoadBMP(path.string().c_str());
-        if (loaded_surface == nullptr)
+        using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
+        Surface loaded_surface{SDL_LoadBMP(path.string().c_str()), SDL_DestroySurface};
+        if (!loaded_surface)
         {
             log_warn_if_available("[assets] Failed to load blockout atlas '{}': {}", path.string(), SDL_GetError());
             return std::nullopt;
         }
 
-        SDL_Surface* rgba_surface = SDL_ConvertSurface(loaded_surface, SDL_PIXELFORMAT_RGBA32);
-        SDL_DestroySurface(loaded_surface);
-        if (rgba_surface == nullptr)
+        CpuRgbaTextureData atlas{};
+        if (try_convert_atlas_pixels(*loaded_surface, atlas))
+        {
+            log_debug_if_available("[assets] Loaded blockout texture atlas: {}", path.string());
+            return atlas;
+        }
+
+        Surface rgba_surface{SDL_ConvertSurface(loaded_surface.get(), SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface};
+        loaded_surface.reset();
+        if (!rgba_surface)
         {
             log_warn_if_available(
                 "[assets] Failed to convert blockout atlas '{}' to RGBA32: {}",
@@ -210,11 +262,9 @@ namespace RelayCore::render
             return std::nullopt;
         }
 
-        CpuRgbaTextureData atlas{};
         atlas.width = rgba_surface->w;
         atlas.height = rgba_surface->h;
-        if (atlas.width <= 0 || atlas.height <= 0 || (atlas.width % kAtlasColumns) != 0
-            || (atlas.height % kAtlasRows) != 0)
+        if (!valid_atlas_dimensions(atlas.width, atlas.height))
         {
             RELAYCORE_PROFILE_FUNCTION();
             log_warn_if_available(
@@ -226,7 +276,6 @@ namespace RelayCore::render
                 kAtlasColumns,
                 kAtlasRows
             );
-            SDL_DestroySurface(rgba_surface);
             return std::nullopt;
         }
 
@@ -240,7 +289,6 @@ namespace RelayCore::render
             std::memcpy(atlas.pixels.data() + (static_cast<std::size_t>(y) * row_bytes), source_row, row_bytes);
         }
 
-        SDL_DestroySurface(rgba_surface);
         log_debug_if_available("[assets] Loaded blockout texture atlas: {}", path.string());
         return atlas;
     }
@@ -248,11 +296,11 @@ namespace RelayCore::render
     auto build_blockout_texture_atlas(const RenderAuthoringConfig& authoring_config) -> CpuRgbaTextureData
     {
         RELAYCORE_PROFILE_FUNCTION();
-        if (const auto loaded_atlas = load_blockout_texture_atlas(core::asset_path("textures/blockout_atlas.bmp"));
+        if (auto loaded_atlas = load_blockout_texture_atlas(core::asset_path("textures/blockout_atlas.bmp"));
             loaded_atlas.has_value())
         {
             RELAYCORE_PROFILE_FUNCTION();
-            return *loaded_atlas;
+            return std::move(*loaded_atlas);
         }
 
         log_warn_if_available("[assets] Using generated fallback blockout atlas");

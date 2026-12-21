@@ -32,16 +32,20 @@ namespace RelayGame
                 step_seconds_ * static_cast<double>(max_steps_per_frame_)
             );
 
+            // Summing frame deltas can leave an exact tick boundary slightly short.
+            // At 120 Hz the tolerance is below one picosecond, not a time step.
+            const double rounding_slack = step_seconds_ * 1.0e-10;
             std::uint32_t steps_executed = 0;
-            while (accumulator_seconds_ >= step_seconds_ && steps_executed < max_steps_per_frame_)
+            while (steps_executed < max_steps_per_frame_ && accumulator_seconds_ + rounding_slack >= step_seconds_)
             {
+                const double remaining_seconds = std::max(0.0, accumulator_seconds_ - step_seconds_);
                 const RelayCore::FrameInfo sim_frame{
                     .delta_seconds = step_seconds_,
-                    .elapsed_seconds = frame.elapsed_seconds - accumulator_seconds_ + step_seconds_,
+                    .elapsed_seconds = frame.elapsed_seconds - remaining_seconds,
                     .frame_index = tick_index_++,
                 };
                 callback(sim_frame);
-                accumulator_seconds_ -= step_seconds_;
+                accumulator_seconds_ = remaining_seconds;
                 ++steps_executed;
             }
 

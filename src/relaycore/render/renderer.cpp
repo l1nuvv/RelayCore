@@ -197,9 +197,9 @@ namespace RelayCore
         staged_reload.color_pipeline_mode = color_pipeline_mode;
         const std::filesystem::path atlas_path = core::asset_path("textures/blockout_atlas.bmp");
         render::CpuRgbaTextureData atlas{};
-        if (const auto loaded_atlas = render::load_blockout_texture_atlas(atlas_path); loaded_atlas.has_value())
+        if (auto loaded_atlas = render::load_blockout_texture_atlas(atlas_path); loaded_atlas.has_value())
         {
-            atlas = *loaded_atlas;
+            atlas = std::move(*loaded_atlas);
             staged_reload.atlas_source_label = atlas_path.string();
         } else
         {
@@ -211,7 +211,7 @@ namespace RelayCore
             *state_->device,
             core::asset_path("shaders/vulkan"),
             authoring_config,
-            atlas,
+            std::move(atlas),
             color_pipeline_mode == render::ColorPipelineMode::hardware_srgb ? render::TextureEncoding::srgb
                                                                             : render::TextureEncoding::linear,
             config,

@@ -84,7 +84,15 @@ namespace RelayGame
         RelayCore::render::ColorPipelineMode logged_pipeline_{};
         std::string_view logged_presentation_mode_;
         bool campaign_completion_logged_ = false;
+        enum class EpisodeRequest {
+            Default,
+            Continue,
+            New,
+            ConfirmedNew
+        };
+        void request_episode(EpisodeRequest request, RelayCore::EngineServices& services);
         void initialize_progress();
+        void refresh_progress();
         auto save_progress() noexcept -> bool;
         void begin_finale(RelayCore::EngineServices& services, bool restored = false);
         void update_finale(float dt, RelayCore::EngineServices& services);
@@ -107,11 +115,13 @@ namespace RelayGame
         glm::vec3 finale_start_position_{};
         glm::vec2 finale_start_angles_{};
         void initialize_player_settings(RelayCore::EngineServices& services);
+        void persist_player_settings();
         void apply_player_settings(RelayCore::EngineServices& services);
         void set_pause(bool paused, RelayCore::EngineServices& services);
         void draw_pause_menu(RelayCore::EngineServices& services);
         void apply_ui_actions(RelayCore::EngineServices& services);
         PlayerSettings settings_{};
+        PlayerSettings settings_baseline_{};
         RelayCore::render::ColorPipelineMode sdr_color_pipeline_ = RelayCore::render::ColorPipelineMode::legacy_gamma;
         std::filesystem::path settings_path_;
         std::string settings_message_;

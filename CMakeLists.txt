@@ -73,20 +73,12 @@ endif()
 relaycore_find_dependencies()
 relaycore_create_dependency_targets()
 
+include(cmake/RelayCoreShaderCompile.cmake)
+
 set(RELAYCORE_SPIRV_DIRECTORY "${PROJECT_BINARY_DIR}/generated/shaders")
-add_custom_command(
-    OUTPUT "${RELAYCORE_SPIRV_DIRECTORY}/toolchain_check.vert.spv"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${RELAYCORE_SPIRV_DIRECTORY}"
-    COMMAND "${SLANGC_EXECUTABLE}"
-        "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/toolchain_check.slang"
-        -entry vertex_main -stage vertex -target spirv -profile spirv_1_5
-        -o "${RELAYCORE_SPIRV_DIRECTORY}/toolchain_check.vert.spv"
-    DEPENDS
-        "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/toolchain_check.slang"
-        "${SLANGC_EXECUTABLE}"
-    COMMENT "Compiling Vulkan toolchain shader to SPIR-V"
-    VERBATIM
-)
+relaycore_compile_vulkan_shader("${RELAYCORE_SPIRV_DIRECTORY}/toolchain_check.vert.spv"
+    "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/toolchain_check.slang"
+    -entry vertex_main -stage vertex -target spirv -profile spirv_1_5)
 set(RELAYCORE_MESH_SPIRV)
 foreach(stage IN ITEMS vert frag)
     if(stage STREQUAL "vert")
@@ -97,36 +89,23 @@ foreach(stage IN ITEMS vert frag)
         set(shader_stage fragment)
     endif()
     set(output "${RELAYCORE_SPIRV_DIRECTORY}/mesh.${stage}.spv")
-    add_custom_command(OUTPUT "${output}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${RELAYCORE_SPIRV_DIRECTORY}"
-        COMMAND "${SLANGC_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/mesh.slang"
-            -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
-            -matrix-layout-column-major -fvk-use-entrypoint-name -o "${output}"
-        DEPENDS "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/mesh.slang"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_instances.slang"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_materials.slang" "${SLANGC_EXECUTABLE}"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_postfx.slang"
-        COMMENT "Compiling mesh.slang (${entry}) to SPIR-V" VERBATIM)
+    relaycore_compile_vulkan_shader("${output}"
+        "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/mesh.slang"
+        -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
+        -matrix-layout-column-major -fvk-use-entrypoint-name)
     list(APPEND RELAYCORE_MESH_SPIRV "${output}")
 endforeach()
 set(output "${RELAYCORE_SPIRV_DIRECTORY}/scene_culling.comp.spv")
-add_custom_command(OUTPUT "${output}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${RELAYCORE_SPIRV_DIRECTORY}"
-    COMMAND "${SLANGC_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_culling.slang"
-        -entry compute_main -stage compute -target spirv -profile spirv_1_5
-        -matrix-layout-column-major -fvk-use-entrypoint-name -o "${output}"
-    DEPENDS "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_culling.slang"
-            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_instances.slang" "${SLANGC_EXECUTABLE}"
-    COMMENT "Compiling scene culling to SPIR-V" VERBATIM)
+relaycore_compile_vulkan_shader("${output}"
+    "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_culling.slang"
+    -entry compute_main -stage compute -target spirv -profile spirv_1_5
+    -matrix-layout-column-major -fvk-use-entrypoint-name)
 list(APPEND RELAYCORE_MESH_SPIRV "${output}")
 set(output "${RELAYCORE_SPIRV_DIRECTORY}/depth_hierarchy.comp.spv")
-add_custom_command(OUTPUT "${output}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${RELAYCORE_SPIRV_DIRECTORY}"
-    COMMAND "${SLANGC_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/depth_hierarchy.slang"
-        -entry compute_main -stage compute -target spirv -profile spirv_1_5
-        -matrix-layout-column-major -fvk-use-entrypoint-name -o "${output}"
-    DEPENDS "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/depth_hierarchy.slang" "${SLANGC_EXECUTABLE}"
-    COMMENT "Compiling depth hierarchy to SPIR-V" VERBATIM)
+relaycore_compile_vulkan_shader("${output}"
+    "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/depth_hierarchy.slang"
+    -entry compute_main -stage compute -target spirv -profile spirv_1_5
+    -matrix-layout-column-major -fvk-use-entrypoint-name)
 list(APPEND RELAYCORE_MESH_SPIRV "${output}")
 foreach(stage IN ITEMS vert frag comp bloom)
     if(stage STREQUAL "comp")
@@ -143,14 +122,10 @@ foreach(stage IN ITEMS vert frag comp bloom)
         set(shader_stage fragment)
     endif()
     set(output "${RELAYCORE_SPIRV_DIRECTORY}/tone_mapping.${stage}.spv")
-    add_custom_command(OUTPUT "${output}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${RELAYCORE_SPIRV_DIRECTORY}"
-        COMMAND "${SLANGC_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/tone_mapping.slang"
-            -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
-            -matrix-layout-column-major -fvk-use-entrypoint-name -o "${output}"
-        DEPENDS "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/tone_mapping.slang"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_postfx.slang" "${SLANGC_EXECUTABLE}"
-        COMMENT "Compiling tone_mapping.slang (${entry}) to SPIR-V" VERBATIM)
+    relaycore_compile_vulkan_shader("${output}"
+        "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/tone_mapping.slang"
+        -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
+        -matrix-layout-column-major -fvk-use-entrypoint-name)
     list(APPEND RELAYCORE_MESH_SPIRV "${output}")
 endforeach()
 foreach(entry IN ITEMS input_vertex input_fragment debug_vertex debug_fragment ao_vertex ao_fragment)
@@ -167,28 +142,19 @@ foreach(entry IN ITEMS input_vertex input_fragment debug_vertex debug_fragment a
         set(input_defines)
     endif()
     set(output "${RELAYCORE_SPIRV_DIRECTORY}/pass_inputs.${entry}.spv")
-    add_custom_command(OUTPUT "${output}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${RELAYCORE_SPIRV_DIRECTORY}"
-        COMMAND "${SLANGC_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/${input_source}.slang" ${input_defines}
-            -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
-            -matrix-layout-column-major -fvk-use-entrypoint-name -o "${output}"
-        DEPENDS "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/pass_inputs.slang"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_instances.slang"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/mesh.slang"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_materials.slang"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_postfx.slang" "${SLANGC_EXECUTABLE}"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_effects.slang"
-        COMMENT "Compiling pass_inputs.slang (${entry}) to SPIR-V" VERBATIM)
+    relaycore_compile_vulkan_shader("${output}"
+        "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/${input_source}.slang"
+        ${input_defines}
+        -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
+        -matrix-layout-column-major -fvk-use-entrypoint-name)
     list(APPEND RELAYCORE_MESH_SPIRV "${output}")
 endforeach()
 foreach(stage IN ITEMS vertex fragment)
     set(output "${RELAYCORE_SPIRV_DIRECTORY}/temporal.temporal_${stage}.spv")
-    add_custom_command(OUTPUT "${output}"
-        COMMAND "${SLANGC_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/temporal.slang"
-            -entry temporal_${stage} -stage ${stage} -target spirv -profile spirv_1_5
-            -matrix-layout-column-major -fvk-use-entrypoint-name -o "${output}"
-        DEPENDS "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/temporal.slang" "${SLANGC_EXECUTABLE}"
-        COMMENT "Compiling temporal.slang (${stage}) to SPIR-V" VERBATIM)
+    relaycore_compile_vulkan_shader("${output}"
+        "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/temporal.slang"
+        -entry temporal_${stage} -stage ${stage} -target spirv -profile spirv_1_5
+        -matrix-layout-column-major -fvk-use-entrypoint-name)
     list(APPEND RELAYCORE_MESH_SPIRV "${output}")
 endforeach()
 foreach(entry IN ITEMS advanced_vertex gi_fragment lens_fragment reconstruct_fragment)
@@ -200,17 +166,10 @@ foreach(entry IN ITEMS advanced_vertex gi_fragment lens_fragment reconstruct_fra
         string(REPLACE "_fragment" "" advanced_kind "${entry}")
         set(output "${RELAYCORE_SPIRV_DIRECTORY}/advanced_${advanced_kind}.frag.spv")
     endif()
-    add_custom_command(OUTPUT "${output}"
-        COMMAND "${SLANGC_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/advanced.slang"
-            -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
-            -matrix-layout-column-major -fvk-use-entrypoint-name -o "${output}"
-        DEPENDS "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/advanced.slang"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_instances.slang"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/mesh.slang"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_effects.slang"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_materials.slang"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_postfx.slang" "${SLANGC_EXECUTABLE}"
-        COMMENT "Compiling advanced.slang (${entry}) to SPIR-V" VERBATIM)
+    relaycore_compile_vulkan_shader("${output}"
+        "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/advanced.slang"
+        -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
+        -matrix-layout-column-major -fvk-use-entrypoint-name)
     list(APPEND RELAYCORE_MESH_SPIRV "${output}")
 endforeach()
 foreach(effect IN ITEMS effects volume)
@@ -219,16 +178,10 @@ foreach(effect IN ITEMS effects volume)
         list(APPEND effect_defines -DVOLUME_ONLY=1)
     endif()
     set(output "${RELAYCORE_SPIRV_DIRECTORY}/mesh_${effect}.frag.spv")
-    add_custom_command(OUTPUT "${output}"
-        COMMAND "${SLANGC_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/mesh.slang"
-            ${effect_defines} -entry fragment_main -stage fragment -target spirv -profile spirv_1_5
-            -matrix-layout-column-major -fvk-use-entrypoint-name -o "${output}"
-        DEPENDS "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/mesh.slang"
-                "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_instances.slang"
-            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_effects.slang"
-            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_materials.slang"
-            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_postfx.slang" "${SLANGC_EXECUTABLE}"
-        COMMENT "Compiling mesh screen effects to SPIR-V" VERBATIM)
+    relaycore_compile_vulkan_shader("${output}"
+        "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/mesh.slang"
+        ${effect_defines} -entry fragment_main -stage fragment -target spirv -profile spirv_1_5
+        -matrix-layout-column-major -fvk-use-entrypoint-name)
     list(APPEND RELAYCORE_MESH_SPIRV "${output}")
 endforeach()
 foreach(shadow IN ITEMS shadow point_shadow)
@@ -246,14 +199,10 @@ foreach(shadow IN ITEMS shadow point_shadow)
             set(shader_stage fragment)
         endif()
         set(output "${RELAYCORE_SPIRV_DIRECTORY}/${shadow}.${stage}.spv")
-        add_custom_command(OUTPUT "${output}"
-            COMMAND ${CMAKE_COMMAND} -E make_directory "${RELAYCORE_SPIRV_DIRECTORY}"
-            COMMAND "${SLANGC_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/shadow.slang"
-                -DPOINT_SHADOW=${point_shadow} -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
-                -matrix-layout-column-major -fvk-use-entrypoint-name -o "${output}"
-            DEPENDS "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/shadow.slang"
-                    "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_instances.slang" "${SLANGC_EXECUTABLE}"
-            COMMENT "Compiling shadow.slang (${shadow}, ${entry}) to SPIR-V" VERBATIM)
+        relaycore_compile_vulkan_shader("${output}"
+            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/shadow.slang"
+            -DPOINT_SHADOW=${point_shadow} -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
+            -matrix-layout-column-major -fvk-use-entrypoint-name)
         list(APPEND RELAYCORE_MESH_SPIRV "${output}")
     endforeach()
 endforeach()
@@ -266,12 +215,10 @@ foreach(stage IN ITEMS vert frag)
         set(shader_stage fragment)
     endif()
     set(output "${RELAYCORE_SPIRV_DIRECTORY}/player_ui.${stage}.spv")
-    add_custom_command(OUTPUT "${output}"
-        COMMAND "${SLANGC_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/player_ui.slang"
-            -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
-            -matrix-layout-column-major -fvk-use-entrypoint-name -o "${output}"
-        DEPENDS "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/player_ui.slang" "${SLANGC_EXECUTABLE}"
-        VERBATIM)
+    relaycore_compile_vulkan_shader("${output}"
+        "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/player_ui.slang"
+        -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
+        -matrix-layout-column-major -fvk-use-entrypoint-name)
     list(APPEND RELAYCORE_MESH_SPIRV "${output}")
 endforeach()
 foreach(variant IN ITEMS mesh mesh_effects mesh_volume pass_inputs mesh_vertex pass_inputs_vertex)
@@ -303,17 +250,10 @@ foreach(variant IN ITEMS mesh mesh_effects mesh_volume pass_inputs mesh_vertex p
         endif()
     endif()
     set(output "${RELAYCORE_SPIRV_DIRECTORY}/${output_prefix}.${stage}.indexed.spv")
-    add_custom_command(OUTPUT "${output}"
-        COMMAND "${SLANGC_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/${source}.slang"
-            ${defines} -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
-            -matrix-layout-column-major -fvk-use-entrypoint-name -o "${output}"
-        DEPENDS "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/mesh.slang"
-            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/pass_inputs.slang"
-            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_instances.slang"
-            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_materials.slang"
-            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_effects.slang"
-            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_postfx.slang" "${SLANGC_EXECUTABLE}"
-        VERBATIM)
+    relaycore_compile_vulkan_shader("${output}"
+        "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/${source}.slang"
+        ${defines} -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
+        -matrix-layout-column-major -fvk-use-entrypoint-name)
     list(APPEND RELAYCORE_MESH_SPIRV "${output}")
 endforeach()
 foreach(indexed IN ITEMS 0 1)
@@ -322,16 +262,10 @@ foreach(indexed IN ITEMS 0 1)
         set(suffix ".indexed")
     endif()
     set(output "${RELAYCORE_SPIRV_DIRECTORY}/meshlets.mesh${suffix}.spv")
-    add_custom_command(OUTPUT "${output}"
-        COMMAND "${SLANGC_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/meshlets.slang"
-            -DDESCRIPTOR_INDEXING=${indexed} -entry meshlet_main -stage mesh -target spirv -profile spirv_1_5
-            -capability spvMeshShadingEXT -matrix-layout-column-major -fvk-use-entrypoint-name -o "${output}"
-        DEPENDS "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/meshlets.slang"
-            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/mesh.slang"
-            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_instances.slang"
-            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_materials.slang"
-            "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/scene_postfx.slang" "${SLANGC_EXECUTABLE}"
-        VERBATIM)
+    relaycore_compile_vulkan_shader("${output}"
+        "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/meshlets.slang"
+        -DDESCRIPTOR_INDEXING=${indexed} -entry meshlet_main -stage mesh -target spirv -profile spirv_1_5
+        -capability spvMeshShadingEXT -matrix-layout-column-major -fvk-use-entrypoint-name)
     list(APPEND RELAYCORE_MESH_SPIRV "${output}")
 endforeach()
 add_custom_target(relaycore_vulkan_shaders ALL

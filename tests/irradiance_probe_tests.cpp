@@ -1,5 +1,7 @@
 #include "relaycore/core/paths.h"
+#include "relaycore/render/bake_triangles.h"
 #include "relaycore/render/irradiance_probes.h"
+#include "relaycore/render/mesh.h"
 #include "relaycore/world/blockout_loader.h"
 #include "relaygame/world_irradiance.h"
 #include "relaygame/world_scene_renderer.h"
@@ -68,6 +70,25 @@ TEST_CASE("irradiance bake transports colored diffuse light and respects opaque 
     );
 }
 
+TEST_CASE("irradiance bake reports a grid inside geometry without terminating")
+{
+    IrradianceBakeScene scene;
+    const auto box = make_color_box_mesh_data();
+    for (std::size_t i = 0; i < box.indices.size(); i += 3)
+    {
+        const auto vertex = [&](std::size_t offset) {
+            return box.vertices.at(box.indices.at(i + offset)).position * 8.0F;
+        };
+        scene.triangles.push_back({vertex(0), vertex(1), vertex(2), glm::vec3{.5F}});
+    }
+    const IrradianceProbeSettings settings{{-1, -1, -1}, {1, 1, 1}, {3, 2, 4}, 256};
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(bake_irradiance_probes(scene, settings)),
+        "irradiance probe is inside geometry; move grid bounds/dimensions",
+        std::runtime_error
+    );
+}
+
 TEST_CASE("irradiance products are deterministic versioned and reject malformed data")
 {
     RelayCore::test::ScopedTempDirectory temp;
@@ -106,10 +127,12 @@ TEST_CASE("irradiance model failures follow authored prop order")
     RelayCore::test::ScopedTempDirectory temp;
     RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
     RelayGame::PreparedWorldSceneData scene;
-    scene.props.resize(3);
+    scene.props.resize(5);
     scene.props[0].model = temp.path() / "first.rcmodel";
     scene.props[1].model = temp.path() / "second.rcmodel";
     scene.props[2].model = scene.props[0].model;
+    scene.props[3].model = temp.path() / "third.rcmodel";
+    scene.props[4].model = temp.path() / "fourth.rcmodel";
     std::ofstream(scene.props[1].model, std::ios::binary) << "invalid";
     const auto authoring = load_default_render_authoring_config();
     CHECK_THROWS_WITH(
@@ -213,6 +236,21 @@ TEST_CASE("irradiance visibility keeps the first triangle on equal distance hits
     std::swap(scene.triangles[0], scene.triangles[2]);
     std::swap(scene.triangles[1], scene.triangles[3]);
     CHECK_FALSE(bake_irradiance_probes(scene, settings).probes == reference.probes);
+}
+
+TEST_CASE("irradiance traversal respects grazing and capped hits for mixed and parallel directions")
+{
+    const std::vector<IrradianceTriangle> triangles{{{-2, -2, 1}, {2, -2, 1}, {-2, 2, 1}, {.8F, 0, 0}}};
+    const detail::BakeTriangles<detail::ProbeBake::irradiance> visibility{triangles};
+    for (const auto direction : {glm::vec3{1, -1, 1}, glm::vec3{-0.F, 0, 1}})
+    {
+        const auto origin = triangles[0].a - direction;
+        float distance = std::numeric_limits<float>::infinity();
+        CHECK(visibility.hit(origin, direction, distance) == &triangles[0]);
+        CHECK(distance == 1.F);
+        CHECK(visibility.hit(origin, direction, distance) == nullptr);
+        CHECK(distance == 1.F);
+    }
 }
 
 TEST_CASE("irradiance visibility preserves authored hit order across spatial leaves")

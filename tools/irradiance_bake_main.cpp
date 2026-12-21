@@ -5,6 +5,7 @@
 #include "relaygame/world_scene_renderer.h"
 
 #include <algorithm>
+#include <chrono>
 #include <iostream>
 
 #include "bake_depfile.h"
@@ -16,6 +17,16 @@ int main(int argc, char** argv)
         std::cerr << "usage: relaycore_irradiance_bake level.toml render_authoring.toml output.rcprobe [depfile]\n";
         return 1;
     }
+    using Clock = std::chrono::steady_clock;
+    const char* stage = "load-level";
+    auto stage_start = Clock::now();
+    const auto finish_stage = [&](const char* next) {
+        const auto now = Clock::now();
+        const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(now - stage_start);
+        std::cout << "irradiance stage " << stage << ": " << elapsed.count() << " us\n" << std::flush;
+        stage = next;
+        stage_start = Clock::now();
+    };
     try
     {
         RelayCore::log::init({.enable_timestamped_log = false, .enable_latest_log = false});
@@ -26,6 +37,7 @@ int main(int argc, char** argv)
         std::erase_if(level.entities, [](const auto& e) {
             return e.classname == "irradiance_volume" || e.classname == "reflection_probe";
         });
+        finish_stage("prepare-scene");
         const auto authoring = RelayCore::render::load_render_authoring_config(argv[2]);
         const auto prepared = RelayGame::build_prepared_world_scene_data(
             level,
@@ -35,25 +47,30 @@ int main(int argc, char** argv)
         const auto inputs = RelayGame::build_world_irradiance_scene(prepared, authoring);
         if (argc == 5)
             RelayCore::tools::write_bake_depfile(argv[4], argv[3], prepared);
+        finish_stage("check-product");
         if (std::filesystem::exists(argv[3]))
         {
             const auto existing = RelayCore::render::read_irradiance_probes(argv[3]);
             if (RelayCore::render::irradiance_inputs_match(existing, inputs, source->settings))
             {
+                finish_stage("shutdown");
                 std::cout << "reused " << existing.probes.size() << " probes; signature=" << existing.source_signature
                           << '\n';
                 RelayCore::log::shutdown();
                 return 0;
             }
         }
+        finish_stage("trace-probes");
         const auto volume = RelayCore::render::bake_irradiance_probes(inputs, source->settings);
+        finish_stage("write-product");
         std::filesystem::create_directories(std::filesystem::path{argv[3]}.parent_path());
         RelayCore::render::write_irradiance_probes(argv[3], volume);
+        finish_stage("shutdown");
         std::cout << "baked " << volume.probes.size() << " probes, " << inputs.triangles.size() << " triangles, "
                   << inputs.lights.size() << " static lights; signature=" << volume.source_signature << '\n';
     } catch (const std::exception& error)
     {
-        std::cerr << "irradiance bake: " << error.what() << '\n';
+        std::cerr << "irradiance bake: [" << stage << "] " << error.what() << '\n';
         RelayCore::log::shutdown();
         return 1;
     }

@@ -1,12 +1,16 @@
 #include "relaycore/core/log.h"
+#include "relaycore/core/paths.h"
 #include "relaycore/core/profiling.h"
 #include "relaycore/gameplay/combat_runtime.h"
 #include "relaycore/gameplay/interaction_runtime.h"
 #include "relaycore/world/blockout_level.h"
 #include "relaycore/world/blockout_loader.h"
+#include "relaygame/game_world_runtime.h"
+#include "relaygame/player_controller_config.h"
 #include "relaygame/usable_interaction.h"
 
 #include <algorithm>
+#include <cmath>
 #include <doctest/doctest.h>
 #include <filesystem>
 #include <vector>
@@ -1608,30 +1612,41 @@ TEST_CASE("shipped test_room use flow preserves required item and terminal activ
     const glm::vec3 shot_origin = turrets[0].origin + glm::vec3{-1.8F, 0.0F, -1.2F};
     const glm::vec3 shot_direction = turrets[0].origin - shot_origin;
 
-    const auto first_shot = RelayCore::gameplay::apply_player_fire(
-        RelayCore::test::WorldQueryFixture{level, doors},
-        shot_origin,
-        shot_direction,
-        player_combat,
-        turrets
-    );
-    CHECK(first_shot.fired);
-    CHECK(first_shot.hit_turret);
-    CHECK_FALSE(first_shot.killed_turret);
+    const auto fire = [&] {
+        return RelayCore::gameplay::apply_player_fire(
+            RelayCore::test::WorldQueryFixture{level, doors},
+            shot_origin,
+            shot_direction,
+            player_combat,
+            turrets
+        );
+    };
+    const float damage = player_combat.weapon_damage;
+    REQUIRE(damage > 0.0F);
+    REQUIRE(turrets[0].health > damage);
+    // Follow the authored health instead of assuming a fixed number of hits.
+    for (float health = turrets[0].health; health > damage; health -= damage)
+    {
+        const auto shot = fire();
+        REQUIRE(shot.fired);
+        REQUIRE(shot.hit_turret);
+        CHECK_FALSE(shot.killed_turret);
+        REQUIRE(turrets[0].health < health);
+        CHECK(turrets[0].health == doctest::Approx(health - damage));
+        CHECK(shot.target_event.target.empty());
+        CHECK(terminal->locked);
+        RelayCore::gameplay::tick_combat_state(player_combat.weapon_refire_seconds, player_combat, turrets);
+    }
 
-    RelayCore::gameplay::tick_combat_state(0.30F, player_combat, turrets);
-    const auto second_shot = RelayCore::gameplay::apply_player_fire(
-        RelayCore::test::WorldQueryFixture{level, doors},
-        shot_origin,
-        shot_direction,
-        player_combat,
-        turrets
-    );
-    CHECK(second_shot.fired);
-    CHECK(second_shot.hit_turret);
-    CHECK(second_shot.killed_turret);
-    CHECK(RelayCore::gameplay::signal_target(second_shot.target_event.target, doors, usables));
-    signaled_target_ids.push_back(second_shot.target_event.target);
+    const auto final_shot = fire();
+    REQUIRE(final_shot.fired);
+    REQUIRE(final_shot.hit_turret);
+    REQUIRE(final_shot.killed_turret);
+    CHECK(turrets[0].health == 0.0F);
+    REQUIRE(final_shot.target_event.action == RelayCore::gameplay::CombatTargetActionKind::SignalTarget);
+    REQUIRE(final_shot.target_event.target == terminal->name);
+    REQUIRE(RelayCore::gameplay::signal_target(final_shot.target_event.target, doors, usables));
+    signaled_target_ids.push_back(final_shot.target_event.target);
 
     CHECK(
         RelayGame::apply_usable_interaction(
@@ -1967,6 +1982,68 @@ TEST_CASE("shipped test_room reader panel focus works from authored approach")
     CHECK(result.distance < 1.6F);
 
     RelayCore::log::shutdown();
+}
+
+TEST_CASE("HUD hides the focused reader while awaiting respawn without losing the keycard")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const RelayCore::core::EngineConfig config;
+    auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(
+        RelayCore::core::asset_path("levels/test_room.toml")
+    );
+    const auto reader = std::ranges::find(session.usables, "lab_access_reader", &RuntimeUsable::name);
+    const auto keycard = std::ranges::find(session.usables, "lab_keycard", &RuntimeUsable::item_id);
+    REQUIRE(reader != session.usables.end());
+    REQUIRE(keycard != session.usables.end());
+    const auto reader_index = static_cast<int>(reader - session.usables.begin());
+    const auto keycard_index = static_cast<std::size_t>(keycard - session.usables.begin());
+
+    const auto input = RelayGame::build_player_controller_config(config);
+    const glm::vec3 approach{0.35F, session.spawn_position.y, 8.23F};
+    const auto eye = approach + glm::vec3{0.0F, input.eye_height, 0.0F};
+    const auto aim = reader->origin - eye;
+    session.spawn_position = approach;
+    session.spawn_view_angles = glm::vec2{std::atan2(aim.z, aim.x), std::atan2(aim.y, std::hypot(aim.x, aim.z))};
+    const auto bounds = RelayCore::physics::make_player_aabb(approach, input.collider_radius, input.collider_height);
+    // Keep the shipped reader geometry and use a controlled damage volume at the approach.
+    session.combat.hazards.push_back({
+        .bounds = {approach - glm::vec3{0.3F, 0.01F, 0.3F}, approach + glm::vec3{0.3F, 1.0F, 0.3F}},
+        .damage_per_second = 18.0F,
+    });
+
+    RelayGame::GameWorldRuntime runtime;
+    runtime.load_level_session(config, std::move(session));
+    runtime.debug_update_mission(bounds);
+    REQUIRE(runtime.focused_usable_index() == reader_index);
+    const auto denied = runtime.build_hud_presentation();
+    CHECK_FALSE(denied.prompt.empty());
+    CHECK_FALSE(denied.prompt_detail.empty());
+    CHECK_FALSE(denied.interaction_ready);
+    REQUIRE(runtime.debug_apply_usable_interaction(keycard_index).kind == UseInteractionOutcome::PickedUpItem);
+    REQUIRE(runtime.focused_usable_index() == reader_index);
+    const auto alive = runtime.build_hud_presentation();
+    REQUIRE(alive.interaction_ready);
+    CHECK(alive.prompt == denied.prompt);
+    CHECK(alive.prompt_detail.empty());
+    CHECK_FALSE(alive.inventory.empty());
+
+    REQUIRE(runtime.debug_apply_combat_threats(bounds, eye, 10.0F).player_died);
+    runtime.debug_update_mission(bounds);
+    REQUIRE(runtime.focused_usable_index() == reader_index);
+    const auto dead = runtime.build_hud_presentation();
+    CHECK_FALSE(dead.alive);
+    CHECK(dead.prompt.empty());
+    CHECK(dead.prompt_detail.empty());
+    CHECK_FALSE(dead.interaction_ready);
+    CHECK(dead.inventory == alive.inventory);
+
+    REQUIRE(runtime.debug_advance_player_respawn(runtime.player_combat_state().respawn_remaining_seconds));
+    const auto respawned = runtime.build_hud_presentation();
+    CHECK(respawned.alive);
+    CHECK(respawned.prompt == alive.prompt);
+    CHECK(respawned.interaction_ready);
+    CHECK(respawned.inventory == alive.inventory);
 }
 
 TEST_CASE("shipped test_room airlock trigger fires once and reseals the bulkhead")

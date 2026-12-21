@@ -5,6 +5,7 @@
 #include "relaygame/runtime_model.h"
 
 #include <filesystem>
+#include <string>
 
 namespace RelayGame
 {
@@ -18,6 +19,8 @@ namespace RelayGame
         // One flat snapshot per inactive map; nested histories are rejected by the file format.
         std::vector<SavedGame> visited_levels;
         std::vector<EnemyState> enemies;
+        // Named arrival retained for respawning; old saves use the level's default spawn.
+        std::string level_entry;
     };
 
     [[nodiscard]] auto fingerprint_level(const RelayCore::BlockoutLevel& level) -> std::uint64_t;

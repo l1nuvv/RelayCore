@@ -1,6 +1,8 @@
 #include "relaycore/core/log.h"
 #include "relaycore/core/profiling.h"
+#include "relaygame/level_session_authoring_warnings.h"
 #include "relaygame/level_session_builder.h"
+#include "relaygame/save_game.h"
 
 #include <array>
 #include <cmath>
@@ -21,6 +23,40 @@ namespace
         return std::abs(lhs - rhs) <= 0.0001F;
     }
 } // namespace
+
+TEST_CASE("continue explains how to recover a missing saved level after moving the folder")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto original_folder = temp.path() / "original";
+    const auto moved_folder = temp.path() / "moved";
+    const auto original_map = original_folder / "level.toml";
+    const auto moved_map = moved_folder / "level.toml";
+    std::filesystem::create_directory(original_folder);
+    {
+        std::ofstream out{original_map};
+        REQUIRE(out.is_open());
+        out << "[[solid]]\norigin = [0, -0.1, 0]\nsize = [4, 0.2, 4]\nmaterial = \"Floor\"\n"
+            << "[[entity]]\nclassname = \"player_spawn\"\norigin = [0, 0.01, 0]\n";
+    }
+
+    RelayCore::core::GameplayConfig config;
+    config.level_path = moved_map.string();
+    const RelayGame::LevelSessionBuilder builder{config};
+    RelayGame::SavedGame save;
+    save.world.level_path = original_map.string();
+    REQUIRE(builder.build_for_continue(save).level_path == original_map);
+
+    std::filesystem::rename(original_folder, moved_folder);
+    REQUIRE(builder.build().level_path == moved_map);
+    CHECK_THROWS_WITH(
+        static_cast<void>(builder.build_for_continue(save)),
+        doctest::Contains("Если вы перенесли игру, верните её в прежнюю папку.")
+    );
+
+    std::filesystem::rename(moved_folder, original_folder);
+    CHECK(builder.build_for_continue(save).level_path == original_map);
+}
 
 TEST_CASE("level session builder rejects an unresolvable presentation activation")
 {
@@ -75,6 +111,53 @@ TEST_CASE("disk and in-memory sessions reject unsafe solid coordinates before ru
         static_cast<void>(builder.build(std::move(overflow), path)),
         doctest::Contains("non-finite bounds")
     );
+}
+
+TEST_CASE("disk sessions still validate generated static prop colliders")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto path = temp.path() / "invalid-prop.toml";
+    std::ofstream out{path};
+    REQUIRE(out.is_open());
+    out << "[[entity]]\nclassname = \"prop_static\"\norigin = [0, 0, 0]\n"
+        << "model = \"models/fixture.rcmodel\"\ncollision_mins = [0, 0, 0]\n"
+        << "collision_maxs = [1e20, 1, 1e20]\ncollision_material = \"Wall\"\n";
+    out.close();
+
+    RelayCore::core::GameplayConfig config;
+    config.level_path = path.string();
+    CHECK_THROWS_WITH(
+        static_cast<void>(RelayGame::LevelSessionBuilder{config}.build()),
+        doctest::Contains("prop collider at index 0: ")
+    );
+}
+
+TEST_CASE("session interactions retain authored indices and exclude mission-only aliases")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    RelayCore::BlockoutLevel level;
+    level.entities = {
+        {.classname = "gameplay_entity", .properties = {{"kind", "door"}, {"targetname", "gate"}}},
+        {.classname = "mission_step",
+         .properties = {{"kind", "door"}, {"targetname", "objective_only"}, {"target", "gate"}}},
+        {.classname = "custom_interaction",
+         .properties = {{"kind", "panel"}, {"targetname", "switch"}, {"target", "gate"}}}
+    };
+    const RelayCore::core::GameplayConfig config;
+    const auto session = RelayGame::LevelSessionBuilder{config}.build(level, "mission-alias.toml");
+    REQUIRE(session.mission_definition.steps.size() == 1);
+    CHECK(session.mission_definition.steps[0].kind == RelayGame::MissionStepKind::DoorOpened);
+    CHECK(session.mission_definition.steps[0].target == "gate");
+    CHECK(session.level.entities[1].properties.at("kind") == "door");
+    REQUIRE(session.doors.size() == 1);
+    CHECK(session.doors[0].authored_entity_index == 0);
+    REQUIRE(session.usables.size() == 1);
+    CHECK(session.usables[0].authored_entity_index == 2);
+    const auto* handle = session.runtime_registry.find_usable(0);
+    REQUIRE(handle != nullptr);
+    CHECK(handle->authored_entity_index == 2);
 }
 
 TEST_CASE("session validation rejects non-finite entity properties")
@@ -353,4 +436,82 @@ TEST_CASE("level session builder collects unresolved authored target warnings")
 
     std::filesystem::remove(path);
     RelayCore::log::shutdown();
+}
+
+
+TEST_CASE("authoring warnings retain overlap order and binding consumer precedence")
+{
+    using RelayCore::gameplay::RuntimeDoor;
+    using RelayCore::gameplay::RuntimeTrigger;
+    using RelayGame::RuntimeBindingInfo;
+    using RelayGame::RuntimeBindingKind;
+
+    RelayCore::BlockoutLevel level;
+    level.entities = {
+        {.properties = {{"kind", "trigger"}, {"targetname", "first"}}},
+        {.properties = {{"kind", "door"}, {"targetname", "gate"}}},
+        {.properties = {{"kind", "trigger"}, {"targetname", "second"}}},
+        {.properties = {{"kind", "trigger"}, {"targetname", "epsilon_touch"}}},
+        {.classname = "world_effect", .properties = {{"required_target", "shared"}}},
+        {.classname = "prop_static", .properties = {{"stop_target", "not_a_consumer"}}},
+        {.classname = "containment_apparatus"},
+    };
+    level.entity_sources = {
+        {.file_path = "level.toml", .line = 4, .column = 3},
+        {.file_path = "prefab.toml",
+         .line = 8,
+         .column = 2,
+         .placement_file_path = "level.toml",
+         .placement_line = 20,
+         .placement_column = 6},
+        {.file_path = "level.toml", .line = 9, .column = 2},
+    };
+
+    const RelayCore::physics::Aabb box{{0, 0, 0}, {1, 1, 1}};
+    const std::array doors{RuntimeDoor{.authored_entity_index = 1, .closed_bounds = box}};
+    const std::array triggers{
+        RuntimeTrigger{.authored_entity_index = 0, .bounds = box},
+        RuntimeTrigger{.authored_entity_index = 2, .bounds = box},
+        RuntimeTrigger{.authored_entity_index = 3, .bounds = {{1.0F - 0.001F, 0, 0}, {2, 1, 1}}},
+    };
+    const std::array bindings{
+        RuntimeBindingInfo{.target = "shared", .resolved_target_count = 1},
+        RuntimeBindingInfo{.target = "shared", .resolved_target_count = 2},
+        RuntimeBindingInfo{.target = "shared"},
+        RuntimeBindingInfo{.kind = RuntimeBindingKind::SignalTarget, .target = "shared"},
+        RuntimeBindingInfo{.kind = RuntimeBindingKind::ChainTarget, .target = "mission"},
+        RuntimeBindingInfo{.target = "not_a_consumer"},
+        RuntimeBindingInfo{.target = "containment_engaged"},
+    };
+    RelayGame::MissionDefinition mission;
+    mission.steps.push_back({.target = "mission"});
+
+    const auto warnings = RelayGame::detail::collect_authoring_warnings(level, doors, triggers, bindings, mission);
+    REQUIRE(warnings.size() == 6);
+    CHECK(
+        warnings[0].message
+        == "Suspicious overlap between trigger trigger 'first' [entity 0] and door door 'gate' [entity 1]"
+    );
+    CHECK(warnings[0].source_bucket == "instanced");
+    CHECK(warnings[0].primary_line == 4);
+    CHECK(warnings[0].secondary_file_path == "level.toml");
+    CHECK(warnings[0].secondary_line == 20);
+    CHECK(warnings[0].secondary_column == 6);
+    CHECK(
+        warnings[1].message
+        == "Suspicious overlapping triggers trigger 'first' [entity 0] and trigger 'second' [entity 2]"
+    );
+    CHECK(warnings[1].source_bucket == "direct");
+    CHECK(warnings[2].primary_label == "trigger 'second' [entity 2]");
+    CHECK(warnings[2].secondary_label == "door 'gate' [entity 1]");
+    CHECK(
+        warnings[3].message
+        == "Ambiguous authored activate_target link: none -> 'shared' resolved to 2 runtime objects"
+    );
+    CHECK(
+        warnings[4].message
+        == "Unresolved authored signal_target link: none -> 'shared'"
+           " has no runtime object, mission-step or environment consumer"
+    );
+    CHECK(warnings[5].message.find("'not_a_consumer'") != std::string::npos);
 }

@@ -2,6 +2,7 @@
 #include "relaycore/world/blockout_level.h"
 #include "relaygame/world_inspector.h"
 
+#include <array>
 #include <doctest/doctest.h>
 #include <string>
 #include <vector>
@@ -472,4 +473,61 @@ TEST_CASE("world inspector marks generated door usables without explicit authore
     CHECK(diagnostics.has_authored_location);
     CHECK(diagnostics.authored_file_path == "tests/data/world_inspector_generated.toml");
     CHECK(diagnostics.authored_line == 5);
+}
+
+TEST_CASE("world inspector preserves authored order for distance ties")
+{
+    using RelayCore::SurfaceMaterial;
+    RelayCore::BlockoutLevel level{};
+    level.solids.push_back({{-1, -1, 2}, {1, 1, 3}, SurfaceMaterial::Concrete});
+    level.solids.push_back({{-1, -1, 1.9995F}, {1, 1, 3}, SurfaceMaterial::Metal});
+    constexpr glm::vec3 eye{};
+    constexpr glm::vec3 direction{0, 0, 10};
+    RelayGame::RuntimeObjectRegistry registry;
+    registry.build(level, {}, {}, {});
+
+    const auto pick = [&] {
+        return RelayGame::build_world_inspector_diagnostics(level, {}, {}, {}, eye, direction, 2.0F);
+    };
+    const auto tied = pick();
+    REQUIRE(tied.has_pick);
+    CHECK(tied.authored_index == 0);
+    CHECK(tied.distance == 2.0F);
+    const auto tied_with_registry =
+        RelayGame::build_world_inspector_diagnostics(level, {}, {}, {}, registry, eye, direction, 2.0F);
+    CHECK(tied_with_registry.authored_index == tied.authored_index);
+    CHECK(tied_with_registry.distance == tied.distance);
+    CHECK(tied_with_registry.hit_point == tied.hit_point);
+
+    level.solids[1].mins.z = 1.998F;
+    const auto nearer = pick();
+    REQUIRE(nearer.has_pick);
+    CHECK(nearer.authored_index == 1);
+    CHECK(nearer.distance == doctest::Approx(1.998F));
+}
+
+TEST_CASE("world inspector preserves priority for almost equal hits inside the ray limit")
+{
+    RelayCore::BlockoutLevel level{};
+    level.solids.push_back({{-1, -1, 2}, {1, 1, 3}, RelayCore::SurfaceMaterial::Concrete});
+    RelayCore::gameplay::RuntimeUsable usable{};
+    usable.name = "closely aligned panel";
+    usable.has_visual_bounds = true;
+    usable.visual_bounds = {{-1, -1, 2.0005F}, {1, 1, 3}};
+    const std::array usables{usable};
+    constexpr glm::vec3 eye{}, direction{0, 0, 1};
+
+    const auto preferred =
+        RelayGame::build_world_inspector_diagnostics(level, {}, {}, usables, eye, direction, 3.0F);
+    REQUIRE(preferred.has_pick);
+    CHECK(preferred.name == usable.name);
+    CHECK(preferred.distance == doctest::Approx(2.0005F));
+
+    const auto clipped =
+        RelayGame::build_world_inspector_diagnostics(level, {}, {}, usables, eye, direction, 2.0F);
+    REQUIRE(clipped.has_pick);
+    CHECK(clipped.object_kind == "solid");
+    CHECK(clipped.distance == 2.0F);
+
+    CHECK_FALSE(RelayGame::build_world_inspector_diagnostics(level, {}, {}, usables, eye, direction, 1.999F).has_pick);
 }

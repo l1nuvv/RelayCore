@@ -2,6 +2,7 @@
 #include "relaygame/player_controller.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace RelayGame
 {
@@ -42,6 +43,7 @@ namespace RelayGame
             grounded_ = false;
         }
 
+        jump_pressed_ = false;
         velocity_ = glm::vec3{0.0F};
         motion_state_.velocity = glm::vec3{0.0F};
         motion_state_.grounded = false;
@@ -71,20 +73,32 @@ namespace RelayGame
         RELAYCORE_PROFILE_ZONE_N("physics::update_grounded");
 
         refresh_collision_world(dynamic_blockers);
-        const auto input = poll_move_input();
+        auto input = poll_move_input();
+        // Keep a quick press through frames with no simulation step, without changing held-key jumping.
+        input.jump_pressed = std::exchange(jump_pressed_, false) || input.jump_pressed;
         const auto config = build_motion_config();
 
         motion_state_.position = position_;
         motion_state_.velocity = velocity_;
         motion_state_.grounded = grounded_;
 
+        auto world = physics_ ? RelayCore::physics::WorldQuery{*physics_, dynamic_blockers}
+                              : RelayCore::physics::WorldQuery{collision_world_};
+        constexpr std::size_t kLocalQueryMinimumStaticBoxes = 32;
+        if (physics_ && static_collision_world_.size() >= kLocalQueryMinimumStaticBoxes)
+        {
+            // In the native path collision_world_ is unused by the index and can hold this tick's candidates.
+            world = RelayCore::physics::make_local_grounded_query(
+                world, motion_state_.position, config.collision, collision_world_
+            );
+        }
+
         RelayCore::physics::update_grounded(
             motion_state_,
             input,
             yaw_radians_,
             static_cast<float>(frame.delta_seconds),
-            physics_ ? RelayCore::physics::WorldQuery{*physics_, dynamic_blockers}
-                     : RelayCore::physics::WorldQuery{collision_world_},
+            world,
             config,
             &movement_diagnostics_
         );

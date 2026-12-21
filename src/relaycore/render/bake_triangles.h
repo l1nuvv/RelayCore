@@ -9,6 +9,10 @@
 #include <limits>
 #include <numeric>
 
+#if defined(_M_X64) || defined(__SSE2__)
+#    include <immintrin.h>
+#endif
+
 namespace RelayCore::render::detail
 {
     inline auto intersect(glm::vec3 origin, glm::vec3 direction, const IrradianceTriangle& t) -> float
@@ -127,6 +131,57 @@ namespace RelayCore::render::detail
                 }
         }
 
+#if defined(_M_X64) || defined(__SSE2__)
+        struct PackedSlabRay {
+            __m128 origin, direction;
+
+            auto operator()(const Node& node, float distance) const -> bool
+            {
+                const auto mins = _mm_set_ps(0, node.mins.z, node.mins.y, node.mins.x);
+                const auto maxs = _mm_set_ps(0, node.maxs.z, node.maxs.y, node.maxs.x);
+                const auto a = _mm_div_ps(_mm_sub_ps(mins, origin), direction);
+                const auto b = _mm_div_ps(_mm_sub_ps(maxs, origin), direction);
+                const auto lower = _mm_min_ps(a, b), upper = _mm_max_ps(a, b);
+                const auto lower_y = _mm_shuffle_ps(lower, lower, _MM_SHUFFLE(0, 0, 0, 1));
+                const auto upper_y = _mm_shuffle_ps(upper, upper, _MM_SHUFFLE(0, 0, 0, 1));
+                const auto near = _mm_max_ss(_mm_max_ss(lower, lower_y), _mm_movehl_ps(lower, lower));
+                const auto far = _mm_min_ss(_mm_min_ss(upper, upper_y), _mm_movehl_ps(upper, upper));
+                // With no unordered quotients, near can only rise and far can only fall.
+                // Test the same closed interval after reducing all three axes.
+                return _mm_comile_ss(_mm_max_ss(near, _mm_setzero_ps()), _mm_min_ss(far, _mm_set_ss(distance))) != 0;
+            }
+        };
+        void hit_packed(
+            std::size_t index,
+            glm::vec3 origin,
+            glm::vec3 direction,
+            const PackedSlabRay& bounds_hit,
+            float& distance,
+            const IrradianceTriangle*& triangle
+        ) const
+        {
+            const auto& node = nodes_[index];
+            if (!bounds_hit(node, distance))
+                return;
+            if (node.left)
+            {
+                hit_packed(node.left, origin, direction, bounds_hit, distance, triangle);
+                hit_packed(node.right, origin, direction, bounds_hit, distance, triangle);
+            } else
+                for (auto i = node.begin; i < node.end; ++i)
+                {
+                    const auto& t = triangles_[indices_[i]];
+                    const auto candidate = intersect(origin, direction, t);
+                    // As in the scalar irradiance path, ties retain authored order.
+                    if (candidate < distance || (candidate == distance && triangle && &t < triangle))
+                    {
+                        distance = candidate;
+                        triangle = &t;
+                    }
+                }
+        }
+#endif
+
     public:
         explicit BakeTriangles(const std::vector<IrradianceTriangle>& triangles) :
             triangles_(triangles), indices_(triangles.size())
@@ -138,6 +193,23 @@ namespace RelayCore::render::detail
         auto hit(glm::vec3 origin, glm::vec3 direction, float& distance) const -> const IrradianceTriangle*
         {
             const IrradianceTriangle* triangle = nullptr;
+#if defined(_M_X64) || defined(__SSE2__)
+            if constexpr (bake == ProbeBake::irradiance)
+            {
+                // Triangle vertices are validated finite before build; padding can only widen a slab.
+                // Keep scalar zero-axis and unordered behavior, including subnormal directions on FTZ hosts.
+                if (!nodes_.empty() && std::isfinite(origin.x) && std::isfinite(origin.y) && std::isfinite(origin.z)
+                    && std::isnormal(direction.x) && std::isnormal(direction.y) && std::isnormal(direction.z)
+                    && !std::isnan(distance))
+                {
+                    const PackedSlabRay bounds_hit{
+                        _mm_set_ps(0, origin.z, origin.y, origin.x), _mm_set_ps(1, direction.z, direction.y, direction.x)
+                    };
+                    hit_packed(0, origin, direction, bounds_hit, distance, triangle);
+                    return triangle;
+                }
+            }
+#endif
             if (!nodes_.empty())
                 hit(0, origin, direction, distance, triangle);
             return triangle;

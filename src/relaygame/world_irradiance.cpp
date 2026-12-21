@@ -9,12 +9,14 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <exception>
 #include <execution>
 #include <glm/geometric.hpp>
 #include <sstream>
 #include <stdexcept>
 #include <unordered_map>
+#include <vector>
 
 namespace RelayGame
 {
@@ -131,25 +133,45 @@ namespace RelayGame
         using namespace RelayCore::render;
         RELAYCORE_PROFILE_ZONE_N("Prepare probe scene");
         IrradianceBakeScene result;
+        std::vector<glm::vec3> transformed_positions;
         const auto append = [&](const CpuColorMeshData& mesh, const glm::mat4& transform, glm::vec3 factor) {
-            for (std::size_t i = 0; i < mesh.indices.size(); i += 3)
+            const auto transform_vertex = [&](const ColorVertex& vertex) {
+                return glm::vec3{transform * glm::vec4{vertex.position, 1}};
+            };
+            const auto emit_triangles = [&](const auto& position) {
+                for (std::size_t i = 0; i < mesh.indices.size(); i += 3)
+                {
+                    const auto ai = mesh.indices.at(i), bi = mesh.indices.at(i + 1), ci = mesh.indices.at(i + 2);
+                    const auto& a = mesh.vertices.at(ai);
+                    const auto& b = mesh.vertices.at(bi);
+                    const auto& c = mesh.vertices.at(ci);
+                    const auto to_linear = [&](glm::vec3 color) {
+                        return scene.color_pipeline_mode == ColorPipelineMode::hardware_srgb
+                                   ? color
+                                   : srgb_visual_rgb_to_linear(color);
+                    };
+                    // Area-independent diffuse approximation; fine texture detail stays at runtime.
+                    const auto diffuse = (to_linear(a.color) + to_linear(b.color) + to_linear(c.color)) / 3.F * factor;
+                    result.triangles.push_back(
+                        {position(ai, a), position(bi, b), position(ci, c),
+                         glm::clamp(diffuse, glm::vec3{0}, glm::vec3{1})}
+                    );
+                }
+            };
+            if (mesh.indices.size() > mesh.vertices.size())
             {
-                const auto& a = mesh.vertices.at(mesh.indices.at(i));
-                const auto& b = mesh.vertices.at(mesh.indices.at(i + 1));
-                const auto& c = mesh.vertices.at(mesh.indices.at(i + 2));
-                const auto to_linear = [&](glm::vec3 color) {
-                    return scene.color_pipeline_mode == ColorPipelineMode::hardware_srgb
-                               ? color
-                               : srgb_visual_rgb_to_linear(color);
-                };
-                // Area-independent per-triangle diffuse approximation; fine texture/normal detail stays at runtime.
-                const auto diffuse = (to_linear(a.color) + to_linear(b.color) + to_linear(c.color)) / 3.F * factor;
-                result.triangles.push_back(
-                    {glm::vec3{transform * glm::vec4{a.position, 1}},
-                     glm::vec3{transform * glm::vec4{b.position, 1}},
-                     glm::vec3{transform * glm::vec4{c.position, 1}},
-                     glm::clamp(diffuse, glm::vec3{0}, glm::vec3{1})}
-                );
+                transformed_positions.clear();
+                transformed_positions.reserve(mesh.vertices.size());
+                for (const auto& vertex : mesh.vertices)
+                    transformed_positions.push_back(transform_vertex(vertex));
+                emit_triangles([&](std::uint32_t index, const ColorVertex&) {
+                    return transformed_positions[index];
+                });
+            } else
+            {
+                emit_triangles([&](std::uint32_t, const ColorVertex& vertex) {
+                    return transform_vertex(vertex);
+                });
             }
         };
         const auto srgb_bytes = [] {
@@ -166,15 +188,23 @@ namespace RelayGame
         };
         // One preparation owns this cache; every new load rereads assets and validates their current signature.
         std::unordered_map<std::filesystem::path, BakeModel> models;
+        // Parallel backends may process forward-only hash-map iterators serially.
+        // Hash-map insertions may invalidate iterators, but not pointers to model entries.
+        std::vector<decltype(models)::value_type*> model_jobs;
+        model_jobs.reserve(scene.props.size());
         for (const auto& prop : scene.props)
-            models.try_emplace(prop.model);
-        const auto prepare_model = [&](auto& entry) {
-            auto& [path, model] = entry;
+        {
+            const auto [entry, inserted] = models.try_emplace(prop.model);
+            if (inserted)
+                model_jobs.push_back(&*entry);
+        }
+        const auto prepare_model = [&](auto* entry) {
+            auto& [path, model] = *entry;
             try
             {
                 if (path.extension() != ".rcmodel")
                     throw std::runtime_error("irradiance bake supports compiled .rcmodel static props only");
-                auto asset = read_model_asset(path);
+                auto asset = read_lighting_model_asset(path);
                 RELAYCORE_PROFILE_ZONE_N("Probe material reflectance");
                 model.reflectance.resize(asset.materials.size());
                 const auto reflectance = [&](const ModelMaterial& material) {
@@ -221,7 +251,18 @@ namespace RelayGame
         };
         {
             RELAYCORE_PROFILE_ZONE_N("Prepare probe models");
-            std::for_each(std::execution::par, models.begin(), models.end(), prepare_model);
+            if (model_jobs.size() < 4)
+            {
+                std::for_each(model_jobs.begin(), model_jobs.end(), prepare_model);
+            } else
+            {
+                // Limit simultaneous model decodes; material payloads can be large.
+                constexpr std::array<std::size_t, 2> lanes{0, 1};
+                std::for_each(std::execution::par, lanes.begin(), lanes.end(), [&](std::size_t lane) {
+                    for (auto i = lane; i < model_jobs.size(); i += lanes.size())
+                        prepare_model(model_jobs[i]);
+                });
+            }
         }
 
         // Report failures and emit triangles in authored order, regardless of worker completion order.

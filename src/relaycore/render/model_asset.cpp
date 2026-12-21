@@ -3,6 +3,7 @@
 #include "relaycore/core/profiling.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -12,6 +13,7 @@
 #include <glm/matrix.hpp>
 #include <limits>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <type_traits>
 
@@ -34,10 +36,10 @@ namespace RelayCore::render
         }
 
         // A mask match proves all 16 texels valid. Check mixed blocks and the tail individually.
-        auto valid_texels(const CpuRgbaTextureData& image, std::uint32_t sufficient_bits, const auto& valid) -> bool
+        auto valid_texels(std::span<const std::uint8_t> pixels, std::uint32_t sufficient_bits, const auto& valid) -> bool
         {
-            const auto* pixel = image.pixels.data();
-            const auto* end = pixel + image.pixels.size();
+            const auto* pixel = pixels.data();
+            const auto* end = pixel + pixels.size();
 #if defined(_M_X64) || defined(__SSE2__)
             const auto mask = _mm_set1_epi32(std::bit_cast<int>(sufficient_bits));
 #else
@@ -49,9 +51,11 @@ namespace RelayCore::render
 #if defined(_M_X64) || defined(__SSE2__)
                 if (end - pixel >= block_bytes)
                 {
-                    const auto* block = reinterpret_cast<const __m128i*>(pixel);
-                    const auto first = _mm_and_si128(_mm_loadu_si128(block), _mm_loadu_si128(block + 1));
-                    const auto second = _mm_and_si128(_mm_loadu_si128(block + 2), _mm_loadu_si128(block + 3));
+                    const auto load = [pixel](std::ptrdiff_t offset) {
+                        return _mm_loadu_si128(reinterpret_cast<const __m128i*>(pixel + offset));
+                    };
+                    const auto first = _mm_and_si128(load(0), load(16));
+                    const auto second = _mm_and_si128(load(32), load(48));
                     const auto common = _mm_and_si128(first, second);
                     if (_mm_movemask_epi8(_mm_cmpeq_epi32(_mm_and_si128(common, mask), mask)) == 0xffff)
                     {
@@ -68,21 +72,82 @@ namespace RelayCore::render
             return true;
         }
 
+        constexpr auto kInvalidNormalTexel = "normal-map texel must encode a nonzero +Z tangent-space normal";
+
+        auto valid_normal_texels(std::span<const std::uint8_t> pixels) -> bool
+        {
+            // B >= 192 implies decoded Z >= 129/255, sufficient for both tests.
+            return valid_texels(pixels, 0x00c00000U, [](const auto* pixel) {
+                const int x = 2 * pixel[0] - 255, y = 2 * pixel[1] - 255, z = 2 * pixel[2] - 255;
+                return z > 0 && 4 * (x * x + y * y + z * z) > 255 * 255;
+            });
+        }
+
         auto finite(const glm::vec3 value) -> bool
         {
             return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
         }
 
-        void append(std::vector<std::uint8_t>& bytes, const std::uint32_t value)
-        {
-            for (int shift = 0; shift < 32; shift += 8)
-                bytes.push_back(static_cast<std::uint8_t>(value >> shift));
-        }
+        class ProductWriter {
+        public:
+            ProductWriter(std::ofstream& output, const std::filesystem::path& path) : output_{output}, path_{path} {}
 
-        void append_float(std::vector<std::uint8_t>& bytes, const float value)
-        {
-            append(bytes, std::bit_cast<std::uint32_t>(value));
-        }
+            void append(std::uint32_t value)
+            {
+                if (buffered_ == buffer_.size())
+                    flush();
+                for (int shift = 0; shift < 32; shift += 8)
+                    buffer_[buffered_++] = static_cast<std::uint8_t>(value >> shift);
+            }
+
+            void append_float(float value)
+            {
+                append(std::bit_cast<std::uint32_t>(value));
+            }
+
+            void append_texture(std::span<const std::uint8_t> pixels)
+            {
+                flush();
+                write(pixels);
+            }
+
+            void finish()
+            {
+                flush();
+                output_.close();
+                check_output();
+            }
+
+        private:
+            void flush()
+            {
+                write({buffer_.data(), buffered_});
+                buffered_ = 0;
+            }
+
+            void write(std::span<const std::uint8_t> bytes)
+            {
+                if (bytes.empty())
+                    return;
+                require(bytes.size() <= remaining_, "model product exceeds 256 MiB including meshlets");
+                output_.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+                check_output();
+                remaining_ -= bytes.size();
+            }
+
+            void check_output() const
+            {
+                if (!output_)
+                    throw std::runtime_error("Cannot write model product: " + path_.string());
+            }
+
+            // Scalars use a fixed buffer. The already-validated RGBA arrays go straight to the stream.
+            std::array<std::uint8_t, 64 * 1024> buffer_;
+            std::ofstream& output_;
+            const std::filesystem::path& path_;
+            std::size_t buffered_ = 0;
+            std::size_t remaining_ = kMaxBytes;
+        };
 
         class ProductReader {
         public:
@@ -123,10 +188,37 @@ namespace RelayCore::render
                 read(values.data(), count * sizeof(T));
             }
 
-            auto texture(std::uint32_t width, std::uint32_t height) -> CpuRgbaTextureData
+            enum class TexturePayload { Keep, Discard, ValidateNormalsAndDiscard };
+
+            auto texture(
+                std::uint32_t width,
+                std::uint32_t height,
+                TexturePayload payload = TexturePayload::Keep
+            ) -> CpuRgbaTextureData
             {
                 CpuRgbaTextureData image{static_cast<int>(width), static_cast<int>(height), {}};
-                read_array(image.pixels, static_cast<std::size_t>(width) * height * 4);
+                auto bytes = static_cast<std::size_t>(width) * height * 4;
+                if (payload == TexturePayload::Keep)
+                {
+                    read_array(image.pixels, bytes);
+                    return image;
+                }
+
+                // Preserve short-read detection and normal-map validation without retaining the pixels.
+                // Keep chunks aligned to both a full RGBA texel and the SIMD block width.
+                check_size(bytes);
+                constexpr std::size_t chunk_bytes = 64 * 1024;
+                if (!discard_buffer_)
+                    discard_buffer_ = std::make_unique_for_overwrite<std::uint8_t[]>(chunk_bytes);
+                auto* chunk = discard_buffer_.get();
+                while (bytes != 0)
+                {
+                    const auto size = std::min(bytes, chunk_bytes);
+                    read(chunk, size);
+                    if (payload == TexturePayload::ValidateNormalsAndDiscard)
+                        require(valid_normal_texels({chunk, size}), kInvalidNormalTexel);
+                    bytes -= size;
+                }
                 return image;
             }
 
@@ -160,11 +252,12 @@ namespace RelayCore::render
             }
 
             std::unique_ptr<std::FILE, decltype(&std::fclose)> file_{nullptr, &std::fclose};
+            std::unique_ptr<std::uint8_t[]> discard_buffer_;
             std::size_t remaining_;
         };
     } // namespace
 
-    void validate_model_asset(const ModelAssetData& model)
+    static void validate_model_asset_impl(const ModelAssetData& model, bool lighting_only)
     {
         require(!model.meshes.empty() && model.meshes.size() <= 4096, "model requires 1..4096 meshes");
         require(!model.materials.empty() && model.materials.size() <= 4096, "model requires 1..4096 materials");
@@ -236,7 +329,7 @@ namespace RelayCore::render
             );
             require(
                 valid_texels(
-                    image,
+                    image.pixels,
                     0xff000000U,
                     [](const auto* pixel) {
                         return pixel[3] == 255;
@@ -267,11 +360,13 @@ namespace RelayCore::render
                         (*map)->width > 0 && (*map)->width <= 4096 && (*map)->height > 0 && (*map)->height <= 4096,
                         "material map dimensions must be 1..4096"
                     );
-                    require(
-                        (*map)->pixels.size() == static_cast<std::size_t>((*map)->width) * (*map)->height * 4,
-                        "material map RGBA byte count differs from dimensions"
-                    );
-                    bytes += (*map)->pixels.size();
+                    const auto map_bytes = static_cast<std::size_t>((*map)->width) * (*map)->height * 4;
+                    if (!lighting_only || map == &material.metallic_roughness_map)
+                        require(
+                            (*map)->pixels.size() == map_bytes,
+                            "material map RGBA byte count differs from dimensions"
+                        );
+                    bytes += map_bytes;
                 }
             if (material.metallic_roughness)
             {
@@ -290,20 +385,16 @@ namespace RelayCore::render
                     normal.width > 0 && normal.width <= 4096 && normal.height > 0 && normal.height <= 4096,
                     "model normal-map dimensions must be 1..4096"
                 );
-                require(
-                    normal.pixels.size() == static_cast<std::size_t>(normal.width) * normal.height * 4,
-                    "model normal-map RGBA byte count differs from dimensions"
-                );
-                // B >= 192 implies decoded Z >= 129/255, sufficient for both tests.
-                const auto valid_normal = [](const auto* pixel) {
-                    const int x = 2 * pixel[0] - 255, y = 2 * pixel[1] - 255, z = 2 * pixel[2] - 255;
-                    return z > 0 && 4 * (x * x + y * y + z * z) > 255 * 255;
-                };
-                require(
-                    valid_texels(normal, 0x00c00000U, valid_normal),
-                    "normal-map texel must encode a nonzero +Z tangent-space normal"
-                );
-                bytes += normal.pixels.size();
+                const auto normal_bytes = static_cast<std::size_t>(normal.width) * normal.height * 4;
+                if (!lighting_only)
+                {
+                    require(
+                        normal.pixels.size() == normal_bytes,
+                        "model normal-map RGBA byte count differs from dimensions"
+                    );
+                    require(valid_normal_texels(normal.pixels), kInvalidNormalTexel);
+                }
+                bytes += normal_bytes;
             }
         }
         require(bytes <= kMaxBytes, "model product exceeds 256 MiB");
@@ -334,20 +425,23 @@ namespace RelayCore::render
         }
     }
 
-    void write_model_asset(const std::filesystem::path& path, const ModelAssetData& model)
+    void validate_model_asset(const ModelAssetData& model)
     {
-        validate_model_asset(model);
-        std::vector<std::uint8_t> bytes;
-        append(bytes, kMagic);
-        append(bytes, kVersion);
-        append(bytes, static_cast<std::uint32_t>(model.meshes.size()));
-        append(bytes, static_cast<std::uint32_t>(model.materials.size()));
-        append(bytes, static_cast<std::uint32_t>(model.parts.size()));
+        validate_model_asset_impl(model, false);
+    }
+
+    static void write_model_payload(ProductWriter& bytes, const ModelAssetData& model)
+    {
+        bytes.append(kMagic);
+        bytes.append(kVersion);
+        bytes.append(static_cast<std::uint32_t>(model.meshes.size()));
+        bytes.append(static_cast<std::uint32_t>(model.materials.size()));
+        bytes.append(static_cast<std::uint32_t>(model.parts.size()));
         for (const auto& mesh : model.meshes)
         {
-            append(bytes, mesh.has_tangents ? 1u : 0u);
-            append(bytes, static_cast<std::uint32_t>(mesh.geometry.vertices.size()));
-            append(bytes, static_cast<std::uint32_t>(mesh.geometry.indices.size()));
+            bytes.append(mesh.has_tangents ? 1u : 0u);
+            bytes.append(static_cast<std::uint32_t>(mesh.geometry.vertices.size()));
+            bytes.append(static_cast<std::uint32_t>(mesh.geometry.indices.size()));
             for (const auto& vertex : mesh.geometry.vertices)
             {
                 for (const auto value :
@@ -367,88 +461,103 @@ namespace RelayCore::render
                       vertex.tangent.y,
                       vertex.tangent.z,
                       vertex.tangent.w})
-                    append_float(bytes, value);
+                    bytes.append_float(value);
             }
             for (const auto index : mesh.geometry.indices)
-                append(bytes, index);
+                bytes.append(index);
         }
         for (const auto& material : model.materials)
         {
-            append(bytes, static_cast<std::uint32_t>(material.base_color.width));
-            append(bytes, static_cast<std::uint32_t>(material.base_color.height));
-            bytes.insert(bytes.end(), material.base_color.pixels.begin(), material.base_color.pixels.end());
-            append(bytes, material.normal ? static_cast<std::uint32_t>(material.normal->width) : 0u);
-            append(bytes, material.normal ? static_cast<std::uint32_t>(material.normal->height) : 0u);
-            append_float(bytes, material.normal_scale);
+            bytes.append(static_cast<std::uint32_t>(material.base_color.width));
+            bytes.append(static_cast<std::uint32_t>(material.base_color.height));
+            bytes.append_texture(material.base_color.pixels);
+            bytes.append(material.normal ? static_cast<std::uint32_t>(material.normal->width) : 0u);
+            bytes.append(material.normal ? static_cast<std::uint32_t>(material.normal->height) : 0u);
+            bytes.append_float(material.normal_scale);
             if (material.normal)
-                bytes.insert(bytes.end(), material.normal->pixels.begin(), material.normal->pixels.end());
-            append(bytes, material.metallic_roughness ? 1u : 0u);
-            append_float(bytes, material.metallic_roughness ? material.metallic_roughness->roughness : 1);
-            append_float(bytes, material.metallic_roughness ? material.metallic_roughness->metallic : 0);
+                bytes.append_texture(material.normal->pixels);
+            bytes.append(material.metallic_roughness ? 1u : 0u);
+            bytes.append_float(material.metallic_roughness ? material.metallic_roughness->roughness : 1);
+            bytes.append_float(material.metallic_roughness ? material.metallic_roughness->metallic : 0);
             for (const auto* map : {&material.metallic_roughness_map, &material.occlusion})
             {
-                append(bytes, *map ? static_cast<std::uint32_t>((*map)->width) : 0u);
-                append(bytes, *map ? static_cast<std::uint32_t>((*map)->height) : 0u);
+                bytes.append(*map ? static_cast<std::uint32_t>((*map)->width) : 0u);
+                bytes.append(*map ? static_cast<std::uint32_t>((*map)->height) : 0u);
                 if (*map)
-                    bytes.insert(bytes.end(), (*map)->pixels.begin(), (*map)->pixels.end());
+                    bytes.append_texture((*map)->pixels);
             }
-            append_float(bytes, material.occlusion_strength);
-            append(bytes, material.emissive ? static_cast<std::uint32_t>(material.emissive->width) : 0u);
-            append(bytes, material.emissive ? static_cast<std::uint32_t>(material.emissive->height) : 0u);
+            bytes.append_float(material.occlusion_strength);
+            bytes.append(material.emissive ? static_cast<std::uint32_t>(material.emissive->width) : 0u);
+            bytes.append(material.emissive ? static_cast<std::uint32_t>(material.emissive->height) : 0u);
             if (material.emissive)
-                bytes.insert(bytes.end(), material.emissive->pixels.begin(), material.emissive->pixels.end());
+                bytes.append_texture(material.emissive->pixels);
             for (const auto factor :
                  {material.emissive_factor.x, material.emissive_factor.y, material.emissive_factor.z})
-                append_float(bytes, factor);
+                bytes.append_float(factor);
         }
         for (const auto& part : model.parts)
         {
-            append(bytes, part.mesh);
-            append(bytes, part.material);
+            bytes.append(part.mesh);
+            bytes.append(part.material);
             for (int column = 0; column < 4; ++column)
                 for (int row = 0; row < 4; ++row)
-                    append_float(bytes, part.transform[column][row]);
+                    bytes.append_float(part.transform[column][row]);
         }
         for (const auto& mesh : model.meshes)
         {
             const auto data = build_meshlets(mesh.geometry);
-            append(bytes, uint32_t(data.clusters.size()));
-            append(bytes, uint32_t(data.vertices.size()));
-            append(bytes, uint32_t(data.triangles.size()));
+            bytes.append(uint32_t(data.clusters.size()));
+            bytes.append(uint32_t(data.vertices.size()));
+            bytes.append(uint32_t(data.triangles.size()));
             for (const auto& cluster : data.clusters)
             {
                 for (uint32_t i = 0; i < 4; ++i)
-                    append(bytes, cluster.range[i]);
+                    bytes.append(cluster.range[i]);
                 for (uint32_t i = 0; i < 4; ++i)
-                    append_float(bytes, cluster.mins[i]);
+                    bytes.append_float(cluster.mins[i]);
                 for (uint32_t i = 0; i < 4; ++i)
-                    append_float(bytes, cluster.maxs[i]);
+                    bytes.append_float(cluster.maxs[i]);
             }
             for (auto index : data.vertices)
-                append(bytes, index);
+                bytes.append(index);
             for (auto triangle : data.triangles)
-                append(bytes, triangle);
+                bytes.append(triangle);
         }
-        require(bytes.size() <= kMaxBytes, "model product exceeds 256 MiB including meshlets");
+    }
+
+    void write_model_asset(const std::filesystem::path& path, const ModelAssetData& model)
+    {
+        validate_model_asset(model);
         auto temporary = path;
         temporary += ".tmp";
         std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
-        output.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-        output.close();
         if (!output)
-        {
-            std::filesystem::remove(temporary);
             throw std::runtime_error("Cannot write model product: " + path.string());
+        try
+        {
+            ProductWriter writer{output, path};
+            write_model_payload(writer, model);
+            writer.finish();
+            std::filesystem::rename(temporary, path);
+        } catch (...)
+        {
+            if (output.is_open())
+                output.close();
+            std::error_code ignored;
+            std::filesystem::remove(temporary, ignored);
+            throw;
         }
-        std::filesystem::rename(temporary, path);
     }
 
-    auto read_model_asset(const std::filesystem::path& path) -> ModelAssetData
+    static auto read_model_asset_impl(const std::filesystem::path& path, bool lighting_only) -> ModelAssetData
     {
         try
         {
             RELAYCORE_PROFILE_ZONE_N("Native model load");
             ProductReader reader{path};
+            using Payload = ProductReader::TexturePayload;
+            const auto discarded = lighting_only ? Payload::Discard : Payload::Keep;
+            const auto normal_payload = lighting_only ? Payload::ValidateNormalsAndDiscard : Payload::Keep;
             RELAYCORE_PROFILE_ZONE_N("Native model decode");
             require(reader.integer() == kMagic, "invalid model product magic");
             const auto version = reader.integer();
@@ -524,7 +633,7 @@ namespace RelayCore::render
                         "invalid normal-map dimensions"
                     );
                     if (normal_width)
-                        material.normal = reader.texture(normal_width, normal_height);
+                        material.normal = reader.texture(normal_width, normal_height, normal_payload);
                 }
                 if (version >= 3)
                 {
@@ -546,7 +655,9 @@ namespace RelayCore::render
                             "invalid material-map dimensions"
                         );
                         if (map_width)
-                            *map = reader.texture(map_width, map_height);
+                            *map = reader.texture(
+                                map_width, map_height, map == &material.occlusion ? discarded : Payload::Keep
+                            );
                     }
                     material.occlusion_strength = reader.number();
                 }
@@ -559,7 +670,7 @@ namespace RelayCore::render
                         "invalid emissive-map dimensions"
                     );
                     if (emissive_width)
-                        material.emissive = reader.texture(emissive_width, emissive_height);
+                        material.emissive = reader.texture(emissive_width, emissive_height, discarded);
                     material.emissive_factor = reader.vector();
                 }
                 result.materials.push_back(std::move(material));
@@ -614,11 +725,28 @@ namespace RelayCore::render
                 }
             require(reader.empty(), "unexpected bytes after model product");
             RELAYCORE_PROFILE_ZONE_N("Native model validation");
-            validate_model_asset(result);
+            validate_model_asset_impl(result, lighting_only);
+            if (lighting_only)
+                for (auto& material : result.materials)
+                {
+                    material.normal.reset();
+                    material.occlusion.reset();
+                    material.emissive.reset();
+                }
             return result;
         } catch (const std::exception& error)
         {
             throw std::runtime_error(path.string() + ": " + error.what());
         }
+    }
+
+    auto read_model_asset(const std::filesystem::path& path) -> ModelAssetData
+    {
+        return read_model_asset_impl(path, false);
+    }
+
+    auto read_lighting_model_asset(const std::filesystem::path& path) -> ModelAssetData
+    {
+        return read_model_asset_impl(path, true);
     }
 } // namespace RelayCore::render

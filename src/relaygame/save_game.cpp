@@ -117,6 +117,12 @@ namespace RelayGame
             save.level_fingerprint = identifier(table, "level_fingerprint");
             save.played_seconds = number(table, "played_seconds");
             save.flashlight = required<bool>(table, "flashlight");
+            if (version >= 5 && table.contains("level_entry"))
+            {
+                save.level_entry = required<std::string>(table, "level_entry");
+                if (save.level_entry.empty())
+                    throw std::runtime_error("Save: empty level_entry");
+            }
             save.player.position = vector(table, "position");
             save.player.velocity = vector(table, "velocity");
             save.player.view_angles = {
@@ -442,6 +448,8 @@ namespace RelayGame
         for (const auto& previous : save.visited_levels)
             levels.push_back(encode(previous, true));
         table.insert("visited_levels", std::move(levels));
+        if (!save.level_entry.empty())
+            table.insert("level_entry", save.level_entry);
         return table;
     }
 

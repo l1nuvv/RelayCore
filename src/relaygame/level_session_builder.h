@@ -18,11 +18,14 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
 namespace RelayGame
 {
+    struct SavedGame;
+
     [[nodiscard]] auto
     resolve_level_exit_destination(const std::filesystem::path& source_map, std::string_view reference)
         -> std::filesystem::path;
@@ -54,6 +57,7 @@ namespace RelayGame
         std::vector<LevelExit> exits;
         std::optional<EpisodeEnding> ending;
         std::filesystem::path level_path{};
+        std::string level_entry{};
         RelayCore::BlockoutLevel level{};
         std::vector<RelayCore::physics::WorldCollider> world_colliders;
         // Immutable query geometry can be shared by copies of a prepared fixture session.
@@ -79,6 +83,7 @@ namespace RelayGame
         explicit LevelSessionBuilder(const RelayCore::core::GameplayConfig& config) noexcept;
 
         [[nodiscard]] auto build() const -> LevelSession;
+        [[nodiscard]] auto build_for_continue(const SavedGame& save) const -> LevelSession;
         [[nodiscard]] auto build(const std::filesystem::path& path) const -> LevelSession;
         [[nodiscard]] auto build_at_entry(const std::filesystem::path& path, const std::string& entry) const
             -> LevelSession;
@@ -98,6 +103,14 @@ namespace RelayGame
         ) const -> LevelSession;
 
     private:
+        enum class AuthoredValidation {
+            Full,
+            AlreadyValidated,
+        };
+        [[nodiscard]] auto
+        build(RelayCore::BlockoutLevel level, std::filesystem::path path, AuthoredValidation validation) const
+            -> LevelSession;
+
         const RelayCore::core::GameplayConfig& config_;
     };
 } // namespace RelayGame

@@ -264,6 +264,7 @@ namespace RelayGame
         struct RuntimeState {
             std::string level_name{};
             std::string level_path{};
+            std::string level_entry{};
             bool stress_level = false;
             std::uint32_t fixed_steps_last_frame = 0;
             std::uint32_t active_trigger_overlaps = 0;
