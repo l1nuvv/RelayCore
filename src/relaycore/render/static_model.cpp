@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 #include <array>
+#include <bit>
 #include <charconv>
 #include <cmath>
 #include <cstring>
@@ -238,23 +239,83 @@ namespace RelayCore::render
                 resource->mins = glm::min(resource->mins, position);
                 resource->maxs = glm::max(resource->maxs, position);
             }
+        enum class TextureKind {
+            Color,
+            Normal,
+            Data,
+        };
+        struct TextureCandidate {
+            std::uint64_t sample = 0;
+            TextureEncoding encoding{};
+            TextureKind kind{};
+            std::shared_ptr<const CpuRgbaTextureData> image;
+        };
+        // Scoped to one decoded product. The sample only rejects candidates; complete RGBA
+        // equality is required before sharing immutable pixels, never across encodings.
+        std::array<TextureCandidate, 32> candidates;
+        std::size_t candidate_count = 0;
+        const auto adopt = [&](
+            Texture2D& destination, CpuRgbaTextureData image, const TextureEncoding color, const TextureKind kind
+        ) {
+            constexpr std::size_t large_image_bytes = 256 * 1024;
+            if (image.pixels.size() < large_image_bytes)
+            {
+                destination.initialize_rgba(std::move(image), color);
+                return;
+            }
+
+            std::uint64_t sample = 0;
+            constexpr std::size_t intervals = 7;
+            for (std::size_t i = 0; i <= intervals; ++i)
+            {
+                std::uint64_t word;
+                const auto offset = (image.pixels.size() - sizeof(word)) * i / intervals;
+                std::memcpy(&word, image.pixels.data() + offset, sizeof(word));
+                sample = std::rotl(sample, 7) ^ word;
+            }
+
+            unsigned comparisons = 0;
+            for (std::size_t i = 0; i < candidate_count; ++i)
+            {
+                const auto& candidate = candidates[i];
+                if (candidate.sample != sample || candidate.encoding != color || candidate.kind != kind
+                    || candidate.image->width != image.width || candidate.image->height != image.height)
+                    continue;
+                if (candidate.image->pixels == image.pixels)
+                {
+                    destination.cpu_data_ = candidate.image;
+                    destination.encoding_ = color;
+                    return;
+                }
+                if (++comparisons == 4)
+                    break;
+            }
+
+            destination.initialize_rgba(std::move(image), color);
+            if (candidate_count < candidates.size())
+                candidates[candidate_count++] = {sample, color, kind, destination.cpu_data()};
+        };
         for (auto& material : data.materials)
         {
             resource->materials.emplace_back();
             auto& surface = resource->materials.back();
-            surface.base_color.initialize_rgba(std::move(material.base_color), encoding);
+            adopt(surface.base_color, std::move(material.base_color), encoding, TextureKind::Color);
             if (material.normal)
-                surface.normal.initialize_rgba(std::move(*material.normal), TextureEncoding::linear);
+                adopt(surface.normal, std::move(*material.normal), TextureEncoding::linear, TextureKind::Normal);
             surface.normal_scale = material.normal_scale;
             surface.metallic_roughness = material.metallic_roughness;
             if (material.metallic_roughness_map)
-                surface.metallic_roughness_map
-                    .initialize_rgba(std::move(*material.metallic_roughness_map), TextureEncoding::linear);
+                adopt(
+                    surface.metallic_roughness_map,
+                    std::move(*material.metallic_roughness_map),
+                    TextureEncoding::linear,
+                    TextureKind::Data
+                );
             if (material.occlusion)
-                surface.occlusion.initialize_rgba(std::move(*material.occlusion), TextureEncoding::linear);
+                adopt(surface.occlusion, std::move(*material.occlusion), TextureEncoding::linear, TextureKind::Data);
             surface.occlusion_strength = material.occlusion_strength;
             if (material.emissive)
-                surface.emissive.initialize_rgba(std::move(*material.emissive), TextureEncoding::srgb);
+                adopt(surface.emissive, std::move(*material.emissive), TextureEncoding::srgb, TextureKind::Color);
             surface.emissive_factor = material.emissive_factor;
         }
         for (auto& mesh : data.meshes)

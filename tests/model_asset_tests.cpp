@@ -9,6 +9,7 @@
 #include "relaygame/world_scene_renderer.h"
 
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <doctest/doctest.h>
@@ -713,4 +714,71 @@ TEST_CASE("probe material reflectance matches ordered scalar sums and part bindi
     REQUIRE(inputs.triangles.size() == model.parts.size());
     for (std::size_t i = 0; i < model.parts.size(); ++i)
         CHECK(inputs.triangles[i].diffuse == expected[model.parts[i].material]);
+}
+
+TEST_CASE("native cache shares only equal large textures within one decoded model")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto path = temp.path() / "duplicate-textures.rcmodel";
+    auto model = triangle_model();
+    model.meshes[0].has_tangents = true;
+    for (auto& vertex : model.meshes[0].geometry.vertices)
+        vertex.tangent = {1, 0, 0, 1};
+    CpuRgbaTextureData image{256, 256, std::vector<std::uint8_t>(256 * 256 * 4, 255)};
+    for (std::size_t i = 0; i < image.pixels.size(); i += 4)
+    {
+        image.pixels[i] = 128;
+        image.pixels[i + 1] = 128;
+    }
+    auto& material = model.materials[0];
+    material.base_color = image;
+    material.normal = image;
+    material.emissive = image;
+    material.metallic_roughness = MetallicRoughness{.4F, .7F};
+    material.metallic_roughness_map = image;
+    material.occlusion = image;
+    model.materials.push_back(model.materials[0]);
+    model.materials.push_back(model.materials[0]);
+    // The sampler does not look at this byte; exact comparison still prevents sharing.
+    model.materials[1].base_color.pixels[13] = 127;
+    model.parts.push_back({0, 1});
+    model.parts.push_back({0, 2});
+    write_model_asset(path, model);
+
+    StaticModelCache cache;
+    const auto srgb = cache.load(path, TextureEncoding::srgb);
+    const auto linear = cache.load(path, TextureEncoding::linear);
+    REQUIRE(srgb->materials.size() == 3);
+    REQUIRE(linear->materials.size() == 3);
+    const auto& first = srgb->materials[0];
+    const auto& changed = srgb->materials[1];
+    const auto& same = srgb->materials[2];
+    CHECK(first.base_color.cpu_data() == same.base_color.cpu_data());
+    CHECK(first.base_color.cpu_data() != changed.base_color.cpu_data());
+    CHECK(changed.base_color.cpu_data()->pixels[13] == 127);
+    CHECK(first.normal.cpu_data() == changed.normal.cpu_data());
+    CHECK(first.metallic_roughness_map.cpu_data() == first.occlusion.cpu_data());
+    CHECK(first.occlusion.cpu_data() != first.normal.cpu_data());
+    CHECK(first.base_color.cpu_data() == first.emissive.cpu_data());
+    CHECK(first.base_color.cpu_data() != linear->materials[0].base_color.cpu_data());
+    CHECK(linear->materials[0].base_color.cpu_data() != linear->materials[0].emissive.cpu_data());
+    CHECK(linear->materials[0].base_color.cpu_data()->pixels == first.base_color.cpu_data()->pixels);
+    CHECK(linear->materials[0].base_color.encoding() == TextureEncoding::linear);
+
+    const auto stamp = std::filesystem::last_write_time(path);
+    model.materials[0].base_color.pixels.front() = 126;
+    write_model_asset(path, model);
+    std::filesystem::last_write_time(path, stamp + std::chrono::seconds{2});
+    const auto loaded = cache.load(path, TextureEncoding::srgb);
+    CHECK(loaded->materials[0].base_color.cpu_data()->pixels.front() == 126);
+    CHECK(first.base_color.cpu_data()->pixels.front() == 128);
+    CHECK(loaded->materials[0].normal.cpu_data() != first.normal.cpu_data());
+
+    std::ofstream(path, std::ios::binary | std::ios::trunc) << "truncated";
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(cache.load(path, TextureEncoding::srgb)),
+        doctest::Contains("invalid model product size"),
+        std::runtime_error
+    );
+    CHECK(loaded->materials[0].base_color.cpu_data()->pixels.front() == 126);
 }
