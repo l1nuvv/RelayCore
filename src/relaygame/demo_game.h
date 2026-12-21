@@ -84,7 +84,15 @@ namespace RelayGame
         RelayCore::render::ColorPipelineMode logged_pipeline_{};
         std::string_view logged_presentation_mode_;
         bool campaign_completion_logged_ = false;
+        enum class EpisodeRequest {
+            Default,
+            Continue,
+            New,
+            ConfirmedNew
+        };
+        void request_episode(EpisodeRequest request, RelayCore::EngineServices& services);
         void initialize_progress();
+        void refresh_progress();
         auto save_progress() noexcept -> bool;
         void begin_finale(RelayCore::EngineServices& services, bool restored = false);
         void update_finale(float dt, RelayCore::EngineServices& services);

@@ -1706,6 +1706,72 @@ int main(int argc, char** argv)
         std::ifstream saved_file{progress_path};
         std::getline(saved_file, saved_text);
         require(saved_text == "format_version = 99", "Unsupported save was overwritten");
+        {
+            const auto prior_level_path = config.gameplay.level_path;
+            config.gameplay.level_path = saved.world.level_path;
+            auto backup = saved;
+            backup.played_seconds = 42;
+            for (const bool incompatible : {false, true})
+            {
+                const auto profile = directory.path() / (incompatible ? "retry-continue" : "restored-in-menu");
+                const auto progress = profile / "progress.toml";
+                if (incompatible)
+                {
+                    auto rejected_save = backup;
+                    ++rejected_save.level_fingerprint;
+                    RelayGame::write_saved_game(progress, rejected_save);
+                }
+
+                RelayGame::DemoGame recovering{profile};
+                recovering.on_startup(services);
+                auto* context = Rml::GetContext("player");
+                auto* menu = context->GetDocument("menu");
+                const auto draw_menu = [&] {
+                    recovering.on_ui(services);
+                    context->Update();
+                };
+                const auto click = [&](const char* id) {
+                    menu->GetElementById(id)->DispatchEvent("click", {});
+                    recovering.on_update({}, services);
+                    draw_menu();
+                };
+                draw_menu();
+                if (incompatible)
+                {
+                    const auto before_failure = read_file(progress);
+                    click("continue");
+                    require(
+                        recovering.has_custom_ui() && read_file(progress) == before_failure,
+                        "Failed Continue entered gameplay or rewrote the save"
+                    );
+                }
+
+                RelayGame::write_saved_game(progress, backup);
+                const auto restored_file = read_file(progress);
+                if (!incompatible)
+                {
+                    click("new-game");
+                    require(
+                        recovering.has_custom_ui() && menu->GetElementById("confirmation")->IsVisible()
+                            && read_file(progress) == restored_file,
+                        "New game overwrote progress restored while the menu was open"
+                    );
+                    SDL_Event escape{};
+                    escape.type = SDL_EVENT_KEY_DOWN;
+                    escape.key.scancode = SDL_SCANCODE_ESCAPE;
+                    recovering.on_event(escape, services);
+                    draw_menu();
+                }
+                require(!menu->GetElementById("continue")->HasAttribute("disabled"), "Restored save cannot be retried");
+                click("continue");
+                require(
+                    !recovering.has_custom_ui() && read_file(progress) == restored_file,
+                    "Continue did not use the repaired save without rewriting it"
+                );
+                recovering.on_shutdown(services);
+            }
+            config.gameplay.level_path = prior_level_path;
+        }
         std::cout << "game_lifecycle=passed (two maps, pause/menu, preview isolation, failed load, restart)\n";
         {
             const auto a = RelayCore::core::asset_path("levels/foundation_intake.toml");

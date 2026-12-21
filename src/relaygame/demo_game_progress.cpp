@@ -14,10 +14,15 @@ namespace RelayGame
 {
     void DemoGame::initialize_progress()
     {
-        disk_save_.reset();
-        save_file_exists_ = false;
-        progress_message_.clear();
         progress_path_ = user_data_directory_ / "progress.toml";
+        refresh_progress();
+    }
+
+    void DemoGame::refresh_progress()
+    {
+        disk_save_.reset();
+        progress_message_.clear();
+        menu_bindings_dirty_ = true;
         try
         {
             save_file_exists_ = std::filesystem::exists(progress_path_);
@@ -28,6 +33,8 @@ namespace RelayGame
             }
         } catch (const std::exception& error)
         {
+            // A read or status failure is not proof that there is no progress to replace.
+            save_file_exists_ = true;
             progress_message_ = std::string{"Не удалось прочитать сохранение: "} + error.what();
         }
     }
@@ -57,8 +64,23 @@ namespace RelayGame
 
     void DemoGame::begin_episode(bool continuing, RelayCore::EngineServices& services)
     {
+        request_episode(continuing ? EpisodeRequest::Continue : EpisodeRequest::ConfirmedNew, services);
+    }
+
+    void DemoGame::request_episode(EpisodeRequest request, RelayCore::EngineServices& services)
+    {
         if (screen_ != Screen::MainMenu)
             return;
+        if (request != EpisodeRequest::ConfirmedNew)
+            refresh_progress();
+        if (save_file_exists_
+            && (request == EpisodeRequest::New || (request == EpisodeRequest::Default && !disk_save_)))
+        {
+            confirm_new_game_ = true;
+            return;
+        }
+        const bool continuing = request == EpisodeRequest::Continue
+                                || (request == EpisodeRequest::Default && disk_save_.has_value());
         if (continuing && !disk_save_)
             return;
         const auto destination = continuing                ? disk_save_->world.level_path
