@@ -798,6 +798,10 @@ namespace RelayGame
         staged_player_combat.weapon_cooldown_remaining_seconds =
             snapshot.player_combat.weapon_cooldown_remaining_seconds;
         staged_player_combat.hurt_flash_remaining_seconds = snapshot.player_combat.hurt_flash_remaining_seconds;
+        // The directional marker belongs to the discarded timeline, not to the snapshot.
+        staged_player_combat.damage_direction_remaining_seconds = 0.0F;
+        staged_player_combat.damage_source_position = {};
+        staged_player_combat.damage_source_position_valid = false;
         staged_player_combat.respawn_remaining_seconds = snapshot.player_combat.respawn_remaining_seconds;
         staged_player_combat.alive = snapshot.player_combat.alive;
         staged_player_combat.shots_fired = snapshot.player_combat.shots_fired;

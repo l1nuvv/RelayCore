@@ -255,24 +255,40 @@ TEST_CASE("runtime level snapshot restores mutable gameplay state by stable ids"
     turrets[0].destroyed = false;
     turrets[0].warming_up = false;
     player_combat.health = 19.0F;
+    const glm::vec3 damage_position{2.0F, 1.0F, -3.0F};
+    REQUIRE(
+        RelayCore::gameplay::apply_player_damage(player_combat, 10.0F, "security_turret", damage_position)
+        == doctest::Approx(10.0F)
+    );
+    REQUIRE(player_combat.damage_direction_remaining_seconds == doctest::Approx(0.30F));
+    REQUIRE(player_combat.damage_source_position_valid);
     player_combat.alive = false;
     player_combat.respawn_remaining_seconds = 0.7F;
 
-    const auto restore = RelayGame::restore_runtime_level_snapshot(
-        snapshot,
-        "levels/test_room.toml",
-        registry,
-        doors,
-        triggers,
-        usables,
-        turrets,
-        inventory_item_ids,
-        activated_target_ids,
-        signaled_target_ids,
-        player_combat,
-        mission_runtime
-    );
+    const auto restore_snapshot = [&](const RelayGame::RuntimeLevelSnapshot& saved) {
+        return RelayGame::restore_runtime_level_snapshot(
+            saved,
+            "levels/test_room.toml",
+            registry,
+            doors,
+            triggers,
+            usables,
+            turrets,
+            inventory_item_ids,
+            activated_target_ids,
+            signaled_target_ids,
+            player_combat,
+            mission_runtime
+        );
+    };
+    auto invalid_snapshot = snapshot;
+    invalid_snapshot.mission.current_step = 9999;
+    CHECK_FALSE(restore_snapshot(invalid_snapshot).restored);
+    CHECK(player_combat.damage_direction_remaining_seconds == doctest::Approx(0.30F));
+    CHECK(player_combat.damage_source_position_valid);
+    CHECK((player_combat.damage_source_position == damage_position));
 
+    const auto restore = restore_snapshot(snapshot);
     CHECK(restore.restored);
     CHECK(doors[0].open_fraction == doctest::Approx(0.35F));
     CHECK(doors[0].state == DoorState::Opening);
@@ -291,6 +307,10 @@ TEST_CASE("runtime level snapshot restores mutable gameplay state by stable ids"
     CHECK(player_combat.health == doctest::Approx(72.0F));
     CHECK(player_combat.alive);
     CHECK(player_combat.weapon_cooldown_remaining_seconds == doctest::Approx(0.18F));
+    CHECK(player_combat.hurt_flash_remaining_seconds == doctest::Approx(0.12F));
+    CHECK(player_combat.damage_direction_remaining_seconds == 0.0F);
+    CHECK_FALSE(player_combat.damage_source_position_valid);
+    CHECK((player_combat.damage_source_position == glm::vec3{}));
     CHECK(player_combat.shots_fired == 4);
     CHECK(player_combat.kills == 1);
     CHECK(player_combat.last_damage_source == "security_turret");
