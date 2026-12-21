@@ -944,6 +944,63 @@ namespace
 
 namespace
 {
+    void test_resume_after_failed_level_exit(RelayCore::EngineServices& services, const std::filesystem::path& profile)
+    {
+        const auto shipped_pump = RelayCore::core::asset_path("levels/foundation_pump.toml");
+        const auto shipped_intake = RelayCore::core::asset_path("levels/foundation_intake.toml");
+        const auto map = profile / shipped_pump.filename();
+        const auto missing = profile / shipped_intake.filename();
+        auto text = read_file(shipped_pump);
+        constexpr std::string_view link = "levels/foundation_intake.toml";
+        const auto offset = text.find(link);
+        require(offset != std::string::npos, "The authored pump return exit was not found");
+        text.replace(offset, link.size(), "./foundation_intake.toml");
+        std::filesystem::create_directories(profile);
+        std::ofstream{map} << text;
+
+        const auto& config = services.config();
+        auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(map);
+        const auto back = std::ranges::find(session.exits, "return", &RelayGame::LevelExit::entry);
+        require(back != session.exits.end() && back->destination == missing, "The isolated exit points to the wrong map");
+        auto feet = (back->bounds.mins + back->bounds.maxs) * .5F;
+        feet.y = back->bounds.mins.y + .01F;
+        RelayGame::GameWorldRuntime seed;
+        seed.load_level_session(config, std::move(session));
+        seed.debug_set_player_position(feet);
+        auto save = seed.capture_saved_game(17, true);
+        save.world.inventory_item_ids = {"service_key"};
+        save.world.player_combat.health = 73;
+        const auto progress = profile / "progress.toml";
+        RelayGame::write_saved_game(progress, save);
+
+        RelayGame::DemoGame game{profile};
+        game.on_startup(services);
+        game.begin_episode(true, services);
+        require(!game.has_custom_ui(), "The pump should resume before probing its exit");
+        const RelayCore::FrameInfo no_tick{.delta_seconds = 0};
+        game.on_update(no_tick, services);
+        require(game.has_custom_ui(), "An unavailable exit must report its error in pause");
+        SDL_Event escape{};
+        escape.type = SDL_EVENT_KEY_DOWN;
+        escape.key.scancode = SDL_SCANCODE_ESCAPE;
+        escape.key.key = SDLK_ESCAPE;
+        services.renderer().process_event(escape);
+        game.on_event(escape, services);
+        game.on_update(no_tick, services);
+        require(!game.has_custom_ui(), "Resuming inside the failed exit immediately paused a second time");
+
+        std::filesystem::copy_file(shipped_intake, missing);
+        game.on_update(no_tick, services);
+        game.on_shutdown(services);
+        const auto retained = RelayGame::load_saved_game(progress);
+        require(
+            retained.world.level_path == map.string() && retained.player.position == feet
+                && retained.world.inventory_item_ids == save.world.inventory_item_ids
+                && retained.world.player_combat.health == 73 && retained.flashlight && retained.visited_levels.empty(),
+            "Repairing the target while still inside the exit replaced the active pump state"
+        );
+    }
+
     void test_countercurrent_completion_save(
         RelayCore::EngineServices& services,
         const std::filesystem::path& profile
@@ -1193,6 +1250,7 @@ namespace
                 restored_log.find("Campaign completed:", event + 1) == std::string::npos,
                 "Continue or shutdown emitted a false runtime completion"
             );
+            test_resume_after_failed_level_exit(services, directory.path() / "failed_exit");
             test_countercurrent_completion_save(services, directory.path() / "countercurrent");
             std::cout << "campaign_route=passed (" << maps.size() << " chapters, " << maps.size() - 1
                       << " transitions, disk continue, carried player state, "

@@ -47,7 +47,8 @@ namespace RelayGame
         [[nodiscard]] auto capture_encounter_snapshot(float played_seconds, float scene_time, bool flashlight) const
             -> EncounterSnapshot;
         void restore_encounter_snapshot(const EncounterSnapshot& snapshot);
-        [[nodiscard]] auto active_level_exit() const -> const LevelExit*;
+        [[nodiscard]] auto active_level_exit() -> const LevelExit*;
+        void defer_level_exit_until_left(const LevelExit& failed_exit);
         [[nodiscard]] auto has_completion_exit() const noexcept -> bool
         {
             for (const auto& exit : exits_)
@@ -440,6 +441,7 @@ namespace RelayGame
         std::size_t step_variant_ = 0;
         RelayCore::BlockoutLevel level_{};
         std::vector<LevelExit> exits_;
+        std::vector<std::size_t> deferred_level_exits_;
         std::vector<RelayCore::gameplay::RuntimeDoor> doors_{};
         std::vector<RelayCore::gameplay::RuntimeTrigger> triggers_{};
         std::vector<RelayCore::gameplay::RuntimeUsable> usables_{};

@@ -64,6 +64,7 @@ namespace RelayGame
         query_doors_.clear();
         query_doors_.reserve(session.doors.size());
         exits_ = std::move(session.exits);
+        deferred_level_exits_.clear();
         runtime_state_ = {};
         runtime_state_.level_path = session.level_path.string();
         runtime_state_.level_entry = std::move(session.level_entry);
@@ -913,15 +914,38 @@ namespace RelayGame
         return save;
     }
 
-    auto GameWorldRuntime::active_level_exit() const -> const LevelExit*
+    auto GameWorldRuntime::active_level_exit() -> const LevelExit*
     {
+        const auto bounds = player_controller_.player_bounds();
+        std::erase_if(deferred_level_exits_, [&](std::size_t index) {
+            return !RelayCore::physics::overlaps(bounds, exits_[index].bounds, 0);
+        });
         if (!combat_state_.player.alive)
             return nullptr;
-        for (const auto& exit : exits_)
-            if (RelayCore::physics::overlaps(player_controller_.player_bounds(), exit.bounds, 0)
+        for (std::size_t index = 0; index < exits_.size(); ++index)
+        {
+            const auto& exit = exits_[index];
+            if (RelayCore::physics::overlaps(bounds, exit.bounds, 0)
+                && std::ranges::find(deferred_level_exits_, index) == deferred_level_exits_.end()
                 && (!exit.requires_completion || mission_runtime_.status().completed))
                 return &exit;
+        }
         return nullptr;
+    }
+
+    void GameWorldRuntime::defer_level_exit_until_left(const LevelExit& failed_exit)
+    {
+        const auto bounds = player_controller_.player_bounds();
+        for (std::size_t index = 0; index < exits_.size(); ++index)
+        {
+            const auto& exit = exits_[index];
+            if (exit.destination == failed_exit.destination && exit.entry == failed_exit.entry
+                && exit.requires_completion == failed_exit.requires_completion
+                && exit.bounds.mins == failed_exit.bounds.mins && exit.bounds.maxs == failed_exit.bounds.maxs
+                && RelayCore::physics::overlaps(bounds, exit.bounds, 0)
+                && std::ranges::find(deferred_level_exits_, index) == deferred_level_exits_.end())
+                deferred_level_exits_.push_back(index);
+        }
     }
 
     void GameWorldRuntime::restore_saved_game(const SavedGame& save)

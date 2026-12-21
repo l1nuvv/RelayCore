@@ -76,6 +76,7 @@ namespace RelayGame
             transition.succeeded();
         } catch (const std::exception& error)
         {
+            runtime_.defer_level_exit_until_left(exit);
             progress_message_.clear();
             set_pause(true, services);
             const auto save_error = std::move(progress_message_);
