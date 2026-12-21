@@ -87,15 +87,21 @@ namespace RelayCore::render::detail
             }
             return index;
         }
-        static auto slab_hit(const Node& node, glm::vec3 origin, glm::vec3 direction, float distance) -> bool
+        void
+        hit(std::size_t index,
+            glm::vec3 origin,
+            glm::vec3 direction,
+            float& distance,
+            const IrradianceTriangle*& triangle) const
         {
+            const auto& node = nodes_[index];
             float near = 0, far = distance;
             for (int axis = 0; axis < 3; ++axis)
             {
                 if (bake == ProbeBake::irradiance ? direction[axis] == 0 : std::abs(direction[axis]) < 1.e-8F)
                 {
                     if (origin[axis] < node.mins[axis] || origin[axis] > node.maxs[axis])
-                        return false;
+                        return;
                 } else
                 {
                     const float a = (node.mins[axis] - origin[axis]) / direction[axis];
@@ -103,10 +109,26 @@ namespace RelayCore::render::detail
                     near = std::max(near, std::min(a, b));
                     far = std::min(far, std::max(a, b));
                     if (near > far)
-                        return false;
+                        return;
                 }
             }
-            return true;
+            if (node.left)
+            {
+                hit(node.left, origin, direction, distance, triangle);
+                hit(node.right, origin, direction, distance, triangle);
+            } else
+                for (auto i = node.begin; i < node.end; ++i)
+                {
+                    const auto& t = triangles_[indices_[i]];
+                    const auto candidate = intersect(origin, direction, t);
+                    // Reflection historically resolves ties in traversal order.
+                    if (candidate < distance
+                        || (bake == ProbeBake::irradiance && candidate == distance && triangle && &t < triangle))
+                    {
+                        distance = candidate;
+                        triangle = &t;
+                    }
+                }
         }
 
 #if defined(_M_X64) || defined(__SSE2__)
@@ -129,14 +151,11 @@ namespace RelayCore::render::detail
                 return _mm_comile_ss(_mm_max_ss(near, _mm_setzero_ps()), _mm_min_ss(far, _mm_set_ss(distance))) != 0;
             }
         };
-#endif
-
-        template<typename BoundsHit>
-        void hit(
+        void hit_packed(
             std::size_t index,
             glm::vec3 origin,
             glm::vec3 direction,
-            const BoundsHit& bounds_hit,
+            const PackedSlabRay& bounds_hit,
             float& distance,
             const IrradianceTriangle*& triangle
         ) const
@@ -146,22 +165,22 @@ namespace RelayCore::render::detail
                 return;
             if (node.left)
             {
-                hit(node.left, origin, direction, bounds_hit, distance, triangle);
-                hit(node.right, origin, direction, bounds_hit, distance, triangle);
+                hit_packed(node.left, origin, direction, bounds_hit, distance, triangle);
+                hit_packed(node.right, origin, direction, bounds_hit, distance, triangle);
             } else
                 for (auto i = node.begin; i < node.end; ++i)
                 {
                     const auto& t = triangles_[indices_[i]];
                     const auto candidate = intersect(origin, direction, t);
-                    // Reflection historically resolves ties in traversal order.
-                    if (candidate < distance
-                        || (bake == ProbeBake::irradiance && candidate == distance && triangle && &t < triangle))
+                    // As in the scalar irradiance path, ties retain authored order.
+                    if (candidate < distance || (candidate == distance && triangle && &t < triangle))
                     {
                         distance = candidate;
                         triangle = &t;
                     }
                 }
         }
+#endif
 
     public:
         explicit BakeTriangles(const std::vector<IrradianceTriangle>& triangles) :
@@ -174,27 +193,25 @@ namespace RelayCore::render::detail
         auto hit(glm::vec3 origin, glm::vec3 direction, float& distance) const -> const IrradianceTriangle*
         {
             const IrradianceTriangle* triangle = nullptr;
-            if (nodes_.empty())
-                return triangle;
 #if defined(_M_X64) || defined(__SSE2__)
             if constexpr (bake == ProbeBake::irradiance)
             {
                 // Triangle vertices are validated finite before build; padding can only widen a slab.
                 // Keep scalar zero-axis and unordered behavior, including subnormal directions on FTZ hosts.
-                if (std::isfinite(origin.x) && std::isfinite(origin.y) && std::isfinite(origin.z)
+                if (!nodes_.empty() && std::isfinite(origin.x) && std::isfinite(origin.y) && std::isfinite(origin.z)
                     && std::isnormal(direction.x) && std::isnormal(direction.y) && std::isnormal(direction.z)
                     && !std::isnan(distance))
                 {
                     const PackedSlabRay bounds_hit{
                         _mm_set_ps(0, origin.z, origin.y, origin.x), _mm_set_ps(1, direction.z, direction.y, direction.x)
                     };
-                    hit(0, origin, direction, bounds_hit, distance, triangle);
+                    hit_packed(0, origin, direction, bounds_hit, distance, triangle);
                     return triangle;
                 }
             }
 #endif
-            const auto bounds_hit = [&](const Node& node, float limit) { return slab_hit(node, origin, direction, limit); };
-            hit(0, origin, direction, bounds_hit, distance, triangle);
+            if (!nodes_.empty())
+                hit(0, origin, direction, distance, triangle);
             return triangle;
         }
     };
