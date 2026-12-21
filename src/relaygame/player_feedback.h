@@ -36,6 +36,9 @@ namespace RelayGame
     };
 
     [[nodiscard]] auto footstep_surface(const RelayCore::BlockoutLevel& level, glm::vec3 feet) -> FootstepSurface;
+    [[nodiscard]] auto native_footstep_surface(
+        const RelayCore::physics::PhysicsWorld& native_world, const RelayCore::physics::Aabb& player_bounds
+    ) -> std::optional<FootstepSurface>;
 
     struct LocomotionFeedback {
         bool step = false;

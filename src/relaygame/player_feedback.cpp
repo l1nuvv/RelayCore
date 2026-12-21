@@ -1,6 +1,7 @@
 #include "relaygame/player_feedback.h"
 
 #include "relaycore/gameplay/combat_runtime.h"
+#include "relaycore/physics/physics_world.h"
 
 #include <algorithm>
 #include <cmath>
@@ -50,6 +51,33 @@ namespace RelayGame
         return result;
     }
 
+    namespace
+    {
+        [[nodiscard]] auto footstep_material(RelayCore::SurfaceMaterial material) -> FootstepSurface
+        {
+            using M = RelayCore::SurfaceMaterial;
+            switch (material)
+            {
+                case M::Metal:
+                case M::Corridor:
+                case M::Platform:
+                case M::PlatformTop:
+                case M::PlatformTop2:
+                case M::Hazard:
+                case M::Beam:
+                case M::Trim:
+                case M::WallPanel:
+                case M::Post:
+                    return FootstepSurface::Metal;
+                case M::Tile:
+                case M::Floor:
+                    return FootstepSurface::Tile;
+                default:
+                    return FootstepSurface::Concrete;
+            }
+        }
+    } // namespace
+
     auto footstep_surface(const RelayCore::BlockoutLevel& level, glm::vec3 feet) -> FootstepSurface
     {
         auto material = RelayCore::SurfaceMaterial::Concrete;
@@ -64,26 +92,30 @@ namespace RelayGame
                 material = solid.material;
                 nearest = distance;
             }
-        using M = RelayCore::SurfaceMaterial;
-        switch (material)
-        {
-            case M::Metal:
-            case M::Corridor:
-            case M::Platform:
-            case M::PlatformTop:
-            case M::PlatformTop2:
-            case M::Hazard:
-            case M::Beam:
-            case M::Trim:
-            case M::WallPanel:
-            case M::Post:
-                return FootstepSurface::Metal;
-            case M::Tile:
-            case M::Floor:
-                return FootstepSurface::Tile;
-            default:
-                return FootstepSurface::Concrete;
-        }
+        return footstep_material(material);
+    }
+
+    auto native_footstep_surface(
+        const RelayCore::physics::PhysicsWorld& native_world, const RelayCore::physics::Aabb& player_bounds
+    ) -> std::optional<FootstepSurface>
+    {
+        const glm::vec3 centre = (player_bounds.mins + player_bounds.maxs) * 0.5F;
+        const glm::vec3 feet{centre.x, player_bounds.mins.y, centre.z};
+        const glm::vec3 half = (player_bounds.maxs - player_bounds.mins) * 0.5F;
+        // A narrow sweep of the grounded player's sole can see support even if the centre hangs over
+        // an edge. Don't select a lower mesh, a side contact, or something above the feet.
+        const auto support = native_world.cast_box(
+            feet + glm::vec3{0, 0.03F, 0},
+            {half.x - 0.001F, 0.01F, half.z - 0.001F},
+            {0, -0.04F, 0},
+            RelayCore::physics::WorldQueryMask::Static
+        );
+        if (support && support->object.kind == RelayCore::physics::WorldObjectKind::CollisionMesh
+            && support->fraction > 0.0F && support->normal.y > 0.5F
+            && std::abs(support->position.y - feet.y) <= 0.02F)
+            return footstep_material(support->surface);
+
+        return std::nullopt;
     }
 
     void PlayerFeedback::reset() noexcept

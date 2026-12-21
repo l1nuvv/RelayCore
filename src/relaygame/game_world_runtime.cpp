@@ -1185,7 +1185,12 @@ namespace RelayGame
         player_controller_.set_eye_offset(player_feedback_.eye_offset(camera_motion_));
         if (feedback.step || feedback.landed > 0)
         {
-            const auto surface = static_cast<std::size_t>(footstep_surface(level_, player_controller_.position()));
+            const auto native_support = physics_fixture_
+                                            ? native_footstep_surface(*physics_fixture_, player_controller_.player_bounds())
+                                            : std::nullopt;
+            const auto surface = static_cast<std::size_t>(
+                native_support ? *native_support : footstep_surface(level_, player_controller_.position())
+            );
             const auto sound = feedback.landed > 0 ? 12 + surface : surface * 4 + ((step_variant_++ * 3) % 4);
             services.audio_system().play_one_shot(player_sounds_[sound]);
         }
