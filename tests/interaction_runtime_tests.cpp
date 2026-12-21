@@ -674,31 +674,80 @@ TEST_CASE("test room outer bulkhead reopens without lifting the player on its th
         tick({}, 0);
     REQUIRE(gate->state == DoorState::Open);
 
-    walk({-.65F, 0, 3.18F});
-    walk({-.65F, 0, 4.15F});
-    for (int i = 0; i < 45; ++i)
-        tick({}, 0);
-    REQUIRE_FALSE(door_overlaps_actor(*gate, bounds()));
-    const float threshold_height = player.position.y;
-    use_panel("Вернуть внешний шлюз");
-    REQUIRE(gate->state == DoorState::Closing);
-    bool reversed = false;
-    float highest = threshold_height;
-    for (int i = 0; i < 160; ++i)
+    SUBCASE("reissuing manual use during close reverses without snapping")
     {
-        const auto before = gate->state;
-        const auto open_fraction = gate->open_fraction;
+        use_panel("Открыть внешний шлюз");
+        REQUIRE(gate->state == DoorState::Closing);
+        for (int i = 0; i < 18; ++i)
+            tick({}, 0);
+        REQUIRE(gate->state == DoorState::Closing);
+        REQUIRE_FALSE(door_overlaps_actor(*gate, bounds()));
+        const float partial = gate->open_fraction;
+        REQUIRE(partial > 0.0F);
+        REQUIRE(partial < 1.0F);
+
+        use_panel("Открыть внешний шлюз");
+        CHECK(gate->state == DoorState::Opening);
+        CHECK(gate->open_fraction == partial);
         tick({}, 0);
-        if (before == DoorState::Closing && gate->state == DoorState::Opening)
-        {
-            reversed = true;
-            CHECK_FALSE(door_overlaps_actor(*gate, bounds()));
-            CHECK(gate->open_fraction == open_fraction);
-        }
-        highest = std::max(highest, player.position.y);
+        CHECK(gate->open_fraction > partial);
+        for (int i = 0; i < 100; ++i)
+            tick({}, 0);
+        CHECK(gate->state == DoorState::Open);
     }
-    CHECK(reversed);
-    CHECK(highest == doctest::Approx(threshold_height));
+
+    SUBCASE("entering the authored seal sensor does not undo an ongoing close")
+    {
+        use_panel("Открыть внешний шлюз");
+        for (int i = 0; i < 18; ++i)
+            tick({}, 0);
+        REQUIRE(gate->state == DoorState::Closing);
+        const float partial = gate->open_fraction;
+        auto seal = std::ranges::find(session.triggers, "intake/seal_intake_trigger", &RuntimeTrigger::name);
+        REQUIRE(seal != session.triggers.end());
+        const auto center = (seal->bounds.mins + seal->bounds.maxs) * .5F;
+        const auto entered = make_player_aabb({center.x, seal->bounds.mins.y, center.z}, .3F, 1.8F);
+        std::vector<std::uint32_t> candidates;
+        query_trigger_candidates(session.trigger_spatial_index, entered, candidates);
+        InteractionEvent event;
+        const auto fired = update_trigger_overlaps(
+            entered, candidates, session.triggers, session.doors, session.usables, activated, signaled, event
+        );
+        REQUIRE(fired == 1);
+        CHECK(seal->fired);
+        CHECK(event.target == gate->name);
+        CHECK(gate->state == DoorState::Closing);
+        CHECK(gate->open_fraction == partial);
+    }
+
+    SUBCASE("obstruction reopens without lifting a player on the threshold")
+    {
+        walk({-.65F, 0, 3.18F});
+        walk({-.65F, 0, 4.15F});
+        for (int i = 0; i < 45; ++i)
+            tick({}, 0);
+        REQUIRE_FALSE(door_overlaps_actor(*gate, bounds()));
+        const float threshold_height = player.position.y;
+        use_panel("Вернуть внешний шлюз");
+        REQUIRE(gate->state == DoorState::Closing);
+        bool reversed = false;
+        float highest = threshold_height;
+        for (int i = 0; i < 160; ++i)
+        {
+            const auto before = gate->state;
+            const auto open_fraction = gate->open_fraction;
+            tick({}, 0);
+            if (before == DoorState::Closing && gate->state == DoorState::Opening)
+            {
+                reversed = true;
+                CHECK_FALSE(door_overlaps_actor(*gate, bounds()));
+                CHECK(gate->open_fraction == open_fraction);
+            }
+            highest = std::max(highest, player.position.y);
+        }
+        CHECK(reversed);
+        CHECK(highest == doctest::Approx(threshold_height));
+    }
 }
 
 TEST_CASE("closing door overlapping actor is excluded from dynamic blockers")
