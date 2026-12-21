@@ -95,6 +95,7 @@ namespace RelayGame
         void initialize_progress();
         void refresh_progress();
         auto save_progress(bool completing = false) noexcept -> bool;
+        void schedule_progress_retry(std::string message);
         void begin_finale(RelayCore::EngineServices& services, bool restored = false);
         void update_finale(float dt, RelayCore::EngineServices& services);
         void draw_finale(RelayCore::EngineServices& services);
@@ -111,6 +112,7 @@ namespace RelayGame
         bool save_file_exists_ = false;
         GameplayWindowFocus window_focus_;
         float played_seconds_ = 0;
+        static constexpr float autosave_interval_seconds = 25;
         float autosave_elapsed_ = 0;
         std::uint32_t saved_step_ = 0;
         float finale_time_ = 0;

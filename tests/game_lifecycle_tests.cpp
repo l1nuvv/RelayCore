@@ -2302,11 +2302,20 @@ int main(int argc, char** argv)
                 "Failed progress write replaced the previous disk save"
             );
             std::filesystem::remove(blocked_temp_path);
-            save_failure.return_to_menu(services);
+            const RelayCore::FrameInfo retry_frame{.delta_seconds = 1.0 / 60.0};
+            for (int i = 0; i < 30; ++i)
+                save_failure.on_update(retry_frame, services);
+            require(
+                std::filesystem::path(RelayGame::load_saved_game(save_failure_path).world.level_path) == a,
+                "Failed arrival write was retried without a delay"
+            );
+            for (int i = 0; i < 120; ++i)
+                save_failure.on_update(retry_frame, services);
             require(
                 std::filesystem::path(RelayGame::load_saved_game(save_failure_path).world.level_path) == b,
-                "Failed progress write left the runtime on the previous level"
+                "Progress did not recover during play after a transient arrival write failure"
             );
+            save_failure.return_to_menu(services);
             save_failure.on_shutdown(services);
 
             RelayGame::LevelEditor editor;

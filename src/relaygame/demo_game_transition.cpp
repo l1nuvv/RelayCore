@@ -104,8 +104,7 @@ namespace RelayGame
                 save_file_exists_ = true;
             } catch (const std::exception& error)
             {
-                progress_message_ = std::string{"Уровень загружен, но прогресс не сохранён: "} + error.what();
-                RelayCore::log::error("[gameplay] {}", progress_message_);
+                schedule_progress_retry(std::string{"Уровень загружен, но прогресс не сохранён: "} + error.what());
             }
         }
         try

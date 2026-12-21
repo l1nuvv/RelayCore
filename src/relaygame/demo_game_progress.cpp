@@ -64,9 +64,20 @@ namespace RelayGame
             return true;
         } catch (const std::exception& error)
         {
-            progress_message_ = std::string{"Прогресс не сохранён: "} + error.what();
-            RelayCore::log::error("[gameplay] {}", progress_message_);
+            schedule_progress_retry(std::string{"Прогресс не сохранён: "} + error.what());
             return false;
+        }
+    }
+
+    void DemoGame::schedule_progress_retry(std::string message)
+    {
+        // Retry after two seconds of play, without attempting the same checkpoint every frame.
+        constexpr float retry_delay_seconds = 2;
+        autosave_elapsed_ = autosave_interval_seconds - retry_delay_seconds;
+        if (progress_message_ != message)
+        {
+            progress_message_ = std::move(message);
+            RelayCore::log::error("[gameplay] {}", progress_message_);
         }
     }
 

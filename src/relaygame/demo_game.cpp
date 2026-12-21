@@ -279,7 +279,8 @@ namespace RelayGame
             static_cast<void>(save_progress(true));
             begin_finale(services);
         } else if (progress_enabled_
-                   && (autosave_elapsed_ >= 25 || saved_step_ != runtime_.mission_status().current_step))
+                   && (autosave_elapsed_ >= autosave_interval_seconds
+                       || saved_step_ != runtime_.mission_status().current_step))
             static_cast<void>(save_progress());
         runtime_.publish_diagnostics(services.renderer());
         runtime_.apply_player_settings(settings_.sensitivity, settings_.camera_motion);
