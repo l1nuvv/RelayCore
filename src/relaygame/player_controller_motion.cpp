@@ -82,13 +82,23 @@ namespace RelayGame
         motion_state_.velocity = velocity_;
         motion_state_.grounded = grounded_;
 
+        auto world = physics_ ? RelayCore::physics::WorldQuery{*physics_, dynamic_blockers}
+                              : RelayCore::physics::WorldQuery{collision_world_};
+        constexpr std::size_t kLocalQueryMinimumStaticBoxes = 32;
+        if (physics_ && static_collision_world_.size() >= kLocalQueryMinimumStaticBoxes)
+        {
+            // In the native path collision_world_ is unused by the index and can hold this tick's candidates.
+            world = RelayCore::physics::make_local_grounded_query(
+                world, motion_state_.position, config.collision, collision_world_
+            );
+        }
+
         RelayCore::physics::update_grounded(
             motion_state_,
             input,
             yaw_radians_,
             static_cast<float>(frame.delta_seconds),
-            physics_ ? RelayCore::physics::WorldQuery{*physics_, dynamic_blockers}
-                     : RelayCore::physics::WorldQuery{collision_world_},
+            world,
             config,
             &movement_diagnostics_
         );

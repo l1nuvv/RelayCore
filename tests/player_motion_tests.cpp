@@ -1,6 +1,9 @@
 #include "relaycore/core/profiling.h"
+#include "relaycore/physics/physics_world.h"
 #include "relaycore/physics/player_motion.h"
+#include "relaycore/world/blockout_level.h"
 
+#include <array>
 #include <doctest/doctest.h>
 #include <glm/common.hpp>
 #include <vector>
@@ -376,4 +379,85 @@ TEST_CASE("obstacle higher than step height blocks movement")
 
     CHECK(state.position.x < 0.55F);
     CHECK(state.position.y == doctest::Approx(0.0F).epsilon(0.05));
+}
+
+TEST_CASE("local grounded query keeps native stair contacts and the current door")
+{
+    using namespace RelayCore;
+    using namespace RelayCore::physics;
+    std::vector<PhysicsTriangle> triangles;
+    const auto quad = [&](glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
+        triangles.push_back({a, b, c, SurfaceMaterial::Floor});
+        triangles.push_back({a, c, d, SurfaceMaterial::Floor});
+    };
+    quad({-8, 0, -3}, {-8, 0, 3}, {-.6F, 0, 3}, {-.6F, 0, -3});
+    quad({-.6F, 0, -3}, {-.6F, .2F, -3}, {-.6F, .2F, 3}, {-.6F, 0, 3});
+    quad({-.6F, .2F, -3}, {-.6F, .2F, 3}, {7, .2F, 3}, {7, .2F, -3});
+    const std::array meshes{PhysicsMesh{triangles, {WorldObjectKind::CollisionMesh, 0, 2}}};
+    std::vector<WorldCollider> boxes;
+    for (std::size_t i = 0; i < 40; ++i)
+    {
+        const auto z = 5.0F + float(i) * 2.0F;
+        boxes.push_back({{{-1, 0, z}, {1, 1, z + 1}}, SurfaceMaterial::Metal, {WorldObjectKind::Solid, i}});
+    }
+    const PhysicsWorld physics{boxes, meshes};
+    const std::array doors{WorldCollider{
+        {{3.4F, .2F, -1}, {3.55F, 2.2F, 1}},
+        SurfaceMaterial::Metal,
+        {WorldObjectKind::Door, 0, 8}
+    }};
+    std::vector<WorldCollider> scratch;
+    PlayerMotionState full{.position = {-2, .01F, 0}, .grounded = true};
+    auto localized = full;
+    const auto config = make_config();
+    bool stepped = false;
+    bool stopped_at_door = false;
+    for (int tick = 0; tick < 310; ++tick)
+    {
+        const auto live_doors = tick < 220 ? std::span<const WorldCollider>{doors} : std::span<const WorldCollider>{};
+        const WorldQuery world{physics, live_doors};
+        const auto local_query = make_local_grounded_query(world, localized.position, config.collision, scratch);
+        GroundedMoveDiagnostics full_diagnostics;
+        GroundedMoveDiagnostics local_diagnostics;
+        const MoveInput input{.forward_axis = 1};
+        update_grounded(full, input, 0, 1.F / 120, world, config, &full_diagnostics);
+        update_grounded(localized, input, 0, 1.F / 120, local_query, config, &local_diagnostics);
+        REQUIRE(localized.position == full.position);
+        REQUIRE(localized.velocity == full.velocity);
+        REQUIRE(localized.grounded == full.grounded);
+        REQUIRE(local_diagnostics.hit_x == full_diagnostics.hit_x);
+        REQUIRE(local_diagnostics.hit_y == full_diagnostics.hit_y);
+        REQUIRE(local_diagnostics.used_step_move == full_diagnostics.used_step_move);
+        stepped |= local_diagnostics.used_step_move;
+        stopped_at_door |= tick < 220 && localized.position.x > 3 && local_diagnostics.hit_x;
+    }
+    CHECK(stepped);
+    CHECK(stopped_at_door);
+    CHECK(localized.position.x > 4);
+}
+
+TEST_CASE("local grounded query falls back when a contact cascade leaves its window")
+{
+    using namespace RelayCore;
+    using namespace RelayCore::physics;
+    const std::array floor{PhysicsTriangle{{-8, 0, -8}, {-8, 0, 8}, {8, 0, 8}, SurfaceMaterial::Floor}};
+    const std::array meshes{PhysicsMesh{floor, {WorldObjectKind::CollisionMesh, 0, 0}}};
+    const std::array boxes{
+        WorldCollider{{{-2, 0, -1}, {1, 2, 1}}, SurfaceMaterial::Metal, {WorldObjectKind::Solid, 0}},
+        WorldCollider{{{-4, 0, -1}, {-2, 2, 1}}, SurfaceMaterial::Metal, {WorldObjectKind::Solid, 1}},
+    };
+    const PhysicsWorld physics{boxes, meshes};
+    const WorldQuery world{physics};
+    const auto config = make_config().collision;
+    const glm::vec3 start{0, .01F, 0};
+    std::vector<WorldCollider> scratch;
+    const auto local = make_local_grounded_query(world, start, config, scratch);
+    REQUIRE(scratch.size() == 1);
+
+    const auto full = world.move_axis(start, config, 0, .1F);
+    const auto filtered = local.move_axis(start, config, 0, .1F);
+    CHECK(full.hit);
+    CHECK(full.position_axis < -4);
+    CHECK(filtered.hit == full.hit);
+    CHECK(filtered.position_axis == full.position_axis);
 }
