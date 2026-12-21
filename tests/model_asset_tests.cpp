@@ -9,6 +9,7 @@
 #include "relaygame/world_scene_renderer.h"
 
 #include <bit>
+#include <cmath>
 #include <cstdint>
 #include <doctest/doctest.h>
 #include <fstream>
@@ -284,6 +285,39 @@ TEST_CASE("native model validation rejects invalid geometry/material/part before
     check([](auto& model) {
         model.parts[0].transform[0][0] = 0;
     });
+}
+
+TEST_CASE("native cache keeps exact visual white and authored vertex colours")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto path = temp.path() / "vertex-colours.rcmodel";
+    auto model = triangle_model();
+    auto& vertices = model.meshes[0].geometry.vertices;
+    vertices[0].color = {1, 1, 1};
+    vertices[1].color = {-0.0F, .0031308F, .36F};
+    vertices[2].color = {1.0F, .0031309F, .9F};
+    write_model_asset(path, model);
+    StaticModelCache cache;
+    const auto linear = cache.load(path, TextureEncoding::linear);
+    const auto srgb = cache.load(path, TextureEncoding::srgb);
+    REQUIRE(linear != srgb);
+    CHECK(cache.load(path, TextureEncoding::linear) == linear);
+    CHECK(cache.load(path, TextureEncoding::srgb) == srgb);
+    const auto& legacy_vertices = linear->meshes[0].cpu_data()->vertices;
+    const auto& hardware_vertices = srgb->meshes[0].cpu_data()->vertices;
+    REQUIRE(legacy_vertices.size() == vertices.size());
+    REQUIRE(hardware_vertices.size() == vertices.size());
+    for (std::size_t i = 0; i < vertices.size(); ++i)
+        for (int channel = 0; channel < 3; ++channel)
+        {
+            const auto v = vertices[i].color[channel];
+            const float expected = v <= .0031308F ? v * 12.92F : 1.055F * std::pow(v, 1.0F / 2.4F) - .055F;
+            const auto legacy_bits = std::bit_cast<std::uint32_t>(legacy_vertices[i].color[channel]);
+            CHECK(legacy_bits == std::bit_cast<std::uint32_t>(expected));
+            CHECK(std::bit_cast<std::uint32_t>(hardware_vertices[i].color[channel]) == std::bit_cast<std::uint32_t>(v));
+        }
+    CHECK(linear->mins == srgb->mins);
+    CHECK(linear->maxs == srgb->maxs);
 }
 
 TEST_CASE("native model cache shares resources and keeps old owners through failed reload")
