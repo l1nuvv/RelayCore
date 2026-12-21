@@ -509,6 +509,8 @@ namespace RelayGame
         }
         ui.set_text("progress-error", progress_message_);
         ui.set_visible("progress-error", !progress_message_.empty());
+        ui.set_text("settings-navigation-error", settings_message_);
+        ui.set_visible("settings-navigation-error", !show_settings_ && settings_dirty_ && !settings_message_.empty());
         ui.set_text("settings-button", show_settings_ ? "Скрыть настройки" : "Настройки");
         ui.set_visible("settings", show_settings_);
         ui.set_text("volume-label", std::format("{:.0f} %", settings_.volume * 100));

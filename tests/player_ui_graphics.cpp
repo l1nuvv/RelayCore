@@ -438,10 +438,21 @@ int main(int argc, char** argv)
         game.on_event(input, services);
         const auto blocked_settings = user_path / "player_settings.toml.tmp";
         std::filesystem::create_directory(blocked_settings);
+        click("settings-button");
+        click("to-menu");
+        (void) draw("");
+        require(
+            delegate->frame_rate_limit() == 60 && !control("volume")->IsVisible(true)
+                && control("settings-navigation-error")->IsVisible(true)
+                && !control("settings-navigation-error")->GetInnerRML().empty(),
+            "Save and Menu hid the settings write error when Settings was closed"
+        );
+        click("settings-button");
         click("resume");
         (void) draw("");
         require(
             delegate->frame_rate_limit() == 60 && control("volume")->IsVisible(true)
+                && !control("settings-navigation-error")->IsVisible(true)
                 && !control("settings-message")->GetInnerRML().empty(),
             "Failed settings save did not keep the settings panel open in Pause"
         );

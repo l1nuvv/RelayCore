@@ -180,9 +180,10 @@ namespace RelayGame
             try
             {
                 persist_player_settings();
+                settings_message_.clear();
             } catch (const std::exception& error)
             {
-                settings_message_ = error.what();
+                settings_message_ = std::string{"Не удалось сохранить настройки: "} + error.what();
                 return;
             }
         }

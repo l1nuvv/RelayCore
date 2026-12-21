@@ -12,6 +12,7 @@
 <div id="pause-actions"><button id="resume" class="primary" data-action="resume">Продолжить [Esc]</button><button id="to-menu" data-action="menu">Сохранить и в меню</button><button id="return-game" data-action="return-game">Вернуться в игру</button><button id="return-editor" data-action="editor">Вернуться в редактор</button></div>
 <div id="complete-actions"><div id="complete-title"></div><div id="complete-detail" class="secondary"></div><p id="played-time"></p><button id="complete-menu" class="primary" data-action="menu">В главное меню [Enter]</button><button id="complete-editor" data-action="editor">Вернуться в редактор [F11]</button></div>
 <div id="progress-error" class="error"></div>
+<div id="settings-navigation-error" class="error"></div>
 <button id="settings-button" data-action="settings">Настройки</button>
 <div id="settings"><div class="label">НАСТРОЙКИ</div>
 <label>Громкость · <span id="volume-label"></span><input id="volume" type="range" min="0" max="1" step="0.01" data-action="volume" data-event="change" /></label>
