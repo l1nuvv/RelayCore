@@ -2359,6 +2359,45 @@ int main(int argc, char** argv)
             }
 
             capture_frame(renderer, "editor_workshop.bmp");
+
+            const auto sample = RelayCore::core::asset_path("levels/foundation_intake.toml");
+            const auto user_copy = relocated_editor_maps / sample.filename();
+            const auto original_sample = read_file(sample);
+            auto existing_copy = original_sample;
+            constexpr std::string_view original_label = "Открыть технический проход";
+            const auto label = existing_copy.find(original_label);
+            require(label != std::string::npos, "Intake sample is missing the authored panel label");
+            existing_copy.replace(label, original_label.size(), "Пользовательская версия");
+            std::ofstream{user_copy, std::ios::binary} << existing_copy;
+
+            editor.open_map(sample, services);
+            require(editor.save_path() == user_copy, "Sample did not target the expected user copy");
+            editor.leave(services);
+            editor.resume(services);
+            bool overwrite_rejected = false;
+            try
+            {
+                editor.save_map(editor.save_path(), services);
+            } catch (const std::exception& error)
+            {
+                overwrite_rejected = std::string_view{error.what()}.find("Сохранить как") != std::string_view::npos;
+            }
+            require(overwrite_rejected && read_file(user_copy) == existing_copy, "Sample Save overwrote a user map");
+
+            editor.open_map(user_copy, services);
+            editor.save_map(editor.save_path(), services);
+            require(
+                read_file(user_copy).find("Пользовательская версия") != std::string::npos,
+                "Saving the opened user map lost its authoring"
+            );
+            editor.open_map(sample, services);
+            editor.save_map(editor.save_path(), services, true);
+            require(
+                read_file(user_copy).find("Пользовательская версия") == std::string::npos
+                    && read_file(sample) == original_sample,
+                "Explicitly replacing the user copy did not preserve the original sample"
+            );
+
             editor.open_map(native_map, services, true);
             editor.set_collision_debug_visible(true);
             services.camera().set_position({0, 1.0F, -1});

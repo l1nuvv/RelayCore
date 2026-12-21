@@ -47,7 +47,11 @@ namespace RelayGame
         void draw_ui(RelayCore::EngineServices& services);
         void open_map(const std::filesystem::path& path, RelayCore::EngineServices& services, bool discard = false);
         void new_map(RelayCore::EngineServices& services, bool discard = false);
-        void save_map(const std::filesystem::path& path, RelayCore::EngineServices& services);
+        void save_map(
+            const std::filesystem::path& path,
+            RelayCore::EngineServices& services,
+            bool replace_existing = false
+        );
         [[nodiscard]] auto active() const -> bool
         {
             return active_;
@@ -93,6 +97,7 @@ namespace RelayGame
             const std::filesystem::path& path,
             RelayCore::EngineServices& services
         );
+        [[nodiscard]] auto needs_overwrite_confirmation(const std::filesystem::path& absolute) const -> bool;
         void draw_map_tools(RelayCore::EngineServices& services);
         void draw_object_properties(RelayCore::EngineServices& services);
         void draw_asset_tools(glm::vec3 position);
@@ -120,6 +125,7 @@ namespace RelayGame
         std::filesystem::path save_path_;
         std::filesystem::path user_maps_path_;
         std::filesystem::path pending_map_;
+        std::filesystem::path pending_save_path_;
         std::shared_ptr<OpenDialogResult> open_dialog_;
         std::vector<std::filesystem::path> map_files_;
         std::vector<std::string> model_files_, texture_files_, collision_files_, validation_;
@@ -142,6 +148,7 @@ namespace RelayGame
         glm::vec3 drag_size_{};
         bool active_ = false;
         bool has_document_ = false;
+        bool owns_save_path_ = false;
         bool flying_ = false;
         bool play_requested_ = false;
         bool exit_requested_ = false;

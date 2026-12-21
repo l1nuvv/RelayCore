@@ -177,7 +177,8 @@ namespace RelayGame
         rebuild_scene(staged.level(), absolute, services);
         document_ = std::move(staged);
         const auto asset_relative = absolute.lexically_relative(RelayCore::core::asset_path("levels"));
-        if (!asset_relative.empty() && *asset_relative.begin() != "..")
+        owns_save_path_ = asset_relative.empty() || *asset_relative.begin() == "..";
+        if (!owns_save_path_)
             save_path_ = user_maps_path_ / absolute.filename();
         else
         {
@@ -217,6 +218,7 @@ namespace RelayGame
         rebuild_scene(staged.level(), path, services);
         document_ = std::move(staged);
         save_path_ = path;
+        owns_save_path_ = false;
         std::snprintf(map_name_, sizeof(map_name_), "%s", path.stem().string().c_str());
         preview_revision_ = document_.revision();
         validation_.clear();
@@ -228,9 +230,20 @@ namespace RelayGame
         message_ = "Новая комната: старт, дверь с кнопкой и зона выхода. Добавьте оборудование и запустите F11.";
     }
 
-    void LevelEditor::save_map(const std::filesystem::path& path, RelayCore::EngineServices& services)
+    auto LevelEditor::needs_overwrite_confirmation(const std::filesystem::path& absolute) const -> bool
+    {
+        return (!owns_save_path_ || save_path_ != absolute) && std::filesystem::exists(absolute);
+    }
+
+    void LevelEditor::save_map(
+        const std::filesystem::path& path,
+        RelayCore::EngineServices& services,
+        bool replace_existing
+    )
     {
         const auto absolute = std::filesystem::absolute(path).lexically_normal();
+        if (!replace_existing && needs_overwrite_confirmation(absolute))
+            throw std::runtime_error("Файл карты уже существует. Выберите «Сохранить как» и подтвердите замену.");
         if (!save_path_.empty() && absolute.parent_path() != save_path_.parent_path())
             for (const auto& entity : document_.level().entities)
                 if (entity.classname == "level_exit" && entity.properties.contains("next_map"))
@@ -245,6 +258,7 @@ namespace RelayGame
         static_cast<void>(LevelSessionBuilder{services.config().gameplay}.build(document_.level(), absolute));
         document_.save(absolute);
         save_path_ = absolute;
+        owns_save_path_ = true;
         user_maps_path_ = absolute.parent_path();
         refresh_catalogs();
         message_ = "Карта сохранена: " + path.filename().string();
@@ -394,10 +408,12 @@ namespace RelayGame
         };
         if (ImGui::Button("Сохранить как"))
         {
-            const auto path = copy_path();
-            if (std::filesystem::exists(path) && path != save_path_)
+            const auto path = std::filesystem::absolute(copy_path()).lexically_normal();
+            if (needs_overwrite_confirmation(path))
+            {
+                pending_save_path_ = path;
                 ImGui::OpenPopup("Заменить карту?");
-            else
+            } else
                 save_map(path, services);
         }
         if (ImGui::BeginPopupModal("Заменить карту?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
@@ -407,7 +423,8 @@ namespace RelayGame
             {
                 try
                 {
-                    save_map(copy_path(), services);
+                    save_map(pending_save_path_, services, true);
+                    pending_save_path_.clear();
                     ImGui::CloseCurrentPopup();
                 } catch (const std::exception& error)
                 {
@@ -416,7 +433,10 @@ namespace RelayGame
             }
             ImGui::SameLine();
             if (ImGui::Button("Отмена"))
+            {
+                pending_save_path_.clear();
                 ImGui::CloseCurrentPopup();
+            }
             ImGui::EndPopup();
         }
         if (ImGui::Button("Проверить карту"))
