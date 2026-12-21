@@ -60,7 +60,9 @@ try {
         Copy-Item -LiteralPath $_.FullName -Destination "$fixture/content/models"
     }
     $source = "$fixture/content/collision/lab_bench.toml"
-    Copy-Item -LiteralPath "$projectRoot/content/collision/lab_bench.toml" -Destination $source
+    Get-ChildItem -LiteralPath "$projectRoot/content/collision" -Filter '*.toml' -File | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination "$fixture/content/collision"
+    }
     $originalSource = [IO.File]::ReadAllText($source)
     [IO.File]::WriteAllText("$fixture/CMakeLists.txt", @'
 cmake_minimum_required(VERSION 4.0)
@@ -194,8 +196,8 @@ surface = "metal"
     Build-Collision | Out-Null
 
     Copy-Item -LiteralPath $source -Destination "$fixture/content/collision/extra.toml"
-    $extraDeclaration = $declarationText.Replace('set(RELAYCORE_COLLISION_SOURCES lab_bench)',
-        'set(RELAYCORE_COLLISION_SOURCES lab_bench extra)')
+    $extraDeclaration = $declarationText.Replace('set(RELAYCORE_COLLISION_SOURCES ',
+        'set(RELAYCORE_COLLISION_SOURCES extra ')
     $extraDeclaration = $extraDeclaration.Replace('set(collision_runtime_paths)',
         "set(RELAYCORE_COLLISION_MODEL_extra lab_bench)`nset(collision_runtime_paths)")
     [IO.File]::WriteAllText($declaration, $extraDeclaration)

@@ -8,6 +8,7 @@
 #include "relaycore/world/blockout_loader_validation.h"
 #include "relaycore/world/world_collision.h"
 #include "relaygame/level_session_authoring_warnings.h"
+#include "relaygame/save_game.h"
 #include "relaygame/static_props.h"
 #include "relaygame/world_audio_zones.h"
 
@@ -17,6 +18,7 @@
 #include <filesystem>
 #include <glm/trigonometric.hpp>
 #include <stdexcept>
+#include <system_error>
 
 namespace RelayGame
 {
@@ -119,9 +121,23 @@ namespace RelayGame
         return build(path);
     }
 
+    auto LevelSessionBuilder::build_for_continue(const SavedGame& save) const -> LevelSession
+    {
+        const std::filesystem::path path{save.world.level_path};
+        std::error_code path_error;
+        if (path.is_absolute() && !std::filesystem::exists(path, path_error) && !path_error)
+            throw std::runtime_error(
+                "Карта из сохранения не найдена. Если вы перенесли игру, верните её в прежнюю папку. "
+                "Сохранение не изменено."
+            );
+        if (save.level_entry.empty())
+            return build(path);
+        return build_at_entry(path, save.level_entry);
+    }
+
     auto LevelSessionBuilder::build(const std::filesystem::path& path) const -> LevelSession
     {
-        return build(RelayCore::load_blockout_level(path), path);
+        return build(RelayCore::load_blockout_level(path), path, AuthoredValidation::AlreadyValidated);
     }
 
     auto LevelSessionBuilder::build_at_entry(const std::filesystem::path& path, const std::string& entry) const
@@ -137,6 +153,7 @@ namespace RelayGame
         session.spawn_position = found->origin;
         session.spawn_view_angles = spawn_view_angles_from_entity(*found);
         validate_entry_spawn(session, session.spawn_position, "level_entry '" + entry + "'");
+        session.level_entry = entry;
         return session;
     }
 
@@ -171,6 +188,15 @@ namespace RelayGame
 
     auto LevelSessionBuilder::build(RelayCore::BlockoutLevel level, std::filesystem::path path) const -> LevelSession
     {
+        return build(std::move(level), std::move(path), AuthoredValidation::Full);
+    }
+
+    auto LevelSessionBuilder::build(
+        RelayCore::BlockoutLevel level,
+        std::filesystem::path path,
+        const AuthoredValidation validation
+    ) const -> LevelSession
+    {
         RELAYCORE_PROFILE_FUNCTION();
         LevelSession session{};
         session.level_path = std::move(path);
@@ -180,7 +206,11 @@ namespace RelayGame
         for (const auto& prop : props)
             if (prop.collider)
                 session.level.prop_colliders.push_back(*prop.collider);
-        RelayCore::detail::validate_loaded_blockout_level(session.level);
+        // The disk loader validated the unchanged authored data, but these colliders are new.
+        if (validation == AuthoredValidation::AlreadyValidated)
+            RelayCore::detail::validate_derived_prop_colliders(session.level);
+        else
+            RelayCore::detail::validate_loaded_blockout_level(session.level);
         session.world_colliders = RelayCore::build_static_world_colliders(session.level);
         std::size_t collider_index = session.level.solids.size();
         for (const auto& prop : props)
@@ -224,17 +254,13 @@ namespace RelayGame
 
         // Mission conditions share kind names with interactions, but are not
         // world objects. Keep entity indices stable for runtime/save bindings.
-        RelayCore::BlockoutLevel interaction_level;
-        interaction_level.entities = session.level.entities;
-        for (auto& entity : interaction_level.entities)
-            if (entity.classname == "mission_step")
-                entity.properties.erase("kind");
-        RelayCore::gameplay::build_runtime_interactions(
-            interaction_level,
-            session.doors,
-            session.triggers,
-            session.usables
-        );
+        {
+            const auto interactions =
+                RelayCore::gameplay::InteractionDescriptorBuilder{session.level}.build("mission_step");
+            RelayCore::gameplay::InteractionRuntimeFactory::build(
+                interactions, session.doors, session.triggers, session.usables
+            );
+        }
         RelayCore::gameplay::rebuild_trigger_spatial_index(session.triggers, session.trigger_spatial_index);
         RelayCore::gameplay::rebuild_usable_spatial_index(session.usables, session.usable_spatial_index);
         session.runtime_registry.build(session.level, session.doors, session.triggers, session.usables);

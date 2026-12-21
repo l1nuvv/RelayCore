@@ -30,6 +30,29 @@ try {
     [IO.File]::WriteAllText($invalid, "[[entity]]`nclassname = 'level_exit'`norigin = [0,0,0]`nsize = [2,2,2]`nnext_map = './absent.toml'`nnext_entry = 'entry'`n")
     $exitError = (& $Executable $invalid) -join "`n" | ConvertFrom-Json
     Assert-Check ($LASTEXITCODE -eq 1 -and -not $exitError.valid) 'Missing destination must fail before playing.'
+    Assert-Check ($exitError.exit.entry -eq 'entry' -and $exitError.exit.source.line -eq 1) 'Missing destination needs authored exit context.'
+    $destination = Join-Path $fixture 'valid destination.toml'
+    [IO.File]::WriteAllText($destination, "[[entity]]`nclassname = 'level_entry'`ntargetname = 'arrival'`norigin = [8,0,0]`n")
+    $routes = @'
+[[entity]]
+classname = 'level_exit'
+origin = [-5,0,0]
+size = [2,2,2]
+next_map = './valid destination.toml'
+next_entry = 'arrival'
+
+[[entity]]
+classname = 'level_exit'
+origin = [5,0,0]
+size = [2,2,2]
+next_map = './valid destination.toml'
+next_entry = 'bad_entry'
+'@
+    [IO.File]::WriteAllText($invalid, $routes)
+    $exitError = (& $Executable $invalid) -join "`n" | ConvertFrom-Json
+    Assert-Check ($LASTEXITCODE -eq 1 -and -not $exitError.valid -and $exitError.error -match 'missing level_entry') 'Invalid second exit must remain a failure.'
+    Assert-Check ($exitError.exit.entry -eq 'bad_entry' -and $exitError.exit.entity_index -eq 1 -and $exitError.exit.source.line -eq 8) 'Report must identify the actual failing exit.'
+    Assert-Check ((Split-Path -Leaf $exitError.exit.map) -eq 'invalid.toml' -and (Split-Path -Leaf $exitError.exit.destination) -eq 'valid destination.toml') 'Report must identify both linked maps.'
     Write-Host 'level_check_tests: passed'
 } finally {
     $resolvedFixture = [IO.Path]::GetFullPath($fixture)

@@ -25,6 +25,21 @@ Version numbers below are a **2026-09-30 research snapshot**, not permanent pins
 
 Exact pins belong to [vcpkg.json](../vcpkg.json) and repository overlays; product version belongs to [VERSION](../VERSION). The VK-D00 OpenGL build results below are historical dependency-refresh evidence. Vulkan migration evidence is in [VULKAN_MIGRATION_PLAN](VULKAN_MIGRATION_PLAN.md); subsequent VK14 work is in the [renderer-plan](RENDERER_MODERNIZATION_PLAN.md).
 
+### Manifest refresh for H-008 (2026-12-17)
+
+The [vcpkg baseline](https://github.com/microsoft/vcpkg/commit/128b6e2fda15c95abecae4d5185bdb97510e2903) updates ten direct dependencies across all presets. Versions below are the resolved ports for `x64-windows`. The project keeps the same manifest features.
+
+| Area | Updated | Unchanged |
+| --- | --- | --- |
+| Profiling and tests | [Tracy 0.15.0](https://github.com/wolfpld/tracy/releases/tag/v0.15.0) | doctest 2.5.3 |
+| Window, audio and UI | SDL3 3.4.22, miniaudio 0.11.26, ImGui 1.93.1 | RmlUi 6.3 |
+| Vulkan | vk-bootstrap 1.4.363, Vulkan Memory Allocator 3.5.0, host Slang 2026.24.1 | |
+| World and tools | [Jolt 5.7.0](https://github.com/jrouwe/JoltPhysics/releases/tag/v5.7.0), fastgltf 1.0.2, toml++ 3.5.1 | GLM 1.0.3, spdlog 1.17.0#1 |
+
+Vulkan headers and loader resolve to 1.4.363.0. Use matching [Tracy tools and per-stage statistics](DEVELOPMENT.md#профилирование). Timing comparisons across this update mix changes to the client, instrumentation, shader compiler and runtime libraries. Start a new series before changing the renderer.
+
+Local verification (2026-12-17, MSVC 14.52, `msvc-dev`) covered the game, containment profiler, mesh tests, audio lifetime, game lifecycle, physics and model/collision asset fixtures. Of 38 selected CTest cases, 36 passed initially. Both failures passed on rerun after the collision fixture copied all declared inputs and the weapon test allowed less than 1 µm of roundoff for the same contact reconstructed along rays of different lengths. Object kind, surface and normal checks remain exact. A separate four-reader smoke test completed 4,000 ray/cast/overlap sequences on one static mesh without failure. Local logs are in `build/h008-dec17/` (`deps-check.log`, `collision2.log`, `query.log`).
+
 ## 2. Keep the current foundations
 
 These libraries already fit RelayCore. Do not replace them merely for perceived prestige.
@@ -103,7 +118,9 @@ Rules:
 - start without optional Jolt profiler/RTTI features. Use Tracy as the project profiler. Add Jolt debug rendering only if a physics-debug task needs it;
 - use Jolt's local job support for physics if required before creating any engine-wide job system.
 
-E-011 integration (2026-10-04): the existing baseline resolves `joltphysics` `5.6.0#1`. `vcpkg-configuration.json` selects the repository overlay at `vcpkg-overlays/joltphysics`, copied from that port and pinned to upstream `v5.6.0` with its SHA512. The overlay changes CPU options, not the release: SSE4.1/4.2, AVX/AVX2/AVX512, FMA, F16C, LZCNT and TZCNT are disabled to retain the x64 SSE2 floor. Single precision, the shared DLL and the existing dynamic MSVC CRT remain in use; optional profiler, C++ RTTI and Jolt debug renderer are disabled. Do not replace the overlay just to chase a newer minor version; keep these CPU/ABI choices explicit when upgrading.
+E-011 introduced the [Jolt overlay](../vcpkg-overlays/joltphysics/portfile.cmake) at 5.6.0#1. Its [manifest](../vcpkg-overlays/joltphysics/vcpkg.json) now pins 5.7.0 with the upstream port's SHA512. The overlay keeps the x64 SSE2 floor by disabling SSE4.1/4.2, AVX/AVX2/AVX512, FMA, F16C, LZCNT and TZCNT. Single precision, shared DLL, dynamic MSVC CRT, CPU compute and object streams remain enabled. The optional profiler, C++ RTTI and debug renderer remain disabled.
+
+The static world publishes all bodies together and never modifies them during queries. Ray, box cast and overlap queries use Jolt's non-locking narrow phase and resolve body IDs against that same immutable world. Any future mutation or simulation must revisit both access paths before it can overlap readers.
 
 `physics::PhysicsWorld` owns a static query scene behind a Pimpl; `JPH::*` appears only in its implementation. E-011 introduced the isolated fixture; E-012/E-013 added native collision products and movement/gameplay parity. Current `LevelSessionBuilder::build()` constructs a Jolt world when authored props explicitly reference collision products, combining their transformed triangles with world colliders. Other maps retain AABB. Immutable worlds are shared by prepared sessions and transferred to `GameWorldRuntime`; `WorldQuery` borrows RelayCore-owned queries/results. This remains a static query world, with no dynamics, engine job system or `CharacterVirtual` integration. See [COLLISION_ASSETS.md](COLLISION_ASSETS.md) and the E-012–E-014 roadmap cards for contracts/evidence.
 

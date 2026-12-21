@@ -1,22 +1,20 @@
 ---
 name: relaycore-playtest
-description: Carry out RelayCore playable-slice tickets, gameplay/content changes requiring player validation, or playtest preparation and evidence updates. Use for acceptance criteria, observer protocols and technical-versus-human results; not for isolated C++ mechanics fixes, art-only assets or profiling alone.
+description: Prepare or evaluate RelayCore playable-slice tickets, player observations and acceptance evidence.
 ---
 
-# RelayCore gameplay and playtest evidence
+# Playable slice and playtests
 
-Paths below are relative to the repository root. Read the roadmap introduction, current status table and selected ticket in `docs/PLAYABLE_SLICE_ROADMAP.md`, then only its linked protocol in `docs/playtests/`. Current ticket scope takes precedence over old candidate instructions.
+Use the [roadmap](../../../docs/PLAYABLE_SLICE_ROADMAP.md) introduction, status and selected ticket. Follow its linked protocol in `docs/playtests/`. Preserve its player decision, success criteria and required observer conditions. Check that `docs/PLAYTEST_GUIDE.txt` matches the scenario before reusing it.
 
-## Define and prepare the check
+## Prepare the scenario
 
-State the player decision/experience being tested and its observable acceptance criteria. Reuse the ticket's protocol rather than creating a second acceptance checklist. For design choices consult `docs/DESIGN_REFERENCES.md` as needed; for authored map/editor/session work use the relevant `docs/DEVELOPMENT.md` and `docs/EDITOR_AND_CAMPAIGN.md` sections.
+Identify the actual revision, build, assets, map and starting state. Reuse suitable existing artifacts. Stage changed map assets before F7 and distinguish editor copies from repository maps. Use an isolated save/profile and preserve user progress unless the user authorized a reset. For transitions consult [editor and campaign](../../../docs/EDITOR_AND_CAMPAIGN.md).
 
-Record the actual build/source/assets and scenario. Use an existing suitable build; an archive is needed only when requested. Rebuild/stage changed map assets before F7; editor user copies and disk progress may differ from repository maps. Do not erase user progress to obtain a clean test; use an isolated test save/profile or a user-authorized reset.
+Select affected deterministic, map or lifecycle checks with [verification](../relaycore-verify/SKILL.md). A script can demonstrate progression. Tick counts cannot establish first-player duration, readability or combat feel.
 
-Run relevant deterministic/content/lifecycle checks using `relaycore-verify`. Map-check success, scripted progression, rendered captures and simulation tick counts each establish different facts; none proves first-player duration, readability, combat feel or enjoyment.
+## Record evidence
 
-## Observe and record
+Give the new player only the spoiler-free brief. Keep observer routes and solutions separate. Record interventions, timings, deaths, decisions, confusion and Continue behavior required by the protocol. For supplied recordings cite source time ranges and distinguish visible actions from reported intent. Flag cuts and missing context.
 
-Give a new player only the selected scenario's spoiler-free brief. `docs/PLAYTEST_GUIDE.txt` may describe a different ticket; verify it before reuse. Keep observer routes/solutions separate, record interventions and collect the protocol's times, deaths, decisions, confusion and continue checks. The agent's knowledge of the level does not qualify as independent-player evidence.
-
-Update the existing ticket/protocol with actual observations, checks and limits. Keep technical completion, explicit author acceptance, independent human playtest and remaining acceptance gaps distinct. Status follows the criteria and recorded decision in the owning roadmap: use `awaiting_playtest` when required human acceptance is pending, but do not automatically downgrade recorded author acceptance such as G-019 `done` because a separate check remains open. Author acceptance does not prove a required independent playtest; retain those gaps in the owning evidence and link subsequent follow-up tickets when authorized. A deferred playtest does not block independent engineering work already authorized by the user. End at the requested ticket; do not automatically implement feedback from unrelated tickets or manufacture missing player results.
+When updating the ticket, distinguish technical checks, author acceptance and independent human play. Use `awaiting_playtest` for pending required human acceptance. Preserve explicit roadmap decisions such as G-019 `done` and document any open independent checks separately. Agent knowledge or scripted runs cannot substitute for a new player. Continue authorized engineering work while human evidence is pending.

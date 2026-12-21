@@ -1,6 +1,6 @@
 # RelayCore — Vulkan 1.4 renderer modernization
 
-This plan owns VK14 milestones, dependencies and acceptance gates. Execution reports are separate; current runtime ownership belongs to [ARCHITECTURE](ARCHITECTURE.md#graphics-backend-direction), dependency responsibilities to [DEPENDENCY_STACK](DEPENDENCY_STACK.md), and workflow to [AGENTS](../AGENTS.MD).
+This plan owns VK14 milestones, dependencies and acceptance gates. Execution reports are separate; current runtime ownership belongs to [ARCHITECTURE](ARCHITECTURE.md#graphics-backend-direction), dependency responsibilities to [DEPENDENCY_STACK](DEPENDENCY_STACK.md), and workflow to [AGENTS](../AGENTS.md).
 
 VK14-00–05 have covered local technical evidence. Since the owner revision of 2026-10-12, loader/GPU Vulkan 1.4 is required; 1.3 fallback and forced-profile gates are retired. Other-GPU coverage, human/physical-HDR review and the historical unexplained presentation discrepancy remain separate limitations. Reports describe their dated builds, not a fresh verification of current HEAD.
 
@@ -97,7 +97,7 @@ Effort выбирается в настройках запуска; этот ф�
 - Повышать `high` до `xhigh` при конкретном препятствии: неясная GPU lifetime,
   synchronization или temporal проблема. `max` оставлять для ограниченного разбора
   сложного сбоя, который не удалось разрешить на `xhigh`; заранее его не назначать.
-- Соблюдать [AGENTS](../AGENTS.MD#evidence-and-scope): читать выбранный slice,
+- Соблюдать [AGENTS](../AGENTS.md#evidence-and-scope): читать выбранный slice,
   нужные контракты и прямые call sites; переиспользовать собранное evidence и
   выполнять узкие проверки. Не пересказывать весь план и не повторять успешные
   дорогие проверки без новых изменений или нерешённого вопроса.
@@ -127,7 +127,7 @@ Effort выбирается в настройках запуска; этот ф�
 
 ### 2.1 Read before implementing
 
-Use [documentation routing](README.md) to read the selected milestone, its dependencies, affected runtime contract and nearest source/tests. [AGENTS](../AGENTS.MD) owns workflow; this plan owns only VK14 scope, status and evidence.
+Use [documentation routing](README.md) to read the selected milestone, its dependencies, affected runtime contract and nearest source/tests. [AGENTS](../AGENTS.md) owns workflow; this plan owns only VK14 scope, status and evidence.
 
 ### 2.2 Existing working foundations — preserve
 
@@ -403,7 +403,7 @@ If specific physical hardware is unavailable, mark that test **blocked**; do not
 
 ### 10.3 Build and verification procedure for Codex
 
-Follow [AGENTS](../AGENTS.MD#build-and-verification), [DEVELOPMENT](DEVELOPMENT.md#узкие-проверки) and the verify/profile skills. Record exact commands, counts/skips, validation output, image comparisons and measured per-pass/frame cost in the selected milestone report. Use the same optimized workload/settings for before/after; Debug is not performance evidence.
+Follow [AGENTS](../AGENTS.md#build-and-verification), [DEVELOPMENT](DEVELOPMENT.md#узкие-проверки) and the verify/profile skills. Record exact commands, counts/skips, validation output, image comparisons and measured per-pass/frame cost in the selected milestone report. Use the same optimized workload/settings for before/after; Debug is not performance evidence.
 
 ---
 
@@ -429,7 +429,7 @@ A developer may **decline or defer a specific optimization** if measurement show
 
 ## 12. Execution boundary
 
-Work on one explicitly selected pending slice. Record its concrete consumer, scope, compatibility/fallback, measurable budget, tests and rollback here before implementation. Recheck completed reports instead of repeating their work. Repository workflow and automatic structured local commits belong to [AGENTS](../AGENTS.MD#git-and-handoff).
+Work on one explicitly selected pending slice. Record its concrete consumer, scope, compatibility/fallback, measurable budget, tests and rollback here before implementation. Recheck completed reports instead of repeating their work. Repository workflow and automatic structured local commits belong to [AGENTS](../AGENTS.md#git-and-handoff).
 
 ---
 

@@ -3,6 +3,7 @@
 #include "relaycore/physics/world_query.h"
 
 #include <glm/vec3.hpp>
+#include <vector>
 
 namespace RelayCore::physics
 {
@@ -49,6 +50,14 @@ namespace RelayCore::physics
         bool hit_y = false;
         bool hit_z = false;
     };
+
+    // Borrow reusable storage for a tick's local static AABBs; native meshes and dynamic blockers remain live.
+    [[nodiscard]] auto make_local_grounded_query(
+        WorldQuery world,
+        const glm::vec3& position,
+        const CollisionConfig& config,
+        std::vector<WorldCollider>& static_candidates
+    ) -> WorldQuery;
 
     void update_grounded(
         PlayerMotionState& state,

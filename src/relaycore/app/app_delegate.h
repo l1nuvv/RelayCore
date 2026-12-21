@@ -53,6 +53,12 @@ namespace RelayCore
          */
         virtual void on_render(const FrameInfo& /*frame*/, EngineServices& /*services*/) {}
 
+        // Zero leaves frame pacing to presentation.
+        [[nodiscard]] virtual auto frame_rate_limit() const noexcept -> unsigned
+        {
+            return 0;
+        }
+
         [[nodiscard]] virtual auto has_custom_ui() const noexcept -> bool
         {
             return false;

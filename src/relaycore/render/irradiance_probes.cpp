@@ -1,12 +1,16 @@
 #include "relaycore/render/irradiance_probes.h"
 
+#include "relaycore/render/bake_triangles.h"
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <execution>
 #include <fstream>
 #include <glm/geometric.hpp>
 #include <limits>
 #include <numbers>
+#include <numeric>
 #include <stdexcept>
 
 namespace RelayCore::render
@@ -33,32 +37,6 @@ namespace RelayCore::render
         auto probe_count(const IrradianceProbeSettings& s) -> std::size_t
         {
             return std::size_t{s.dimensions.x} * s.dimensions.y * s.dimensions.z;
-        }
-
-        struct VisibilityTriangle {
-            glm::vec3 a, e1, e2;
-            const IrradianceTriangle* source;
-        };
-
-        // Two-sided visibility; the facing side is resolved at a radiance hit.
-        auto intersect(const glm::vec3& origin, const glm::vec3& direction, const VisibilityTriangle& t) -> float
-        {
-            const auto& e1 = t.e1;
-            const auto& e2 = t.e2;
-            const auto p = glm::cross(direction, e2);
-            const float determinant = glm::dot(e1, p);
-            if (std::abs(determinant) < 1.e-8F)
-                return std::numeric_limits<float>::infinity();
-            const auto delta = origin - t.a;
-            const float u = glm::dot(delta, p) / determinant;
-            if (u < 0 || u > 1)
-                return std::numeric_limits<float>::infinity();
-            const auto q = glm::cross(delta, e1);
-            const float v = glm::dot(direction, q) / determinant;
-            if (v < 0 || u + v > 1)
-                return std::numeric_limits<float>::infinity();
-            const float distance = glm::dot(e2, q) / determinant;
-            return distance <= .001F ? std::numeric_limits<float>::infinity() : distance;
         }
 
         void append(std::vector<std::uint8_t>& bytes, std::uint32_t value)
@@ -179,75 +157,72 @@ namespace RelayCore::render
     {
         IrradianceProbeVolume volume{s, irradiance_source_signature(scene, s), {}};
         volume.probes.resize(probe_count(s));
-        std::vector<VisibilityTriangle> visibility;
-        visibility.reserve(scene.triangles.size());
-        for (const auto& triangle : scene.triangles)
-            visibility.push_back({triangle.a, triangle.b - triangle.a, triangle.c - triangle.a, &triangle});
-        for (std::uint32_t z = 0; z < s.dimensions.z; ++z)
-            for (std::uint32_t y = 0; y < s.dimensions.y; ++y)
-                for (std::uint32_t x = 0; x < s.dimensions.x; ++x)
+        const detail::BakeTriangles<detail::ProbeBake::irradiance> visibility{scene.triangles};
+        std::array<std::uint32_t, max_irradiance_probes> indices{};
+        std::array<std::uint32_t, max_irradiance_probes> backface_counts{};
+        const auto count = static_cast<std::uint32_t>(volume.probes.size());
+        std::iota(indices.begin(), indices.begin() + count, 0u);
+        std::for_each(std::execution::par, indices.begin(), indices.begin() + count, [&](std::uint32_t index) {
+            // Keep the x-fastest layout and the original accumulation order within each probe.
+            const auto x = index % s.dimensions.x;
+            const auto y = (index / s.dimensions.x) % s.dimensions.y;
+            const auto z = index / (s.dimensions.x * s.dimensions.y);
+            // Grid centres stay 15 cm inside the authored support volume, away from room shells.
+            const auto position = s.mins + glm::vec3{.15F}
+                                  + (s.maxs - s.mins - glm::vec3{.3F}) * glm::vec3{x, y, z}
+                                        / glm::vec3{s.dimensions - glm::uvec3{1}};
+            auto& probe = volume.probes[index];
+            std::uint32_t backfaces = 0;
+            for (std::uint32_t ray = 0; ray < s.rays; ++ray)
+            {
+                const float height = 1 - 2 * (static_cast<float>(ray) + .5F) / static_cast<float>(s.rays);
+                const float radius = std::sqrt(std::max(0.F, 1 - height * height));
+                const float angle = static_cast<float>(ray) * 2.39996323F;
+                const glm::vec3 direction{radius * std::cos(angle), height, radius * std::sin(angle)};
+                float distance = std::numeric_limits<float>::infinity();
+                const auto* hit = visibility.hit(position, direction, distance);
+                if (!hit)
+                    continue; // No environment or emission in this one-bounce slice.
+                const auto normal = glm::normalize(glm::cross(hit->b - hit->a, hit->c - hit->a));
+                if (glm::dot(normal, direction) > 0)
                 {
-                    // Grid centres stay 15 cm inside the authored support volume, away from room shells.
-                    const auto position = s.mins + glm::vec3{.15F}
-                                          + (s.maxs - s.mins - glm::vec3{.3F}) * glm::vec3{x, y, z}
-                                                / glm::vec3{s.dimensions - glm::uvec3{1}};
-                    auto& probe = volume.probes[x + s.dimensions.x * (y + s.dimensions.y * z)];
-                    std::uint32_t backfaces = 0;
-                    for (std::uint32_t ray = 0; ray < s.rays; ++ray)
-                    {
-                        const float height = 1 - 2 * (static_cast<float>(ray) + .5F) / static_cast<float>(s.rays);
-                        const float radius = std::sqrt(std::max(0.F, 1 - height * height));
-                        const float angle = static_cast<float>(ray) * 2.39996323F;
-                        const glm::vec3 direction{radius * std::cos(angle), height, radius * std::sin(angle)};
-                        float distance = std::numeric_limits<float>::infinity();
-                        const IrradianceTriangle* hit = nullptr;
-                        for (const auto& triangle : visibility)
-                        {
-                            const float candidate = intersect(position, direction, triangle);
-                            if (candidate < distance)
-                            {
-                                distance = candidate;
-                                hit = triangle.source;
-                            }
-                        }
-                        if (!hit)
-                            continue; // No environment or emission in this one-bounce slice.
-                        const auto normal = glm::normalize(glm::cross(hit->b - hit->a, hit->c - hit->a));
-                        if (glm::dot(normal, direction) > 0)
-                        {
-                            ++backfaces;
-                            continue;
-                        }
-                        const auto point = position + direction * distance + normal * .002F;
-                        glm::vec3 radiance{};
-                        for (const auto& light : scene.lights)
-                        {
-                            const auto delta = light.position - point;
-                            const float length = glm::length(delta);
-                            if (length <= .001F || length >= light.radius)
-                                continue;
-                            const auto toward_light = delta / length;
-                            const float cosine = std::max(0.F, glm::dot(normal, toward_light));
-                            if (cosine == 0)
-                                continue;
-                            const bool blocked = std::ranges::any_of(visibility, [&](const auto& t) {
-                                return intersect(point, toward_light, t) < length - .002F;
-                            });
-                            if (!blocked)
-                            {
-                                const float a = 1 - length / light.radius;
-                                radiance += hit->diffuse * light.color * (a * a * (3 - 2 * a) * cosine / pi);
-                            }
-                        }
-                        const auto basis = irradiance_basis(direction);
-                        for (std::size_t i = 0; i < probe.size(); ++i)
-                        {
-                            const float convolution = i == 0 ? 1.F : i < 4 ? 2.F / 3 : .25F;
-                            probe[i] += radiance * (basis[i] * 4 * pi / static_cast<float>(s.rays) * convolution);
-                        }
-                    }
-                    require(backfaces < s.rays / 2, "irradiance probe is inside geometry; move grid bounds/dimensions");
+                    ++backfaces;
+                    continue;
                 }
+                const auto point = position + direction * distance + normal * .002F;
+                glm::vec3 radiance{};
+                for (const auto& light : scene.lights)
+                {
+                    const auto delta = light.position - point;
+                    const float length = glm::length(delta);
+                    if (length <= .001F || length >= light.radius)
+                        continue;
+                    const auto toward_light = delta / length;
+                    const float cosine = std::max(0.F, glm::dot(normal, toward_light));
+                    if (cosine == 0)
+                        continue;
+                    float shadow_distance = length - .002F;
+                    if (!visibility.hit(point, toward_light, shadow_distance))
+                    {
+                        const float a = 1 - length / light.radius;
+                        radiance += hit->diffuse * light.color * (a * a * (3 - 2 * a) * cosine / pi);
+                    }
+                }
+                const auto basis = irradiance_basis(direction);
+                for (std::size_t i = 0; i < probe.size(); ++i)
+                {
+                    const float convolution = i == 0 ? 1.F : i < 4 ? 2.F / 3 : .25F;
+                    probe[i] += radiance * (basis[i] * 4 * pi / static_cast<float>(s.rays) * convolution);
+                }
+            }
+            backface_counts[index] = backfaces;
+        });
+        // Report invalid probe positions on the calling thread, not from a policy callback.
+        for (std::uint32_t index = 0; index < count; ++index)
+            require(
+                backface_counts[index] < s.rays / 2,
+                "irradiance probe is inside geometry; move grid bounds/dimensions"
+            );
         validate_irradiance_volume(volume);
         return volume;
     }

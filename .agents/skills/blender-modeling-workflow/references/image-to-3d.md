@@ -18,7 +18,7 @@ when the choice changes a major feature or intended use. Do not invent precise
 real-world scale from a photograph without a known dimension. Use stated scale
 assumptions for noncritical presentation work.
 
-Create `reference_notes.md` with each binding requirement, the image/view that
+Record in the source notes each binding requirement, the image/view that
 supports it, uncertainty and the evidence needed to accept it. Generated
 turnarounds are design hypotheses, not independent measurements of the subject.
 
@@ -27,13 +27,13 @@ turnarounds are design hypotheses, not independent measurements of the subject.
 1. Build primary masses and a named camera for each reference. Check crop,
    aspect, perspective versus orthographic projection, pose and orientation.
 2. Use separated, identifiable landmarks. With a plausible camera pose,
-   `blender_fit_reference_camera` fits focal length/scale and lens shift only;
+   [fit_reference_camera.py](../../blender-asset-validation/scripts/fit_reference_camera.py) fits focal length/scale and lens shift only;
    it does not solve camera pose, geometry or occlusion. Reject degenerate or
    uncertain correspondences rather than claiming calibrated reconstruction.
 3. Review the candidate overlay and retain accepted camera parameters in source.
    Freeze image, crop, frame, pose, camera and any reviewed silhouette mask for
    geometry comparisons. If camera evidence changes, establish a new baseline.
-4. Use `blender_compare_reference` to inspect the largest outline, spacing and
+4. Use [compare_reference.py](../../blender-asset-validation/scripts/compare_reference.py) to inspect the largest outline, spacing and
    landmark errors. Correct shared camera error before distorting geometry.
    Correct local shape when a particular feature remains wrong.
 5. Inspect an independent side/rear/three-quarter view after each primary-form
@@ -42,7 +42,7 @@ turnarounds are design hypotheses, not independent measurements of the subject.
 
 ## Accept the result against the request
 
-Use SceneIR at the same explicit frame to check grounded dimensions and authored
+Use evaluated geometry at the same explicit frame to check grounded dimensions and authored
 construction anchors. Bounds and roles alone do not verify anatomy or contact.
 Review materials separately from opaque silhouette passes. Validate the full
 requested asset, including inferred surfaces, neutral views and fresh imports

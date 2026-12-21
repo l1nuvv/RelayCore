@@ -154,21 +154,22 @@ namespace RelayGame
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MINIMIZED)
             window_focused_ = false;
         if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED || event.type == SDL_EVENT_WINDOW_RESTORED)
+        {
             window_focused_ = true;
+            if (screen_ == Screen::MainMenu && !disk_save_)
+                refresh_progress();
+        }
         if (screen_ == Screen::Finale
             && (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MINIMIZED
                 || event.type == SDL_EVENT_WINDOW_FOCUS_GAINED || event.type == SDL_EVENT_WINDOW_RESTORED))
             services.audio_system().set_paused(!window_focused_);
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_RETURN)
         {
+            menu_bindings_dirty_ = true;
             if (screen_ == Screen::MainMenu && !show_settings_ && !confirm_new_game_
                 && !services.renderer().player_ui().has_focused_control())
-            {
-                if (save_file_exists_ && !disk_save_)
-                    confirm_new_game_ = true;
-                else
-                    begin_episode(disk_save_.has_value(), services);
-            } else if (screen_ == Screen::Finale)
+                request_episode(EpisodeRequest::Default, services);
+            else if (screen_ == Screen::Finale)
                 finale_time_ = 6;
             else if (screen_ == Screen::Complete && !services.renderer().player_ui().has_focused_control())
                 return_to_menu(services);
@@ -178,7 +179,10 @@ namespace RelayGame
         {
             if (services.renderer().ui_available())
             {
-                if (show_settings_)
+                menu_bindings_dirty_ = true;
+                if (screen_ == Screen::MainMenu && confirm_new_game_)
+                    confirm_new_game_ = false;
+                else if (show_settings_)
                     show_settings_ = false;
                 else if (screen_ == Screen::Playing || screen_ == Screen::Editor || screen_ == Screen::Paused)
                     set_pause(screen_ != Screen::Paused, services);
@@ -281,6 +285,8 @@ namespace RelayGame
     void DemoGame::on_render(const RelayCore::FrameInfo& frame, RelayCore::EngineServices& services)
     {
         RELAYCORE_PROFILE_ZONE_N("DemoGame::on_render");
+        if (screen_ == Screen::Paused && services.renderer().begin_paused_scene())
+            return;
         services.renderer().set_scene_time(scene_time_);
         services.renderer().set_spot_light(
             {.position = services.camera().position(),
@@ -355,6 +361,17 @@ namespace RelayGame
             log_effective_settings(services);
         } catch (...)
         {}
+        if (settings_dirty_)
+        {
+            // Closing the window bypasses the menu's quit button.
+            try
+            {
+                persist_player_settings();
+            } catch (const std::exception& error)
+            {
+                RelayCore::log::error("[gameplay] Player settings on shutdown: {}", error.what());
+            }
+        }
         if (screen_ == Screen::Playing || screen_ == Screen::Paused)
             static_cast<void>(save_progress());
         runtime_.shutdown(services);

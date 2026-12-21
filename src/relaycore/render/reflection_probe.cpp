@@ -1,8 +1,12 @@
 #include "relaycore/render/reflection_probe.h"
 
+#include "relaycore/render/bake_triangles.h"
+
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
+#include <execution>
 #include <fstream>
 #include <glm/geometric.hpp>
 #include <limits>
@@ -18,6 +22,20 @@ namespace RelayCore::render
         constexpr std::uint32_t magic = 0x46455252; // RREF.
         constexpr std::uint32_t version = 1;
         constexpr std::uint32_t bake_revision = 1;
+        constexpr std::size_t texel_bytes = 16;
+        constexpr std::size_t block_texels = 1024;
+
+        auto read_word(const unsigned char* bytes) -> std::uint32_t
+        {
+            return static_cast<std::uint32_t>(bytes[0]) | (static_cast<std::uint32_t>(bytes[1]) << 8)
+                   | (static_cast<std::uint32_t>(bytes[2]) << 16) | (static_cast<std::uint32_t>(bytes[3]) << 24);
+        }
+
+        void write_word(unsigned char* bytes, std::uint32_t word)
+        {
+            for (std::size_t i = 0; i < 4; ++i)
+                bytes[i] = static_cast<unsigned char>(word >> (8 * i));
+        }
         auto finite(glm::vec3 v) -> bool
         {
             return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
@@ -27,123 +45,6 @@ namespace RelayCore::render
             if (!condition)
                 throw std::runtime_error(message);
         }
-        auto intersect(glm::vec3 origin, glm::vec3 direction, const IrradianceTriangle& t) -> float
-        {
-            const auto e1 = t.b - t.a, e2 = t.c - t.a;
-            const auto p = glm::cross(direction, e2);
-            const float determinant = glm::dot(e1, p);
-            if (std::abs(determinant) < 1.e-8F)
-                return std::numeric_limits<float>::infinity();
-            const auto delta = origin - t.a, q = glm::cross(delta, e1);
-            const float u = glm::dot(delta, p) / determinant, v = glm::dot(direction, q) / determinant;
-            const float distance = glm::dot(e2, q) / determinant;
-            return u < 0 || v < 0 || u + v > 1 || distance <= .001F ? std::numeric_limits<float>::infinity() : distance;
-        }
-        // Offline capture casts many rays against the same static triangles.
-        class BakeTriangles {
-            struct Node {
-                glm::vec3 mins{}, maxs{};
-                std::size_t begin = 0, end = 0, left = 0, right = 0;
-            };
-            const std::vector<IrradianceTriangle>& triangles_;
-            std::vector<std::size_t> indices_;
-            std::vector<Node> nodes_;
-            auto build(std::size_t begin, std::size_t end) -> std::size_t
-            {
-                const auto index = nodes_.size();
-                Node node{
-                    glm::vec3{std::numeric_limits<float>::max()},
-                    glm::vec3{std::numeric_limits<float>::lowest()},
-                    begin,
-                    end
-                };
-                for (auto i = begin; i < end; ++i)
-                {
-                    const auto& t = triangles_[indices_[i]];
-                    node.mins = glm::min(node.mins, glm::min(t.a, glm::min(t.b, t.c)));
-                    node.maxs = glm::max(node.maxs, glm::max(t.a, glm::max(t.b, t.c)));
-                }
-                nodes_.push_back(node);
-                if (end - begin > 8)
-                {
-                    const auto extent = node.maxs - node.mins;
-                    const int axis =
-                        extent.x > extent.y ? (extent.x > extent.z ? 0 : 2) : (extent.y > extent.z ? 1 : 2);
-                    const auto middle = begin + (end - begin) / 2;
-                    std::nth_element(
-                        indices_.begin() + begin,
-                        indices_.begin() + middle,
-                        indices_.begin() + end,
-                        [&](auto a, auto b) {
-                            const auto& x = triangles_[a];
-                            const auto& y = triangles_[b];
-                            return x.a[axis] + x.b[axis] + x.c[axis] < y.a[axis] + y.b[axis] + y.c[axis];
-                        }
-                    );
-                    nodes_[index].left = build(begin, middle);
-                    nodes_[index].right = build(middle, end);
-                }
-                return index;
-            }
-            void
-            hit(std::size_t index,
-                glm::vec3 origin,
-                glm::vec3 direction,
-                float& distance,
-                const IrradianceTriangle*& triangle) const
-            {
-                const auto& node = nodes_[index];
-                float near = 0, far = distance;
-                for (int axis = 0; axis < 3; ++axis)
-                {
-                    if (std::abs(direction[axis]) < 1.e-8F)
-                    {
-                        if (origin[axis] < node.mins[axis] || origin[axis] > node.maxs[axis])
-                            return;
-                    } else
-                    {
-                        const float a = (node.mins[axis] - origin[axis]) / direction[axis];
-                        const float b = (node.maxs[axis] - origin[axis]) / direction[axis];
-                        near = std::max(near, std::min(a, b));
-                        far = std::min(far, std::max(a, b));
-                        if (near > far)
-                            return;
-                    }
-                }
-                if (node.left)
-                {
-                    hit(node.left, origin, direction, distance, triangle);
-                    hit(node.right, origin, direction, distance, triangle);
-                } else
-                    for (auto i = node.begin; i < node.end; ++i)
-                    {
-                        const auto& t = triangles_[indices_[i]];
-                        const auto candidate = intersect(origin, direction, t);
-                        if (candidate < distance)
-                        {
-                            distance = candidate;
-                            triangle = &t;
-                        }
-                    }
-            }
-
-        public:
-            explicit BakeTriangles(const std::vector<IrradianceTriangle>& triangles) :
-                triangles_(triangles), indices_(triangles.size())
-            {
-                std::iota(indices_.begin(), indices_.end(), 0);
-                if (!indices_.empty())
-                    build(0, indices_.size());
-            }
-            auto hit(glm::vec3 origin, glm::vec3 direction, float& distance) const -> const IrradianceTriangle*
-            {
-                const IrradianceTriangle* triangle = nullptr;
-                if (!nodes_.empty())
-                    hit(0, origin, direction, distance, triangle);
-                return triangle;
-            }
-        };
-
         auto face_uv(glm::vec3 d) -> std::pair<std::uint32_t, glm::vec2>
         {
             const auto a = glm::abs(d);
@@ -179,6 +80,12 @@ namespace RelayCore::render
                 for (int x = 0; x < 2; ++x)
                 {
                     const auto q = cell + glm::ivec2{x, y};
+                    const float weight = (x ? fraction.x : 1 - fraction.x) * (y ? fraction.y : 1 - fraction.y);
+                    if (static_cast<unsigned>(q.x) < size && static_cast<unsigned>(q.y) < size)
+                    {
+                        color += glm::vec3{p.mips[mip][face * size * size + q.y * size + q.x]} * weight;
+                        continue;
+                    }
                     // Cross-face taps keep the prefilter continuous at cube edges.
                     const auto [tap_face, tap_uv] =
                         face_uv(reflection_face_direction(face, (glm::vec2{q} + .5F) / static_cast<float>(size)));
@@ -187,7 +94,6 @@ namespace RelayCore::render
                         glm::ivec2{0},
                         glm::ivec2{static_cast<int>(size) - 1}
                     );
-                    const float weight = (x ? fraction.x : 1 - fraction.x) * (y ? fraction.y : 1 - fraction.y);
                     color += glm::vec3{p.mips[mip][tap_face * size * size + tap.y * size + tap.x]} * weight;
                 }
             return color;
@@ -278,12 +184,23 @@ namespace RelayCore::render
         -> ReflectionProbe
     {
         ReflectionProbe p{s, reflection_source_signature(scene, s, ambient), {}};
-        BakeTriangles triangles{scene.triangles};
+        const detail::BakeTriangles<detail::ProbeBake::reflection> triangles{scene.triangles};
         p.mips.resize(std::bit_width(s.resolution));
         p.mips[0].resize(6 * s.resolution * s.resolution);
-        std::size_t backfaces = 0;
-        for (std::uint32_t face = 0; face < 6; ++face)
-            for (std::uint32_t y = 0; y < s.resolution; ++y)
+        constexpr std::array faces{0U, 1U, 2U, 3U, 4U, 5U};
+        constexpr std::uint32_t rows_per_band = 8;
+        const auto bands_per_face = (s.resolution + rows_per_band - 1) / rows_per_band;
+        const auto band_count = 6 * bands_per_face;
+        std::vector<std::uint32_t> bands(band_count);
+        std::iota(bands.begin(), bands.end(), 0u);
+        std::vector<std::size_t> backfaces(band_count);
+        // Faces see different geometry. Split them into row bands so no one face holds up the other workers.
+        const auto capture_band = [&](std::uint32_t band) {
+            const auto face = band / bands_per_face;
+            const auto first_row = (band % bands_per_face) * rows_per_band;
+            const auto end_row = std::min(first_row + rows_per_band, s.resolution);
+            std::size_t band_backfaces = 0;
+            for (auto y = first_row; y < end_row; ++y)
                 for (std::uint32_t x = 0; x < s.resolution; ++x)
                 {
                     const auto direction =
@@ -295,7 +212,7 @@ namespace RelayCore::render
                     {
                         const auto normal = glm::normalize(glm::cross(hit->b - hit->a, hit->c - hit->a));
                         if (glm::dot(normal, direction) > 0)
-                            ++backfaces;
+                            ++band_backfaces;
                         else
                         {
                             radiance = hit->diffuse * ambient;
@@ -320,15 +237,31 @@ namespace RelayCore::render
                     }
                     p.mips[0][face * s.resolution * s.resolution + y * s.resolution + x] = {radiance, 1};
                 }
-        require(backfaces < p.mips[0].size() / 2, "reflection probe is inside geometry; move its position");
+            backfaces[band] = band_backfaces;
+        };
+        // Finish all six faces before filtering, since edge taps read neighbouring faces.
+        std::for_each(std::execution::par, bands.begin(), bands.end(), capture_band);
+        require(
+            std::accumulate(backfaces.begin(), backfaces.end(), std::size_t{}) < p.mips[0].size() / 2,
+            "reflection probe is inside geometry; move its position"
+        );
+        std::vector<glm::vec3> half_vectors(s.samples);
         for (std::size_t mip = 1; mip < p.mips.size(); ++mip)
         {
             const auto size = s.resolution >> mip;
             const float roughness = static_cast<float>(mip) / static_cast<float>(p.mips.size() - 1);
             const float alpha = roughness * roughness;
+            for (std::uint32_t i = 0; i < s.samples; ++i)
+            {
+                const float u = (static_cast<float>(i) + .5F) / static_cast<float>(s.samples);
+                const float phi = 2 * pi * std::fmod(static_cast<float>(i) * .61803398875F, 1.F);
+                const float cosine = std::sqrt((1 - u) / (1 + (alpha * alpha - 1) * u));
+                const float sine = std::sqrt(std::max(0.F, 1 - cosine * cosine));
+                half_vectors[i] = {sine * std::cos(phi), sine * std::sin(phi), cosine};
+            }
             auto& pixels = p.mips[mip];
             pixels.resize(6 * size * size);
-            for (std::uint32_t face = 0; face < 6; ++face)
+            const auto filter_face = [&](std::uint32_t face) {
                 for (std::uint32_t y = 0; y < size; ++y)
                     for (std::uint32_t x = 0; x < size; ++x)
                     {
@@ -340,13 +273,9 @@ namespace RelayCore::render
                         const auto b = glm::cross(n, t);
                         glm::vec3 sum{};
                         float weight = 0;
-                        for (std::uint32_t i = 0; i < s.samples; ++i)
+                        for (const auto& sample : half_vectors)
                         {
-                            const float u = (static_cast<float>(i) + .5F) / static_cast<float>(s.samples);
-                            const float phi = 2 * pi * std::fmod(static_cast<float>(i) * .61803398875F, 1.F);
-                            const float cosine = std::sqrt((1 - u) / (1 + (alpha * alpha - 1) * u));
-                            const float sine = std::sqrt(std::max(0.F, 1 - cosine * cosine));
-                            const auto h = t * (sine * std::cos(phi)) + b * (sine * std::sin(phi)) + n * cosine;
+                            const auto h = t * sample.x + b * sample.y + n * sample.z;
                             const auto l = 2 * glm::dot(n, h) * h - n;
                             const float nl = std::max(0.F, glm::dot(n, l));
                             if (nl > 0)
@@ -357,6 +286,8 @@ namespace RelayCore::render
                         }
                         pixels[face * size * size + y * size + x] = {sum / weight, 1};
                     }
+            };
+            std::for_each(std::execution::par, faces.begin(), faces.end(), filter_face);
         }
         validate_reflection_probe(p);
         return p;
@@ -366,8 +297,9 @@ namespace RelayCore::render
         validate_reflection_probe(p);
         std::ofstream output(path, std::ios::binary | std::ios::trunc);
         const auto integer = [&](std::uint32_t v) {
-            for (int shift = 0; shift < 32; shift += 8)
-                output.put(static_cast<char>(v >> shift));
+            std::array<unsigned char, 4> bytes;
+            write_word(bytes.data(), v);
+            output.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         };
         const auto vector = [&](glm::vec3 v) {
             for (int axis = 0; axis < 3; ++axis)
@@ -382,11 +314,22 @@ namespace RelayCore::render
         integer(p.settings.samples);
         integer(static_cast<std::uint32_t>(p.source_signature));
         integer(static_cast<std::uint32_t>(p.source_signature >> 32));
+        // Encode bounded little-endian blocks without depending on GLM layout or native endianness.
+        std::array<unsigned char, texel_bytes * block_texels> block;
         for (const auto& mip : p.mips)
-            for (const auto texel : mip)
+            for (std::size_t first = 0; first < mip.size(); first += block_texels)
             {
-                vector(glm::vec3{texel});
-                integer(std::bit_cast<std::uint32_t>(texel.w));
+                const auto count = std::min(block_texels, mip.size() - first);
+                for (std::size_t i = 0; i < count; ++i)
+                    for (int channel = 0; channel < 4; ++channel)
+                        write_word(
+                            block.data() + i * texel_bytes + channel * 4,
+                            std::bit_cast<std::uint32_t>(mip[first + i][channel])
+                        );
+                output.write(
+                    reinterpret_cast<const char*>(block.data()),
+                    static_cast<std::streamsize>(count * texel_bytes)
+                );
             }
         output.close();
         require(static_cast<bool>(output), "cannot write reflection product");
@@ -400,14 +343,15 @@ namespace RelayCore::render
             require(length >= 60 && length <= 9 * 1024 * 1024, "invalid reflection product size");
             input.seekg(0);
             const auto integer = [&]() -> std::uint32_t {
-                std::uint32_t value = 0;
-                for (int shift = 0; shift < 32; shift += 8)
-                {
-                    const auto byte = input.get();
-                    require(byte != EOF, "truncated reflection product");
-                    value |= static_cast<std::uint32_t>(byte) << shift;
-                }
-                return value;
+                std::array<unsigned char, 4> bytes;
+                require(
+                    static_cast<bool>(input.read(
+                        reinterpret_cast<char*>(bytes.data()),
+                        static_cast<std::streamsize>(bytes.size())
+                    )),
+                    "truncated reflection product"
+                );
+                return read_word(bytes.data());
             };
             const auto vector = [&]() -> glm::vec3 {
                 return {
@@ -429,18 +373,29 @@ namespace RelayCore::render
             validate_reflection_settings(p.settings);
             std::size_t expected = 60;
             for (auto size = p.settings.resolution; size; size >>= 1)
-                expected += 6 * size * size * 16;
+                expected += 6 * size * size * texel_bytes;
             require(
                 length == static_cast<std::streamoff>(expected),
                 "reflection product payload size differs from dimensions"
             );
+            std::array<unsigned char, texel_bytes * block_texels> block;
             for (auto size = p.settings.resolution; size; size >>= 1)
             {
                 auto& mip = p.mips.emplace_back(6 * size * size);
-                for (auto& texel : mip)
+                for (std::size_t first = 0; first < mip.size(); first += block_texels)
                 {
-                    const auto rgb = vector();
-                    texel = {rgb, std::bit_cast<float>(integer())};
+                    const auto count = std::min(block_texels, mip.size() - first);
+                    require(
+                        static_cast<bool>(input.read(
+                            reinterpret_cast<char*>(block.data()),
+                            static_cast<std::streamsize>(count * texel_bytes)
+                        )),
+                        "truncated reflection product"
+                    );
+                    for (std::size_t i = 0; i < count; ++i)
+                        for (int channel = 0; channel < 4; ++channel)
+                            mip[first + i][channel] =
+                                std::bit_cast<float>(read_word(block.data() + i * texel_bytes + channel * 4));
                 }
             }
             validate_reflection_probe(p);

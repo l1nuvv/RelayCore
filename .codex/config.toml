@@ -1,0 +1,2 @@
+# Limit tool output retained in history; choose reasoning effort in Codex.
+tool_output_token_limit = 2000

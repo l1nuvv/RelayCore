@@ -7,6 +7,7 @@
 #include "relaycore/render/renderer.h"
 #include "relaygame/demo_game.h"
 #include "relaygame/demo_game_debug_commands_internal.h"
+#include "relaygame/fixed_simulation_loop.h"
 #include "relaygame/player_controller_config.h"
 #include "relaygame/usable_interaction.h"
 
@@ -15,6 +16,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <imgui_internal.h>
 #include <iostream>
@@ -45,6 +47,216 @@ namespace
     {
         if (!condition)
             throw std::runtime_error(message);
+    }
+
+    void test_short_jump_input(RelayCore::EngineServices& services)
+    {
+        SDL_ResetKeyboard();
+        const RelayCore::physics::WorldCollider floor[]{
+            {.bounds = {.mins = {-5.0F, -1.0F, -5.0F}, .maxs = {5.0F, 0.0F, 5.0F}}}
+        };
+        RelayGame::GroundedPlayerController player;
+        player.set_static_collision_world(floor);
+        const auto reset_player = [&] {
+            player.restore_state({.grounded = true});
+        };
+        const auto key = [&](Uint32 type, SDL_Scancode scancode) {
+            SDL_Event event{};
+            event.type = type;
+            event.key.scancode = scancode;
+            player.on_event(event, services.window(), services);
+        };
+        const auto tap_jump = [&] {
+            key(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_SPACE);
+            key(SDL_EVENT_KEY_UP, SDL_SCANCODE_SPACE);
+        };
+        constexpr double step = 1.0 / 120.0;
+        RelayGame::FixedSimulationLoop simulation{step, 8};
+        const auto advance = [&](double dt) {
+            return simulation.advance({.delta_seconds = dt}, [&](const auto& frame) {
+                player.update(frame);
+            });
+        };
+
+        // SDL has delivered both edges when the next fixed simulation step reads the keyboard.
+        reset_player();
+        tap_jump();
+        require(!SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_SPACE], "Jump regression requires a released key");
+        require(advance(step / 4) == 0 && player.grounded(), "Jump ran without a simulation step");
+        require(advance(step * .75) == 1, "Jump regression did not reach the simulation step");
+        require(!player.grounded() && player.velocity().y > 0.0F, "Quick Space tap was lost before the fixed step");
+        for (int i = 0; i < 180; ++i)
+        {
+            const bool rising = player.velocity().y > 0.0F;
+            advance(step);
+            require(rising || player.velocity().y <= 0.0F, "A single tap kept jumping after landing");
+        }
+
+        for (const bool focus_loss : {false, true})
+        {
+            reset_player();
+            tap_jump();
+            if (focus_loss)
+            {
+                SDL_Event event{};
+                event.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+                player.on_event(event, services.window(), services);
+            } else
+            {
+                player.set_input_ownership({.keyboard_blocked = true});
+                player.set_input_ownership({});
+            }
+            advance(step);
+            require(player.velocity().y <= 0.0F, "Jump survived focus loss or keyboard capture");
+        }
+
+        reset_player();
+        tap_jump();
+        key(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_F3);
+        advance(step);
+        require(player.position().y == 0.0F, "An old jump tap moved the noclip camera");
+        key(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_F3);
+        advance(step);
+        require(player.velocity().y <= 0.0F, "An old jump tap survived toggling noclip");
+    }
+
+    void test_locked_mission_panel_feedback(RelayCore::EngineServices& services)
+    {
+        const auto& config = services.config();
+        auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(
+            RelayCore::core::asset_path("levels/foundation_pump.toml")
+        );
+        const auto panel = std::ranges::find(
+            session.usables, "pump_button", &RelayCore::gameplay::RuntimeUsable::name
+        );
+        require(panel != session.usables.end() && !panel->locked_message.empty(), "Authored exit panel not found");
+        const auto expected_detail = panel->locked_message;
+        session.spawn_position = {-1.45F, session.spawn_position.y, 4.9F};
+        const auto eye_height = RelayGame::build_player_controller_config(config).eye_height;
+        const auto delta = panel->origin - session.spawn_position - glm::vec3{0, eye_height, 0};
+        session.spawn_view_angles =
+            glm::vec2{std::atan2(delta.z, delta.x), std::atan2(delta.y, std::hypot(delta.x, delta.z))};
+
+        RelayGame::GameWorldRuntime runtime;
+        runtime.load_level_session(config, std::move(session));
+        const RelayCore::FrameInfo frame{.delta_seconds = 1.0 / 60.0};
+        runtime.update(frame, services);
+        const auto before = runtime.build_hud_presentation();
+        require(
+            !before.prompt.empty() && before.prompt_detail == expected_detail && before.event.empty(),
+            "The locked exit panel should explain its prerequisite before use"
+        );
+        SDL_Event use{};
+        use.type = SDL_EVENT_KEY_DOWN;
+        use.key.scancode = SDL_SCANCODE_E;
+        runtime.on_event(use, services);
+        runtime.update(frame, services);
+        const auto denied = runtime.build_hud_presentation();
+        require(
+            denied.event == expected_detail && denied.event_tone == RelayCore::render::HudEventTone::Warning
+                && denied.event_strength > .001F && denied.prompt == before.prompt && !denied.interaction_ready,
+            "The refused use must keep the warning and leave the panel locked"
+        );
+        require(
+            !before.objective_title.empty() && denied.objective_title == before.objective_title
+                && denied.objective_header == before.objective_header && runtime.mission_status().current_step == 1,
+            "Refused use must leave the active pump objective unchanged"
+        );
+        require(denied.prompt_detail.empty(), "The HUD displayed the same locked-panel explanation twice");
+
+        for (int i = 0; i < 90; ++i)
+            runtime.update(frame, services);
+        const auto expired = runtime.build_hud_presentation();
+        require(
+            expired.event.empty() && expired.prompt_detail == expected_detail,
+            "The lock detail should return after the warning expires"
+        );
+    }
+
+    void test_dead_inputs_do_not_fire_after_checkpoint(RelayCore::EngineServices& services)
+    {
+        const auto& config = services.config();
+        auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(
+            RelayCore::core::asset_path("levels/cooling_loop.toml")
+        );
+        require(session.retry_spawns.size() == 1, "Cooling checkpoint fixture not found");
+        const auto retry_position = session.retry_spawns.front().position;
+        const auto isolator = std::ranges::find(
+            session.usables, "cooling_isolator", &RelayCore::gameplay::RuntimeUsable::name
+        );
+        require(isolator != session.usables.end(), "Authored isolation control not found");
+        session.spawn_position = {-5.3F, session.spawn_position.y, 18.5F};
+        const auto eye_height = RelayGame::build_player_controller_config(config).eye_height;
+        const auto delta = isolator->origin - session.spawn_position - glm::vec3{0, eye_height, 0};
+        session.spawn_view_angles =
+            glm::vec2{std::atan2(delta.z, delta.x), std::atan2(delta.y, std::hypot(delta.x, delta.z))};
+
+        RelayGame::GameWorldRuntime runtime;
+        runtime.load_level_session(config, std::move(session));
+        const auto send_use = [&] {
+            SDL_Event use{};
+            use.type = SDL_EVENT_KEY_DOWN;
+            use.key.scancode = SDL_SCANCODE_E;
+            runtime.on_event(use, services);
+        };
+        const auto send_fire = [&] {
+            SDL_Event fire{};
+            fire.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+            fire.button.button = SDL_BUTTON_LEFT;
+            runtime.on_event(fire, services);
+        };
+        const RelayCore::FrameInfo tick{.delta_seconds = 1.0 / 120.0};
+        send_use();
+        runtime.update(tick, services);
+        require(
+            runtime.mission_status().current_step == 2,
+            "The player must activate the cooling checkpoint through Use"
+        );
+
+        // Enter the turret's firing lane without altering threats or player health.
+        runtime.debug_set_player_position({5.4F, retry_position.y, 17.0F});
+        for (int i = 0; i < 3600 && runtime.player_combat_state().alive; ++i)
+            runtime.update(tick, services);
+        require(!runtime.player_combat_state().alive, "Cooling encounter did not kill the player");
+        SDL_Event focus{};
+        focus.type = SDL_EVENT_WINDOW_FOCUS_GAINED;
+        runtime.on_event(focus, services);
+        const bool previous_capture = services.window().relative_mouse_mode();
+        services.window().set_relative_mouse_mode(true);
+        require(services.window().relative_mouse_mode(), "The combat input test requires relative mouse mode");
+
+        send_use();
+        send_fire();
+        runtime.update(tick, services);
+        require(!runtime.player_combat_state().alive, "The test input must arrive during the death wait");
+
+        for (int i = 0; i < 900 && !runtime.player_combat_state().alive; ++i)
+            runtime.update(tick, services);
+        require(
+            runtime.player_combat_state().alive && runtime.debug_player_position() == retry_position
+                && runtime.mission_status().current_step == 2,
+            "Respawn must return to the authored checkpoint and retain the objective"
+        );
+        runtime.update(tick, services);
+        runtime.publish_diagnostics(services.renderer());
+        require(
+            !services.renderer().player_diagnostics().fire_pressed
+                && !services.renderer().interaction_diagnostics().use_pressed
+                && runtime.player_combat_state().weapon_cooldown_remaining_seconds == 0,
+            "Use or fire pressed while dead leaked into the first live tick"
+        );
+
+        send_use();
+        send_fire();
+        runtime.update(tick, services);
+        runtime.publish_diagnostics(services.renderer());
+        require(
+            services.renderer().player_diagnostics().fire_pressed
+                && services.renderer().interaction_diagnostics().use_pressed
+                && runtime.player_combat_state().weapon_cooldown_remaining_seconds > 0,
+            "Fresh use and fire after respawn must still work"
+        );
+        services.window().set_relative_mouse_mode(previous_capture);
     }
 
     auto read_file(const std::filesystem::path& path) -> std::string
@@ -304,6 +516,28 @@ namespace
                 event.key.scancode = code;
                 game.on_event(event, services);
             };
+            activate_menu("Настройки");
+            const auto startup_volume = audio.config().master_volume;
+            const auto set_volume = [&](float value) {
+                auto* control = dynamic_cast<Rml::ElementFormControl*>(
+                    Rml::GetContext("player")->GetDocument("menu")->GetElementById("volume")
+                );
+                require(control != nullptr, "RmlUi volume control was unavailable");
+                control->SetValue(std::to_string(value));
+                control->DispatchEvent("change", {});
+                game.on_update({}, services);
+                (void) draw();
+                require(audio.config().master_volume == value, "Volume change did not apply live");
+            };
+            set_volume(startup_volume == .42F ? .66F : .42F);
+            set_volume(startup_volume);
+            key(SDL_SCANCODE_ESCAPE);
+            game.on_shutdown(services);
+            require(
+                !std::filesystem::exists(player_path / "player_settings.toml"),
+                "Undoing the volume change still wrote player settings"
+            );
+            game.on_startup(services);
             game.begin_episode(false, services);
             key(SDL_SCANCODE_ESCAPE);
             const auto scene_image = [&] {
@@ -311,6 +545,17 @@ namespace
                 game.on_render(frame, services);
                 return renderer.capture_frame();
             };
+            const auto paused = scene_image();
+            require(draw().pixels != paused.pixels, "Pause menu did not overlay the scene");
+            renderer.begin_frame();
+            require(renderer.begin_paused_scene(), "Pause did not retain the scene across UI composition");
+            require(
+                renderer.capture_frame().pixels == paused.pixels,
+                "Pause cache changed pixels or included the menu"
+            );
+            renderer.reset_render_history();
+            renderer.begin_frame();
+            require(!renderer.begin_paused_scene(), "History reset retained a stale paused scene");
             const auto shadow_contrast = [&](const char* name) {
                 auto shadowed = scene_image();
                 auto unshadowed_config = renderer.config();
@@ -490,8 +735,16 @@ namespace
             (void) draw();
             activate_menu("Настройки");
             choose_range("SDR");
-            activate_menu("Сохранить настройки");
+            const auto settings_path = player_path / "player_settings.toml";
+            require(
+                RelayGame::load_player_settings(settings_path, {}).hdr_enabled,
+                "The pending SDR choice was saved before the window closed"
+            );
             game.on_shutdown(services);
+            require(
+                !RelayGame::load_player_settings(settings_path, {}).hdr_enabled,
+                "Closing the window lost the applied SDR choice"
+            );
 
             renderer.commit_live_content_reload(renderer.prepare_live_content_reload(
                 config.renderer,
@@ -499,6 +752,7 @@ namespace
                 RelayCore::render::ColorPipelineMode::legacy_gamma
             ));
             game.on_startup(services);
+            require(!renderer.config().hdr_enabled, "Restart did not restore the SDR choice");
             game.begin_episode(false, services);
             game.enter_editor(services);
             key(SDL_SCANCODE_ESCAPE);
@@ -892,6 +1146,9 @@ int main(int argc, char** argv)
         RelayCore::AudioSystem audio{config.audio};
         bool running = true;
         RelayCore::EngineServices services{config, window, renderer, audio, running};
+        test_short_jump_input(services);
+        test_locked_mission_panel_feedback(services);
+        test_dead_inputs_do_not_fire_after_checkpoint(services);
         RelayGame::DemoGame game{directory.path() / "player"};
         const auto progress_path = directory.path() / "player/progress.toml";
         const RelayCore::FrameInfo frame{.delta_seconds = 1.0 / 60.0};
@@ -935,6 +1192,31 @@ int main(int argc, char** argv)
         }
         const bool previous_advanced_diagnostics = renderer.advanced_diagnostics_visible();
         renderer.set_advanced_diagnostics_visible(true);
+        {
+            RelayGame::GameWorldRuntime ambient;
+            const auto check_ambient = [&](const std::string_view path, const std::string_view zone) {
+                ambient.load_level_session(
+                    config,
+                    RelayGame::LevelSessionBuilder{config.gameplay}.build(RelayCore::core::asset_path(path))
+                );
+                ambient.prepare_level_session_activation(services, false);
+                ambient.activate_level_session(services);
+                for (int frame_index = 0; frame_index < 3; ++frame_index)
+                {
+                    ambient.publish_diagnostics(renderer);
+                    const auto& diagnostics = renderer.audio_diagnostics();
+                    require(diagnostics.active_zone_name == zone, "Selected ambient zone changed at the map spawn");
+                    require(
+                        diagnostics.ambient_switch_count == 1 && !diagnostics.has_active_loop,
+                        "Disabled audio must not report repeated zone switches"
+                    );
+                    ambient.update({.delta_seconds = 0.0}, services);
+                }
+                ambient.retire_level_session(services);
+            };
+            check_ambient("levels/test_room.toml", "intake_ambient");
+            check_ambient("levels/cooling_loop.toml", "cooling_standby");
+        }
         for (const auto material : {RelayCore::SurfaceMaterial::Concrete, RelayCore::SurfaceMaterial::Metal})
         {
             RelayCore::BlockoutLevel level;
@@ -1238,6 +1520,15 @@ int main(int argc, char** argv)
             require(!game.has_custom_ui() && window.relative_mouse_mode(), "New game failed to enter play");
             if (std::string_view{map} == "levels/test_room.toml")
             {
+                key(SDL_SCANCODE_F1);
+                require(!window.relative_mouse_mode(), "F1 failed to release the gameplay cursor");
+                key(SDL_SCANCODE_ESCAPE);
+                require(game.has_custom_ui() && !window.relative_mouse_mode(), "Pause mouse mode changed");
+                key(SDL_SCANCODE_ESCAPE);
+                require(!game.has_custom_ui() && !window.relative_mouse_mode(), "Resume recaptured a released cursor");
+                key(SDL_SCANCODE_F1);
+                require(window.relative_mouse_mode(), "F1 could not recapture after resume");
+
                 auto distant_level = RelayGame::LevelSessionBuilder{config.gameplay}.build();
                 distant_level.spawn_position = {1.0e8F, 1.0e8F, 1.0e8F};
                 auto distant_session = RelayGame::detail::prepare_level_session(
@@ -1480,6 +1771,46 @@ int main(int argc, char** argv)
         game.on_shutdown(services);
         require(!window.relative_mouse_mode(), "Shutdown retained mouse capture");
         game.on_startup(services);
+        {
+            const auto prior_save = read_file(progress_path);
+            auto* context = Rml::GetContext("player");
+            auto* menu = context->GetDocument("menu");
+            auto* confirmation = menu->GetElementById("confirmation");
+            game.on_ui(services);
+            menu->GetElementById("new-game")->DispatchEvent("click", {});
+            game.on_update({}, services);
+            game.on_ui(services);
+            context->Update();
+            require(confirmation->IsVisible(), "New game did not ask before replacing the save");
+
+            SDL_Event escape{};
+            escape.type = SDL_EVENT_KEY_DOWN;
+            escape.key.scancode = SDL_SCANCODE_ESCAPE;
+            game.on_event(escape, services);
+            game.on_ui(services);
+            context->Update();
+            require(!confirmation->IsVisible(), "Escape left the new-game confirmation open");
+
+            // Reopen, queue a click, then cancel before the next game update handles that click.
+            menu->GetElementById("new-game")->DispatchEvent("click", {});
+            game.on_update({}, services);
+            game.on_ui(services);
+            context->Update();
+            require(confirmation->IsVisible(), "Could not reopen the new-game confirmation");
+            const auto prior_level_path = config.gameplay.level_path;
+            config.gameplay.level_path = saved.world.level_path;
+            auto* confirm = confirmation->GetChild(1);
+            require(
+                confirm && confirm->GetAttribute<Rml::String>("data-action", "") == "confirm",
+                "Could not find the new-game confirmation button"
+            );
+            confirm->DispatchEvent("click", {});
+            game.on_event(escape, services);
+            game.on_update({}, services);
+            config.gameplay.level_path = prior_level_path;
+            require(game.has_custom_ui() && !window.relative_mouse_mode(), "Canceling a restart left the main menu");
+            require(read_file(progress_path) == prior_save, "Canceling a restart modified the saved game");
+        }
         game.begin_episode(true, services);
         require(!game.has_custom_ui(), "Restart failed to restore saved map");
         game.on_shutdown(services);
@@ -1493,6 +1824,72 @@ int main(int argc, char** argv)
         std::ifstream saved_file{progress_path};
         std::getline(saved_file, saved_text);
         require(saved_text == "format_version = 99", "Unsupported save was overwritten");
+        {
+            const auto prior_level_path = config.gameplay.level_path;
+            config.gameplay.level_path = saved.world.level_path;
+            auto backup = saved;
+            backup.played_seconds = 42;
+            for (const bool incompatible : {false, true})
+            {
+                const auto profile = directory.path() / (incompatible ? "retry-continue" : "restored-in-menu");
+                const auto progress = profile / "progress.toml";
+                if (incompatible)
+                {
+                    auto rejected_save = backup;
+                    ++rejected_save.level_fingerprint;
+                    RelayGame::write_saved_game(progress, rejected_save);
+                }
+
+                RelayGame::DemoGame recovering{profile};
+                recovering.on_startup(services);
+                auto* context = Rml::GetContext("player");
+                auto* menu = context->GetDocument("menu");
+                const auto draw_menu = [&] {
+                    recovering.on_ui(services);
+                    context->Update();
+                };
+                const auto click = [&](const char* id) {
+                    menu->GetElementById(id)->DispatchEvent("click", {});
+                    recovering.on_update({}, services);
+                    draw_menu();
+                };
+                draw_menu();
+                if (incompatible)
+                {
+                    const auto before_failure = read_file(progress);
+                    click("continue");
+                    require(
+                        recovering.has_custom_ui() && read_file(progress) == before_failure,
+                        "Failed Continue entered gameplay or rewrote the save"
+                    );
+                }
+
+                RelayGame::write_saved_game(progress, backup);
+                const auto restored_file = read_file(progress);
+                if (!incompatible)
+                {
+                    click("new-game");
+                    require(
+                        recovering.has_custom_ui() && menu->GetElementById("confirmation")->IsVisible()
+                            && read_file(progress) == restored_file,
+                        "New game overwrote progress restored while the menu was open"
+                    );
+                    SDL_Event escape{};
+                    escape.type = SDL_EVENT_KEY_DOWN;
+                    escape.key.scancode = SDL_SCANCODE_ESCAPE;
+                    recovering.on_event(escape, services);
+                    draw_menu();
+                }
+                require(!menu->GetElementById("continue")->HasAttribute("disabled"), "Restored save cannot be retried");
+                click("continue");
+                require(
+                    !recovering.has_custom_ui() && read_file(progress) == restored_file,
+                    "Continue did not use the repaired save without rewriting it"
+                );
+                recovering.on_shutdown(services);
+            }
+            config.gameplay.level_path = prior_level_path;
+        }
         std::cout << "game_lifecycle=passed (two maps, pause/menu, preview isolation, failed load, restart)\n";
         {
             const auto a = RelayCore::core::asset_path("levels/foundation_intake.toml");

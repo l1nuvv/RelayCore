@@ -187,6 +187,43 @@ TEST_CASE("containment archive crossfire drives relocation while entrance cannot
     CHECK(route.player.alive);
 }
 
+TEST_CASE("containment HUD follows inventory and both repair orders, with strike warnings first")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    auto runtime = containment_runtime();
+    const auto hint = [&] {
+        return runtime.build_hud_presentation().hint;
+    };
+    CHECK_FALSE(runtime.build_hud_presentation().objective_title.empty());
+    CHECK(runtime.build_hud_presentation().event.empty());
+    CHECK(hint().find("архив") != std::string::npos);
+    auto save = runtime.capture_saved_game(0, false);
+    save.world.containment->mode = RelayGame::GuardianMode::Windup;
+    save.world.containment->timer = .3F;
+    save.world.containment->strike_target = {0, 1, 31};
+    runtime.restore_saved_game(save);
+    CHECK(hint().find("круга") != std::string::npos);
+    runtime.debug_update_containment(.4F);
+    SUBCASE("drive first")
+    {
+        REQUIRE(use(runtime, "grip_service") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
+        CHECK(hint().find("архив") != std::string::npos);
+        REQUIRE(use(runtime, "limiter_cassette") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
+        CHECK(hint().find("Установите") != std::string::npos);
+        REQUIRE(use(runtime, "limiter_socket") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
+    }
+    SUBCASE("cassette first")
+    {
+        REQUIRE(use(runtime, "limiter_cassette") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
+        CHECK(hint().find("до ремонта") != std::string::npos);
+        REQUIRE(use(runtime, "limiter_socket") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
+        CHECK(hint().find("Восстановите") != std::string::npos);
+        REQUIRE(use(runtime, "grip_service") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
+    }
+    CHECK(hint().find("рабочее положение") != std::string::npos);
+}
+
 TEST_CASE("containment cassette can be installed before repairing the drive")
 {
     RelayCore::test::ScopedTempDirectory temp;
@@ -214,6 +251,7 @@ TEST_CASE("containment rejects early and out of sector activation and missed win
     RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
     auto runtime = containment_runtime();
     CHECK(use(runtime, "containment_fire") == RelayCore::gameplay::UseInteractionOutcome::Locked);
+    CHECK(runtime.build_hud_presentation().hint.find("ОКНО") == std::string::npos);
     CHECK(use(runtime, "limiter_socket") == RelayCore::gameplay::UseInteractionOutcome::MissingRequiredItem);
     prepare(runtime);
     auto save = runtime.capture_saved_game(0, false);
@@ -223,14 +261,21 @@ TEST_CASE("containment rejects early and out of sector activation and missed win
     CHECK(use(runtime, "containment_fire") == RelayCore::gameplay::UseInteractionOutcome::Locked);
     save.world.containment->position = {0, .241F, 28};
     runtime.restore_saved_game(save);
+    CHECK(runtime.build_hud_presentation().hint.find("ОКНО") != std::string::npos);
     runtime.debug_set_player_position({-7, .01F, 26});
     for (int i = 0; i < 241; ++i)
         runtime.debug_update_containment(1.0F / 120);
     CHECK(use(runtime, "containment_fire") == RelayCore::gameplay::UseInteractionOutcome::Locked);
+    CHECK(runtime.build_hud_presentation().hint.find("ОКНО") == std::string::npos);
     CHECK(
         std::ranges::find(runtime.activated_target_ids(), "containment_engaged") == runtime.activated_target_ids().end()
     );
-    runtime.restore_saved_game(save);
+    runtime.debug_set_player_position({0, .241F, 25.75F});
+    runtime.debug_update_containment(.01F);
+    REQUIRE(runtime.containment()->state.mode == RelayGame::GuardianMode::Windup);
+    runtime.debug_set_player_position({-7, .01F, 26});
+    runtime.debug_update_containment(1);
+    CHECK(runtime.build_hud_presentation().hint.find("ОКНО") != std::string::npos);
     CHECK(use(runtime, "containment_fire") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
     runtime.debug_update_containment(.01F);
     runtime.debug_update_containment(1);
@@ -355,10 +400,19 @@ TEST_CASE("containment bullets suppress but never kill and walls prevent strikes
     std::vector<RelayCore::gameplay::RuntimeDoor> doors;
     encounter.update({{&wall, 1}}, bounds, {0, 1.65F, 31.5F}, player, .2F, doors, activated);
     CHECK(player.health == 100);
-    encounter.state.mode = RelayGame::GuardianMode::Windup;
-    encounter.state.timer = .1F;
-    encounter.update({}, bounds, {0, 1.65F, 31.5F}, player, .2F, doors, activated);
-    CHECK(player.health == 68);
+    const auto health_after_strike = [&](float x, float z) {
+        RelayCore::gameplay::reset_player_combat_state(player);
+        encounter.state.mode = RelayGame::GuardianMode::Windup;
+        encounter.state.timer = .1F;
+        const auto moved = RelayCore::physics::make_player_aabb({x, .01F, z}, .3F, 1.8F);
+        encounter.update({}, moved, {x, 1.65F, z}, player, .2F, doors, activated);
+        return player.health;
+    };
+    CHECK(health_after_strike(0, 31.5F) == 68);
+    CHECK(health_after_strike(1.499F, 31.5F) == 68);
+    CHECK(health_after_strike(1.5F, 31.5F) == 100);
+    CHECK(health_after_strike(1.501F, 31.5F) == 100);
+    CHECK(health_after_strike(1.2F, 32.7F) == 100);
 }
 
 TEST_CASE("containment malformed apparatus definitions fail with actionable errors")

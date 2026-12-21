@@ -155,6 +155,40 @@ TEST_CASE("prepared route links match live planning after doors guardian endpoin
     compare(fixture, goal, false);
 }
 
+TEST_CASE("shared enemy waypoint sequences retain independent indices when rebuilt")
+{
+    auto level = room();
+    level.solids.push_back({{-.2F, 0, -1}, {.2F, 2, 1}, RelayCore::SurfaceMaterial::Metal});
+    RelayCore::test::WorldQueryFixture fixture{level};
+    std::array<RelayGame::RuntimeEnemy, 3> enemies;
+    enemies[0].route_points = {{-2, .01F, 0}, {-2, .01F, 3}, {2, .01F, 0}};
+    enemies[1].route_points = enemies[0].route_points;
+    enemies[1].state.position = {2, .01F, 3};
+    enemies[1].ranged_attack = true;
+    enemies[2].route_points = {enemies[0].route_points[2], enemies[0].route_points[0], enemies[0].route_points[1]};
+
+    const auto compare_with_independent_builds = [&] {
+        RelayGame::prepare_enemy_navigation(fixture, enemies);
+        for (const auto& enemy : enemies)
+        {
+            auto independently = enemy;
+            RelayGame::prepare_enemy_navigation(fixture, std::span{&independently, 1});
+            CHECK(enemy.route_links_prepared);
+            CHECK(enemy.static_route_known == independently.static_route_known);
+            CHECK(enemy.static_route_links == independently.static_route_links);
+        }
+        CHECK(enemies[0].static_route_links == enemies[1].static_route_links);
+    };
+    compare_with_independent_builds();
+    CHECK(enemies[0].static_route_links != enemies[2].static_route_links);
+    const auto previous = enemies[0].static_route_links;
+    fixture.colliders.push_back(
+        {.bounds = {{-3, 0, 1.4F}, {-1, 2, 1.6F}}, .object = {RelayCore::physics::WorldObjectKind::Solid, 2}}
+    );
+    compare_with_independent_builds();
+    CHECK(enemies[0].static_route_links != previous);
+}
+
 TEST_CASE("prepared route links revalidate ground supplied by a dynamic body")
 {
     auto level = room();
@@ -276,6 +310,31 @@ TEST_CASE("mobile shooter searches remembered position without learning an unsee
     CHECK(player.health == 100);
 }
 
+TEST_CASE("ranged navigation can choose a firing waypoint discovered after the goal is settled")
+{
+    auto level = room();
+    level.solids.push_back({{1.1F, 0, -.05F}, {2.1F, 2, .05F}, RelayCore::SurfaceMaterial::Metal});
+    auto enemies = RelayGame::build_enemies(level);
+    auto& enemy = enemies.front();
+    const glm::vec3 corner{-1, .01F, 1};
+    const glm::vec3 firing_point{2.4F, .01F, -3};
+    const glm::vec3 goal{0, .01F, 2};
+    enemy.route_points = {corner, firing_point};
+    const RelayCore::test::WorldQueryFixture world{level};
+    RelayGame::prepare_enemy_navigation(world, enemies);
+
+    auto melee = enemy;
+    static_cast<void>(RelayGame::enemy_route_velocity(world, melee, goal, 1.65F, 1.F / 120));
+    REQUIRE(melee.route_count == 1);
+    CHECK(melee.route[0] == goal);
+
+    enemy.ranged_attack = true;
+    static_cast<void>(RelayGame::enemy_route_velocity(world, enemy, goal, 1.65F, 1.F / 120));
+    REQUIRE(enemy.route_count == 2);
+    CHECK(enemy.route[0] == corner);
+    CHECK(enemy.route[1] == firing_point);
+}
+
 TEST_CASE("mobile shooter finds a reachable firing angle after player disappears behind cover")
 {
     auto level = room();
@@ -369,20 +428,20 @@ TEST_CASE("enemy routes reject missing oversized and nonflat authoring")
     );
 }
 
-TEST_CASE("chapter rover close attack outlasts stationary pistol fire while shotgun or lateral dodge stops it")
+TEST_CASE("chapter rover survives one shotgun blast and requires a dodge during close attack")
 {
     for (int choice = 0; choice < 3; ++choice)
     {
         CAPTURE(choice);
         auto level = room();
         level.entities[0].origin.z = 1.6F;
-        level.entities[0].properties = {{"health", "84"}, {"speed", "2.6"}, {"attack_style", "lunge"}};
+        level.entities[0].properties = {{"health", "120"}, {"speed", "2.6"}, {"attack_style", "lunge"}};
         auto enemies = RelayGame::build_enemies(level);
         RelayCore::gameplay::PlayerCombatState player;
         glm::vec3 position{0, .01F, 0};
         const RelayCore::test::WorldQueryFixture world{level};
         std::vector<RelayCore::physics::WorldCollider> scratch;
-        for (int i = 0; i < 100; ++i)
+        for (int i = 0; i < 165; ++i)
         {
             RelayCore::gameplay::tick_combat_state(1.F / 120, player, {});
             if (choice == 2 && i > 15 && i < 65)
@@ -408,7 +467,7 @@ TEST_CASE("chapter rover close attack outlasts stationary pistol fire while shot
             );
         }
         CHECK(enemies[0].state.mode == RelayGame::EnemyMode::Dead);
-        CHECK(player.health == (choice == 0 ? 86 : 100));
+        CHECK(player.health == (choice == 2 ? 100 : 86));
     }
 }
 

@@ -1,6 +1,7 @@
 #include "relaycore/physics/collision.h"
 
 #include "relaycore/core/profiling.h"
+#include "relaycore/physics/aabb_ray.h"
 #include "relaycore/physics/world_query.h"
 
 #include <algorithm>
@@ -109,7 +110,6 @@ namespace RelayCore::physics
 
     auto overlaps(const Aabb& a, const Aabb& b, const float epsilon) -> bool
     {
-        RELAYCORE_PROFILE_FUNCTION();
         return a.maxs.x > (b.mins.x + epsilon) && a.mins.x < (b.maxs.x - epsilon) && a.maxs.y > (b.mins.y + epsilon)
                && a.mins.y < (b.maxs.y - epsilon) && a.maxs.z > (b.mins.z + epsilon) && a.mins.z < (b.maxs.z - epsilon);
     }
@@ -119,50 +119,9 @@ namespace RelayCore::physics
         -> std::optional<RayIntersection>
     {
         RELAYCORE_PROFILE_FUNCTION();
-        constexpr float kDirectionEpsilon = 0.0001F;
-
-        float t_min = 0.0F;
-        glm::vec3 normal{};
-        float t_max = std::max(max_distance, 0.0F);
-
-        for (int axis = 0; axis < 3; ++axis)
-        {
-            const float axis_direction = direction[axis];
-            const float axis_origin = origin[axis];
-            const float axis_min = bounds.mins[axis];
-            const float axis_max = bounds.maxs[axis];
-
-            if (std::abs(axis_direction) <= kDirectionEpsilon)
-            {
-                if (axis_origin < axis_min || axis_origin > axis_max)
-                {
-                    return std::nullopt;
-                }
-                continue;
-            }
-
-            const float inverse_direction = 1.0F / axis_direction;
-            float axis_t0 = (axis_min - axis_origin) * inverse_direction;
-            float axis_t1 = (axis_max - axis_origin) * inverse_direction;
-            if (axis_t0 > axis_t1)
-            {
-                std::swap(axis_t0, axis_t1);
-            }
-
-            if (axis_t0 > t_min)
-            {
-                normal = {};
-                normal[axis] = axis_direction > 0 ? -1.0F : 1.0F;
-            }
-            t_min = std::max(t_min, axis_t0);
-            t_max = std::min(t_max, axis_t1);
-            if (t_min > t_max)
-            {
-                return std::nullopt;
-            }
-        }
-
-        return t_min <= max_distance ? std::optional<RayIntersection>{{t_min, normal}} : std::nullopt;
+        return detail::intersect_aabb_ray(origin, bounds, max_distance, [&](int axis) {
+            return detail::make_ray_slab_axis(direction[axis]);
+        });
     }
 
     auto ray_intersection_distance(

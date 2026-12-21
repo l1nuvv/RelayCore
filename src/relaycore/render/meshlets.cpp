@@ -30,6 +30,7 @@ namespace RelayCore::render
             "Meshlets exceed 32-bit geometry limits"
         );
         MeshletData result;
+        result.triangles.reserve(mesh.indices.size() / 3);
         std::vector<uint32_t> local(mesh.vertices.size(), UINT32_MAX);
         Meshlet cluster;
         const auto flush = [&] {
@@ -45,17 +46,23 @@ namespace RelayCore::render
         for (size_t offset = 0; offset < mesh.indices.size(); offset += 3)
         {
             std::array<uint32_t, 3> triangle{mesh.indices[offset], mesh.indices[offset + 1], mesh.indices[offset + 2]};
-            uint32_t added = 0;
-            for (uint32_t i = 0; i < 3; ++i)
-            {
-                require_meshlet(triangle[i] < mesh.vertices.size(), "Meshlet index is outside its vertex buffer");
-                bool duplicate = false;
-                for (uint32_t j = 0; j < i; ++j)
-                    duplicate |= triangle[j] == triangle[i];
-                added += local[triangle[i]] == UINT32_MAX && !duplicate ? 1 : 0;
-            }
-            if (cluster.range.z + added > kMeshletVertices || cluster.range.w == kMeshletTriangles)
+            const auto vertex_count = mesh.vertices.size();
+            require_meshlet(
+                triangle[0] < vertex_count && triangle[1] < vertex_count && triangle[2] < vertex_count,
+                "Meshlet index is outside its vertex buffer"
+            );
+            if (cluster.range.w == kMeshletTriangles)
                 flush();
+            else if (cluster.range.z > kMeshletVertices - 3)
+            {
+                // Three corners can fit without a unique-vertex count unless the cluster is nearly full.
+                const uint32_t added = uint32_t(local[triangle[0]] == UINT32_MAX)
+                                      + uint32_t(local[triangle[1]] == UINT32_MAX && triangle[1] != triangle[0])
+                                      + uint32_t(local[triangle[2]] == UINT32_MAX && triangle[2] != triangle[0]
+                                                 && triangle[2] != triangle[1]);
+                if (cluster.range.z + added > kMeshletVertices)
+                    flush();
+            }
             uint32_t packed = 0;
             for (uint32_t i = 0; i < 3; ++i)
             {
@@ -119,19 +126,19 @@ namespace RelayCore::render
                 cluster.mins == glm::vec4{mins, 0} && cluster.maxs == glm::vec4{maxs, 0},
                 "Invalid meshlet bounds"
             );
-            for (uint32_t i = 0; i < range.w; ++i)
+            const auto* vertices = data.vertices.data() + range.x;
+            const auto* indices = mesh.indices.data() + static_cast<std::size_t>(range.y) * 3;
+            const auto validate_corner = [&](uint32_t local, uint32_t expected) {
+                require_meshlet(local < range.z, "Meshlet triangle references an invalid local vertex");
+                require_meshlet(vertices[local] == expected, "Meshlets changed triangle order/winding");
+            };
+            for (uint32_t i = 0; i < range.w; ++i, indices += 3)
             {
                 const auto triangle = data.triangles[range.y + i];
                 require_meshlet((triangle >> 24) == 0, "Invalid packed meshlet triangle");
-                for (uint32_t corner = 0; corner < 3; ++corner)
-                {
-                    const auto local = (triangle >> (corner * 8)) & 255;
-                    require_meshlet(local < range.z, "Meshlet triangle references an invalid local vertex");
-                    require_meshlet(
-                        data.vertices[range.x + local] == mesh.indices[(range.y + i) * 3 + corner],
-                        "Meshlets changed triangle order/winding"
-                    );
-                }
+                validate_corner(triangle & 255, indices[0]);
+                validate_corner((triangle >> 8) & 255, indices[1]);
+                validate_corner((triangle >> 16) & 255, indices[2]);
             }
             vertex_offset += range.z;
             triangle_offset += range.w;

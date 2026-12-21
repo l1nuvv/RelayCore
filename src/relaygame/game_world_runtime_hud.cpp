@@ -49,7 +49,7 @@ namespace RelayGame
             hud.hint = "Отойдите с опасной поверхности";
         else if (std::ranges::find(inventory_item_ids_, shotgun_item_id) != inventory_item_ids_.end())
             hud.hint = "[1] Пистолет  [2] Дробовик";
-        if (interaction_state_.focused_usable_index >= 0)
+        if (player.alive && interaction_state_.focused_usable_index >= 0)
         {
             const auto& usable = usables_[size_t(interaction_state_.focused_usable_index)];
             hud.prompt = "["
@@ -67,10 +67,15 @@ namespace RelayGame
             hud.objective_title = mission.title;
             hud.objective_detail = mission.detail;
         }
-        if (containment_ && !mission.completed && player.alive)
-            hud.hint = containment_->status_text(activated_target_ids_);
+        if (containment_ && !mission.completed && player.alive
+            && (combat_state_.active_hazard_contacts == 0 || containment_->state.mode == GuardianMode::Windup))
+        {
+            hud.hint = containment_->status_text(activated_target_ids_, inventory_item_ids_);
+            if (hud.prompt_detail == hud.hint)
+                hud.prompt_detail.clear();
+        }
         hud.inventory = build_inventory_summary();
-        if (transient_hud_event_.remaining_seconds > 0)
+        if (transient_hud_event_.remaining_seconds > 0 && transient_hud_event_.text != hud.hint)
         {
             hud.event = transient_hud_event_.text;
             hud.event_tone = transient_hud_event_.style == RelayCore::render::HudEventStyle::Success
@@ -81,6 +86,8 @@ namespace RelayGame
             hud.event_strength = transient_hud_event_.total_seconds > 0
                                      ? transient_hud_event_.remaining_seconds / transient_hud_event_.total_seconds
                                      : 0;
+            if (hud.event_is_visible() && hud.event == hud.prompt_detail)
+                hud.prompt_detail.clear();
         }
         if (camera && hud.visible && player.alive)
         {
@@ -149,6 +156,7 @@ namespace RelayGame
                 const bool capturing = state.mode == GuardianMode::Capturing;
                 const auto text = state.mode == GuardianMode::Contained ? "Хранитель · Сдержан"
                                   : capturing ? "Сдерживание " + std::to_string(int(state.capture_fraction * 100)) + "%"
+                                  : state.mode == GuardianMode::Windup     ? "Хранитель · Удар!"
                                   : state.mode == GuardianMode::Recovery   ? "Хранитель · Восстановление"
                                   : state.mode == GuardianMode::Suppressed ? "Хранитель · Подавлен"
                                                                            : "Хранитель · Броня";

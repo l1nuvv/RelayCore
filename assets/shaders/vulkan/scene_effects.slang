@@ -58,14 +58,30 @@ int empty_depth_range(float4 firstClip, float4 lastClip, float thickness)
     uint2 last = min(uint2((highPixel + .001) / grid.w), grid.yz - 1);
     float minimum = 3.402823466e+38, maximum = 0;
     bool complete = true;
-    for (uint y = first.y; y <= last.y; ++y)
-        for (uint x = first.x; x <= last.x; ++x)
-        {
-            float2 bounds = screenDepthBounds[grid.x + y * grid.y + x];
-            minimum = min(minimum, bounds.x);
-            maximum = max(maximum, abs(bounds.y));
-            complete = complete && bounds.y > 0;
-        }
+    if (all(last - first <= 1))
+    {
+        // The selected level normally covers at most 2x2 cells. Repeated corners
+        // for a one-cell axis preserve the same extrema and coverage predicate.
+        float2 a = screenDepthBounds[grid.x + first.y * grid.y + first.x];
+        float2 b = screenDepthBounds[grid.x + first.y * grid.y + last.x];
+        float2 c = screenDepthBounds[grid.x + last.y * grid.y + first.x];
+        float2 d = screenDepthBounds[grid.x + last.y * grid.y + last.x];
+        minimum = min(min(a.x, b.x), min(c.x, d.x));
+        maximum = max(max(abs(a.y), abs(b.y)), max(abs(c.y), abs(d.y)));
+        complete = min(min(a.y, b.y), min(c.y, d.y)) > 0;
+    }
+    else
+    {
+        // The pixel padding can include another cell at exact grid boundaries.
+        for (uint y = first.y; y <= last.y; ++y)
+            for (uint x = first.x; x <= last.x; ++x)
+            {
+                float2 bounds = screenDepthBounds[grid.x + y * grid.y + x];
+                minimum = min(minimum, bounds.x);
+                maximum = max(maximum, abs(bounds.y));
+                complete = complete && bounds.y > 0;
+            }
+    }
     if (maximum == 0 || max(firstClip.w, lastClip.w) < minimum - .0005) return -1;
     if (complete && min(firstClip.w, lastClip.w) > maximum + thickness + .0005) return 1;
     return 0;
@@ -73,7 +89,7 @@ int empty_depth_range(float4 firstClip, float4 lastClip, float thickness)
 
 float4 legacy_screen_reflection(float3 position, float3 normal, float3 direction, float roughness)
 {
-    if (frame.effects.y == 0 || (draw.flags & (2 | 4 | 32 | 64)) != 0 || roughness >= .65) return 0;
+    if (roughness >= .65) return 0;
     float3 origin = position + normal * .04;
     float previousDelta = -1;
     float previousDistance = 0;
@@ -123,7 +139,30 @@ float4 legacy_screen_reflection(float3 position, float3 normal, float3 direction
     return 0;
 }
 
-float4 trace_screen(float3 position, float3 normal, float3 direction, float thickness, int steps, float range, bool requireEligible = false)
+float4 refine_screen_hit(float3 origin, float3 direction, float low, float high, float range, bool requireEligible)
+{
+    float4 clip, nd;
+    float2 uv;
+    for (int refine = 0; refine < 5; ++refine)
+    {
+        float mid = (low + high) * .5;
+        clip = mul(frame.viewProjection, float4(origin + direction * mid, 1));
+        uv = effect_uv(clip);
+        nd = float4(0, 0, 0, trace_depth(uv));
+        if (nd.w > 0 && clip.w >= nd.w) high = mid; else low = mid;
+    }
+    clip = mul(frame.viewProjection, float4(origin + direction * high, 1));
+    uv = effect_uv(clip);
+    nd = effectNormalDepth.SampleLevel(uv, 0);
+    float2 edge = min(uv, 1 - uv);
+    float confidence = saturate(min(edge.x, edge.y) * 12)
+                     * saturate(-dot(nd.xyz, direction) * 3) * (1 - smoothstep(range * .55, range, high));
+    if (nd.w <= 0 || abs(clip.w - nd.w) > .08 || confidence <= 0) return 0;
+    if (requireEligible && effectVelocity.SampleLevel(uv, 0).w <= 0) return 0;
+    return float4(reflectionSource.SampleLevel(uv, 0).rgb, confidence);
+}
+
+float4 trace_screen(float3 position, float3 normal, float3 direction, float thickness, int steps, float range, bool useHierarchy, bool requireEligible = false)
 {
 
     float3 origin = position + normal * .04;
@@ -133,46 +172,63 @@ float4 trace_screen(float3 position, float3 normal, float3 direction, float thic
     {
         float distance = .06 * step + .004 * step * step;
         if (distance > range) break;
+        // Glossy rays advance linearly. Issue four independent depth reads before
+        // testing crossings, retaining the first hit or viewport exit in ray order.
+        if (!useHierarchy)
+        {
+            float4 distances, depths, clipW;
+            bool4 outside;
+            [unroll]
+            for (int i = 0; i < 4; ++i)
+            {
+                int s = step + i;
+                distances[i] = .06 * s + .004 * s * s;
+                float4 point = mul(frame.viewProjection, float4(origin + direction * distances[i], 1));
+                float2 coord = effect_uv(point);
+                clipW[i] = point.w;
+                outside[i] = s > steps || distances[i] > range || point.w <= .05 || any(coord <= 0) || any(coord >= 1);
+                depths[i] = trace_depth(coord);
+            }
+            float4 deltas = select(depths > 0, clipW - depths, float4(-1));
+            float4 before = float4(previousDelta, deltas.xyz);
+            bool4 hits = (before < 0) & (deltas >= 0) & (deltas < thickness) & (distances > .15);
+            bool4 stop = hits | outside;
+            if (!any(stop))
+            {
+                previousDelta = deltas.w;
+                previousDistance = distances.w;
+                step += 3;
+                continue;
+            }
+            int lane = stop.x ? 0 : stop.y ? 1 : stop.z ? 2 : 3;
+            if (outside[lane]) return 0;
+            previousDistance = float4(previousDistance, distances.xyz)[lane];
+            return refine_screen_hit(origin, direction, previousDistance, distances[lane], range, requireEligible);
+        }
         float4 clip = mul(frame.viewProjection, float4(origin + direction * distance, 1));
         float2 uv = effect_uv(clip);
         if (clip.w <= .05 || any(uv <= 0) || any(uv >= 1)) return 0;
+        // Hierarchy queries pay off for diffuse rays, but overlap heavily along glossy reflections.
         int lastStep = min(step + 7, steps);
         float lastDistance = .06 * lastStep + .004 * lastStep * lastStep;
-        if (lastDistance > range) lastStep = step;
-        lastDistance = .06 * lastStep + .004 * lastStep * lastStep;
-        int empty = lastStep > step ? empty_depth_range(clip,
-            mul(frame.viewProjection, float4(origin + direction * lastDistance, 1)), thickness) : 0;
-        if (empty != 0)
+        // Do not project an endpoint outside the trace interval.
+        if (lastStep > step && lastDistance <= range)
         {
-            previousDelta = empty;
-            previousDistance = lastDistance;
-            step = lastStep;
-            continue;
+            int empty = empty_depth_range(clip,
+                mul(frame.viewProjection, float4(origin + direction * lastDistance, 1)), thickness);
+            if (empty != 0)
+            {
+                previousDelta = empty;
+                previousDistance = lastDistance;
+                step = lastStep;
+                continue;
+            }
         }
         float4 nd = float4(0, 0, 0, trace_depth(uv));
         if (nd.w <= 0) { previousDelta = -1; previousDistance = distance; continue; }
         float delta = clip.w - nd.w;
         if (previousDelta < 0 && delta >= 0 && delta < thickness && distance > .15)
-        {
-            float low = previousDistance, high = distance;
-            for (int refine = 0; refine < 5; ++refine)
-            {
-                float mid = (low + high) * .5;
-                clip = mul(frame.viewProjection, float4(origin + direction * mid, 1));
-                uv = effect_uv(clip);
-                nd = float4(0, 0, 0, trace_depth(uv));
-                if (nd.w > 0 && clip.w >= nd.w) high = mid; else low = mid;
-            }
-            clip = mul(frame.viewProjection, float4(origin + direction * high, 1));
-            uv = effect_uv(clip);
-            nd = effectNormalDepth.SampleLevel(uv, 0);
-            float2 edge = min(uv, 1 - uv);
-            float confidence = saturate(min(edge.x, edge.y) * 12)
-                             * saturate(-dot(nd.xyz, direction) * 3) * (1 - smoothstep(range * .55, range, high));
-            if (nd.w <= 0 || abs(clip.w - nd.w) > .08
-                || (requireEligible && effectVelocity.SampleLevel(uv,0).w <= 0)) return 0;
-            return float4(reflectionSource.SampleLevel(uv, 0).rgb, confidence);
-        }
+            return refine_screen_hit(origin, direction, previousDistance, distance, range, requireEligible);
         previousDelta = delta;
         previousDistance = distance;
     }
@@ -184,18 +240,24 @@ float4 screen_reflection(float3 position, float3 normal, float3 direction, float
     if (frame.effects.y == 0 || (draw.flags & (2 | 4 | 32 | 64)) != 0) return 0;
     if (frame.effects.w == 0) return legacy_screen_reflection(position, normal, direction, roughness);
     if (roughness >= .85) return 0;
+    int rays = frame.effects.w > 1 ? 4 : 2;
+    // At zero cone width all rays coincide. Keep the original accumulation order.
+    float coneScale = roughness * roughness * .35;
     float3 tangent = normalize(cross(direction, abs(direction.y) < .9 ? float3(0,1,0) : float3(1,0,0)));
     float3 bitangent = cross(direction, tangent);
-    int rays = frame.effects.w > 1 ? 4 : 2;
+    float4 hit = 0;
     float3 radiance = 0;
     float confidence = 0;
     for (int ray = 0; ray < rays; ++ray)
     {
-        float angle = ray * 2.399963;
-        float cone = roughness * roughness * .35 * sqrt((ray + .5) / rays);
-        float3 d = normalize(direction + cone * (tangent * cos(angle) + bitangent * sin(angle)));
-        if (dot(d, normal) <= 0) continue;
-        float4 hit = trace_screen(position, normal, d, .12, frame.effects.w > 1 ? 56 : 40, 9);
+        if (ray == 0 || coneScale != 0)
+        {
+            float angle = ray * 2.399963;
+            float cone = coneScale * sqrt((ray + .5) / rays);
+            float3 d = normalize(direction + cone * (tangent * cos(angle) + bitangent * sin(angle)));
+            if (dot(d, normal) <= 0) continue;
+            hit = trace_screen(position, normal, d, .12, frame.effects.w > 1 ? 56 : 40, 9, false);
+        }
         radiance += hit.rgb * hit.a;
         confidence += hit.a;
     }
@@ -203,23 +265,23 @@ float4 screen_reflection(float3 position, float3 normal, float3 direction, float
                   confidence / rays * (1 - smoothstep(.45, .85, roughness)));
 }
 
-float4 reconstruct_diffuse(float2 uv, float3 normal, float4 nd)
+float4 reconstruct_diffuse(int2 center, int2 size, float3 normal, float4 nd)
 {
-    uint width, height;
-    diffuseGI.GetDimensions(width,height);
-    int2 size = int2(width,height), center = int2(uv * float2(size));
+    // Reuse the three texel centers on each axis without changing tap order.
+    float3 u = (float3(center.x + int3(-1, 0, 1)) + .5) / float(size.x);
+    float3 v = (float3(center.y + int3(-1, 0, 1)) + .5) / float(size.y);
+    float depthTolerance = max(.05, nd.w * .01);
     float3 radiance = 0;
     float coverage = 0, total = 0;
     // Bilateral reconstruction rejects the opposite side of depth/normal edges.
     // Accumulate premultiplied radiance so misses retain fallback energy.
-    for (int y=-1; y<=1; ++y)
-        for (int x=-1; x<=1; ++x)
+    [unroll] for (int y=-1; y<=1; ++y)
+        [unroll] for (int x=-1; x<=1; ++x)
         {
             int2 q = center + int2(x,y);
-            if (any(q < 0) || any(q >= size)) continue;
-            float2 sampleUV = (float2(q)+.5)/float2(size);
-            float4 other = effectNormalDepth.SampleLevel(sampleUV,0);
-            if (other.w <= 0 || abs(other.w-nd.w) > max(.05,nd.w*.01) || dot(other.xyz,normal) < .9) continue;
+            if (any(uint2(q) >= uint2(size))) continue;
+            float4 other = effectNormalDepth.SampleLevel(float2(u[x+1], v[y+1]), 0);
+            if (other.w <= 0 || abs(other.w-nd.w) > depthTolerance || dot(other.xyz,normal) < .9) continue;
             float weight = 1.0 / (1 + x*x + y*y);
             float4 gi = diffuseGI.Load(int3(q,0));
             radiance += gi.rgb * gi.a * weight;
@@ -238,13 +300,15 @@ float3 screen_diffuse(float3 fallback, float3 base, float3 position, float3 norm
     if (nd.w <= 0 || abs(nd.w-clip.w) > max(.03, clip.w*.005) || dot(nd.xyz,normal) < .9) return fallback;
     uint width, height;
     diffuseGI.GetDimensions(width, height);
+    int2 size = int2(width, height);
+    int2 center = int2(uv * float2(size));
     float2 centerUV = (floor(pixel) + .5) / frame.viewportTimeDebug.xy;
     float4 gi;
     // A different MSAA receiver, sample footprint or mapped normal retains the original reconstruction.
     if (all(int2(uv * frame.viewportTimeDebug.xy) == int2(pixel)) && all(nd.xyz == normal)
-        && all(int2(uv * float2(width,height)) == int2(centerUV * float2(width,height))))
+        && all(center == int2(centerUV * float2(size))))
         gi = reconstructedGI.Load(int3(int2(pixel), 0));
-    else gi = reconstruct_diffuse(uv, normal, nd);
+    else gi = reconstruct_diffuse(center, size, normal, nd);
     if (gi.a < 0) return fallback;
     return fallback * (1 - gi.a) + base * gi.rgb;
 }
@@ -268,7 +332,7 @@ float3 volumetric_color(float3 surface, float3 position, float3 normal, float fo
         float distance = (step + .5) * stepLength;
         float3 p = frame.cameraPosition.xyz + ray * (distance / max(lengthRay, .0001));
         float3 incident = fogColor;
-        if (shadows.flags.x != 0)
+        if (shadows.flags.x != 0 && materials.direction.w != 0)
             incident += directionalColor * materials.direction.w * directional_visibility(normal, p, distance) * .25;
         float3 spotRay;
         incident += spot_radiance(p, normal, spotRay, linearColor) * .25;

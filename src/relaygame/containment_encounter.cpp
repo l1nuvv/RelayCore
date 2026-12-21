@@ -50,14 +50,15 @@ namespace RelayGame
 
     void ContainmentEncounter::sync_usables(
         std::span<RelayCore::gameplay::RuntimeUsable> usables,
-        std::span<const std::string> activated
+        std::span<const std::string> activated,
+        std::span<const std::string> inventory
     ) const
     {
         for (auto& usable : usables)
             if (usable.name == "containment_fire")
             {
                 usable.locked = !capture_available(activated);
-                usable.locked_message = status_text(activated);
+                usable.locked_message = status_text(activated, inventory);
             }
     }
 
@@ -109,7 +110,7 @@ namespace RelayGame
             {
                 auto strike_delta = target - state.strike_target;
                 strike_delta.y = 0;
-                if (sees && distance < 3.6F && glm::length(strike_delta) < 1.5F
+                if (sees && distance < 3.6F && glm::length(strike_delta) < strike_radius
                     && player_bounds.mins.y < state.position.y + 2)
                     static_cast<void>(RelayCore::gameplay::apply_player_damage(player, 32, "Хранитель", state.position)
                     );
@@ -203,25 +204,36 @@ namespace RelayGame
                && (!engaged || (in_trap && saved.grip_fraction == 1 && has(activated, "limiter_ready")));
     }
 
-    auto ContainmentEncounter::status_text(std::span<const std::string> activated) const -> std::string
+    auto ContainmentEncounter::status_text(
+        std::span<const std::string> activated,
+        std::span<const std::string> inventory
+    ) const -> std::string
     {
+        if (state.mode == GuardianMode::Windup)
+            return "Хранитель готовит удар! Выйдите из круга.";
         if (state.mode == GuardianMode::Contained)
             return "Хранитель сдержан. Главный выход открыт.";
         if (state.mode == GuardianMode::Capturing)
-            return "Захват опускается. Сдерживание выполняется.";
+            return "Захват опускается. Дождитесь открытия выхода.";
+        if (capture_available(activated))
+            return "ОКНО СДЕРЖИВАНИЯ! Нажмите пуск у рамы.";
+        const bool repaired = has(activated, "grip_ready");
         if (!has(activated, "limiter_ready"))
-            return "Установите кассету в гнездо у рамы. Это можно сделать до ремонта захвата.";
-        if (!has(activated, "grip_ready"))
-            return "Восстановите привод захвата на верхнем сервисном посту.";
+        {
+            if (!has(inventory, "limiter_cassette"))
+                return repaired ? "Привод исправен. Найдите кассету в архиве." : "Кассета ограничителя лежит в архиве.";
+            return repaired ? "Установите кассету у основания рамы."
+                            : "Кассету можно установить у рамы до ремонта привода.";
+        }
+        if (!repaired)
+            return "Кассета установлена. Восстановите привод на верхнем посту.";
         if (state.grip_fraction < 1)
             return "Захват выходит в рабочее положение.";
-        if (capture_available(activated))
-            return "ОКНО СДЕРЖИВАНИЯ: нажмите пуск у рамы, пока Хранитель восстанавливается!";
-        if (state.mode == GuardianMode::Windup)
-            return "Хранитель готовит удар: уйдите с отмеченного места!";
         if (state.mode == GuardianMode::Suppressed)
             return "Выстрел задержал Хранителя. Оружие не заменяет сдерживание.";
-        return "Заведите Хранителя на жёлтую платформу. Уклонитесь от удара и включите пуск у рамы.";
+        if (state.mode == GuardianMode::Recovery)
+            return "Хранитель вне зоны захвата. Подведите его ближе к центру платформы.";
+        return "Пуск доступен, пока Хранитель восстанавливается в центре платформы.";
     }
 
     auto build_containment_encounter(

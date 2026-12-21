@@ -306,6 +306,18 @@ settings; runtime rejects stale products. `relaycore_reflection_assets` generate
 under the native asset root; `relaycore_demo_assets` stages the product, and the
 existing `runtime-assets.txt` manifest owns its path.
 
+Both probe bakers accept an optional final `[depfile]` argument. CMake waits for
+`relaycore_model_assets` before the first bake. Each invocation records the
+prepared scene's compiled prop models in `generated/bake-deps/`, even when the
+existing product matches. Ninja tracks those files alongside the level, render
+authoring, baker and build scripts. If a baker starts reading another asset,
+include that input in its dependencies as well as the source signature.
+
+Diffuse and reflection rays traverse a shared CPU BVH. Equal-distance hits
+retain the original triangle order for diffuse probes and the historical
+traversal order for reflections. Development and final builds use the same
+authored sampling settings and product formats.
+
 Verification: `graphics.material_maps_reflections`, `graphics.vulkan_upload`,
 `graphics.irradiance_probes`, `graphics.hdr_pipeline`, containment HDR/SDR and native
 material/import/reflection cases. [Source and visual evidence](art/img01-03-materials-reflections-ao.md).

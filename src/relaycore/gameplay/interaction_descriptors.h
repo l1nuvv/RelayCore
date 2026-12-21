@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <glm/vec3.hpp>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace RelayCore
@@ -108,6 +109,8 @@ namespace RelayCore::gameplay
         explicit InteractionDescriptorBuilder(const BlockoutLevel& level) noexcept;
 
         [[nodiscard]] auto build() const -> InteractionDescriptorSet;
+        // Class exclusions leave authored entity indices unchanged.
+        [[nodiscard]] auto build(std::string_view excluded_classname) const -> InteractionDescriptorSet;
 
     private:
         const BlockoutLevel& level_;

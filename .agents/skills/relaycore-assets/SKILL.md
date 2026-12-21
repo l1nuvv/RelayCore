@@ -1,28 +1,26 @@
 ---
 name: relaycore-assets
-description: Produce or diagnose RelayCore assets through source export, native compilation, receipts, staging and runtime loading. Use for GLB/rcmodel, collision/probe products, textures/audio/UI asset delivery or pipeline changes; not for art direction alone, gameplay-only TOML edits or unrelated C++ fixes.
+description: Trace RelayCore assets from source through import, bake, receipts and staging to runtime consumption.
 ---
 
-# RelayCore asset production
+# RelayCore asset delivery
 
-Paths below are relative to the repository root. For visual decisions use `relaycore-art-direction`; this workflow owns technical delivery.
+Identify the changed source, declaration, compiler or generator, product, receipt or fingerprint, staged path and consumer. Verify only the affected chain. Each runtime path has one owner. Keep generated native products out of source `assets/`. Resolve stale inputs by regenerating through the owning target. Preserve generated receipts and manifests as evidence.
 
-For external texture/model discovery and source selection, follow `docs/ASSET_SOURCES.md`. Inspect the actual downloaded mesh/maps and adapt them to the supported native contract; a source site or game-ready label does not establish compatibility.
+## Select the pipeline
 
-## Find the owning pipeline
+| Product | Contract and checks |
+| --- | --- |
+| GLB → `.rcmodel` | [Supported import](../../../docs/MODEL_ASSETS.md#поддерживаемый-импорт), `cmake/RelayCoreModelAssets.cmake`, importer diagnostics and `scripts/check-model-assets.ps1`. Check the per-model flags and native receipt even for valid glTF. |
+| Collision | [Collision assets](../../../docs/COLLISION_ASSETS.md), `cmake/RelayCoreCollisionAssets.cmake` and `cmake/check_collision_assets.cmake`. Verify explicit model pairing and staleness. Render triangles do not supply collision. |
+| Irradiance | `cmake/RelayCoreIrradianceAssets.cmake` and affected bake inputs. Verify current fingerprints before reuse. |
+| Reflection | [Static reflection probes](../../../docs/RENDERING.md#static-reflection-probes-img-02) and `cmake/RelayCoreReflectionAssets.cmake`. Check level `reflection_probe` and settings signatures. `relaycore_reflection_assets` uses `relaycore_reflection_bake` to produce `.rcreflection`. `relaycore_demo_assets` stages it via `runtime-assets.txt`. Inspect probe placement and lighting in a rendered view. |
+| Texture, UI or sound | Check the adjacent README, generator and loader for format, units, channels, color, alpha and naming. Check the generator's output set before running it. For player UI use [RmlUi](../relaycore-rmlui/SKILL.md). |
 
-- Native models: read `docs/MODEL_ASSETS.md`, current importer diagnostics and `cmake/RelayCoreModelAssets.cmake`. The importer supports a deliberate subset of glTF; a valid GLB is not necessarily a supported RelayCore model.
-- Collision: read `docs/COLLISION_ASSETS.md` and `cmake/RelayCoreCollisionAssets.cmake`. Collision is authored separately and explicitly paired with a model, not inferred from render triangles.
-- Irradiance: inspect `cmake/RelayCoreIrradianceAssets.cmake` and the affected bake inputs. Use current fingerprint/staleness checks before reusing products; unchanged-looking files or old reports are insufficient evidence.
-- Static reflections: read `docs/RENDERING.md` → `Static reflection probes (IMG-02)`. Level `reflection_probe` data and render authoring settings own the inputs; `cmake/RelayCoreReflectionAssets.cmake` declares `relaycore_reflection_bake` → `.rcreflection` via `relaycore_reflection_assets`. `relaycore_demo_assets` stages it through `runtime-assets.txt`. Check settings/input signatures before reuse; runtime rejects stale products. Select affected native reflection/material/import cases and graphics checks from the owning section through `relaycore-verify`; lighting quality and probe placement require rendered visual review.
-- Other assets: inspect the adjacent asset README, generator and runtime consumer for dimensions, units, channels, color space, alpha, tiling and naming. Run only the generator needed by the request; some exporters regenerate multiple assets.
+For [external assets](../../../docs/ASSET_SOURCES.md) inspect the downloaded mesh/maps against the actual consumer. For visual decisions use [art direction](../relaycore-art-direction/SKILL.md).
 
-## Compile and validate
+## Verify delivery
 
-Trace the changed source through its declaration, compiler/product, receipt or fingerprint, staged path and runtime reference. Each runtime path has one authored or generated owner. Do not put generated native products into source `assets/` or repair stale state by editing receipts/manifests.
+Select product and loader checks via [verification](../relaycore-verify/SKILL.md). Serialize builds sharing a tree and avoid locked runtime DLLs. Isolated physics fixtures avoid shader and irradiance work. Check dependencies before triggering demo bakes.
 
-Use existing CMake targets and `relaycore-verify` to select checks. Model receipts are checked by `scripts/check-model-assets.ps1`; collision pairing/staleness by `cmake/check_collision_assets.cmake`. Follow their current parameters. Isolated physics fixtures avoid shader/irradiance work; demo staging may trigger expensive bakes. Serialize builds sharing an output tree and avoid rebuilding locked runtime DLLs.
-
-CTest supplies asset roots. For manual renderer checks use a complete staged runtime root, including compiled SPIR-V and native products, rather than source `assets/`. Rebuild/stage before F7; editor saves are user copies, not source-map edits.
-
-Check the affected product/loader and map or representative rendered view. For images also check seams, alpha edges, consumed channels and unintended baked lighting. A plausible standalone image or successful export is not runtime validation. Report the source/product/staged paths, checks performed and any remaining visual/runtime gap. Stop once the affected path is verified; packaging requires a packaging/release request.
+CTest supplies asset roots. Manual runtime checks require the full staged root including SPIR-V and native products. Restage before F7 and distinguish editor saves from source maps. Check the affected map, rendered view or sound in context. For images inspect seams, alpha edges, consumed channels and unintended baked lighting. Report source, product and staged paths and which consumer checks ran.

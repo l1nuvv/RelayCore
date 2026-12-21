@@ -55,25 +55,18 @@ and cannot be presented as a completed timelapse.
 
 ## Render and deliver
 
-After the final scene is complete, call `blender_render_modeling_timelapse` with
-`manifestPath: ".../progress/capture.json"` and a new `outputDir`. Default output
-is a 720px longest-edge, 24 fps MP4 holding each stage for one second. Controls:
-`maxEdge` 128–1920, `samples` 1–128, `secondsPerStep` 0.25–5, `fps` 24/30/60,
-and `timeoutMs` up to 30 minutes for the entire rendering/encoding operation.
-Blender renders stages sequentially; FFmpeg must be on PATH or provided via
-`FFMPEG_EXECUTABLE`. No arbitrary Python is accepted by the tool.
-
-Skills-only equivalent, from the plugin directory:
+From the repository root, set `$job` to the directory containing `progress/capture.json`. Use a fresh `frames` path. [render_timelapse.py](../scripts/render_timelapse.py) verifies the checkpoint hashes and writes numbered PNGs and `render-manifest.json`. Encode the MP4 separately with FFmpeg. This example holds each stage for one second.
 
 ```powershell
-bun scripts/modeling-timelapse.ts --manifest C:/work/progress/capture.json `
-  --output-dir C:/work/timelapse --max-edge 720 --samples 16
+& $env:BLENDER_EXECUTABLE --background --factory-startup --disable-autoexec `
+  --threads 2 --python-exit-code 1 --python .agents/skills/blender-rendering-workflow/scripts/render_timelapse.py -- `
+  --manifest "$job/progress/capture.json" --output-dir "$job/frames" --max-edge 720 --samples 16
+if ($LASTEXITCODE -ne 0) { throw 'Checkpoint rendering failed' }
+ffmpeg -n -framerate 1 -i "$job/frames/%03d.png" -vf fps=24 -c:v libx264 -pix_fmt yuv420p "$job/modeling-timelapse.mp4"
+if ($LASTEXITCODE -ne 0) { throw 'Timelapse encoding failed' }
 ```
 
-Deliver `modeling-timelapse.mp4`, `timelapse.json`, the labeled PNG stages under
-`frames/`, and the original scene/source. Open the stage images and play the
-video or inspect encoded samples before describing it as checked. The native
-MCP viewer shows the labeled stages; the full video is a local file handoff.
+Check frame count and order against the manifest. Labels are stored in the manifest. Inspect the stage images and play the video or inspect encoded samples. Deliver the video, manifest, frames and source as requested.
 
 ## What the video shows
 

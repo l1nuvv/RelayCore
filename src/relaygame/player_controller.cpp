@@ -68,6 +68,7 @@ namespace RelayGame
         fire_pressed_ = false;
         weapon_selection_.reset();
         use_pressed_ = false;
+        jump_pressed_ = false;
         inspector_pin_pressed_ = false;
         reload_level_pressed_ = false;
         open_inspector_source_pressed_ = false;
@@ -96,14 +97,13 @@ namespace RelayGame
         movement_mode_ = state.grounded ? MovementMode::Grounded : MovementMode::Air;
     }
 
-    void GroundedPlayerController::set_session_capture(RelayCore::Window& window, const bool capture) const
+    void GroundedPlayerController::set_session_capture(RelayCore::Window& window, const bool allow_capture) const
     {
         RELAYCORE_PROFILE_FUNCTION();
-        window.set_relative_mouse_mode(capture);
-        if (!capture)
-            return;
-
-        RelayCore::log::info("Player capture enabled (movement bindings loaded from config)");
+        // Pause and focus loss temporarily disallow capture without changing the player's F1 choice.
+        const bool capture = allow_capture && mouse_capture_requested_;
+        if (window.relative_mouse_mode() != capture)
+            window.set_relative_mouse_mode(capture);
     }
 
     void GroundedPlayerController::set_input_ownership(const GameplayInputOwnership ownership) noexcept
@@ -172,6 +172,13 @@ namespace RelayGame
                     break;
                 }
 
+                if (gameplay_keyboard_input_enabled() && movement_mode_ != MovementMode::Noclip
+                    && event.key.scancode != SDL_SCANCODE_UNKNOWN
+                    && binding_matches(config_.bindings.jump, event.key.scancode))
+                {
+                    jump_pressed_ = true;
+                }
+
                 if (binding_matches(config_.bindings.quit, event.key.scancode))
                 {
                     services.request_quit();
@@ -179,6 +186,7 @@ namespace RelayGame
                 {
                     const bool enabled = !window.relative_mouse_mode();
                     window.set_relative_mouse_mode(enabled);
+                    mouse_capture_requested_ = enabled;
                     clear_mouse_transient_input();
                     RelayCore::log::info("Relative mouse mode {}", enabled ? "enabled" : "disabled");
                 } else if (binding_matches(config_.bindings.toggle_vsync, event.key.scancode))
@@ -240,6 +248,7 @@ namespace RelayGame
     void GroundedPlayerController::clear_keyboard_transient_input() noexcept
     {
         use_pressed_ = false;
+        jump_pressed_ = false;
         weapon_selection_.reset();
     }
 

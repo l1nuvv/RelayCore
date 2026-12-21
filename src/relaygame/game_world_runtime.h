@@ -251,6 +251,7 @@ namespace RelayGame
         struct RuntimeState {
             std::string level_name{};
             std::string level_path{};
+            std::string level_entry{};
             bool stress_level = false;
             std::uint32_t fixed_steps_last_frame = 0;
             std::uint32_t active_trigger_overlaps = 0;
@@ -348,12 +349,6 @@ namespace RelayGame
         ) noexcept;
 
         void push_transient_hud_event(std::string text, RelayCore::render::HudEventStyle style, float duration_seconds);
-
-        void push_mission_status_event(
-            const RelayGame::MissionStatus& mission,
-            RelayCore::render::HudEventStyle style,
-            float duration_seconds
-        );
 
         [[nodiscard]] auto advance_dead_player_state(float sim_delta_seconds) noexcept -> bool;
 

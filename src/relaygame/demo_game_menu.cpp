@@ -86,6 +86,15 @@ namespace RelayGame
             settings_message_ = error.what();
             RelayCore::log::warn("[gameplay] Player settings: {}", error.what());
         }
+        settings_baseline_ = settings_;
+        settings_dirty_ = false;
+    }
+
+    void DemoGame::persist_player_settings()
+    {
+        save_player_settings(settings_path_, settings_);
+        settings_baseline_ = settings_;
+        settings_dirty_ = false;
     }
 
     void DemoGame::apply_player_settings(RelayCore::EngineServices& services)
@@ -173,8 +182,7 @@ namespace RelayGame
         {
             try
             {
-                save_player_settings(settings_path_, settings_);
-                settings_dirty_ = false;
+                persist_player_settings();
                 settings_message_.clear();
             } catch (const std::exception& error)
             {
@@ -196,18 +204,15 @@ namespace RelayGame
     {
         for (const auto& action : services.renderer().player_ui().consume_actions())
         {
+            menu_bindings_dirty_ = true;
             const auto source_screen = screen_;
             const auto& name = action.name;
-            if (name == "continue" && screen_ == Screen::MainMenu && disk_save_)
-                begin_episode(true, services);
+            if (name == "continue" && screen_ == Screen::MainMenu)
+                request_episode(EpisodeRequest::Continue, services);
             else if (name == "new" && screen_ == Screen::MainMenu)
-            {
-                if (save_file_exists_)
-                    confirm_new_game_ = true;
-                else
-                    begin_episode(false, services);
-            } else if (name == "confirm" && screen_ == Screen::MainMenu)
-                begin_episode(false, services);
+                request_episode(EpisodeRequest::New, services);
+            else if (name == "confirm" && screen_ == Screen::MainMenu && confirm_new_game_)
+                request_episode(EpisodeRequest::ConfirmedNew, services);
             else if (name == "cancel")
                 confirm_new_game_ = false;
             else if (name == "scenario" && screen_ == Screen::MainMenu && !development_sandbox_)
@@ -228,8 +233,7 @@ namespace RelayGame
             {
                 try
                 {
-                    save_player_settings(settings_path_, settings_);
-                    settings_dirty_ = false;
+                    persist_player_settings();
                     settings_message_ = "Сохранено";
                 } catch (const std::exception& error)
                 {
@@ -241,6 +245,7 @@ namespace RelayGame
                        || name == "dynamic-resolution" || name == "ssgi-quality" || name == "reflection-quality"
                        || name == "dof-quality" || name == "motion-blur-quality" || name == "graphics-preset")
             {
+                const auto previous = settings_;
                 if (name == "graphics-preset")
                     apply_graphics_preset(settings_, static_cast<GraphicsPreset>(std::stoi(action.value)));
                 if (name == "volume")
@@ -297,7 +302,6 @@ namespace RelayGame
                     || settings_.render_scale != 1 || settings_.dynamic_resolution_enabled || settings_.ssgi_quality
                     || settings_.dof_quality || settings_.motion_blur_quality)
                     settings_.hdr_enabled = true;
-                settings_dirty_ = true;
                 try
                 {
                     apply_player_settings(services);
@@ -318,6 +322,8 @@ namespace RelayGame
                     settings_.dynamic_resolution_enabled = services.renderer().config().dynamic_resolution_enabled;
                     settings_message_ = error.what();
                 }
+                if (settings_ != previous)
+                    settings_dirty_ = settings_ != settings_baseline_;
             } else if (name == "check-update" && !update_check_.valid() && can_update_game())
             {
                 update_release_.reset();
@@ -329,8 +335,7 @@ namespace RelayGame
                 {
                     if (settings_dirty_)
                     {
-                        save_player_settings(settings_path_, settings_);
-                        settings_dirty_ = false;
+                        persist_player_settings();
                     }
                     install_game_update(update_release_->version);
                     services.request_quit();
@@ -344,8 +349,7 @@ namespace RelayGame
                 {
                     try
                     {
-                        save_player_settings(settings_path_, settings_);
-                        settings_dirty_ = false;
+                        persist_player_settings();
                     } catch (const std::exception& error)
                     {
                         settings_message_ = error.what();
@@ -360,6 +364,7 @@ namespace RelayGame
         }
         if (update_check_.valid() && update_check_.wait_for(std::chrono::seconds{0}) == std::future_status::ready)
         {
+            menu_bindings_dirty_ = true;
             try
             {
                 update_release_ = update_check_.get();
@@ -373,6 +378,9 @@ namespace RelayGame
     }
     void DemoGame::draw_pause_menu(RelayCore::EngineServices& services)
     {
+        if (!menu_bindings_dirty_)
+            return;
+        menu_bindings_dirty_ = false;
         auto& ui = services.renderer().player_ui();
         const bool main = screen_ == Screen::MainMenu, complete = screen_ == Screen::Complete;
         const auto& level = main ? new_game_level_ : runtime_.level_path();
@@ -412,7 +420,7 @@ namespace RelayGame
                             "заведите Хранителя в ловушку и запустите сдерживание."
                           : "Сервисная мастерская и насосная галерея. Найдите ключ и откройте путь через оба сектора."
         );
-        ui.set_disabled("continue", !disk_save_);
+        ui.set_disabled("continue", !save_file_exists_);
         ui.set_text(
             "save-summary",
             disk_save_

@@ -104,7 +104,7 @@ namespace RelayCore::test
                     activated,
                     enemy_blockers
                 );
-                session.containment->sync_usables(session.usables, activated);
+                session.containment->sync_usables(session.usables, activated, inventory);
                 if (!player.alive)
                     throw std::runtime_error(
                         "Containment route player died at " + std::to_string(motion.position.x) + ","

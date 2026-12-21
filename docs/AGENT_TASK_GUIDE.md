@@ -1,10 +1,32 @@
-# RelayCore
+# Agent task guide
 
-## Project contract
+Detailed requirements moved from [AGENTS.md](../AGENTS.md). Read only the section required by the current task, as routed there. Paths in backticks are relative to the repository root. These requirements remain binding for the relevant work; this document is not a task queue.
 
-- RelayCore is a custom C++20 engine and GoldSource-inspired indoor FPS product, not a historical recreation or a general-purpose framework. Keep it understandable, debuggable, profileable, and shippable under one-developer direction even when implementation is agent-assisted.
-- Prefer a small working vertical slice over framework-building, speculative generality, or architecture for hypothetical future features.
-- Primary environment: Windows 11, Visual Studio/MSVC, CMake presets, Ninja, vcpkg manifest mode, CLion. Current runtime requires SDL3 and direct Vulkan 1.4; OpenGL was removed at VK-013. Tests use doctest; performance work uses Tracy.
+## Task and continuation formats
+
+These are compact formats for the request or existing owning ticket, not mandatory new documents. Infer the fields from available context; do not ask the user to fill a form for a clear task.
+
+Task:
+
+```text
+Result: observable change or fixed behavior.
+Scope: affected module/files and explicit exclusions, if needed.
+Verification: narrow relevant check; widen if the implementation reveals a concrete need.
+```
+
+For related edits, complete a coherent patch before its build/test cycle. Fix failures and rerun the affected checks; reuse successful results while the relevant inputs remain unchanged. A historical pass does not validate subsequent code changes.
+
+Continuation in the existing ticket, only when work will span chats:
+
+```text
+Goal/status: intended result and what remains.
+Changes: relevant paths and commit, including any uncommitted task work.
+Decisions: constraints and confirmed findings needed to continue.
+Verification: commands, results, checked revision/state and limits.
+Next: one concrete next action or blocker.
+```
+
+Keep necessary paths/commands and evidence links, not full logs or copied documentation. In the next chat, inspect the named paths and current task diff first; repeat discovery or checks only when the recorded evidence is insufficient or relevant inputs changed. Preserve unrelated working-tree changes.
 
 ## Evidence and scope
 
@@ -18,13 +40,14 @@
 - For complex, multi-session work, keep scope, milestones, decisions and verification in the existing owning plan/ticket. Add a task-specific plan only when no existing document fits; do not duplicate roadmap statuses or create plans for routine fixes.
 
 - Start with the files named by the task, their nearest tests, and direct call sites.
-- Expand scope only to answer a concrete unresolved question. Do not scan the whole repository, Git history, docs, or web by default.
+- Expand scope only to answer a concrete unresolved question. Start searches in the known owning directory and widen only when it does not answer that question. Reuse known paths and symbols instead of rediscovering them. Do not scan the whole repository, Git history, docs, or web by default.
 - Treat current source, CMake presets, tests, runtime output, and profiler captures as primary evidence. README/comments are secondary and may be stale.
 - Use `docs/README.md` to select the owning document; read only relevant sections. Gameplay/content statuses live in `docs/PLAYABLE_SLICE_ROADMAP.md`, detailed tickets in `docs/tickets/`, and VK14 statuses/evidence in the renderer plan and `docs/renderer/`.
 - Keep a fact, contract, status or procedure in one owning document. Overview/index/handoff files should link to it; put dated commands, metrics and failures in the selected ticket/report, not repeated summaries. Historical plans in `docs/history/` are evidence, not current instructions.
 - When moving documentation, update relative links and anchors, preserve useful old section redirects, and check local links. Do not turn shortening into removal of acceptance criteria, decisions, provenance or verification limits.
-- Reuse evidence already gathered in the current task. Do not reread unchanged large files or rerun an expensive command without a reason.
+- Reuse evidence already gathered in the current task, including after context compaction. Reread only the needed ranges when a file changed, prior output was incomplete, or a specific fact is missing. Do not repeat searches or expensive commands merely to regain confidence.
 - Prefer targeted search (`rg`, specific paths, specific symbols) over broad dumps. Summarize large logs; quote only the lines needed to establish the cause.
+- Respect `.gitignore` and `.rgignore` during general discovery. Do not use repository-wide `rg --no-ignore`/`rg -uuu` or recursive PowerShell enumeration from the repository root. When ignored build/generated/vendor files are needed, inspect the specific file or narrow directory explicitly; keep any ignore bypass scoped to that directory.
 - Separate confirmed facts, likely risks, hypotheses, and taste. Do not convert a suspicion into a patch without evidence.
 - Analysis/review-only requests are read-only unless the user explicitly asks for changes.
 
@@ -72,17 +95,10 @@
 - Routine verification ends with the relevant build/tests. Create or recreate a ZIP/standalone package only when the user directly asks for packaging or a release; do not do it automatically because an older plan or ticket mentions delivery. Reuse existing artifacts when sufficient and avoid spending time, compute, or tokens on unnecessary archives.
 - Use only presets/targets that exist in the current `CMakePresets.json` and CMake files. Never invent a command when the repository can provide the exact one.
 - Use `.agents/skills/relaycore-verify/SKILL.md` when selecting nontrivial verification scope or diagnosing build/test failures. Run `git diff --check` after edits.
-- Start with the narrowest relevant build/test. Run broader workflows only when the change crosses build/config/runtime boundaries or the user requests full validation.
+- Use the existing configured build tree and incremental builds of the affected targets. Reconfigure only when required by configuration/dependency changes or an actionable build diagnostic; do not routinely configure before every build. Never use clean/rebuild-all as routine verification.
+- Complete a coherent patch before building; do not build after each small edit. Start with the narrowest relevant build/test. After it passes, repeat only if subsequent edits affect that check or new evidence requires it. Run broader workflows only when the change crosses build/config/runtime boundaries or the user requests full validation.
+- Documentation-only and agent-instruction changes need diff/link checks as applicable, not engine compilation or runtime tests. For tool configuration changes, validate the affected configuration without rebuilding unrelated targets.
 - Known baseline flow is preset-based, for example `cmake --preset msvc-debug`, targeted `cmake --build --preset ...`, and matching `ctest --preset ... --output-on-failure`; verify current preset names before use.
 - MSVC presets require a Visual Studio developer environment and valid `VCPKG_ROOT`.
 - Do not delete build directories, caches, user presets, or generated data as a first troubleshooting step.
 - If a check cannot run, report the exact command, blocker, and what remains unverified. Never claim success from code inspection alone.
-
-## Git and handoff
-
-- Inspect the diff before finishing. Keep it scoped and reviewable.
-- After completing each milestone, feature, fix, or other implementation task, automatically stage and commit its changes without asking for additional permission. Run the relevant verification first; if verification is blocked, report the blocker and do not imply that checks passed.
-- Structure commits around coherent, independently reviewable changes. Use a concise imperative subject naming the affected area and outcome; add a body explaining rationale and verification when useful. Do not mix unrelated work into a commit.
-- Do not use `git add .`; stage explicit task-owned paths or hunks. Preserve unrelated working-tree changes unless the user explicitly asks to include them.
-- Do not push or rewrite history unless asked. Automatic local commits are the default unless the user explicitly requests otherwise.
-- Final handoff should be compact: result, changed paths, checks actually run, and any remaining blocker/risk. Do not paste full logs or repeat the prompt.

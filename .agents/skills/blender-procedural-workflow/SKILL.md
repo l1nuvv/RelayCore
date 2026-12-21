@@ -1,64 +1,20 @@
 ---
 name: blender-procedural-workflow
-description: Create reproducible Blender Geometry Nodes, modifiers, instancing systems, and procedural environments. Use when a request involves Geometry Nodes, scattering, terrain, architecture, repeated assets, parametric generators, non-destructive variation, or scalable scene assembly.
+description: Build and test editable Blender Geometry Nodes, scatter, instancing and parameterized generators.
 ---
 
-# Blender Procedural Workflow
+# Procedural Blender systems
 
-For this repository, read [RelayCore integration](../relaycore-blender/SKILL.md) once per task. It defines project constraints, standalone execution and the installed specialist set.
+Use [RelayCore integration](../relaycore-blender/SKILL.md) for execution and game constraints. For substantial form changes use [reference guidance](references/astra-workflow.md#gather-references-that-answer-modeling-questions).
 
-Load only needed sections of [the shared execution guidance](references/astra-workflow.md):
-`Gather references that answer modeling questions` for new subjects or substantial
-shape repairs, `Preserve continuity during long work` for long/interrupted tasks,
-and other sections only for a concrete workflow question. Copies across installed
-specialists are identical; reuse already-read sections once per task. Routine edits
-do not require the full guide; model/benchmark guidance is only for requested comparisons.
+## Define what may vary
 
-Build an editable generator with an explicit parameter contract, not a one-off
-node graph that only works for its current input.
+Keep source assets separate from generated output. Expose meaningful controls with units, ranges and defaults. Name groups, sockets, modifiers, instances and materials. Preserve dependent constants and seeds in durable source. Where revisions need stable instances, derive randomness from stable IDs instead of evaluation order.
 
-## Define the generator contract
+Prove the main placement or shape rule from multiple views before layering variation. For terrain and scatter check normal alignment, slope, exclusion zones, falloff, overlaps, clipping, scale and silhouette. For animated or simulated inputs identify evaluation order and cache boundaries.
 
-Identify inputs, units, random seed, variation controls, source assets,
-performance budget, expected output geometry, and what the user may safely
-change. State invariants such as non-overlap, terrain conformity, cardinal
-orientation, density limits, stable IDs, or export realization.
+## Check the parameter range
 
-Name node groups, sockets, modifiers, collections, materials, and instances
-semantically. Keep input assets separate from generated output and do not hide
-critical behavior in unnamed internal values.
+Inspect the default, applicable limits and a seeded variation. Exercise empty or dense inputs when they can break the contract. Compare evaluated output, transforms, material assignment and triangle or memory cost against the intended budget. Keep instances until an operation or export requires realization. Verify the realized result separately.
 
-## Author in layers
-
-1. Start with a minimal graph proving the major transformation or placement
-   rule. Test its output from multiple views before adding variation.
-2. Expose only meaningful controls at the group interface, with units, ranges,
-   defaults, and clear names. Keep dependent constants in the durable Python
-   source where agents can regenerate them.
-3. Use deterministic seed handling. When instances must remain stable across
-   revisions, derive randomness from stable element IDs rather than evaluation
-   order.
-4. Prefer instancing for repeated assets; realize instances only for operations
-   or exports that require real geometry. Measure evaluated triangle counts and
-   memory implications after realization.
-5. For terrain/scatter systems, validate slope, normal alignment, collision or
-   exclusion zones, density falloff, scale range, clipping, and silhouette.
-6. For modifiers and node graphs that feed animation or simulation, define the
-   evaluation order and cache/bake boundary explicitly.
-
-## Test the parameter surface
-
-Render and inspect the default, minimum, maximum, and at least one seeded
-variation. Test empty/small and dense/large inputs where meaningful. A graph
-that looks good at a single seed or density is not reusable.
-
-Use `$blender-asset-validation` to inspect evaluated
-output, transforms, materials, and exported geometry. For final art-directed
-images, use `$blender-rendering-workflow`.
-
-## Completion gate
-
-Deliver the source script, `.blend`, parameter list, seed, input-asset
-requirements, and evidence for the tested configurations. State whether the
-export retains the procedural graph or is intentionally realized/baked, since
-GLB and other runtime formats do not preserve Geometry Nodes behavior.
+For delivered generators include editable source, scene, controls, seed, dependencies and tested configurations. GLB cannot preserve the editable graph. When delivering an export use [validation](../blender-asset-validation/SKILL.md) on the fresh import. For art-directed images use [rendering](../blender-rendering-workflow/SKILL.md).

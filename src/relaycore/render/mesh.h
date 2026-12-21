@@ -46,6 +46,7 @@ namespace RelayCore::render
         auto operator=(StaticColorMesh&& other) noexcept -> StaticColorMesh&;
 
         void initialize(const CpuColorMeshData& mesh_data);
+        void initialize(CpuColorMeshData&& mesh_data);
 
         // Resources retain immutable data; replacing it changes the renderer cache identity.
         [[nodiscard]] auto cpu_data() const noexcept -> const std::shared_ptr<const CpuColorMeshData>&
@@ -65,6 +66,11 @@ namespace RelayCore::render
         }
 
     private:
+        friend class StaticModelCache;
+
+        // The native cache may call this directly only after product-reader validation.
+        void initialize_native_geometry(CpuColorMeshData&& mesh_data);
+        void initialize_validated_mesh(std::shared_ptr<const CpuColorMeshData> mesh_data) noexcept;
         void reset() noexcept;
 
         std::int32_t index_count_ = 0;

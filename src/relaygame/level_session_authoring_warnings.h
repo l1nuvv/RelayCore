@@ -243,6 +243,11 @@ namespace RelayGame::detail
                 continue;
             }
 
+            if (binding.resolved_target_count == 1 || mission_declares_target(mission_definition, binding.target))
+            {
+                continue;
+            }
+
             const bool environment_consumes_target =
                 binding.kind == RuntimeBindingKind::ActivateTarget
                 && std::ranges::any_of(level.entities, [&binding](const auto& entity) {
@@ -264,8 +269,7 @@ namespace RelayGame::detail
                 && std::ranges::any_of(level.entities, [](const auto& entity) {
                        return entity.classname == "containment_apparatus";
                    });
-            if (binding.resolved_target_count > 0 || mission_declares_target(mission_definition, binding.target)
-                || environment_consumes_target || containment_consumes_target)
+            if (environment_consumes_target || containment_consumes_target)
             {
                 continue;
             }

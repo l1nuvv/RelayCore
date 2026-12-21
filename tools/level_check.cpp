@@ -13,6 +13,34 @@ namespace
         return toml::array{value.x, value.y, value.z};
     }
 
+    auto source_report(const RelayCore::AuthoredSourceLocation& source) -> toml::table
+    {
+        return toml::table{
+            {"file", source.file_path}, {"line", source.line}, {"column", source.column}, {"instance", source.instance_name}
+        };
+    }
+
+    auto report_exit_failure(const RelayGame::LevelSession& session, std::size_t index, std::string_view error)
+        -> toml::table
+    {
+        const auto& exit = session.exits[index];
+        toml::table context{
+            {"map", session.level_path.generic_string()},
+            {"destination", exit.destination.generic_string()},
+            {"entry", exit.entry}
+        };
+        // The builder appends exits in the order of the authored level_exit entities.
+        for (std::size_t entity = 0, exit_index = 0; entity < session.level.entities.size(); ++entity)
+            if (session.level.entities[entity].classname == "level_exit" && exit_index++ == index)
+            {
+                context.insert("entity_index", static_cast<std::int64_t>(entity));
+                if (entity < session.level.entity_sources.size())
+                    context.insert("source", source_report(session.level.entity_sources[entity]));
+                break;
+            }
+        return toml::table{{"valid", false}, {"error", error}, {"exit", std::move(context)}};
+    }
+
     auto report(const RelayGame::LevelSession& session) -> toml::table
     {
         toml::table result{
@@ -58,18 +86,7 @@ namespace
                 {"properties", std::move(properties)}
             };
             if (i < session.level.entity_sources.size())
-            {
-                const auto& source = session.level.entity_sources[i];
-                item.insert(
-                    "source",
-                    toml::table{
-                        {"file", source.file_path},
-                        {"line", source.line},
-                        {"column", source.column},
-                        {"instance", source.instance_name}
-                    }
-                );
-            }
+                item.insert("source", source_report(session.level.entity_sources[i]));
             entities.push_back(std::move(item));
         }
         result.insert("entities", std::move(entities));
@@ -124,9 +141,21 @@ int main(int argc, char** argv)
         const RelayGame::LevelSessionBuilder builder{config};
         const auto path = std::filesystem::absolute(argv[1]).lexically_normal();
         const auto session = argc == 4 ? builder.build_at_entry(path, argv[3]) : builder.build(path);
-        for (const auto& exit : session.exits)
-            (void) builder.build_at_entry(exit.destination, exit.entry);
-        output = report(session);
+        for (std::size_t index = 0; index < session.exits.size(); ++index)
+        {
+            const auto& exit = session.exits[index];
+            try
+            {
+                (void) builder.build_at_entry(exit.destination, exit.entry);
+            } catch (const std::exception& error)
+            {
+                output = report_exit_failure(session, index, error.what());
+                exit_code = 1;
+                break;
+            }
+        }
+        if (exit_code == 0)
+            output = report(session);
     } catch (const std::exception& error)
     {
         output = toml::table{{"valid", false}, {"error", error.what()}};

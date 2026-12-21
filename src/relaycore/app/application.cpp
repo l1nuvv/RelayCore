@@ -97,6 +97,7 @@ namespace RelayCore
         while (is_running_)
         {
             RELAYCORE_PROFILE_ZONE_N("Application::run_frame");
+            const Uint64 frame_start = SDL_GetTicksNS();
             diagnostics.begin_frame();
             const auto finish_diagnostics = [&] {
                 const auto& settings = renderer_->config().imgui;
@@ -165,6 +166,14 @@ namespace RelayCore
             RELAYCORE_PROFILE_PLOT("cpu_work_ms", cpu_work_ms);
             RELAYCORE_PROFILE_PLOT("present_ms", present_ms);
 
+            if (const auto limit = app_delegate_->frame_rate_limit(); limit && is_running_)
+            {
+                // Event handling, rendering and any VSync wait already count towards this frame.
+                const Uint64 interval = (SDL_NS_PER_SECOND + limit - 1) / limit;
+                const Uint64 elapsed = SDL_GetTicksNS() - frame_start;
+                if (elapsed < interval)
+                    SDL_DelayNS(interval - elapsed);
+            }
             finish_diagnostics();
             RELAYCORE_PROFILE_FRAME();
         }

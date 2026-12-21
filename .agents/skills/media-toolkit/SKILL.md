@@ -1,39 +1,23 @@
 ---
 name: media-toolkit
-description: Process RelayCore audio sources and playtest recordings with clipping, conversion, analysis, captions, thumbnails, GIFs, and batch utilities. Use for media preparation, not audio-engine changes or runtime asset staging alone.
+description: Edit or analyze audio sources and gameplay recordings, including clips, captions and frame extraction.
 ---
 
-# Media Toolkit
+# Audio and video
 
-Use this suite for practical audio and video operations that were previously spread across many narrow skills.
+Preserve the original and identify the source time range. For a review, inspect the supplied recording directly when available. Locate important events by timestamp and revisit short segments for motion, sound cues and synchronization. If only frames or a transcript are accessible, limit conclusions to what they show. Edited clips cannot establish uninterrupted play or measured frame times.
 
-## RelayCore use
+## Process the requested output
 
-Prepare sounds for equipment, terminals and UI, or process gameplay recordings and other requested media. Keep the original source and use a separate output path. For sound-event behavior or playback changes, inspect the existing `AudioSystem` and game owner instead of treating these authoring scripts as engine code.
+Use a separate output path. For scratch work create an ignored task directory under `build/`. Inspect the chosen script's `--help` in this skill's `scripts/` directory. Use the [Windows guide](references/windows.md) for FFmpeg and isolated Python dependencies. Keep authoring packages outside vcpkg.
 
-Read the adjacent asset README, existing generator and consumer before choosing channels, sample rate, encoding, duration or gain. `assets/audio/player/README.md` records the current player-sample convention; it is not a universal format rule for every sound. Preserve the audible role and relative levels of effects; peak/RMS normalization in these scripts is not a verified LUFS measurement. Generated tones and noise are useful signals or source layers, not proof of a finished gameplay sound.
+- Audio tools include `audio_analyzer.py`, `audio_converter.py`, `audio_normalizer.py`, `audio_trimmer.py`, `podcast_splitter.py` and `sfx_generator.py`.
+- Video tools include `video_metadata_inspector.py`, `video_clipper.py`, `video_captioner.py`, `video_thumbnail_extractor.py`, `thumbnail_gen.py`, `gif_workshop.py` and `timelapse_creator.py`.
 
-Use `relaycore-assets` when adopting an output into source assets, staging or runtime references. Inspect/listen to the result and verify the affected consumer when delivering game audio. Edited recordings are supporting evidence; retain the source and time range, and do not use a montage to claim an uninterrupted playtest or measured frame times.
+Avoid unnecessary re-encoding. Verify the requested clip boundaries, duration, streams, codec, dimensions and size limits. Review heuristic captions and frame choices against the source. Listen to or view the result and disclose unavailable checks.
 
-## Included Tools
+## Game sound
 
-- Audio: `audio_analyzer.py`, `audio_converter.py`, `audio_normalizer.py`, `audio_trimmer.py`, `podcast_splitter.py`, `sfx_generator.py`
-- Video: `video_captioner.py`, `video_clipper.py`, `video_metadata_inspector.py`, `video_thumbnail_extractor.py`, `gif_workshop.py`, `thumbnail_gen.py`, `timelapse_creator.py`
+Derive encoding, channels, rate, gain and duration from the adjacent README, generator and consumer. [Player samples](../../../assets/audio/player/README.md) describe one sound family. Keep relative levels and audible roles intact. Peak/RMS normalization cannot establish LUFS. Inspect generated tones in context.
 
-## Workflow
-
-1. Identify the medium, input format, and target output.
-2. Pick the narrowest script that completes the job.
-3. Keep transformations explicit: clip times, output codec, target size, caption source, or thumbnail cadence.
-4. Verify output duration, dimensions, and bitrate-sensitive settings when the request depends on platform limits.
-
-## Guardrails
-
-- Avoid recompression churn when a simple trim or extract is enough.
-- Call out when generated captions or “best frame” choices are heuristic.
-
-## Windows execution
-
-Resolve tools in `scripts/` relative to this skill. Read the selected script's `--help`; create the output directory under an ignored task directory in `build/` before running it. Use an existing suitable Python environment, or an isolated environment under `build/skill-tools/`; [references/windows.md](references/windows.md) covers dependencies and PowerShell examples. Install only the packages needed by the chosen operation. Authoring packages do not belong in the engine's vcpkg manifest.
-
-Keep the full upstream tool set available, including captions, podcast splitting, GIFs and batch operations. Select only the requested operation; changing a source format or adding these skills does not call for a game build, full content bake or release archive. Upstream pin and local adaptations are recorded in [../MEDIA_SVG_SOURCES.md](../MEDIA_SVG_SOURCES.md).
+Use [asset delivery](../relaycore-assets/SKILL.md) when adopting a sound and verify the affected consumer. Playback or event changes belong to `AudioSystem` and the game owner. See [tool provenance](../MEDIA_SVG_SOURCES.md) for supported versions.

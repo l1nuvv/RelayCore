@@ -74,6 +74,8 @@ namespace RelayCore
         std::vector<render::RenderItem> items;
         std::vector<render::RenderItem> shadow_casters;
         std::vector<render::RenderItem> viewmodel;
+        bool cache_for_pause = false;
+        std::optional<glm::mat4> paused_view;
 
         ~State() noexcept
         {
@@ -195,9 +197,9 @@ namespace RelayCore
         staged_reload.color_pipeline_mode = color_pipeline_mode;
         const std::filesystem::path atlas_path = core::asset_path("textures/blockout_atlas.bmp");
         render::CpuRgbaTextureData atlas{};
-        if (const auto loaded_atlas = render::load_blockout_texture_atlas(atlas_path); loaded_atlas.has_value())
+        if (auto loaded_atlas = render::load_blockout_texture_atlas(atlas_path); loaded_atlas.has_value())
         {
-            atlas = *loaded_atlas;
+            atlas = std::move(*loaded_atlas);
             staged_reload.atlas_source_label = atlas_path.string();
         } else
         {
@@ -209,7 +211,7 @@ namespace RelayCore
             *state_->device,
             core::asset_path("shaders/vulkan"),
             authoring_config,
-            atlas,
+            std::move(atlas),
             color_pipeline_mode == render::ColorPipelineMode::hardware_srgb ? render::TextureEncoding::srgb
                                                                             : render::TextureEncoding::linear,
             config,
@@ -275,6 +277,7 @@ namespace RelayCore
 
     void Renderer::reset_render_history() noexcept
     {
+        state_->paused_view.reset();
         if (state_->backend)
             state_->backend->reset_history();
     }
@@ -341,12 +344,23 @@ namespace RelayCore
 
     void Renderer::begin_frame()
     {
+        state_->cache_for_pause = false;
         irradiance_probes_.reset();
         reflection_probe_.reset();
         state_->frame_backend.reset();
         state_->items.clear();
         state_->shadow_casters.clear();
         state_->viewmodel.clear();
+    }
+
+    auto Renderer::begin_paused_scene() -> bool
+    {
+        state_->cache_for_pause = true;
+        if (!state_->paused_view || *state_->paused_view != camera_.view_projection_matrix()
+            || !state_->backend->restore_paused_frame(viewport_width_, viewport_height_))
+            return false;
+        state_->frame_backend = state_->backend;
+        return true;
     }
 
     void Renderer::draw_render_queue(
@@ -380,8 +394,13 @@ namespace RelayCore
             camera_,
             viewport_width_,
             viewport_height_,
-            state_->viewmodel
+            state_->viewmodel,
+            state_->cache_for_pause
         );
+        if (state_->cache_for_pause)
+            state_->paused_view = camera_.view_projection_matrix();
+        else
+            state_->paused_view.reset();
         world_diagnostics_.shadow_enabled = config_.shadow_enabled;
         world_diagnostics_.shadow_cascade_count = config_.shadow_enabled ? static_cast<std::uint32_t>(2) : 0U;
         world_diagnostics_.indirect_bounce_strength = std::max(config_.indirect_bounce_strength, 0.0F);
@@ -495,6 +514,7 @@ namespace RelayCore
         RELAYCORE_PROFILE_FUNCTION();
         finish_scene();
         developer_frame_active_ = false;
+        player_ui_delta_seconds_ = frame.wall_delta_seconds;
         if (!developer_ui_available())
             return ui_available();
 
@@ -596,9 +616,29 @@ namespace RelayCore
     {
         finish_scene();
         if (player_ui_ && player_ui_->visible())
+        {
+            player_ui_->advance_hud(player_ui_delta_seconds_);
             state_->frame_backend->append_player_ui(*player_ui_);
+        }
         if (developer_frame_active_)
-            state_->frame_backend->append_ui(imgui_overlay_.finish_frame());
+        {
+            // Empty ImGui frames still need Render(), but submitting them stalls the scene queue.
+            auto* draw_data = imgui_overlay_.finish_frame();
+            if (!draw_data)
+                return;
+            if (draw_data->CmdListsCount == 0)
+            {
+                // The Vulkan backend also services texture requests without draw commands.
+                if (!draw_data->Textures
+                    || std::none_of(draw_data->Textures->begin(), draw_data->Textures->end(), [](const auto* texture) {
+                           return texture->Status == ImTextureStatus_WantCreate
+                                  || texture->Status == ImTextureStatus_WantUpdates
+                                  || texture->Status == ImTextureStatus_WantDestroy;
+                       }))
+                    return;
+            }
+            state_->frame_backend->append_ui(draw_data);
+        }
     }
 
     void Renderer::set_world_diagnostics(const render::WorldDiagnostics& diagnostics) noexcept

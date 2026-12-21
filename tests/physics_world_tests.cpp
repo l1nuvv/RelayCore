@@ -78,6 +78,22 @@ TEST_CASE("Jolt fixture triangle doorway preserves holes winding and per triangl
     CHECK(back->normal == glm::vec3{0, 0, -1});
 }
 
+TEST_CASE("Jolt box queries retain contact and surface on a long thin triangle")
+{
+    const std::array triangles{PhysicsTriangle{{-32, 0, 3}, {32, .02F, 3}, {32, 0, 3}, SurfaceMaterial::Metal}};
+    const std::array meshes{doorway_mesh(triangles)};
+    const PhysicsWorld physics{{}, meshes};
+    const glm::vec3 half{.1F};
+    const auto hit = physics.cast_box({0, 0, 0}, half, {0, 0, 4});
+    REQUIRE(hit);
+    CHECK(hit->distance == doctest::Approx(2.9F).epsilon(.001));
+    CHECK(hit->position.z == doctest::Approx(3).epsilon(.001));
+    CHECK(hit->normal.z < -.99F);
+    CHECK(hit->surface == SurfaceMaterial::Metal);
+    CHECK(physics.overlap_box({0, 0, 3}, half));
+    CHECK_FALSE(physics.overlap_box({0, .2F, 3}, half));
+}
+
 TEST_CASE("Jolt fixture box casts and overlaps distinguish doorway clearance from wall contact")
 {
     const auto triangles = tool::physics_fixture_doorway();

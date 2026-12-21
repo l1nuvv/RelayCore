@@ -105,6 +105,8 @@ namespace RelayCore
         void on_resize(int width, int height) noexcept;
 
         void begin_frame();
+        // On a miss, finish_scene saves the next scene before any UI is composited.
+        [[nodiscard]] auto begin_paused_scene() -> bool;
         void finish_scene();
         [[nodiscard]] auto capture_frame() -> render::CpuRgbaTextureData;
         [[nodiscard]] auto capture_shadow_depth(size_t cascade) -> std::vector<float>;
@@ -223,6 +225,7 @@ namespace RelayCore
         debug::ImGuiOverlay imgui_overlay_{};
         std::unique_ptr<render::PlayerUi> player_ui_;
         bool developer_frame_active_ = false;
+        double player_ui_delta_seconds_ = 0;
         render::WorldDiagnostics world_diagnostics_{};
         render::RuntimeDiagnostics runtime_diagnostics_{};
         render::PlayerDiagnostics player_diagnostics_{};

@@ -351,9 +351,9 @@ namespace RelayGame
             desired_source_kind = "global";
         }
 
+        // The selected source is stable even while the backend is disabled or retrying playback.
         const bool ambient_source_changed = next_zone_index != audio_state_.active_zone_index
-                                            || desired_source_kind != audio_state_.active_source_kind
-                                            || desired_loop_path != audio_state_.active_loop_path;
+                                            || desired_source_kind != audio_state_.active_source_kind;
 
         if (desired_loop_path.empty())
         {
@@ -441,30 +441,6 @@ namespace RelayGame
         transient_hud_event_.style = style;
         transient_hud_event_.remaining_seconds = std::max(duration_seconds, 0.0F);
         transient_hud_event_.total_seconds = transient_hud_event_.remaining_seconds;
-    }
-
-    void GameWorldRuntime::push_mission_status_event(
-        const RelayGame::MissionStatus& mission,
-        const RelayCore::render::HudEventStyle style,
-        const float duration_seconds
-    )
-    {
-        RELAYCORE_PROFILE_FUNCTION();
-        if (!mission.active && !mission.completed)
-        {
-            return;
-        }
-
-        std::string text = mission.title.empty()
-                               ? (mission.completed ? std::string{"Задача выполнена"} : std::string{"Задача обновлена"})
-                               : mission.title;
-        if (!mission.detail.empty())
-        {
-            text += "\n";
-            text += mission.detail;
-        }
-
-        push_transient_hud_event(std::move(text), style, duration_seconds);
     }
 
     void GameWorldRuntime::respawn_player_at_spawn() noexcept

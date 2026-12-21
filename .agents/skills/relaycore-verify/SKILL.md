@@ -1,16 +1,15 @@
 ---
 name: relaycore-verify
-description: Select and run RelayCore CMake/CTest, content, tooling or GPU checks after changes or build/test failures. Use when verification scope, presets, staging or Skipped results need interpretation; not for read-only prose review or automatic release/packaging.
+description: Select RelayCore build and test targets or diagnose failed, empty or skipped CMake/CTest checks.
 ---
 
 # RelayCore verification
 
-Read [references/check-matrix.md](references/check-matrix.md) for scope selection. Repository paths there are relative to the root. Current `CMakePresets.json`, affected CMake targets and test registrations own command names; the matrix does not replace them.
+For uncertain coverage, use the affected row of the [check matrix](references/check-matrix.md). Confirm commands in `CMakePresets.json`, target dependencies and test registrations. See [narrow checks](../../../docs/DEVELOPMENT.md#узкие-проверки) for local examples.
 
-For MSVC builds confirm the developer environment and `VCPKG_ROOT`. Reuse the configured tree; configure only for missing/changed configuration. Discover the selected tests with CTest `-N` before expensive work when the filter is uncertain, then use `--no-tests=error` when executing a selection. Do not interpret an empty selection as verification.
+- **Build.** For MSVC check the developer environment and `VCPKG_ROOT`. Reuse the configured tree. Build the target supplying each selected test and its inputs. Similarly named build and test presets can cover different targets.
+- **Select.** CTest filters match registered names. Doctest filters select cases inside a binary. Preview an uncertain selection with `ctest -N` and the same filters. Use `--no-tests=error` when running it and confirm the intended cases actually ran.
+- **Interpret.** Check the summary or JUnit for failures and skips. Graphics exit 77 means `Skipped` even with CTest exit zero. A graphics gate needs executed cases, no failures or skips and clean expected validation output. Compilation and loader/layer probes leave device and presentation behavior unverified.
+- **Recover.** Distinguish a missing executable, stale staging or unavailable desktop from a product failure. Correct the affected prerequisite and rerun the affected selection. For GPU failures use [Vulkan investigation](../relaycore-vulkan-investigate/SKILL.md).
 
-Build the target that provides the selected tests and their current dependencies. CTest filters select registered test names, while doctest filters select cases inside a binary. Do not assume a build preset builds every test selected by the similarly named test preset.
-
-Graphics exit code 77 is `Skipped`, even when CTest exits zero. A graphics gate requires executed cases without failures or skips and clean expected validation output; inspect the summary or JUnit report. Compiling graphics targets and passing the loader/layer probe do not prove device/presentation compatibility. Diagnose graphics failures with `relaycore-vulkan-investigate` when needed.
-
-Stop after the affected checks pass; broaden for changed shared contracts, unresolved failures or explicitly requested full validation. Do not manufacture a full-CI, bake or package requirement. Run `git diff --check` and report exact commands, executed/skipped/failed results and remaining blockers. Old build/capture evidence does not validate a changed working tree.
+Record the command and executed, skipped and failed counts against the tested revision and local changes. Stop when the affected contract is covered. Old captures cannot validate changed behavior.

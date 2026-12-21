@@ -5,15 +5,29 @@
 #include "relaygame/world_scene_renderer.h"
 
 #include <algorithm>
+#include <chrono>
 #include <iostream>
+
+#include "bake_depfile.h"
 
 int main(int argc, char** argv)
 {
-    if (argc != 4)
+    if (argc != 4 && argc != 5)
     {
-        std::cerr << "usage: relaycore_reflection_bake level.toml render_authoring.toml output.rcreflection\n";
+        std::cerr
+            << "usage: relaycore_reflection_bake level.toml render_authoring.toml output.rcreflection [depfile]\n";
         return 1;
     }
+    using Clock = std::chrono::steady_clock;
+    const char* stage = "load-level";
+    auto stage_start = Clock::now();
+    const auto finish_stage = [&](const char* next) {
+        const auto now = Clock::now();
+        const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(now - stage_start);
+        std::cout << "reflection stage " << stage << ": " << elapsed.count() << " us\n" << std::flush;
+        stage = next;
+        stage_start = now;
+    };
     try
     {
         RelayCore::log::init({.enable_timestamped_log = false, .enable_latest_log = false});
@@ -24,6 +38,7 @@ int main(int argc, char** argv)
         std::erase_if(level.entities, [](const auto& e) {
             return e.classname == "reflection_probe" || e.classname == "irradiance_volume";
         });
+        finish_stage("prepare-scene");
         const auto authoring = RelayCore::render::load_render_authoring_config(argv[2]);
         const auto prepared = RelayGame::build_prepared_world_scene_data(
             level,
@@ -31,29 +46,39 @@ int main(int argc, char** argv)
             RelayCore::render::ColorPipelineMode::hardware_srgb
         );
         const auto inputs = RelayGame::build_world_irradiance_scene(prepared, authoring);
+        if (argc == 5)
+        {
+            finish_stage("write-depfile");
+            RelayCore::tools::write_bake_depfile(argv[4], argv[3], prepared);
+        }
         const auto ambient = glm::vec3{authoring.lighting.ambient_floor};
-        const auto signature = RelayCore::render::reflection_source_signature(inputs, source->settings, ambient);
+        finish_stage("check-product");
         if (std::filesystem::exists(argv[3]))
         {
+            const auto signature = RelayCore::render::reflection_source_signature(inputs, source->settings, ambient);
             const auto existing = RelayCore::render::read_reflection_probe(argv[3]);
             if (existing.settings == source->settings && existing.source_signature == signature)
             {
+                finish_stage("shutdown");
                 std::cout << "reused reflection cube; signature=" << signature << '\n';
                 RelayCore::log::shutdown();
                 return 0;
             }
         }
+        finish_stage("bake-cube");
         const auto probe = RelayCore::render::bake_reflection_probe(inputs, source->settings, ambient);
+        finish_stage("write-product");
         std::filesystem::create_directories(std::filesystem::path{argv[3]}.parent_path());
         auto temporary = std::filesystem::path{argv[3]};
         temporary += ".tmp";
         RelayCore::render::write_reflection_probe(temporary, probe);
         std::filesystem::rename(temporary, argv[3]);
+        finish_stage("shutdown");
         std::cout << "baked reflection cube " << probe.settings.resolution << ", " << probe.mips.size() << " GGX mips, "
-                  << inputs.triangles.size() << " static triangles; signature=" << signature << '\n';
+                  << inputs.triangles.size() << " static triangles; signature=" << probe.source_signature << '\n';
     } catch (const std::exception& error)
     {
-        std::cerr << "reflection bake: " << error.what() << '\n';
+        std::cerr << "reflection bake: [" << stage << "] " << error.what() << '\n';
         RelayCore::log::shutdown();
         return 1;
     }

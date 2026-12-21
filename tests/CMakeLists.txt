@@ -47,6 +47,15 @@ if(WIN32)
     set_tests_properties(relaycore.tooling.irradiance_assets PROPERTIES
         ENVIRONMENT "RELAYCORE_ASSET_ROOT=$<TARGET_FILE_DIR:relaycore_demo>/assets")
 endif()
+if(CMAKE_GENERATOR MATCHES "^Ninja")
+    add_test(NAME relaycore.tooling.shader_dependencies
+        COMMAND "${CMAKE_COMMAND}"
+            "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"
+            "-DSHADER_RULE=${PROJECT_SOURCE_DIR}/cmake/RelayCoreShaderCompile.cmake"
+            "-DSLANGC_EXECUTABLE=${SLANGC_EXECUTABLE}" "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/shader_dependencies_test.cmake")
+    set_tests_properties(relaycore.tooling.shader_dependencies PROPERTIES TIMEOUT 60)
+endif()
 add_executable(relaycore_content_validation)
 add_executable(relaycore_physics_tests content_validation_main.cpp physics_world_tests.cpp collision_asset_tests.cpp
     mesh_movement_tests.cpp native_collision_gameplay_tests.cpp player_motion_tests.cpp)
@@ -119,6 +128,7 @@ target_sources(
     PRIVATE
         world_environment_tests.cpp
         static_model_tests.cpp
+        texture2d_tests.cpp
         model_asset_tests.cpp
         meshlet_tests.cpp
         irradiance_probe_tests.cpp

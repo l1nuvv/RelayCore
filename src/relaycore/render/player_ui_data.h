@@ -22,6 +22,11 @@ namespace RelayCore::render
         float event_strength = 0;
         HudEventTone event_tone = HudEventTone::Neutral;
         std::vector<HudWorldMarker> world_markers;
+
+        [[nodiscard]] auto event_is_visible() const noexcept -> bool
+        {
+            return !event.empty() && event_strength > 0.001F;
+        }
     };
     struct PlayerUiAction {
         std::string name, value;

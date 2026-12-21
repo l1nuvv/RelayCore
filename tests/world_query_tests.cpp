@@ -4,6 +4,7 @@
 #include "relaycore/world/world_collision.h"
 
 #include <array>
+#include <cmath>
 #include <doctest/doctest.h>
 
 using namespace RelayCore;
@@ -127,4 +128,39 @@ TEST_CASE("static world query identity distinguishes prop colliders from blockou
     REQUIRE(hit);
     CHECK(hit->surface == SurfaceMaterial::Glass);
     CHECK(hit->object == WorldObjectId{WorldObjectKind::PropCollider, 0});
+}
+
+TEST_CASE("prepared AABB rays keep parallel cutoff and exact maximum distance")
+{
+    const std::array solids{
+        WorldCollider{{{0.00005F, -1, 0}, {.002F, 1, 2}}, SurfaceMaterial::Concrete, {WorldObjectKind::Solid, 0}},
+        WorldCollider{{{0.00005F, -1, 0}, {.002F, 1, 2}}, SurfaceMaterial::Metal, {WorldObjectKind::Solid, 1}},
+    };
+    const WorldQuery world{solids};
+    constexpr float cutoff = 0.0001F;
+    CHECK_FALSE(world.raycast({}, {cutoff, 0, 1}, 2));
+    const glm::vec3 direction{std::nextafter(cutoff, 1.0F), 0, 1};
+    const auto single = ray_intersection({}, direction, solids[0].bounds, 2);
+    REQUIRE(single);
+    const auto hit = world.raycast({}, direction, single->distance);
+    REQUIRE(hit);
+    CHECK(hit->distance == single->distance);
+    CHECK(hit->fraction == 1);
+    CHECK(hit->normal == glm::vec3{-1, 0, 0});
+    CHECK(hit->object == solids[1].object);
+    CHECK(hit->surface == SurfaceMaterial::Metal);
+    CHECK_FALSE(world.raycast({}, direction, std::nextafter(hit->distance, 0.0F)));
+}
+
+TEST_CASE("prepared AABB rays retain the first entry axis on exact corner ties")
+{
+    const Aabb box{{1, 1, 1}, {2, 2, 2}};
+    const std::array solids{
+        WorldCollider{box, SurfaceMaterial::Concrete, {WorldObjectKind::Solid, 0}},
+        WorldCollider{box, SurfaceMaterial::Metal, {WorldObjectKind::Solid, 1}},
+    };
+    const auto hit = WorldQuery{solids}.raycast({}, glm::vec3{std::sqrt(1.0F / 3.0F)}, 3.0F);
+    REQUIRE(hit);
+    CHECK(hit->normal == glm::vec3{-1, 0, 0});
+    CHECK(hit->object == solids[1].object);
 }

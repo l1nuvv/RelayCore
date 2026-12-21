@@ -99,6 +99,22 @@ namespace RelayCore::physics
         }
     } // namespace
 
+    auto make_local_grounded_query(
+        WorldQuery world,
+        const glm::vec3& position,
+        const CollisionConfig& config,
+        std::vector<WorldCollider>& static_candidates
+    ) -> WorldQuery
+    {
+        if (!(config.epsilon >= 0.0F))
+            return world;
+
+        // This is a candidate window, not a movement limit. WorldQuery uses the full set outside it.
+        constexpr glm::vec3 padding{0.75F};
+        const auto actor = make_player_aabb(position, config.radius, config.height);
+        return world.local_static({actor.mins - padding, actor.maxs + padding}, static_candidates);
+    }
+
     void update_grounded(
         PlayerMotionState& state,
         const MoveInput& input,

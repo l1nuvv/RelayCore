@@ -58,7 +58,7 @@ cannot validate an authored interior's lighting or materials.
 
 ## Evidence and delivery
 
-Use `blender_render_scene` with `inspectOnly: true` to discover cameras and
+Use [render_scene.py](../scripts/render_scene.py) with `--inspect-only` to discover cameras and
 dependencies, then render named hero and detail cameras. The tool preserves
 authored lighting, world, materials, atmosphere, color management and artistic
 compositing. It caps resolution and Cycles samples, records the effective

@@ -54,3 +54,19 @@ TEST_CASE("gameplay input ownership blocks both devices when the window is unava
     CHECK(minimized.keyboard_blocked);
     CHECK(minimized.mouse_blocked);
 }
+
+TEST_CASE("pending gameplay mouse input clears on cursor mode without ImGui capture")
+{
+    const RelayGame::GameplayInputOwnership captured =
+        RelayGame::resolve_gameplay_input_ownership(true, false, true, false, false, false);
+    const RelayGame::GameplayInputOwnership cursor =
+        RelayGame::resolve_gameplay_input_ownership(true, false, false, false, false, false);
+    const RelayGame::GameplayInputOwnership focus_lost =
+        RelayGame::resolve_gameplay_input_ownership(false, false, true, false, false, false);
+
+    REQUIRE_FALSE(cursor.mouse_blocked);
+    CHECK(RelayGame::should_clear_pending_gameplay_mouse_input(false, captured, cursor));
+    CHECK(RelayGame::should_clear_pending_gameplay_mouse_input(false, cursor, cursor));
+    CHECK(RelayGame::should_clear_pending_gameplay_mouse_input(true, captured, focus_lost));
+    CHECK_FALSE(RelayGame::should_clear_pending_gameplay_mouse_input(true, captured, captured));
+}

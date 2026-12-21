@@ -34,24 +34,30 @@ float4 gi_fragment(float4 pixel : SV_Position) : SV_Target
     {
         float r = sqrt((ray + .5) / samples), angle = ray * 2.399963 + rotation;
         float3 direction = tangent * (r * cos(angle)) + bitangent * (r * sin(angle)) + nd.xyz * sqrt(1 - r*r);
-        float4 hit = trace_screen(position, nd.xyz, direction, .08, frame.lighting.x > 1 ? 32 : 20, 3, true);
+        float4 hit = trace_screen(position, nd.xyz, direction, .08, frame.lighting.x > 1 ? 32 : 20, 3, true, true);
         radiance += min(hit.rgb, float3(8)) * hit.a;
         coverage += hit.a;
     }
     float4 current = float4(coverage > 0 ? radiance / coverage : float3(0), coverage / samples);
+    // History cannot contribute on a reset or on a complete miss.
+    if (draw.cameraX == 0 || current.a <= 0) return current;
     float4 velocity = effectVelocity.Load(int3(fullPixel, 0));
+    if (velocity.w <= 0) return current;
     float2 oldUV = uv + velocity.xy + draw.modelRow0.xy;
     float2 oldPosition = oldUV * float2(giSize) - .5;
     int2 giBase = int2(floor(oldPosition));
-    if (draw.cameraX == 0 || velocity.w <= 0 || current.a <= 0
-        || any(giBase < 0) || any(giBase + 1 >= giSize)) return current;
-    for (int y = 0; y < 2; ++y)
-        for (int x = 0; x < 2; ++x)
+    if (any(giBase < 0) || any(giBase + 1 >= giSize)) return current;
+    // The four history taps share two columns and two rows, even at odd resolutions.
+    int2 p0 = clamp(int2((float2(giBase) + .5) * float2(size) / float2(giSize)), 0, size - 1);
+    int2 p1 = clamp(int2((float2(giBase + 1) + .5) * float2(size) / float2(giSize)), 0, size - 1);
+    float depthTolerance = max(.02, velocity.z * .01);
+    [unroll] for (int y = 0; y < 2; ++y)
+        [unroll] for (int x = 0; x < 2; ++x)
         {
-            int2 p = clamp(int2((float2(giBase + int2(x,y)) + .5) * float2(size) / float2(giSize)), 0, size - 1);
+            int2 p = int2(x != 0 ? p1.x : p0.x, y != 0 ? p1.y : p0.y);
             float4 old = giPreviousGeometry.Load(int3(p,0));
             if (giPreviousVelocity.Load(int3(p,0)).w <= 0 || old.w <= 0
-                || abs(old.w - velocity.z) > max(.02, velocity.z * .01) || dot(nd.xyz,old.xyz) < .9) return current;
+                || abs(old.w - velocity.z) > depthTolerance || dot(nd.xyz,old.xyz) < .9) return current;
         }
     // Clip radiance and coverage together; newly invisible emitters cannot leave
     // a bright trail or keep replacing probes after screen coverage disappears.
@@ -69,7 +75,10 @@ float4 reconstruct_fragment(float4 pixel : SV_Position) : SV_Target
 {
     float4 nd = effectNormalDepth.Load(int3(int2(pixel.xy), 0));
     if (nd.w <= 0) return float4(0,0,0,-1);
-    return reconstruct_diffuse(pixel.xy / frame.viewportTimeDebug.xy, nd.xyz, nd);
+    uint width, height;
+    diffuseGI.GetDimensions(width, height);
+    int2 size = int2(width, height);
+    return reconstruct_diffuse(int2(pixel.xy / frame.viewportTimeDebug.xy * float2(size)), size, nd.xyz, nd);
 }
 
 [shader("fragment")]

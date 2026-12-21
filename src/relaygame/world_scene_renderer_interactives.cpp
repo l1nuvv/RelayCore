@@ -343,10 +343,6 @@ namespace RelayGame
     )
     {
         const auto& state = encounter.state;
-        const auto box = [&](glm::vec3 center, glm::vec3 size, std::size_t material) {
-            render_queue_.push(containment_meshes_[material], make_centered_box_model_matrix(center, size * .5F));
-            record_render_draw(RelayCore::render::RenderPass::Opaque, 12);
-        };
         const float crouch = state.capture_fraction;
         const float reach = state.mode == GuardianMode::Windup ? 1.0F - state.timer / .9F : 0;
         const auto direction =
@@ -384,9 +380,16 @@ namespace RelayGame
             queue_interactive_model(*containment_models_[4], cassette, true);
         }
         if (state.mode == GuardianMode::Windup)
-            box({state.strike_target.x, .255F, state.strike_target.z}, {3, .02F, 3}, 2);
-        const std::size_t indicator = ready ? 3 : 2;
-        box({-5.5F, 2.2F, 29}, {.3F, .3F, .3F}, indicator);
+        {
+            const glm::vec3 center_on_floor{state.strike_target.x, .265F, state.strike_target.z};
+            render_queue_.push(containment_meshes_[0], glm::translate(glm::mat4{1}, center_on_floor));
+            record_render_draw(RelayCore::render::RenderPass::Opaque, containment_meshes_[0].index_count() / 3);
+        }
+        render_queue_.push(
+            containment_meshes_[ready ? 2 : 1],
+            make_centered_box_model_matrix({-5.5F, 2.2F, 29}, glm::vec3{.15F})
+        );
+        record_render_draw(RelayCore::render::RenderPass::Opaque, 12);
     }
 
     void WorldSceneRenderer::queue_interactive_model(

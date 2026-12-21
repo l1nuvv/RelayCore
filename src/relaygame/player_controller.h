@@ -125,7 +125,7 @@ namespace RelayGame
             const RelayCore::physics::PhysicsWorld* physics = nullptr
         );
 
-        void set_session_capture(RelayCore::Window& window, bool capture) const;
+        void set_session_capture(RelayCore::Window& window, bool allow_capture) const;
 
         void set_input_ownership(GameplayInputOwnership ownership) noexcept;
         void set_mouse_sensitivity(float radians) noexcept
@@ -226,9 +226,11 @@ namespace RelayGame
         float noclip_speed_ = 8.0F;
         float noclip_fast_multiplier_ = 3.0F;
         float noclip_slow_multiplier_ = 0.35F;
+        bool mouse_capture_requested_ = true;
         bool fire_pressed_ = false;
         std::optional<PlayerWeapon> weapon_selection_;
         bool use_pressed_ = false;
+        bool jump_pressed_ = false;
         bool inspector_pin_pressed_ = false;
         bool reload_level_pressed_ = false;
         bool open_inspector_source_pressed_ = false;

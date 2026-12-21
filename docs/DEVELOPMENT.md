@@ -163,12 +163,11 @@ cmake --build --preset demo-relwithdebinfo
 ```
 
 Запустите собранный `build/msvc-relwithdebinfo/src/relaygame/RelayCore.exe` и
-подключите [Tracy 0.14.1](https://github.com/wolfpld/tracy/releases/tag/v0.14.1), соответствующий текущему manifest client.
-Для H-008 после приёмки G-011 запишите непрерывный маршрут «Перепуск давления»:
-обычное движение, все встречи, взаимодействия и финал; меню/редактор выделяйте отдельно.
-Согласуйте бюджет кадра и слабый ПК, запишите GPU/драйвер, архив, разрешение, VSync
-и настройки. First-use uploads сравнивайте с повторным проходом того же участка;
-существующие frame zones включают scene/UI fence waits и не измеряют их отдельно.
+подключите [Tracy 0.15.0](https://github.com/wolfpld/tracy/releases/tag/v0.15.0) той же версии, что и клиент из манифеста.
+Для [H-008](tickets/H-008.md#h-008-remaining) используйте G-019 и условия
+из [roadmap](PLAYABLE_SLICE_ROADMAP.md#первая-итерация-h-008). Запишите ревизию,
+версии инструментов, GPU и драйвер, разрешение, VSync, настройки и состояние кэшей.
+Отделяйте первые загрузки ресурсов от повторного прохода того же участка.
 Сравнивайте CPU/GPU зоны на одном разрешении, одном маршруте и одинаковых настройках;
 разделяйте CPU work, GPU и present/VSync wait. Обычный профиль не считает
 выделения памяти; отдельный diagnostic workload описан ниже.
@@ -213,6 +212,37 @@ second during seconds 1–3 of the first pass. Readback perturbs this capture ru
 use a separate run without that flag for performance measurements. These short
 camera-sweep/combat sequences do not constitute a continuous human playthrough.
 Commands, local budgets and hardware limits: [VK14-14](renderer/VK14-14.md).
+
+Для VIS-51 запустите `relaycore_containment_profile --quality-preset high --hall-captures`
+из отдельной рабочей папки. Повторите с `low` и `balanced`. Этот режим изолирует ввод,
+скрывает HUD и записывает по 25 BMP от входа до стекла (`observation-0…24`)
+и от входа в зал до поворота к кнопке (`return-0…24`). Движется камера,
+игрок остаётся в точке соответствующего этапа. Время симуляции зависит от
+скорости вывода. Эти кадры служат для проверки ракурсов, замеры выполняются отдельно.
+
+Для native-2K timing добавьте `--native-2k --no-captures --scripted-input-only`.
+Fixture переключается в desktop fullscreen в начале каждого pass и требует
+фактический drawable 2560×1440; другой размер завершает запуск с ошибкой.
+Resize-stage возвращает оконный режим и остаётся отдельной диагностической
+выборкой. `--passes 1` исключает следующий повтор, но сохраняет все семь stages.
+
+В сборке с Tracy профиль выводит `tracy_port` после старта первой сцены.
+Значение 0 означает, что порт ещё не открыт. При обычном `--no-captures`
+без `--diagnostics` команда `tracy-csvexport.exe -F -S capture.tracy` даёт
+статистику по секциям `pass 0/observation` … `pass 0/pause` для каждого прохода.
+Выбирайте набор кадров `Containment settled`. Он измеряет интервалы между
+обновлениями после прогрева 0,5 с до начала перехода, исключая resize.
+Общий набор кадров Tracy включает и кадр загрузки на границе секций.
+Встроенный лог включает интервал, пересекающий конец прогрева,
+вместо последнего интервала до перехода. В нём есть p95, которого нет в `-F`.
+Для разбора GPU используйте Find zone или экспорт `-g`. Учитывайте вложенные
+интервалы один раз. Например, SSGI уже включает GI reconstruction.
+
+For a controlled player-health HUD comparison, add `--health-feedback --no-captures
+--scripted-input-only`. This replaces only the gameplay HUD snapshot with repeated
+100→75→50→20→100 presentation changes; simulation health is unchanged. Separate
+the fixture's resolutions using its extent plots. [Reproduction, CPU/GPU scopes
+and measured results](profiling/HEALTH_HUD-2026-10-18.md) document the before/after run.
 
 Для диагностики H-008-06 есть отдельный target
 `relaycore_containment_memory_profile`: тот же workload с подсчётом вызовов C++
@@ -332,7 +362,7 @@ $env:RELAYCORE_ASSET_ROOT = (Resolve-Path build/msvc-relwithdebinfo/src/relaygam
 build/msvc-relwithdebinfo/tests/relaycore_vulkan_mesh_tests.exe --profile-views
 ```
 
-Перед запуском подключите Tracy 0.14.1 либо запустите его `tracy-capture.exe`
+Перед запуском подключите Tracy 0.15.0 либо запустите его `tracy-capture.exe`
 с `-o build/vulkan.tracy -s 15`. `tracy-csvexport.exe -g build/vulkan.tracy`
 проверяет GPU events. Контексты сцены и presentation имеют отдельные query pools;
 коллекция выполняется после scene timeline waits и presentation fence waits.

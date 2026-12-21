@@ -12,7 +12,7 @@ criteria are visible in evidence or measurable in the scene.
   relationship to judge.
 - Retrieve and open complementary references for new recognizable subjects.
   Record source URLs, useful angles, observed relationships and unresolved gaps
-  in `reference_notes.md`. Keep anatomy/structure separate from visual style.
+  with existing source notes. Keep anatomy/structure separate from visual style.
 
 Exit when the contract, reference observations and review questions are explicit.
 If retrieval is unavailable, record the limitation and modeling assumptions.
@@ -70,7 +70,10 @@ or indistinguishable from a different requested substance.
 Exit when the asset reads as intentionally finished from every required view,
 not merely acceptable from the hero camera.
 
-## 7. Export and fresh-import validation
+## 7. Delivery
+
+For render-only work, reproduce and inspect the requested views from the
+authored scene. Apply the following checks when delivering an export.
 
 - Save the authored `.blend`, export the requested runtime format, and import it
   in a fresh Blender process.

@@ -13,10 +13,10 @@ identifying User-Agent and visible provider credit. The downloaded texture/HDRI
 assets are [CC0](https://polyhaven.com/license); no API key is needed. This is an
 independent integration, not an official Poly Haven product.
 
-1. `blender_search_polyhaven_assets`: choose `assetType: "textures"` or `"hdris"`
+1. Run `search` with `--type textures` or `--type hdris`
    and a concise query such as `linen`, `wood floor` or `morning`. Search returns
    candidate IDs and source pages; it does not download files.
-2. `blender_download_polyhaven_asset`: provide the exact `assetId`, `outputDir`
+2. Run `download` with the exact `--asset-id`, `--output-dir`
    and resolution (`1k`, `2k`, `4k`, `8k`). Textures default to separate diffuse,
    roughness and OpenGL normal maps. Request displacement, metallic or AO only
    when the material and shot need them. HDRIs download a Radiance HDR image.
@@ -29,15 +29,15 @@ independent integration, not an official Poly Haven product.
    roles, source URLs, license and color-space guidance. Partial failures are
    recorded as failed manifests, never complete asset sets.
 
-For a standalone skill install, Bun can run the same integration without MCP or
-extra packages:
+Run the [local CLI](../scripts/poly-haven-cli.ts) from this skill directory.
+Choose a fresh working directory for downloads.
 
 ```powershell
-bun "<skill-root>/scripts/poly-haven-cli.ts" search --query linen --type textures
-bun "<skill-root>/scripts/poly-haven-cli.ts" download --asset-id rough_linen `
-  --resolution 4k --output-dir assets/rough-linen
-bun "<skill-root>/scripts/poly-haven-cli.ts" download --asset-id kiara_3_morning `
-  --type hdris --resolution 4k --output-dir assets/morning-hdri
+bun scripts/poly-haven-cli.ts search --query linen --type textures
+bun scripts/poly-haven-cli.ts download --asset-id rough_linen `
+  --resolution 4k --output-dir ../../../build/blender-review/rough-linen
+bun scripts/poly-haven-cli.ts download --asset-id kiara_3_morning `
+  --type hdris --resolution 4k --output-dir ../../../build/blender-review/morning-hdri
 ```
 
 This surface intentionally covers texture maps and HDRIs. It does not download
