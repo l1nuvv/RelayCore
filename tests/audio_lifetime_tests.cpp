@@ -4,6 +4,7 @@
 #include "relaycore/core/paths.h"
 
 #include <array>
+#include <cmath>
 #include <exception>
 #include <filesystem>
 #include <iostream>
@@ -44,6 +45,23 @@ int main()
                 const auto effect = RelayCore::core::asset_path("audio/door_open.wav");
                 const auto cues = RelayCore::core::load_default_engine_config().gameplay.audio;
                 audio.set_master_volume(0);
+                const auto require_gain = [&](float expected, const char* message) {
+                    require(std::abs(audio.current_loop_volume() - expected) < 0.0001F, message);
+                };
+                constexpr float fade = 0.55F;
+                audio.play_loop(ambient, 0.28F);
+                audio.play_loop(ambient, 0.62F, fade);
+                audio.update(fade * 0.5F);
+                require_gain(0.45F, "Shared ambient loop gain jumped instead of fading");
+                audio.play_loop(ambient, 0.62F, fade);
+                audio.update(fade * 0.25F);
+                require_gain(0.535F, "Identical ambient request restarted the ramp");
+                audio.play_loop(ambient, 0.28F, fade);
+                audio.update(fade * 0.5F);
+                require_gain(0.4075F, "Retargeting the ambient ramp lost the current gain");
+                audio.play_loop(ambient, 0.62F);
+                require_gain(0.62F, "Zero fade no longer applies the changed gain immediately");
+                audio.stop_loop();
                 for (const auto& cue : std::array{
                          cues.weapon_fire,
                          std::string{"audio/combat/shotgun_fire.wav"},

@@ -65,7 +65,7 @@ namespace RelayCore
         fading_loop_sound_(std::move(other.fading_loop_sound_)), active_loop_path_(std::move(other.active_loop_path_)),
         fading_loop_path_(std::move(other.fading_loop_path_)), active_loop_volume_(other.active_loop_volume_),
         target_loop_volume_(other.target_loop_volume_), fading_loop_start_volume_(other.fading_loop_start_volume_),
-        fade_in_total_seconds_(other.fade_in_total_seconds_),
+        fade_in_start_volume_(other.fade_in_start_volume_), fade_in_total_seconds_(other.fade_in_total_seconds_),
         fade_in_remaining_seconds_(other.fade_in_remaining_seconds_),
         fade_out_total_seconds_(other.fade_out_total_seconds_),
         fade_out_remaining_seconds_(other.fade_out_remaining_seconds_)
@@ -93,6 +93,7 @@ namespace RelayCore
         active_loop_volume_ = other.active_loop_volume_;
         target_loop_volume_ = other.target_loop_volume_;
         fading_loop_start_volume_ = other.fading_loop_start_volume_;
+        fade_in_start_volume_ = other.fade_in_start_volume_;
         fade_in_total_seconds_ = other.fade_in_total_seconds_;
         fade_in_remaining_seconds_ = other.fade_in_remaining_seconds_;
         fade_out_total_seconds_ = other.fade_out_total_seconds_;
@@ -317,6 +318,12 @@ namespace RelayCore
                 fade_in_remaining_seconds_ = 0.0F;
                 active_loop_volume_ = clamped_volume;
                 ma_sound_set_volume(loop_sound_.get(), active_loop_volume_);
+            } else
+            {
+                // Adjacent zones may reuse the same voice at different gains.
+                fade_in_start_volume_ = active_loop_volume_;
+                fade_in_total_seconds_ = clamped_fade;
+                fade_in_remaining_seconds_ = clamped_fade;
             }
             return;
         }
@@ -348,6 +355,7 @@ namespace RelayCore
         active_loop_path_ = file_path;
         target_loop_volume_ = clamped_volume;
         active_loop_volume_ = clamped_fade > 0.0001F ? 0.0F : clamped_volume;
+        fade_in_start_volume_ = active_loop_volume_;
         fade_in_total_seconds_ = clamped_fade;
         fade_in_remaining_seconds_ = clamped_fade;
 
@@ -379,6 +387,7 @@ namespace RelayCore
             active_loop_volume_ = 0.0F;
             target_loop_volume_ = 0.0F;
             fading_loop_start_volume_ = 0.0F;
+            fade_in_start_volume_ = 0.0F;
             fade_in_total_seconds_ = 0.0F;
             fade_in_remaining_seconds_ = 0.0F;
             fade_out_total_seconds_ = 0.0F;
@@ -395,6 +404,7 @@ namespace RelayCore
         active_loop_path_.clear();
         active_loop_volume_ = 0.0F;
         target_loop_volume_ = 0.0F;
+        fade_in_start_volume_ = 0.0F;
         fade_in_total_seconds_ = 0.0F;
         fade_in_remaining_seconds_ = 0.0F;
     }
@@ -410,7 +420,8 @@ namespace RelayCore
             {
                 fade_in_remaining_seconds_ = std::max(0.0F, fade_in_remaining_seconds_ - step);
                 const float alpha = 1.0F - (fade_in_remaining_seconds_ / fade_in_total_seconds_);
-                active_loop_volume_ = std::lerp(0.0F, target_loop_volume_, std::clamp(alpha, 0.0F, 1.0F));
+                active_loop_volume_ =
+                    std::lerp(fade_in_start_volume_, target_loop_volume_, std::clamp(alpha, 0.0F, 1.0F));
                 ma_sound_set_volume(loop_sound_.get(), active_loop_volume_);
             } else if (std::abs(active_loop_volume_ - target_loop_volume_) > 0.0001F)
             {

@@ -150,6 +150,7 @@ namespace RelayCore
         float active_loop_volume_ = 0.0F;
         float target_loop_volume_ = 0.0F;
         float fading_loop_start_volume_ = 0.0F;
+        float fade_in_start_volume_ = 0.0F;
         float fade_in_total_seconds_ = 0.0F;
         float fade_in_remaining_seconds_ = 0.0F;
         float fade_out_total_seconds_ = 0.0F;
