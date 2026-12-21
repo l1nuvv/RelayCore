@@ -8,6 +8,7 @@
 #include "relaycore/world/blockout_loader_validation.h"
 #include "relaycore/world/world_collision.h"
 #include "relaygame/level_session_authoring_warnings.h"
+#include "relaygame/save_game.h"
 #include "relaygame/static_props.h"
 #include "relaygame/world_audio_zones.h"
 
@@ -119,6 +120,13 @@ namespace RelayGame
         return build(path);
     }
 
+    auto LevelSessionBuilder::build_for_continue(const SavedGame& save) const -> LevelSession
+    {
+        if (save.level_entry.empty())
+            return build(save.world.level_path);
+        return build_at_entry(save.world.level_path, save.level_entry);
+    }
+
     auto LevelSessionBuilder::build(const std::filesystem::path& path) const -> LevelSession
     {
         return build(RelayCore::load_blockout_level(path), path);
@@ -137,6 +145,7 @@ namespace RelayGame
         session.spawn_position = found->origin;
         session.spawn_view_angles = spawn_view_angles_from_entity(*found);
         validate_entry_spawn(session, session.spawn_position, "level_entry '" + entry + "'");
+        session.level_entry = entry;
         return session;
     }
 

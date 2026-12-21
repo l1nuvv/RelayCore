@@ -91,3 +91,65 @@ TEST_CASE("campaign route gates seven forward transitions and preserves eight ma
         return !exit.requires_completion && exit.destination.filename() == "foundation_intake.toml";
     }));
 }
+
+TEST_CASE("Continue keeps the authored return entry as the respawn point")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const RelayCore::core::EngineConfig config;
+    const RelayGame::LevelSessionBuilder builder{config.gameplay};
+    const auto pump = builder.build(RelayCore::core::asset_path("levels/foundation_pump.toml"));
+    const auto back = std::ranges::find_if(pump.exits, [](const auto& exit) {
+        return !exit.requires_completion && exit.destination.filename() == "foundation_intake.toml";
+    });
+    REQUIRE(back != pump.exits.end());
+
+    RelayGame::GameWorldRuntime intake;
+    intake.load_level_session(config, builder.build_at_entry(back->destination, back->entry));
+    const auto arrival = intake.debug_player_position();
+    REQUIRE(arrival.z == 3.5F);
+    intake.debug_set_player_position({0, .01F, 2});
+    const auto paused = intake.capture_saved_game(42, true);
+    const auto checkpoint = temp.path() / "progress.toml";
+    RelayGame::write_saved_game(checkpoint, paused);
+    const auto saved = RelayGame::load_saved_game(checkpoint);
+    REQUIRE(saved.level_entry == back->entry);
+
+    const auto respawn = [](RelayGame::GameWorldRuntime& runtime) {
+        auto dead = runtime.capture_saved_game(0, false);
+        auto combat = runtime.player_combat_state();
+        REQUIRE(RelayCore::gameplay::apply_player_damage(combat, combat.health, "Rover") > 0);
+        REQUIRE_FALSE(combat.alive);
+        dead.world.player_combat.health = combat.health;
+        dead.world.player_combat.alive = combat.alive;
+        dead.world.player_combat.deaths = combat.deaths;
+        dead.world.player_combat.respawn_remaining_seconds = combat.respawn_remaining_seconds;
+        runtime.restore_saved_game(dead);
+        REQUIRE(runtime.debug_advance_player_respawn(combat.respawn_remaining_seconds + 1));
+        return runtime.capture_saved_game(0, false).player;
+    };
+
+    RelayGame::GameWorldRuntime continued;
+    continued.load_level_session(config, builder.build_for_continue(saved));
+    continued.restore_saved_game(saved);
+    CHECK(continued.debug_player_position() == paused.player.position);
+    const auto after_restart = respawn(continued);
+    const auto uninterrupted = respawn(intake);
+    CHECK(after_restart.position == arrival);
+    CHECK(after_restart.position == uninterrupted.position);
+    CHECK(after_restart.view_angles == uninterrupted.view_angles);
+
+    auto legacy = paused;
+    legacy.level_entry.clear();
+    RelayGame::write_saved_game(checkpoint, legacy);
+    const auto loaded_legacy = RelayGame::load_saved_game(checkpoint);
+    CHECK(loaded_legacy.level_entry.empty());
+    continued.load_level_session(config, builder.build_for_continue(loaded_legacy));
+    continued.restore_saved_game(loaded_legacy);
+    CHECK(continued.debug_player_position() == paused.player.position);
+    CHECK(respawn(continued).position.z == -2.0F);
+
+    auto missing = saved;
+    missing.level_entry = "missing-entry";
+    CHECK_THROWS(static_cast<void>(builder.build_for_continue(missing)));
+}

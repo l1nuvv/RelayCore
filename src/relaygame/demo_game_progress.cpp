@@ -64,8 +64,13 @@ namespace RelayGame
         const auto destination = continuing                ? disk_save_->world.level_path
                                  : new_game_level_.empty() ? services.config().gameplay.level_path
                                                            : RelayCore::core::asset_path(new_game_level_).string();
-        detail::LevelTransitionDiagnostics
-            transition{services, runtime_, continuing ? "continue" : "new_game", destination};
+        detail::LevelTransitionDiagnostics transition{
+            services,
+            runtime_,
+            continuing ? "continue" : "new_game",
+            destination,
+            continuing ? disk_save_->level_entry : std::string{}
+        };
         std::vector<SavedGame> initial_history;
         try
         {
@@ -79,7 +84,7 @@ namespace RelayGame
             const LevelSessionBuilder builder{services.config().gameplay};
             auto prepared = detail::prepare_level_session(
                 services.config(),
-                continuing                ? builder.build(disk_save_->world.level_path)
+                continuing                ? builder.build_for_continue(*disk_save_)
                 : new_game_level_.empty() ? builder.build()
                                           : builder.build(RelayCore::core::asset_path(new_game_level_)),
                 services.renderer().authoring_config(),

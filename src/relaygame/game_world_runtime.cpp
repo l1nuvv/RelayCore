@@ -65,6 +65,7 @@ namespace RelayGame
         exits_ = std::move(session.exits);
         runtime_state_ = {};
         runtime_state_.level_path = session.level_path.string();
+        runtime_state_.level_entry = std::move(session.level_entry);
         runtime_state_.level_name = level_name_from_path(runtime_state_.level_path);
         runtime_state_.stress_level = is_stress_level_name(runtime_state_.level_name);
         doors_ = std::move(session.doors);
@@ -881,6 +882,7 @@ namespace RelayGame
             played_seconds,
             flashlight
         };
+        save.level_entry = runtime_state_.level_entry;
         for (const auto& enemy : enemies_)
             save.enemies.push_back(enemy.state);
         return save;
