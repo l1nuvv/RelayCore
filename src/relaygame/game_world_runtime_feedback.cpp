@@ -488,7 +488,8 @@ namespace RelayGame
         RELAYCORE_PROFILE_FUNCTION();
         auto position = combat_state_.spawn_position;
         auto view_angles = combat_state_.spawn_view_angles;
-        const auto progress = mission_runtime_.snapshot().current_step;
+        const auto progress =
+            mission_runtime_.retry_progress(doors_, inventory_item_ids_, activated_target_ids_, signaled_target_ids_);
         for (const auto& retry : retry_spawns_)
             if (progress >= retry.completed_steps)
             {
