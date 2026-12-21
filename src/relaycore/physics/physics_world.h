@@ -33,6 +33,11 @@ namespace RelayCore::physics
             float max_distance,
             WorldQueryMask mask = WorldQueryMask::World
         ) const -> std::optional<WorldQueryHit>;
+        // Bounded two-sided triangle query; authored AABBs and transparent triangles are ignored.
+        [[nodiscard]] auto ray_hits_mesh_excluding(
+            const glm::vec3& origin, const glm::vec3& displacement, SurfaceMaterial transparent
+        ) const -> bool;
+
         // Box centre/half extents are world aligned. Hit position is on the contacted world surface.
         [[nodiscard]] auto cast_box(
             const glm::vec3& centre,

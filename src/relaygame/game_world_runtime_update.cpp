@@ -210,19 +210,16 @@ namespace RelayGame
             auto& effect = environment_[index];
             if (environment_sound(effect.kind)[0] == '\0')
                 continue;
-            const auto delta = environment_sound_origin(effect) - services.camera().position();
+            const auto listener = services.camera().position();
+            const auto delta = environment_sound_origin(effect) - listener;
             const float distance = glm::length(delta);
             bool blocked = false;
             if (distance > 0.1F)
             {
+                const auto direction = delta / distance;
+                const float range = distance - 0.06F;
                 const auto occludes = [&](const RelayCore::physics::Aabb& box) {
-                    return RelayCore::physics::ray_intersection_distance(
-                               services.camera().position(),
-                               delta / distance,
-                               box,
-                               distance - 0.06F
-                    )
-                        .has_value();
+                    return RelayCore::physics::ray_intersection_distance(listener, direction, box, range).has_value();
                 };
                 blocked = std::ranges::any_of(
                               level_.solids,
@@ -241,7 +238,11 @@ namespace RelayGame
                           || std::ranges::any_of(doors_, [&](const auto& door) {
                                  return RelayCore::gameplay::is_door_blocking(door)
                                         && occludes(RelayCore::gameplay::current_door_bounds(door));
-                             });
+                             })
+                          || (physics_fixture_
+                              && physics_fixture_->ray_hits_mesh_excluding(
+                                  listener, direction * range, RelayCore::SurfaceMaterial::Glass
+                              ));
             }
             const float target_gain = effect.strength * (blocked ? 0.08F : 0.32F);
             effect.audible_gain += (target_gain - effect.audible_gain) * (1.0F - std::exp(-delta_seconds * 8));

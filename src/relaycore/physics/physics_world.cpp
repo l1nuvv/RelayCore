@@ -232,6 +232,16 @@ namespace RelayCore::physics
             return *body;
         }
 
+        [[nodiscard]] static auto hit_surface(
+            const Metadata& data, const JPH::Body& body, const JPH::SubShapeID& sub_shape
+        ) -> SurfaceMaterial
+        {
+            if (data.triangle_surfaces.empty())
+                return data.surface;
+            const auto& mesh = static_cast<const JPH::MeshShape&>(*body.GetShape());
+            return data.triangle_surfaces.at(mesh.GetTriangleUserData(sub_shape));
+        }
+
         auto
         hit(const JPH::Body& body,
             const JPH::SubShapeID& sub_shape,
@@ -241,13 +251,7 @@ namespace RelayCore::physics
             const glm::vec3& normal) const -> WorldQueryHit
         {
             const auto& data = metadata.at(static_cast<std::size_t>(body.GetUserData()));
-            auto surface = data.surface;
-            if (!data.triangle_surfaces.empty())
-            {
-                const auto& mesh = static_cast<const JPH::MeshShape&>(*body.GetShape());
-                surface = data.triangle_surfaces.at(mesh.GetTriangleUserData(sub_shape));
-            }
-            return {distance, fraction, position, normal, surface, data.object};
+            return {distance, fraction, position, normal, hit_surface(data, body, sub_shape), data.object};
         }
     };
 
@@ -354,6 +358,48 @@ namespace RelayCore::physics
             from_jolt(point),
             normal
         );
+    }
+
+    auto PhysicsWorld::ray_hits_mesh_excluding(
+        const glm::vec3& origin, const glm::vec3& displacement, const SurfaceMaterial transparent
+    ) const -> bool
+    {
+        RELAYCORE_PROFILE_FUNCTION();
+        if (!impl_->mesh_bounds || displacement == glm::vec3{})
+            return false;
+        validate_vector(origin, "audio ray origin");
+        validate_vector(displacement, "audio ray displacement");
+
+        class OpaqueHit final : public JPH::CastRayCollector {
+        public:
+            OpaqueHit(const Impl& world, SurfaceMaterial transparent) : world_(world), transparent_(transparent) {}
+
+            void AddHit(const JPH::RayCastResult& hit) override
+            {
+                const auto& body = world_.body_for_hit(hit.mBodyID);
+                const auto& data = world_.metadata.at(static_cast<std::size_t>(body.GetUserData()));
+                // Keep looking beyond transparent triangles, including triangles in the same mesh.
+                if (Impl::hit_surface(data, body, hit.mSubShapeID2) != transparent_)
+                    ForceEarlyOut();
+            }
+
+        private:
+            const Impl& world_;
+            SurfaceMaterial transparent_;
+        };
+
+        OpaqueHit collector{*impl_, transparent};
+        JPH::RayCastSettings settings;
+        settings.mBackFaceModeTriangles = JPH::EBackFaceMode::CollideWithBackFaces;
+        impl_->queries().CastRay(
+            {to_jolt(origin), to_jolt(displacement)},
+            settings,
+            collector,
+            {},
+            QueryLayers{WorldQueryMask::Static},
+            MeshBodies{impl_->boxes.size()}
+        );
+        return collector.ShouldEarlyOut();
     }
 
     auto PhysicsWorld::cast_box(

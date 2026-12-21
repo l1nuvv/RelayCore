@@ -78,6 +78,31 @@ TEST_CASE("Jolt fixture triangle doorway preserves holes winding and per triangl
     CHECK(back->normal == glm::vec3{0, 0, -1});
 }
 
+TEST_CASE("Audio occlusion tests native triangles without changing box or Glass rules")
+{
+    const auto triangle = [](float z, SurfaceMaterial material) -> PhysicsTriangle {
+        return {{-1, -1, z}, {0, 1, z}, {1, -1, z}, material};
+    };
+    const std::array triangles{triangle(1, SurfaceMaterial::Glass), triangle(2, SurfaceMaterial::Metal)};
+    const std::array meshes{doorway_mesh(triangles)};
+    const std::array boxes{
+        WorldCollider{{{3, -1, 1}, {5, 1, 2}}, SurfaceMaterial::Concrete, {WorldObjectKind::Solid}}
+    };
+    const PhysicsWorld physics{boxes, meshes};
+    const auto closest = physics.raycast({}, {0, 0, 1}, 3);
+    REQUIRE(closest);
+    CHECK(closest->surface == SurfaceMaterial::Glass);
+    CHECK_FALSE(physics.ray_hits_mesh_excluding({}, {0, 0, 1.5F}, SurfaceMaterial::Glass));
+    CHECK(physics.ray_hits_mesh_excluding({}, {0, 0, 2.5F}, SurfaceMaterial::Glass));
+    CHECK(physics.ray_hits_mesh_excluding({0, 0, 3}, {0, 0, -1.5F}, SurfaceMaterial::Glass));
+    CHECK_FALSE(physics.ray_hits_mesh_excluding({2, 0, 0}, {0, 0, 3}, SurfaceMaterial::Glass));
+    CHECK(physics.raycast({4, 0, 0}, {0, 0, 1}, 3));
+    CHECK_FALSE(physics.ray_hits_mesh_excluding({4, 0, 0}, {0, 0, 3}, SurfaceMaterial::Glass));
+    CHECK_FALSE(physics.ray_hits_mesh_excluding({}, {}, SurfaceMaterial::Glass));
+    const PhysicsWorld boxes_only{boxes};
+    CHECK_FALSE(boxes_only.ray_hits_mesh_excluding({4, 0, 0}, {0, 0, 3}, SurfaceMaterial::Glass));
+}
+
 TEST_CASE("Jolt box queries retain contact and surface on a long thin triangle")
 {
     const std::array triangles{PhysicsTriangle{{-32, 0, 3}, {32, .02F, 3}, {32, 0, 3}, SurfaceMaterial::Metal}};
