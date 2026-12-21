@@ -49,7 +49,7 @@ namespace RelayGame
             hud.hint = "Отойдите с опасной поверхности";
         else if (std::ranges::find(inventory_item_ids_, shotgun_item_id) != inventory_item_ids_.end())
             hud.hint = "[1] Пистолет  [2] Дробовик";
-        if (interaction_state_.focused_usable_index >= 0)
+        if (player.alive && interaction_state_.focused_usable_index >= 0)
         {
             const auto& usable = usables_[size_t(interaction_state_.focused_usable_index)];
             hud.prompt = "["
