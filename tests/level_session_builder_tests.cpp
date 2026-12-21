@@ -1,5 +1,6 @@
 #include "relaycore/core/log.h"
 #include "relaycore/core/profiling.h"
+#include "relaygame/level_session_authoring_warnings.h"
 #include "relaygame/level_session_builder.h"
 #include "relaygame/save_game.h"
 
@@ -435,4 +436,82 @@ TEST_CASE("level session builder collects unresolved authored target warnings")
 
     std::filesystem::remove(path);
     RelayCore::log::shutdown();
+}
+
+
+TEST_CASE("authoring warnings retain overlap order and binding consumer precedence")
+{
+    using RelayCore::gameplay::RuntimeDoor;
+    using RelayCore::gameplay::RuntimeTrigger;
+    using RelayGame::RuntimeBindingInfo;
+    using RelayGame::RuntimeBindingKind;
+
+    RelayCore::BlockoutLevel level;
+    level.entities = {
+        {.properties = {{"kind", "trigger"}, {"targetname", "first"}}},
+        {.properties = {{"kind", "door"}, {"targetname", "gate"}}},
+        {.properties = {{"kind", "trigger"}, {"targetname", "second"}}},
+        {.properties = {{"kind", "trigger"}, {"targetname", "epsilon_touch"}}},
+        {.classname = "world_effect", .properties = {{"required_target", "shared"}}},
+        {.classname = "prop_static", .properties = {{"stop_target", "not_a_consumer"}}},
+        {.classname = "containment_apparatus"},
+    };
+    level.entity_sources = {
+        {.file_path = "level.toml", .line = 4, .column = 3},
+        {.file_path = "prefab.toml",
+         .line = 8,
+         .column = 2,
+         .placement_file_path = "level.toml",
+         .placement_line = 20,
+         .placement_column = 6},
+        {.file_path = "level.toml", .line = 9, .column = 2},
+    };
+
+    const RelayCore::physics::Aabb box{{0, 0, 0}, {1, 1, 1}};
+    const std::array doors{RuntimeDoor{.authored_entity_index = 1, .closed_bounds = box}};
+    const std::array triggers{
+        RuntimeTrigger{.authored_entity_index = 0, .bounds = box},
+        RuntimeTrigger{.authored_entity_index = 2, .bounds = box},
+        RuntimeTrigger{.authored_entity_index = 3, .bounds = {{1.0F - 0.001F, 0, 0}, {2, 1, 1}}},
+    };
+    const std::array bindings{
+        RuntimeBindingInfo{.target = "shared", .resolved_target_count = 1},
+        RuntimeBindingInfo{.target = "shared", .resolved_target_count = 2},
+        RuntimeBindingInfo{.target = "shared"},
+        RuntimeBindingInfo{.kind = RuntimeBindingKind::SignalTarget, .target = "shared"},
+        RuntimeBindingInfo{.kind = RuntimeBindingKind::ChainTarget, .target = "mission"},
+        RuntimeBindingInfo{.target = "not_a_consumer"},
+        RuntimeBindingInfo{.target = "containment_engaged"},
+    };
+    RelayGame::MissionDefinition mission;
+    mission.steps.push_back({.target = "mission"});
+
+    const auto warnings = RelayGame::detail::collect_authoring_warnings(level, doors, triggers, bindings, mission);
+    REQUIRE(warnings.size() == 6);
+    CHECK(
+        warnings[0].message
+        == "Suspicious overlap between trigger trigger 'first' [entity 0] and door door 'gate' [entity 1]"
+    );
+    CHECK(warnings[0].source_bucket == "instanced");
+    CHECK(warnings[0].primary_line == 4);
+    CHECK(warnings[0].secondary_file_path == "level.toml");
+    CHECK(warnings[0].secondary_line == 20);
+    CHECK(warnings[0].secondary_column == 6);
+    CHECK(
+        warnings[1].message
+        == "Suspicious overlapping triggers trigger 'first' [entity 0] and trigger 'second' [entity 2]"
+    );
+    CHECK(warnings[1].source_bucket == "direct");
+    CHECK(warnings[2].primary_label == "trigger 'second' [entity 2]");
+    CHECK(warnings[2].secondary_label == "door 'gate' [entity 1]");
+    CHECK(
+        warnings[3].message
+        == "Ambiguous authored activate_target link: none -> 'shared' resolved to 2 runtime objects"
+    );
+    CHECK(
+        warnings[4].message
+        == "Unresolved authored signal_target link: none -> 'shared'"
+           " has no runtime object, mission-step or environment consumer"
+    );
+    CHECK(warnings[5].message.find("'not_a_consumer'") != std::string::npos);
 }
