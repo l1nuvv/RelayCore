@@ -30,6 +30,7 @@ namespace RelayCore::render
             "Meshlets exceed 32-bit geometry limits"
         );
         MeshletData result;
+        result.triangles.reserve(mesh.indices.size() / 3);
         std::vector<uint32_t> local(mesh.vertices.size(), UINT32_MAX);
         Meshlet cluster;
         const auto flush = [&] {
@@ -45,17 +46,23 @@ namespace RelayCore::render
         for (size_t offset = 0; offset < mesh.indices.size(); offset += 3)
         {
             std::array<uint32_t, 3> triangle{mesh.indices[offset], mesh.indices[offset + 1], mesh.indices[offset + 2]};
-            uint32_t added = 0;
-            for (uint32_t i = 0; i < 3; ++i)
-            {
-                require_meshlet(triangle[i] < mesh.vertices.size(), "Meshlet index is outside its vertex buffer");
-                bool duplicate = false;
-                for (uint32_t j = 0; j < i; ++j)
-                    duplicate |= triangle[j] == triangle[i];
-                added += local[triangle[i]] == UINT32_MAX && !duplicate ? 1 : 0;
-            }
-            if (cluster.range.z + added > kMeshletVertices || cluster.range.w == kMeshletTriangles)
+            const auto vertex_count = mesh.vertices.size();
+            require_meshlet(
+                triangle[0] < vertex_count && triangle[1] < vertex_count && triangle[2] < vertex_count,
+                "Meshlet index is outside its vertex buffer"
+            );
+            if (cluster.range.w == kMeshletTriangles)
                 flush();
+            else if (cluster.range.z > kMeshletVertices - 3)
+            {
+                // Three corners can fit without a unique-vertex count unless the cluster is nearly full.
+                const uint32_t added = uint32_t(local[triangle[0]] == UINT32_MAX)
+                                      + uint32_t(local[triangle[1]] == UINT32_MAX && triangle[1] != triangle[0])
+                                      + uint32_t(local[triangle[2]] == UINT32_MAX && triangle[2] != triangle[0]
+                                                 && triangle[2] != triangle[1]);
+                if (cluster.range.z + added > kMeshletVertices)
+                    flush();
+            }
             uint32_t packed = 0;
             for (uint32_t i = 0; i < 3; ++i)
             {

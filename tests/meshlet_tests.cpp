@@ -44,6 +44,27 @@ TEST_CASE("meshlets preserve ordered triangles across vertex and primitive limit
     CHECK_NOTHROW(validate_meshlets(mesh, packed));
 }
 
+TEST_CASE("meshlets count repeated triangle corners once near the vertex limit")
+{
+    static_assert(kMeshletVertices == 64);
+    CpuColorMeshData mesh;
+    mesh.vertices.resize(kMeshletVertices + 1);
+    // 21 triangles use 63 distinct vertices and leave room for one more.
+    for (uint32_t index = 0; index < kMeshletVertices - 1; ++index)
+        mesh.indices.push_back(index);
+    mesh.indices.insert(mesh.indices.end(), {63, 63, 0, 62, 63, 63, 63, 64, 64});
+
+    const auto data = build_meshlets(mesh);
+    REQUIRE(data.clusters.size() == 2);
+    CHECK((data.clusters[0].range == glm::uvec4{0, 0, 64, 23}));
+    CHECK((data.clusters[1].range == glm::uvec4{64, 23, 2, 1}));
+    REQUIRE(data.triangles.size() == 24);
+    CHECK(data.triangles[21] == 0x003f3f);
+    CHECK(data.triangles[22] == 0x3f3f3e);
+    CHECK(data.triangles[23] == 0x010100);
+    CHECK_NOTHROW(validate_meshlets(mesh, data));
+}
+
 TEST_CASE("meshlet validation rejects false bounds ranges and remapped topology")
 {
     auto mesh = make_color_box_mesh_data();
