@@ -87,6 +87,7 @@ namespace RelayGame
             arrival.visited_levels = history;
             prepared.runtime.inherit_mouse_capture_request(runtime_);
             const bool allow_capture = window_focus_.active() && runtime_.allows_gameplay_mouse_capture();
+            prepared.fade_outgoing_ambient = true;
             install_level_session(std::move(prepared), services, allow_capture);
             transition.succeeded();
         } catch (const std::exception& error)

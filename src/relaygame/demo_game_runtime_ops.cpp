@@ -158,7 +158,7 @@ namespace RelayGame::detail
         static_assert(std::is_nothrow_move_assignable_v<GameWorldRuntime>);
         static_assert(std::is_nothrow_move_assignable_v<WorldSceneRenderer>);
         static_assert(std::is_nothrow_move_assignable_v<RelayCore::render::IterationDiagnostics>);
-        state.runtime.retire_level_session(services);
+        state.runtime.retire_level_session(services, prepared.fade_outgoing_ambient);
         state.world_scene.shutdown();
         state.runtime = std::move(prepared.runtime);
         state.world_scene = std::move(prepared.world_scene);

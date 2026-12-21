@@ -110,6 +110,9 @@ namespace RelayCore
          */
         void stop_loop(float fade_seconds = 0.0F) noexcept;
 
+        // End the active ambience on the PCM clock, independent of scene preparation or frame stalls.
+        void fade_loop_on_mixer(unsigned milliseconds) noexcept;
+
         /**
          * @brief Advances active loop fades and transitions.
          * @param delta_seconds Simulation/frame delta.
@@ -155,5 +158,6 @@ namespace RelayCore
         float fade_in_remaining_seconds_ = 0.0F;
         float fade_out_total_seconds_ = 0.0F;
         float fade_out_remaining_seconds_ = 0.0F;
+        bool mixer_fade_out_ = false;
     };
 } // namespace RelayCore

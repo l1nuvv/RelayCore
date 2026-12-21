@@ -13,6 +13,7 @@ namespace RelayGame::detail
     struct PreparedLevelSession {
         GameWorldRuntime runtime;
         WorldSceneRenderer world_scene;
+        bool fade_outgoing_ambient = false;
     };
 
     [[nodiscard]] auto prepare_level_session(

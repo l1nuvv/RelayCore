@@ -292,10 +292,15 @@ namespace RelayGame
         static_cast<void>(SDL_SetWindowRelativeMouseMode(services.window().handle(), false));
     }
 
-    void GameWorldRuntime::retire_level_session(RelayCore::EngineServices& services) noexcept
+    void GameWorldRuntime::retire_level_session(
+        RelayCore::EngineServices& services, const bool fade_outgoing_ambient
+    ) noexcept
     {
         spatial_audio_ready_ = false;
-        services.audio_system().stop_loop();
+        if (fade_outgoing_ambient)
+            services.audio_system().fade_loop_on_mixer(80);
+        else
+            services.audio_system().stop_loop();
         services.audio_system().stop_one_shots();
         services.audio_system().clear_spatial_loops();
         clear_loaded_level_state();

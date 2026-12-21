@@ -64,6 +64,12 @@ int main()
                 audio.stop_loop();
 
                 audio.play_loop(ambient, 0.4F);
+                audio.fade_loop_on_mixer(80);
+                require(!audio.has_active_loop() && audio.current_loop_path().empty(), "Mixer tail stayed selected");
+                audio.play_loop(ambient, 0.4F, 0.1F);
+                require_gain(0, "A new ambience reused a voice with a scheduled mixer stop");
+                audio.update(0.1F);
+                require_gain(0.4F, "New ambience did not fade in after a mixer tail");
                 audio.play_loop(effect, 0.2F, 0.1F);
                 audio.update(0.04F);
                 audio.play_loop(ambient, 0.4F, 0.1F);

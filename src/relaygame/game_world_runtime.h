@@ -90,7 +90,7 @@ namespace RelayGame
         void apply_player_settings(float sensitivity, float camera_motion) noexcept;
 
         void shutdown(RelayCore::EngineServices& services) noexcept;
-        void retire_level_session(RelayCore::EngineServices& services) noexcept;
+        void retire_level_session(RelayCore::EngineServices& services, bool fade_outgoing_ambient = false) noexcept;
 
         void on_event(const SDL_Event& event, RelayCore::EngineServices& services);
 

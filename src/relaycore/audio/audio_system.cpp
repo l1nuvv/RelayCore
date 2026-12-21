@@ -68,7 +68,8 @@ namespace RelayCore
         fade_in_start_volume_(other.fade_in_start_volume_), fade_in_total_seconds_(other.fade_in_total_seconds_),
         fade_in_remaining_seconds_(other.fade_in_remaining_seconds_),
         fade_out_total_seconds_(other.fade_out_total_seconds_),
-        fade_out_remaining_seconds_(other.fade_out_remaining_seconds_)
+        fade_out_remaining_seconds_(other.fade_out_remaining_seconds_),
+        mixer_fade_out_(std::exchange(other.mixer_fade_out_, false))
     {
         RELAYCORE_PROFILE_FUNCTION();
     }
@@ -98,6 +99,7 @@ namespace RelayCore
         fade_in_remaining_seconds_ = other.fade_in_remaining_seconds_;
         fade_out_total_seconds_ = other.fade_out_total_seconds_;
         fade_out_remaining_seconds_ = other.fade_out_remaining_seconds_;
+        mixer_fade_out_ = std::exchange(other.mixer_fade_out_, false);
         return *this;
     }
 
@@ -328,7 +330,7 @@ namespace RelayCore
             return;
         }
 
-        if (clamped_fade > 0.0001F && fading_loop_sound_ && fading_loop_path_ == file_path)
+        if (clamped_fade > 0.0001F && fading_loop_sound_ && !mixer_fade_out_ && fading_loop_path_ == file_path)
         {
             // Turning back during a fade keeps the existing playback and both voices' current gains.
             const float returning_volume = ma_sound_get_volume(fading_loop_sound_.get());
@@ -356,7 +358,9 @@ namespace RelayCore
         }
         ma_sound_set_spatialization_enabled(next_loop_sound.get(), MA_FALSE);
 
+        // A new ambience owns the new room. Never reuse a voice with a scheduled mixer stop.
         fading_loop_sound_.reset();
+        mixer_fade_out_ = false;
 
         if (loop_sound_)
         {
@@ -394,6 +398,7 @@ namespace RelayCore
     {
         RELAYCORE_PROFILE_FUNCTION();
         const float clamped_fade = std::max(fade_seconds, 0.0F);
+        mixer_fade_out_ = false;
         if (!loop_sound_ && !fading_loop_sound_)
         {
             return;
@@ -430,6 +435,20 @@ namespace RelayCore
         fade_in_remaining_seconds_ = 0.0F;
     }
 
+    void AudioSystem::fade_loop_on_mixer(const unsigned milliseconds) noexcept
+    {
+        if (!loop_sound_ || milliseconds == 0)
+        {
+            stop_loop();
+            return;
+        }
+
+        stop_loop(static_cast<float>(milliseconds) / 1000.0F);
+        mixer_fade_out_ = fading_loop_sound_
+                          && ma_sound_stop_with_fade_in_milliseconds(fading_loop_sound_.get(), milliseconds)
+                                 == MA_SUCCESS;
+    }
+
     void AudioSystem::update(const float delta_seconds) noexcept
     {
         RELAYCORE_PROFILE_FUNCTION();
@@ -453,7 +472,11 @@ namespace RelayCore
 
         if (fading_loop_sound_)
         {
-            if (fade_out_remaining_seconds_ > 0.0F && fade_out_total_seconds_ > 0.0001F)
+            if (mixer_fade_out_)
+            {
+                if (!ma_sound_is_playing(fading_loop_sound_.get()))
+                    fade_out_remaining_seconds_ = 0.0F;
+            } else if (fade_out_remaining_seconds_ > 0.0F && fade_out_total_seconds_ > 0.0001F)
             {
                 fade_out_remaining_seconds_ = std::max(0.0F, fade_out_remaining_seconds_ - step);
                 const float alpha = fade_out_remaining_seconds_ / fade_out_total_seconds_;
@@ -469,6 +492,7 @@ namespace RelayCore
                 fading_loop_path_.clear();
                 fading_loop_start_volume_ = 0.0F;
                 fade_out_total_seconds_ = 0.0F;
+                mixer_fade_out_ = false;
             }
         }
     }
