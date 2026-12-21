@@ -1,5 +1,6 @@
 #include "relaycore/core/paths.h"
 #include "relaycore/render/irradiance_probes.h"
+#include "relaycore/render/mesh.h"
 #include "relaycore/world/blockout_loader.h"
 #include "relaygame/world_irradiance.h"
 #include "relaygame/world_scene_renderer.h"
@@ -64,6 +65,25 @@ TEST_CASE("irradiance bake transports colored diffuse light and respects opaque 
     CHECK_THROWS_WITH_AS(
         static_cast<void>(bake_irradiance_probes(scene, settings)),
         "irradiance light requires positive finite radius and nonnegative radiance",
+        std::runtime_error
+    );
+}
+
+TEST_CASE("irradiance bake reports a grid inside geometry without terminating")
+{
+    IrradianceBakeScene scene;
+    const auto box = make_color_box_mesh_data();
+    for (std::size_t i = 0; i < box.indices.size(); i += 3)
+    {
+        const auto vertex = [&](std::size_t offset) {
+            return box.vertices.at(box.indices.at(i + offset)).position * 8.0F;
+        };
+        scene.triangles.push_back({vertex(0), vertex(1), vertex(2), glm::vec3{.5F}});
+    }
+    const IrradianceProbeSettings settings{{-1, -1, -1}, {1, 1, 1}, {3, 2, 4}, 256};
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(bake_irradiance_probes(scene, settings)),
+        "irradiance probe is inside geometry; move grid bounds/dimensions",
         std::runtime_error
     );
 }
