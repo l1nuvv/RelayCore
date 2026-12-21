@@ -119,6 +119,7 @@ target_sources(
     PRIVATE
         world_environment_tests.cpp
         static_model_tests.cpp
+        texture2d_tests.cpp
         model_asset_tests.cpp
         meshlet_tests.cpp
         irradiance_probe_tests.cpp

@@ -183,36 +183,23 @@ namespace RelayCore::render
                 resource->mins = glm::min(resource->mins, position);
                 resource->maxs = glm::max(resource->maxs, position);
             }
-        for (const auto& material : data.materials)
+        for (auto& material : data.materials)
         {
-            const auto& image = material.base_color;
             resource->materials.emplace_back();
             auto& surface = resource->materials.back();
-            surface.base_color.initialize_rgba(image.width, image.height, image.pixels, encoding);
+            surface.base_color.initialize_rgba(std::move(material.base_color), encoding);
             if (material.normal)
-            {
-                const auto& normal = *material.normal;
-                surface.normal.initialize_rgba(normal.width, normal.height, normal.pixels, TextureEncoding::linear);
-            }
+                surface.normal.initialize_rgba(std::move(*material.normal), TextureEncoding::linear);
             surface.normal_scale = material.normal_scale;
             surface.metallic_roughness = material.metallic_roughness;
             if (material.metallic_roughness_map)
-            {
-                const auto& map = *material.metallic_roughness_map;
                 surface.metallic_roughness_map
-                    .initialize_rgba(map.width, map.height, map.pixels, TextureEncoding::linear);
-            }
+                    .initialize_rgba(std::move(*material.metallic_roughness_map), TextureEncoding::linear);
             if (material.occlusion)
-            {
-                const auto& map = *material.occlusion;
-                surface.occlusion.initialize_rgba(map.width, map.height, map.pixels, TextureEncoding::linear);
-            }
+                surface.occlusion.initialize_rgba(std::move(*material.occlusion), TextureEncoding::linear);
             surface.occlusion_strength = material.occlusion_strength;
             if (material.emissive)
-            {
-                const auto& map = *material.emissive;
-                surface.emissive.initialize_rgba(map.width, map.height, map.pixels, TextureEncoding::srgb);
-            }
+                surface.emissive.initialize_rgba(std::move(*material.emissive), TextureEncoding::srgb);
             surface.emissive_factor = material.emissive_factor;
         }
         for (auto& mesh : data.meshes)
