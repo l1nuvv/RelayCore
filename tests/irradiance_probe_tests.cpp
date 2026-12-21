@@ -1,4 +1,5 @@
 #include "relaycore/core/paths.h"
+#include "relaycore/render/bake_triangles.h"
 #include "relaycore/render/irradiance_probes.h"
 #include "relaycore/render/mesh.h"
 #include "relaycore/world/blockout_loader.h"
@@ -235,6 +236,21 @@ TEST_CASE("irradiance visibility keeps the first triangle on equal distance hits
     std::swap(scene.triangles[0], scene.triangles[2]);
     std::swap(scene.triangles[1], scene.triangles[3]);
     CHECK_FALSE(bake_irradiance_probes(scene, settings).probes == reference.probes);
+}
+
+TEST_CASE("irradiance traversal respects grazing and capped hits for mixed and parallel directions")
+{
+    const std::vector<IrradianceTriangle> triangles{{{-2, -2, 1}, {2, -2, 1}, {-2, 2, 1}, {.8F, 0, 0}}};
+    const detail::BakeTriangles<detail::ProbeBake::irradiance> visibility{triangles};
+    for (const auto direction : {glm::vec3{1, -1, 1}, glm::vec3{-0.F, 0, 1}})
+    {
+        const auto origin = triangles[0].a - direction;
+        float distance = std::numeric_limits<float>::infinity();
+        CHECK(visibility.hit(origin, direction, distance) == &triangles[0]);
+        CHECK(distance == 1.F);
+        CHECK(visibility.hit(origin, direction, distance) == nullptr);
+        CHECK(distance == 1.F);
+    }
 }
 
 TEST_CASE("irradiance visibility preserves authored hit order across spatial leaves")

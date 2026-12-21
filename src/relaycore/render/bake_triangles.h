@@ -9,6 +9,10 @@
 #include <limits>
 #include <numeric>
 
+#if defined(_M_X64) || defined(__SSE2__)
+#    include <immintrin.h>
+#endif
+
 namespace RelayCore::render::detail
 {
     inline auto intersect(glm::vec3 origin, glm::vec3 direction, const IrradianceTriangle& t) -> float
@@ -83,21 +87,15 @@ namespace RelayCore::render::detail
             }
             return index;
         }
-        void
-        hit(std::size_t index,
-            glm::vec3 origin,
-            glm::vec3 direction,
-            float& distance,
-            const IrradianceTriangle*& triangle) const
+        static auto slab_hit(const Node& node, glm::vec3 origin, glm::vec3 direction, float distance) -> bool
         {
-            const auto& node = nodes_[index];
             float near = 0, far = distance;
             for (int axis = 0; axis < 3; ++axis)
             {
                 if (bake == ProbeBake::irradiance ? direction[axis] == 0 : std::abs(direction[axis]) < 1.e-8F)
                 {
                     if (origin[axis] < node.mins[axis] || origin[axis] > node.maxs[axis])
-                        return;
+                        return false;
                 } else
                 {
                     const float a = (node.mins[axis] - origin[axis]) / direction[axis];
@@ -105,13 +103,51 @@ namespace RelayCore::render::detail
                     near = std::max(near, std::min(a, b));
                     far = std::min(far, std::max(a, b));
                     if (near > far)
-                        return;
+                        return false;
                 }
             }
+            return true;
+        }
+
+#if defined(_M_X64) || defined(__SSE2__)
+        struct PackedSlabRay {
+            __m128 origin, direction;
+
+            auto operator()(const Node& node, float distance) const -> bool
+            {
+                const auto mins = _mm_set_ps(0, node.mins.z, node.mins.y, node.mins.x);
+                const auto maxs = _mm_set_ps(0, node.maxs.z, node.maxs.y, node.maxs.x);
+                const auto a = _mm_div_ps(_mm_sub_ps(mins, origin), direction);
+                const auto b = _mm_div_ps(_mm_sub_ps(maxs, origin), direction);
+                const auto lower = _mm_min_ps(a, b), upper = _mm_max_ps(a, b);
+                const auto lower_y = _mm_shuffle_ps(lower, lower, _MM_SHUFFLE(0, 0, 0, 1));
+                const auto upper_y = _mm_shuffle_ps(upper, upper, _MM_SHUFFLE(0, 0, 0, 1));
+                const auto near = _mm_max_ss(_mm_max_ss(lower, lower_y), _mm_movehl_ps(lower, lower));
+                const auto far = _mm_min_ss(_mm_min_ss(upper, upper_y), _mm_movehl_ps(upper, upper));
+                // With no unordered quotients, near can only rise and far can only fall.
+                // Test the same closed interval after reducing all three axes.
+                return _mm_comile_ss(_mm_max_ss(near, _mm_setzero_ps()), _mm_min_ss(far, _mm_set_ss(distance))) != 0;
+            }
+        };
+#endif
+
+        template<typename BoundsHit>
+        void hit(
+            std::size_t index,
+            glm::vec3 origin,
+            glm::vec3 direction,
+            const BoundsHit& bounds_hit,
+            float& distance,
+            const IrradianceTriangle*& triangle
+        ) const
+        {
+            const auto& node = nodes_[index];
+            if (!bounds_hit(node, distance))
+                return;
             if (node.left)
             {
-                hit(node.left, origin, direction, distance, triangle);
-                hit(node.right, origin, direction, distance, triangle);
+                hit(node.left, origin, direction, bounds_hit, distance, triangle);
+                hit(node.right, origin, direction, bounds_hit, distance, triangle);
             } else
                 for (auto i = node.begin; i < node.end; ++i)
                 {
@@ -138,8 +174,27 @@ namespace RelayCore::render::detail
         auto hit(glm::vec3 origin, glm::vec3 direction, float& distance) const -> const IrradianceTriangle*
         {
             const IrradianceTriangle* triangle = nullptr;
-            if (!nodes_.empty())
-                hit(0, origin, direction, distance, triangle);
+            if (nodes_.empty())
+                return triangle;
+#if defined(_M_X64) || defined(__SSE2__)
+            if constexpr (bake == ProbeBake::irradiance)
+            {
+                // Triangle vertices are validated finite before build; padding can only widen a slab.
+                // Keep scalar zero-axis and unordered behavior, including subnormal directions on FTZ hosts.
+                if (std::isfinite(origin.x) && std::isfinite(origin.y) && std::isfinite(origin.z)
+                    && std::isnormal(direction.x) && std::isnormal(direction.y) && std::isnormal(direction.z)
+                    && !std::isnan(distance))
+                {
+                    const PackedSlabRay bounds_hit{
+                        _mm_set_ps(0, origin.z, origin.y, origin.x), _mm_set_ps(1, direction.z, direction.y, direction.x)
+                    };
+                    hit(0, origin, direction, bounds_hit, distance, triangle);
+                    return triangle;
+                }
+            }
+#endif
+            const auto bounds_hit = [&](const Node& node, float limit) { return slab_hit(node, origin, direction, limit); };
+            hit(0, origin, direction, bounds_hit, distance, triangle);
             return triangle;
         }
     };
