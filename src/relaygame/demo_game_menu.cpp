@@ -248,9 +248,12 @@ namespace RelayGame
                 request_episode(EpisodeRequest::ConfirmedNew, services);
             else if (name == "cancel")
                 confirm_new_game_ = false;
-            else if (name == "scenario" && screen_ == Screen::MainMenu && !development_sandbox_)
+            else if (name == "scenario" && screen_ == Screen::MainMenu && !development_sandbox_
+                     && new_game_level_ != action.value)
+            {
                 new_game_level_ = action.value;
-            else if (name == "notice")
+                confirm_new_game_ = false;
+            } else if (name == "notice")
                 update_notification_ = false;
             else if (name == "resume" && screen_ == Screen::Paused)
                 set_pause(false, services);

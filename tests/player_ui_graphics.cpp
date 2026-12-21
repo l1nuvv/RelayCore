@@ -488,6 +488,26 @@ int main(int argc, char** argv)
             control("save-summary")->GetInnerRML().find("Перепуск давления") != std::string::npos,
             "Continue did not identify the saved map after the New Game route selection changed"
         );
+        click("new-game");
+        (void) draw("");
+        auto* confirmation = control("confirmation");
+        require(confirmation->IsVisible(true), "New Game did not ask before replacing a saved route");
+        auto* confirm = confirmation->GetChild(1);
+        require(
+            confirm && confirm->GetAttribute<Rml::String>("data-action", "") == "confirm",
+            "Missing confirm action"
+        );
+        change("scenario", "levels/foundation_intake.toml");
+        (void) draw("");
+        const bool confirmation_closed = !confirmation->IsVisible(true);
+        confirm->DispatchEvent("click", {});
+        game.on_update({}, services);
+        require(
+            confirmation_closed && renderer.player_ui().captures_input()
+                && RelayGame::load_saved_game(user_path / "progress.toml").world.level_path
+                       == RelayCore::core::asset_path("levels/pressure_transfer.toml").string(),
+            "Changing the route allowed a stale confirmation to replace the saved game"
+        );
         click("continue");
         require(window.relative_mouse_mode(), "Continue did not start saved gameplay");
         game.transition_to({.destination = RelayCore::core::asset_path("levels/missing-rmlui-test.toml")}, services);
