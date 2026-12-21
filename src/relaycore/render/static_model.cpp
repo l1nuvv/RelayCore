@@ -117,6 +117,30 @@ namespace RelayCore::render
         const TextureEncoding encoding
     ) -> std::shared_ptr<const StaticModel>
     {
+        return load_obj(mesh, texture, encoding, nullptr);
+    }
+
+    auto StaticModelCache::load_obj_group(
+        const std::span<const std::filesystem::path> meshes,
+        const std::filesystem::path& texture,
+        const TextureEncoding encoding
+    ) -> std::vector<std::shared_ptr<const StaticModel>>
+    {
+        ObjTextureBatch batch;
+        std::vector<std::shared_ptr<const StaticModel>> results;
+        results.reserve(meshes.size());
+        for (const auto& mesh : meshes)
+            results.push_back(load_obj(mesh, texture, encoding, &batch));
+        return results;
+    }
+
+    auto StaticModelCache::load_obj(
+        const std::filesystem::path& mesh,
+        const std::filesystem::path& texture,
+        const TextureEncoding encoding,
+        ObjTextureBatch* batch
+    ) -> std::shared_ptr<const StaticModel>
+    {
         const auto mesh_path = std::filesystem::canonical(mesh);
         const auto texture_path = std::filesystem::canonical(texture);
         const auto key = mesh_path.generic_string() + '\n' + texture_path.generic_string()
@@ -133,32 +157,39 @@ namespace RelayCore::render
             && found->second.texture_time == staged.texture_time && found->second.mesh_size == staged.mesh_size
             && found->second.texture_size == staged.texture_size)
             return found->second.resource;
-        const auto data = load_obj_mesh(mesh_path);
-        using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
-        Surface source(SDL_LoadBMP(texture_path.string().c_str()), SDL_DestroySurface);
-        if (!source)
-            throw std::runtime_error("Cannot load model texture " + texture_path.string() + ": " + SDL_GetError());
-        Surface rgba(SDL_ConvertSurface(source.get(), SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
-        if (!rgba)
-            throw std::runtime_error("Cannot convert model texture " + texture_path.string() + ": " + SDL_GetError());
-        const auto row_size = static_cast<std::size_t>(rgba->w) * 4;
-        std::vector<std::uint8_t> pixels(row_size * rgba->h);
-        // OBJ's UV origin is bottom-left; SDL image rows start at the top.
-        for (int y = 0; y < rgba->h; ++y)
-            std::memcpy(
-                pixels.data() + y * row_size,
-                static_cast<const std::uint8_t*>(rgba->pixels) + (rgba->h - 1 - y) * rgba->pitch,
-                row_size
-            );
+        auto data = load_obj_mesh(mesh_path);
+        const bool reuse = batch && batch->data && batch->path == texture_path && batch->time == staged.texture_time
+                           && batch->size == staged.texture_size;
         auto resource = std::make_shared<StaticModel>();
-        resource->mins = resource->maxs = data.vertices.front().position;
-        for (const auto& vertex : data.vertices)
+        if (!reuse)
         {
-            resource->mins = glm::min(resource->mins, vertex.position);
-            resource->maxs = glm::max(resource->maxs, vertex.position);
+            using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
+            Surface source(SDL_LoadBMP(texture_path.string().c_str()), SDL_DestroySurface);
+            if (!source)
+                throw std::runtime_error("Cannot load model texture " + texture_path.string() + ": " + SDL_GetError());
+            Surface rgba(SDL_ConvertSurface(source.get(), SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
+            if (!rgba)
+                throw std::runtime_error("Cannot convert model texture " + texture_path.string() + ": " + SDL_GetError());
+            const auto row_size = static_cast<std::size_t>(rgba->w) * 4;
+            std::vector<std::uint8_t> pixels(row_size * rgba->h);
+            // OBJ's UV origin is bottom-left; SDL image rows start at the top.
+            for (int y = 0; y < rgba->h; ++y)
+                std::memcpy(
+                    pixels.data() + y * row_size,
+                    static_cast<const std::uint8_t*>(rgba->pixels) + (rgba->h - 1 - y) * rgba->pitch,
+                    row_size
+                );
+            resource->texture.initialize_rgba(CpuRgbaTextureData{rgba->w, rgba->h, std::move(pixels)}, encoding);
+        } else
+        {
+            resource->texture.cpu_data_ = batch->data;
+            resource->texture.encoding_ = encoding;
         }
-        resource->mesh.initialize(data);
-        resource->texture.initialize_rgba(rgba->w, rgba->h, pixels, encoding);
+        resource->mesh.initialize(std::move(data));
+        resource->mins = resource->mesh.bounds_min();
+        resource->maxs = resource->mesh.bounds_max();
+        if (batch && !reuse)
+            *batch = {texture_path, staged.texture_time, staged.texture_size, resource->texture.cpu_data()};
         staged.resource = resource;
         entries_.insert_or_assign(key, std::move(staged));
         return resource;

@@ -570,28 +570,21 @@ namespace RelayGame
         }
         if (scene_data.has_enemies)
         {
-            enemy_model_ = models.load(
-                RelayCore::core::asset_path("models/security_rover_body.obj"),
-                RelayCore::core::asset_path("models/security_rover.bmp"),
-                scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
-                    ? RelayCore::render::TextureEncoding::srgb
-                    : RelayCore::render::TextureEncoding::linear
-            );
+            const auto encoding = scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
+                                      ? RelayCore::render::TextureEncoding::srgb
+                                      : RelayCore::render::TextureEncoding::linear;
+            std::array<std::filesystem::path, 6> paths;
+            paths.front() = RelayCore::core::asset_path("models/security_rover_body.obj");
             for (std::size_t i = 0; i < rover_wheel_models_.size(); ++i)
-                rover_wheel_models_[i] = models.load(
-                    RelayCore::core::asset_path("models/security_rover_wheel_" + std::to_string(i) + ".obj"),
-                    RelayCore::core::asset_path("models/security_rover.bmp"),
-                    scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
-                        ? RelayCore::render::TextureEncoding::srgb
-                        : RelayCore::render::TextureEncoding::linear
-                );
-            destroyed_enemy_model_ = models.load(
-                RelayCore::core::asset_path("models/security_rover_destroyed.obj"),
-                RelayCore::core::asset_path("models/security_rover.bmp"),
-                scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
-                    ? RelayCore::render::TextureEncoding::srgb
-                    : RelayCore::render::TextureEncoding::linear
+                paths[i + 1] = RelayCore::core::asset_path("models/security_rover_wheel_" + std::to_string(i) + ".obj");
+            paths.back() = RelayCore::core::asset_path("models/security_rover_destroyed.obj");
+            auto rover = models.load_obj_group(
+                paths, RelayCore::core::asset_path("models/security_rover.bmp"), encoding
             );
+            enemy_model_ = std::move(rover.front());
+            for (std::size_t i = 0; i < rover_wheel_models_.size(); ++i)
+                rover_wheel_models_[i] = std::move(rover[i + 1]);
+            destroyed_enemy_model_ = std::move(rover.back());
         }
         turret_model_ = models.load(
             RelayCore::core::asset_path("models/security_turret.obj"),
