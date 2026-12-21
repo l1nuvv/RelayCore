@@ -49,9 +49,11 @@ namespace RelayCore::render
 #if defined(_M_X64) || defined(__SSE2__)
                 if (end - pixel >= block_bytes)
                 {
-                    const auto* block = reinterpret_cast<const __m128i*>(pixel);
-                    const auto first = _mm_and_si128(_mm_loadu_si128(block), _mm_loadu_si128(block + 1));
-                    const auto second = _mm_and_si128(_mm_loadu_si128(block + 2), _mm_loadu_si128(block + 3));
+                    const auto load = [pixel](std::ptrdiff_t offset) {
+                        return _mm_loadu_si128(reinterpret_cast<const __m128i*>(pixel + offset));
+                    };
+                    const auto first = _mm_and_si128(load(0), load(16));
+                    const auto second = _mm_and_si128(load(32), load(48));
                     const auto common = _mm_and_si128(first, second);
                     if (_mm_movemask_epi8(_mm_cmpeq_epi32(_mm_and_si128(common, mask), mask)) == 0xffff)
                     {
