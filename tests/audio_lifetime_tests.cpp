@@ -62,6 +62,21 @@ int main()
                 audio.play_loop(ambient, 0.62F);
                 require_gain(0.62F, "Zero fade no longer applies the changed gain immediately");
                 audio.stop_loop();
+
+                audio.play_loop(ambient, 0.4F);
+                audio.play_loop(effect, 0.2F, 0.1F);
+                audio.update(0.04F);
+                audio.play_loop(ambient, 0.4F, 0.1F);
+                require(audio.current_loop_path() == ambient, "Reversal failed to select the previous loop");
+                require_gain(0.24F, "Reversal of a crossfade cut the previous loop to silence");
+                audio.update(0.04F);
+                require_gain(0.304F, "Reverse fade did not resume from the previous loop's current gain");
+                audio.update(0.1F);
+                audio.stop_loop(0.1F);
+                audio.update(0.025F);
+                audio.play_loop(ambient, 0.4F, 0.1F);
+                require_gain(0.30F, "Returning before the loop faded out restarted it from silence");
+                audio.stop_loop();
                 for (const auto& cue : std::array{
                          cues.weapon_fire,
                          std::string{"audio/combat/shotgun_fire.wav"},

@@ -328,6 +328,27 @@ namespace RelayCore
             return;
         }
 
+        if (clamped_fade > 0.0001F && fading_loop_sound_ && fading_loop_path_ == file_path)
+        {
+            // Turning back during a fade keeps the existing playback and both voices' current gains.
+            const float returning_volume = ma_sound_get_volume(fading_loop_sound_.get());
+            loop_sound_.swap(fading_loop_sound_);
+            active_loop_path_.swap(fading_loop_path_);
+
+            fading_loop_start_volume_ = fading_loop_sound_ ? active_loop_volume_ : 0.0F;
+            fade_out_total_seconds_ = fading_loop_sound_ ? clamped_fade : 0.0F;
+            fade_out_remaining_seconds_ = fade_out_total_seconds_;
+            if (!fading_loop_sound_)
+                fading_loop_path_.clear();
+
+            active_loop_volume_ = returning_volume;
+            target_loop_volume_ = clamped_volume;
+            fade_in_start_volume_ = returning_volume;
+            fade_in_total_seconds_ = clamped_fade;
+            fade_in_remaining_seconds_ = clamped_fade;
+            return;
+        }
+
         auto next_loop_sound = create_loop_sound(*engine_, file_path);
         if (!next_loop_sound)
         {
