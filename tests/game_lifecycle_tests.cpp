@@ -1028,6 +1028,31 @@ int main(int argc, char** argv)
         }
         const bool previous_advanced_diagnostics = renderer.advanced_diagnostics_visible();
         renderer.set_advanced_diagnostics_visible(true);
+        {
+            RelayGame::GameWorldRuntime ambient;
+            const auto check_ambient = [&](const std::string_view path, const std::string_view zone) {
+                ambient.load_level_session(
+                    config,
+                    RelayGame::LevelSessionBuilder{config.gameplay}.build(RelayCore::core::asset_path(path))
+                );
+                ambient.prepare_level_session_activation(services, false);
+                ambient.activate_level_session(services);
+                for (int frame_index = 0; frame_index < 3; ++frame_index)
+                {
+                    ambient.publish_diagnostics(renderer);
+                    const auto& diagnostics = renderer.audio_diagnostics();
+                    require(diagnostics.active_zone_name == zone, "Selected ambient zone changed at the map spawn");
+                    require(
+                        diagnostics.ambient_switch_count == 1 && !diagnostics.has_active_loop,
+                        "Disabled audio must not report repeated zone switches"
+                    );
+                    ambient.update({.delta_seconds = 0.0}, services);
+                }
+                ambient.retire_level_session(services);
+            };
+            check_ambient("levels/test_room.toml", "intake_ambient");
+            check_ambient("levels/cooling_loop.toml", "cooling_standby");
+        }
         for (const auto material : {RelayCore::SurfaceMaterial::Concrete, RelayCore::SurfaceMaterial::Metal})
         {
             RelayCore::BlockoutLevel level;
