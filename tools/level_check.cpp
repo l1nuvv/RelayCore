@@ -2,9 +2,7 @@
 #include "relaycore/core/paths.h"
 #include "relaycore/physics/world_query.h"
 #include "relaygame/level_session_builder.h"
-#include "relaygame/player_controller.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <iostream>
 #include <optional>
@@ -29,31 +27,19 @@ namespace
     auto report_default_spawn_overlap(const RelayGame::LevelSession& session, std::string_view spawn_classname)
         -> std::optional<toml::table>
     {
+        const auto overlap = RelayGame::find_default_spawn_overlap(session, spawn_classname);
+        if (!overlap)
+            return std::nullopt;
+
         const auto& level = session.level;
-        const auto spawn = std::ranges::find_if(level.entities, [&](const auto& entity) {
-            return entity.classname == spawn_classname;
-        });
-        if (spawn == level.entities.end())
-            return std::nullopt;
-
+        const auto& blocker = session.world_colliders[overlap->world_collider_index];
         namespace physics = RelayCore::physics;
-        const RelayGame::GroundedPlayerControllerConfig config{};
-        const auto bounds =
-            physics::make_player_aabb(session.spawn_position, config.collider_radius, config.collider_height);
-        const auto blocker = std::ranges::find_if(session.world_colliders, [&](const auto& collider) {
-            return (collider.object.kind == physics::WorldObjectKind::Solid
-                    || collider.object.kind == physics::WorldObjectKind::PropCollider)
-                   && physics::overlaps(bounds, collider.bounds, config.collision_epsilon);
-        });
-        if (blocker == session.world_colliders.end())
-            return std::nullopt;
-
-        const auto& object = blocker->object;
+        const auto& object = blocker.object;
         const bool solid = object.kind == physics::WorldObjectKind::Solid;
         toml::table blocker_report{
             {"kind", solid ? "solid" : "prop_collider"},
             {"index", static_cast<std::int64_t>(object.index)},
-            {"bounds", toml::table{{"mins", vector(blocker->bounds.mins)}, {"maxs", vector(blocker->bounds.maxs)}}}
+            {"bounds", toml::table{{"mins", vector(blocker.bounds.mins)}, {"maxs", vector(blocker.bounds.maxs)}}}
         };
         if (solid && object.index < level.solid_sources.size())
             blocker_report.insert("source", source_report(level.solid_sources[object.index]));
@@ -65,7 +51,7 @@ namespace
                 blocker_report.insert("source", source_report(level.entity_sources[index]));
         }
 
-        const auto spawn_index = static_cast<std::size_t>(spawn - level.entities.begin());
+        const auto spawn_index = overlap->spawn_entity_index;
         toml::table output{
             {"valid", false},
             {"error", "The authored player_spawn intersects static collision geometry"},

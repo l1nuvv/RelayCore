@@ -108,7 +108,10 @@ namespace RelayGame
         {
             auto prepared = detail::prepare_level_session(
                 services.config(),
-                LevelSessionBuilder{services.config().gameplay}.build(editor_.document().level(), editor_.save_path()),
+                LevelSessionBuilder{services.config().gameplay}.build_for_editor_preview(
+                    editor_.document().level(),
+                    editor_.save_path()
+                ),
                 services.renderer().authoring_config(),
                 services.renderer().color_pipeline_mode(),
                 services.renderer().static_models()

@@ -289,6 +289,38 @@ TEST_CASE("editor floor placement uses the selected object's bottom and undo res
     CHECK(document.level().entities[0].origin.y == doctest::Approx(0));
 }
 
+TEST_CASE("editor preview refuses blocked starts but keeps draft saves and undo")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto source = RelayCore::core::asset_path("levels/foundation_intake.toml");
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(source));
+    const RelayCore::core::GameplayConfig config{};
+    const RelayGame::LevelSessionBuilder builder{config};
+    const auto preview = [&] { return builder.build_for_editor_preview(document.level(), source); };
+    const auto start = preview().spawn_position;
+
+    const glm::vec3 wall{-4, .01F, -2};
+    document.place_spawn(wall);
+    CHECK_THROWS_WITH(static_cast<void>(preview()), doctest::Contains("[-4, 0.01, -2]"));
+    CHECK(std::ranges::any_of(document.validation_messages(source), [](const auto& message) {
+        return message.find("[-4, 0.01, -2]") != std::string::npos && message.find("геометрию") != std::string::npos;
+    }));
+    const auto draft = temp.path() / "blocked_intake.toml";
+    document.save(draft);
+    CHECK(builder.build(draft).spawn_position == wall);
+    document.undo();
+    CHECK(preview().spawn_position == start);
+    document.redo();
+    CHECK_THROWS_WITH(static_cast<void>(preview()), doctest::Contains("геометрию"));
+
+    document.place_spawn({-3, .01F, 1.5F});
+    CHECK_THROWS_WITH(static_cast<void>(preview()), doctest::Contains("коллайдер объекта"));
+    document.place_spawn({0, 0, -2});
+    CHECK(preview().spawn_position == (glm::vec3{0, 0, -2}));
+}
+
 TEST_CASE("editor markers do not swallow scene picks from inside the player spawn")
 {
     RelayGame::LevelEditorDocument document;

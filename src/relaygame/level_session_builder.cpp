@@ -8,6 +8,7 @@
 #include "relaycore/world/blockout_loader_validation.h"
 #include "relaycore/world/world_collision.h"
 #include "relaygame/level_session_authoring_warnings.h"
+#include "relaygame/player_controller.h"
 #include "relaygame/save_game.h"
 #include "relaygame/static_props.h"
 #include "relaygame/world_audio_zones.h"
@@ -16,6 +17,7 @@
 #include <array>
 #include <cmath>
 #include <filesystem>
+#include <format>
 #include <glm/trigonometric.hpp>
 #include <stdexcept>
 #include <system_error>
@@ -110,6 +112,49 @@ namespace RelayGame
 
     } // namespace
 
+    auto find_default_spawn_overlap(const LevelSession& session, std::string_view spawn_classname)
+        -> std::optional<DefaultSpawnOverlap>
+    {
+        const auto& entities = session.level.entities;
+        const auto spawn = std::ranges::find_if(entities, [&](const auto& entity) {
+            return entity.classname == spawn_classname;
+        });
+        if (spawn == entities.end())
+            return std::nullopt;
+
+        namespace physics = RelayCore::physics;
+        const GroundedPlayerControllerConfig config{};
+        const auto bounds =
+            physics::make_player_aabb(session.spawn_position, config.collider_radius, config.collider_height);
+        const auto& colliders = session.world_colliders;
+        const auto blocker = std::ranges::find_if(colliders, [&](const auto& collider) {
+            return (collider.object.kind == physics::WorldObjectKind::Solid
+                    || collider.object.kind == physics::WorldObjectKind::PropCollider)
+                   && physics::overlaps(bounds, collider.bounds, config.collision_epsilon);
+        });
+        if (blocker == colliders.end())
+            return std::nullopt;
+        return DefaultSpawnOverlap{
+            static_cast<std::size_t>(spawn - entities.begin()),
+            static_cast<std::size_t>(blocker - colliders.begin())
+        };
+    }
+
+    auto describe_default_spawn_overlap(const LevelSession& session, const DefaultSpawnOverlap& overlap)
+        -> std::string
+    {
+        const auto& position = session.spawn_position;
+        const auto& object = session.world_colliders.at(overlap.world_collider_index).object;
+        const bool solid = object.kind == RelayCore::physics::WorldObjectKind::Solid;
+        const auto index = !solid && object.authored_entity_index >= 0
+                               ? static_cast<std::size_t>(object.authored_entity_index)
+                               : object.index;
+        return std::format(
+            "Старт игрока [{}, {}, {}] пересекает {} #{}. Переместите старт на свободное место.",
+            position.x, position.y, position.z, solid ? "геометрию" : "коллайдер объекта", index + 1
+        );
+    }
+
     LevelSessionBuilder::LevelSessionBuilder(const RelayCore::core::GameplayConfig& config) noexcept : config_(config)
     {
         RELAYCORE_PROFILE_FUNCTION();
@@ -189,6 +234,15 @@ namespace RelayGame
     auto LevelSessionBuilder::build(RelayCore::BlockoutLevel level, std::filesystem::path path) const -> LevelSession
     {
         return build(std::move(level), std::move(path), AuthoredValidation::Full);
+    }
+
+    auto LevelSessionBuilder::build_for_editor_preview(RelayCore::BlockoutLevel level, std::filesystem::path path) const
+        -> LevelSession
+    {
+        auto session = build(std::move(level), std::move(path));
+        if (const auto overlap = find_default_spawn_overlap(session, config_.spawn_classname))
+            throw std::runtime_error(session.level_path.string() + ": " + describe_default_spawn_overlap(session, *overlap));
+        return session;
     }
 
     auto LevelSessionBuilder::build(
