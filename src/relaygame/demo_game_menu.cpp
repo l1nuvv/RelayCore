@@ -15,6 +15,17 @@
 
 namespace RelayGame
 {
+    namespace
+    {
+        // Applying player tuning for a new level must not undo the in-game V hotkey.
+        [[nodiscard]] auto apply_window_vsync(RelayCore::Window& window, bool requested) -> bool
+        {
+            if (window.vsync_enabled() != requested)
+                static_cast<void>(window.toggle_vsync());
+            return window.vsync_enabled();
+        }
+    } // namespace
+
     void DemoGame::initialize_player_settings(RelayCore::EngineServices& services)
     {
         update_notification_ = SDL_getenv("RELAYCORE_UPDATE_READY_EVENT") != nullptr;
@@ -69,6 +80,7 @@ namespace RelayGame
         try
         {
             apply_player_settings(services);
+            settings_.vsync = apply_window_vsync(services.window(), settings_.vsync);
         } catch (const std::exception& error)
         {
             settings_.hdr_enabled = services.renderer().config().hdr_enabled;
@@ -169,11 +181,6 @@ namespace RelayGame
         runtime_.apply_player_settings(settings_.sensitivity, settings_.camera_motion);
         services.audio_system().set_master_volume(settings_.volume);
         services.renderer().set_field_of_view(settings_.fov);
-        if (services.window().vsync_enabled() != settings_.vsync)
-        {
-            static_cast<void>(services.window().toggle_vsync());
-            settings_.vsync = services.window().vsync_enabled();
-        }
     }
 
     void DemoGame::set_pause(bool paused, RelayCore::EngineServices& services)
@@ -305,6 +312,8 @@ namespace RelayGame
                 try
                 {
                     apply_player_settings(services);
+                    if (name == "vsync")
+                        settings_.vsync = apply_window_vsync(services.window(), settings_.vsync);
                     settings_message_.clear();
                 } catch (const std::exception& error)
                 {
