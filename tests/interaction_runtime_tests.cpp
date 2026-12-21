@@ -3,9 +3,11 @@
 #include "relaycore/core/profiling.h"
 #include "relaycore/gameplay/combat_runtime.h"
 #include "relaycore/gameplay/interaction_runtime.h"
+#include "relaycore/physics/player_motion.h"
 #include "relaycore/world/blockout_level.h"
 #include "relaycore/world/blockout_loader.h"
 #include "relaygame/game_world_runtime.h"
+#include "relaygame/level_session_builder.h"
 #include "relaygame/player_controller_config.h"
 #include "relaygame/usable_interaction.h"
 
@@ -13,6 +15,7 @@
 #include <cmath>
 #include <doctest/doctest.h>
 #include <filesystem>
+#include <glm/geometric.hpp>
 #include <vector>
 
 #include "scoped_temp_directory.h"
@@ -613,6 +616,138 @@ TEST_CASE("closing door that overlaps actor reopens instead of forcing penetrati
     CHECK(RelayCore::gameplay::update_doors(1.0F / 60.0F, actor_bounds, doors) == 1);
     CHECK(doors[0].state == DoorState::Opening);
     CHECK(doors[0].open_fraction > 0.0F);
+}
+
+TEST_CASE("test room outer bulkhead reopens without lifting the player on its threshold")
+{
+    using namespace RelayCore::gameplay;
+    using namespace RelayCore::physics;
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    auto session = RelayGame::LevelSessionBuilder{{}}.build(RelayCore::core::asset_path("levels/test_room.toml"));
+    const auto gate = std::ranges::find(session.doors, "intake/outer_bulkhead", &RuntimeDoor::name);
+    REQUIRE(gate != session.doors.end());
+
+    constexpr float dt = 1.F / 120;
+    const PlayerMotionConfig config{.max_speed = 3.5F};
+    PlayerMotionState player{.position = session.spawn_position};
+    std::vector<WorldCollider> blockers;
+    const auto bounds = [&] { return make_player_aabb(player.position, config.collision.radius, config.collision.height); };
+    const auto query = [&] {
+        return session.physics_fixture ? WorldQuery{*session.physics_fixture, blockers}
+                                       : WorldQuery{session.world_colliders, blockers};
+    };
+    const auto tick = [&](const MoveInput& input, float yaw) {
+        collect_blocking_doors(session.doors, bounds(), blockers);
+        update_grounded(player, input, yaw, dt, query(), config);
+        static_cast<void>(update_doors(dt, bounds(), session.doors));
+    };
+    const auto walk = [&](glm::vec3 goal) {
+        for (int i = 0; i < 960; ++i)
+        {
+            auto delta = goal - player.position;
+            delta.y = 0;
+            const auto distance = glm::length(delta);
+            if (distance < .025F && player.grounded)
+                return;
+            tick({.forward_axis = std::min(distance * 1.85F, 1.F)}, std::atan2(delta.z, delta.x));
+        }
+        FAIL("Normal walk did not reach the authored bulkhead route");
+    };
+    std::vector<std::string> inventory, activated, signaled;
+    const auto use_panel = [&](std::string_view label) {
+        auto panel = std::ranges::find(session.usables, label, &RuntimeUsable::label);
+        REQUIRE(panel != session.usables.end());
+        const auto eye = player.position + glm::vec3{0, 1.62F, 0};
+        const auto center = (panel->focus_bounds.mins + panel->focus_bounds.maxs) * .5F;
+        collect_blocking_doors(session.doors, blockers);
+        const auto focus = find_focused_usable(eye, glm::normalize(center - eye), session.usables, 2.25F, .75F, query());
+        REQUIRE(focus.usable_index == panel - session.usables.begin());
+        REQUIRE(RelayGame::apply_usable_interaction(*panel, session.doors, session.usables, inventory, activated, signaled)
+                    .kind == UseInteractionOutcome::ActivatedTarget);
+    };
+
+    walk({-4.15F, 0, 1.9F});
+    walk({-4.2F, 0, 2.75F});
+    use_panel("Открыть внешний шлюз");
+    for (int i = 0; i < 100; ++i)
+        tick({}, 0);
+    REQUIRE(gate->state == DoorState::Open);
+
+    SUBCASE("reissuing manual use during close reverses without snapping")
+    {
+        use_panel("Открыть внешний шлюз");
+        REQUIRE(gate->state == DoorState::Closing);
+        for (int i = 0; i < 18; ++i)
+            tick({}, 0);
+        REQUIRE(gate->state == DoorState::Closing);
+        REQUIRE_FALSE(door_overlaps_actor(*gate, bounds()));
+        const float partial = gate->open_fraction;
+        REQUIRE(partial > 0.0F);
+        REQUIRE(partial < 1.0F);
+
+        use_panel("Открыть внешний шлюз");
+        CHECK(gate->state == DoorState::Opening);
+        CHECK(gate->open_fraction == partial);
+        tick({}, 0);
+        CHECK(gate->open_fraction > partial);
+        for (int i = 0; i < 100; ++i)
+            tick({}, 0);
+        CHECK(gate->state == DoorState::Open);
+    }
+
+    SUBCASE("entering the authored seal sensor does not undo an ongoing close")
+    {
+        use_panel("Открыть внешний шлюз");
+        for (int i = 0; i < 18; ++i)
+            tick({}, 0);
+        REQUIRE(gate->state == DoorState::Closing);
+        const float partial = gate->open_fraction;
+        auto seal = std::ranges::find(session.triggers, "intake/seal_intake_trigger", &RuntimeTrigger::name);
+        REQUIRE(seal != session.triggers.end());
+        const auto center = (seal->bounds.mins + seal->bounds.maxs) * .5F;
+        const auto entered = make_player_aabb({center.x, seal->bounds.mins.y, center.z}, .3F, 1.8F);
+        std::vector<std::uint32_t> candidates;
+        query_trigger_candidates(session.trigger_spatial_index, entered, candidates);
+        InteractionEvent event;
+        const auto fired = update_trigger_overlaps(
+            entered, candidates, session.triggers, session.doors, session.usables, activated, signaled, event
+        );
+        REQUIRE(fired == 1);
+        CHECK(seal->fired);
+        CHECK(event.target == gate->name);
+        CHECK(gate->state == DoorState::Closing);
+        CHECK(gate->open_fraction == partial);
+    }
+
+    SUBCASE("obstruction reopens without lifting a player on the threshold")
+    {
+        walk({-.65F, 0, 3.18F});
+        walk({-.65F, 0, 4.15F});
+        for (int i = 0; i < 45; ++i)
+            tick({}, 0);
+        REQUIRE_FALSE(door_overlaps_actor(*gate, bounds()));
+        const float threshold_height = player.position.y;
+        use_panel("Вернуть внешний шлюз");
+        REQUIRE(gate->state == DoorState::Closing);
+        bool reversed = false;
+        float highest = threshold_height;
+        for (int i = 0; i < 160; ++i)
+        {
+            const auto before = gate->state;
+            const auto open_fraction = gate->open_fraction;
+            tick({}, 0);
+            if (before == DoorState::Closing && gate->state == DoorState::Opening)
+            {
+                reversed = true;
+                CHECK_FALSE(door_overlaps_actor(*gate, bounds()));
+                CHECK(gate->open_fraction == open_fraction);
+            }
+            highest = std::max(highest, player.position.y);
+        }
+        CHECK(reversed);
+        CHECK(highest == doctest::Approx(threshold_height));
+    }
 }
 
 TEST_CASE("closing door overlapping actor is excluded from dynamic blockers")

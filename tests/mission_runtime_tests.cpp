@@ -115,6 +115,28 @@ TEST_CASE("mission builder parses shipped-style step entities")
     CHECK(definition.steps[4].target == "lab_relay_console");
 }
 
+TEST_CASE("retry progress previews durable actions without changing the mission or crediting zones")
+{
+    const auto zone = make_mission_bounds({0, 1, 0}, {1, 1, 1});
+    MissionRuntime runtime;
+    runtime.reset(MissionDefinition{
+        .steps = {
+            {.kind = MissionStepKind::ActivateTarget, .target = "cooling_access"},
+            {.kind = MissionStepKind::EnterZone, .bounds = zone},
+            {.kind = MissionStepKind::AcquireItem, .target = "service_key"},
+        },
+    });
+    const std::vector<std::string> activated{"cooling_access"};
+    const std::vector<std::string> inventory{"service_key"};
+    CHECK(runtime.retry_progress({}, inventory, {}, {}) == 0);
+    CHECK(runtime.retry_progress({}, inventory, activated, {}) == 1);
+    CHECK(runtime.snapshot().current_step == 0);
+    CHECK_FALSE(runtime.completed());
+    runtime.update(zone, {}, inventory, activated, {});
+    CHECK(runtime.completed());
+    CHECK(runtime.retry_progress({}, inventory, activated, {}) == 3);
+}
+
 TEST_CASE("mission runtime advances through door and zone objectives")
 {
     MissionDefinition definition{};

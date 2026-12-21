@@ -74,6 +74,7 @@ namespace RelayGame
         {
             document_.reset(level);
             has_document_ = true;
+            owns_save_path_ = false;
         }
         resume(services);
     }
@@ -135,6 +136,8 @@ namespace RelayGame
         exit_requested_ = false;
         suspend_camera();
         has_document_ = false;
+        owns_save_path_ = false;
+        pending_save_path_.clear();
         document_ = LevelEditorDocument{};
     }
 

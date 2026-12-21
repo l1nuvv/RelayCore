@@ -44,6 +44,36 @@ namespace RelayGame
             RELAYCORE_PROFILE_FUNCTION();
             return level_name.starts_with("stress_room_");
         }
+
+        [[nodiscard]] auto has_authored_inspector_name(
+            const RelayCore::BlockoutLevel& level,
+            const RuntimeObjectHandle& object
+        ) -> bool
+        {
+            if (object.authored_entity_index < 0
+                || static_cast<std::size_t>(object.authored_entity_index) >= level.entities.size())
+                return false;
+            const auto& properties = level.entities[static_cast<std::size_t>(object.authored_entity_index)].properties;
+            const auto name = properties.find("targetname");
+            return name != properties.end() && !name->second.empty() && name->second == object.name;
+        }
+
+        [[nodiscard]] auto find_unique_inspector_name(
+            const RuntimeObjectRegistry& registry,
+            RuntimeObjectKind kind,
+            std::string_view name
+        ) -> const RuntimeObjectHandle*
+        {
+            const RuntimeObjectHandle* match = nullptr;
+            for (const auto& object : registry.objects())
+                if (object.kind == kind && object.name == name)
+                {
+                    if (match)
+                        return nullptr;
+                    match = &object;
+                }
+            return match;
+        }
     } // namespace
 
     void GameWorldRuntime::load_level_session(const RelayCore::core::EngineConfig& config, LevelSession session)
@@ -64,6 +94,7 @@ namespace RelayGame
         query_doors_.clear();
         query_doors_.reserve(session.doors.size());
         exits_ = std::move(session.exits);
+        deferred_level_exits_.clear();
         runtime_state_ = {};
         runtime_state_.level_path = session.level_path.string();
         runtime_state_.level_entry = std::move(session.level_entry);
@@ -195,7 +226,7 @@ namespace RelayGame
             {
                 const std::string path = environment_sound(effect.kind);
                 loops.push_back(
-                    {path.empty() ? std::filesystem::path{} : RelayCore::core::asset_path(path), effect.origin}
+                    {path.empty() ? std::filesystem::path{} : RelayCore::core::asset_path(path), environment_sound_origin(effect)}
                 );
             }
             if (containment_)
@@ -261,10 +292,15 @@ namespace RelayGame
         static_cast<void>(SDL_SetWindowRelativeMouseMode(services.window().handle(), false));
     }
 
-    void GameWorldRuntime::retire_level_session(RelayCore::EngineServices& services) noexcept
+    void GameWorldRuntime::retire_level_session(
+        RelayCore::EngineServices& services, const bool fade_outgoing_ambient
+    ) noexcept
     {
         spatial_audio_ready_ = false;
-        services.audio_system().stop_loop();
+        if (fade_outgoing_ambient)
+            services.audio_system().fade_loop_on_mixer(80);
+        else
+            services.audio_system().stop_loop();
         services.audio_system().stop_one_shots();
         services.audio_system().clear_spatial_loops();
         clear_loaded_level_state();
@@ -440,16 +476,38 @@ namespace RelayGame
             return std::nullopt;
         }
 
-        return InspectorRestoreState{
+        InspectorRestoreState state{
             .runtime_object_id = inspector_state_.pinned_diagnostics.runtime_id,
             .primary_source_reference = primary_source_reference,
         };
+        const auto* object = runtime_registry_.find(state.runtime_object_id);
+        if (object && has_authored_inspector_name(level_, *object))
+            state.named_object = InspectorRestoreState::NamedObject{
+                .kind = object->kind,
+                .name = object->name,
+                .was_unique = find_unique_inspector_name(runtime_registry_, object->kind, object->name) != nullptr,
+            };
+        return state;
     }
 
     void GameWorldRuntime::restore_pinned_inspector(const InspectorRestoreState& state)
     {
         RELAYCORE_PROFILE_FUNCTION();
-        if (state.runtime_object_id != 0)
+        auto runtime_object_id = state.runtime_object_id;
+        if (state.named_object)
+        {
+            // Runtime IDs include the authored line. Old lines may now belong to entirely different objects.
+            const auto& name = *state.named_object;
+            const auto* object =
+                name.was_unique ? find_unique_inspector_name(runtime_registry_, name.kind, name.name) : nullptr;
+            if (!object || !has_authored_inspector_name(level_, *object))
+            {
+                inspector_state_ = {};
+                return;
+            }
+            runtime_object_id = object->id;
+        }
+        if (runtime_object_id != 0)
         {
             RelayCore::render::InspectorDiagnostics restored =
                 RelayGame::find_world_inspector_diagnostics_by_runtime_id(
@@ -458,7 +516,7 @@ namespace RelayGame
                     triggers_,
                     usables_,
                     runtime_registry_,
-                    state.runtime_object_id,
+                    runtime_object_id,
                     player_controller_.eye_position_world()
                 );
             if (restored.has_pick)
@@ -470,7 +528,7 @@ namespace RelayGame
             }
         }
 
-        if (state.primary_source_reference.empty())
+        if (state.named_object || state.primary_source_reference.empty())
         {
             inspector_state_ = {};
             return;
@@ -864,6 +922,7 @@ namespace RelayGame
         );
         if (result.restored)
         {
+            audio_state_.mission_completion_pending = false;
             for (auto& turret : combat_state_.turrets)
                 turret.hit_feedback = {};
             for (auto& enemy : enemies_)
@@ -913,15 +972,44 @@ namespace RelayGame
         return save;
     }
 
-    auto GameWorldRuntime::active_level_exit() const -> const LevelExit*
+    auto GameWorldRuntime::active_level_exit() -> const LevelExit*
     {
+        const auto bounds = player_controller_.player_bounds();
+        std::erase_if(deferred_level_exits_, [&](std::size_t index) {
+            return !RelayCore::physics::overlaps(bounds, exits_[index].bounds, 0);
+        });
         if (!combat_state_.player.alive)
             return nullptr;
-        for (const auto& exit : exits_)
-            if (RelayCore::physics::overlaps(player_controller_.player_bounds(), exit.bounds, 0)
+        for (std::size_t index = 0; index < exits_.size(); ++index)
+        {
+            const auto& exit = exits_[index];
+            if (RelayCore::physics::overlaps(bounds, exit.bounds, 0)
+                && std::ranges::find(deferred_level_exits_, index) == deferred_level_exits_.end()
                 && (!exit.requires_completion || mission_runtime_.status().completed))
                 return &exit;
+        }
         return nullptr;
+    }
+
+    auto GameWorldRuntime::take_pending_mission_completion_cue() -> std::filesystem::path
+    {
+        return std::exchange(audio_state_.mission_completion_pending, false) ? audio_cues_.mission_complete
+                                                                           : std::filesystem::path{};
+    }
+
+    void GameWorldRuntime::defer_level_exit_until_left(const LevelExit& failed_exit)
+    {
+        const auto bounds = player_controller_.player_bounds();
+        for (std::size_t index = 0; index < exits_.size(); ++index)
+        {
+            const auto& exit = exits_[index];
+            if (exit.destination == failed_exit.destination && exit.entry == failed_exit.entry
+                && exit.requires_completion == failed_exit.requires_completion
+                && exit.bounds.mins == failed_exit.bounds.mins && exit.bounds.maxs == failed_exit.bounds.maxs
+                && RelayCore::physics::overlaps(bounds, exit.bounds, 0)
+                && std::ranges::find(deferred_level_exits_, index) == deferred_level_exits_.end())
+                deferred_level_exits_.push_back(index);
+        }
     }
 
     void GameWorldRuntime::restore_saved_game(const SavedGame& save)
@@ -1097,7 +1185,12 @@ namespace RelayGame
         player_controller_.set_eye_offset(player_feedback_.eye_offset(camera_motion_));
         if (feedback.step || feedback.landed > 0)
         {
-            const auto surface = static_cast<std::size_t>(footstep_surface(level_, player_controller_.position()));
+            const auto native_support = physics_fixture_
+                                            ? native_footstep_surface(*physics_fixture_, player_controller_.player_bounds())
+                                            : std::nullopt;
+            const auto surface = static_cast<std::size_t>(
+                native_support ? *native_support : footstep_surface(level_, player_controller_.position())
+            );
             const auto sound = feedback.landed > 0 ? 12 + surface : surface * 4 + ((step_variant_++ * 3) % 4);
             services.audio_system().play_one_shot(player_sounds_[sound]);
         }
@@ -1159,7 +1252,7 @@ namespace RelayGame
                 play_gameplay_audio(services, audio_cues_.guardian_lift, state.position + glm::vec3{0, 2.8F, 0});
             if (before.mode == GuardianMode::Windup && state.mode == GuardianMode::Recovery)
                 play_gameplay_audio(services, audio_cues_.guardian_slam, state.strike_target);
-            if (before.mode == GuardianMode::Recovery && before.timer > 3.75F && state.timer <= 3.75F)
+            if (containment_pressure_release_due(before, state))
                 play_gameplay_audio(services, audio_cues_.pressure_release, state.position + glm::vec3{0, 2, 0});
             if (before.mode == GuardianMode::Capturing && state.mode == GuardianMode::Contained)
                 play_gameplay_audio(services, audio_cues_.bolts, containment_->head());
@@ -1236,7 +1329,7 @@ namespace RelayGame
             signaled_target_ids_
         );
         if (!mission_was_complete && mission_runtime_.snapshot().completed)
-            play_gameplay_audio(services, audio_cues_.mission_complete);
+            audio_state_.mission_completion_pending = !audio_cues_.mission_complete.empty();
     }
 
     void GameWorldRuntime::refresh_runtime_usables_and_focus()

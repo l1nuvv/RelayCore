@@ -22,7 +22,7 @@ function Build-Models {
     return $output
 }
 function Check-Models {
-    & (Join-Path $projectRoot 'scripts/check-model-assets.ps1') -ProjectRoot $fixture -BuildRoot $build -RuntimeAssets $runtime
+    & (Join-Path $projectRoot 'scripts/check-model-assets.ps1') -ProjectRoot $fixture -BuildRoot $build -RuntimeAssets $runtime -CMake $CMake
 }
 try {
     [IO.Directory]::CreateDirectory((Join-Path $fixture 'content/models')) | Out-Null
@@ -84,7 +84,9 @@ add_dependencies(staged_assets relaycore_model_assets)
     [IO.File]::WriteAllText($materialDeclaration, $declarationText.Replace($compileLoop,
         "set(RELAYCORE_MODEL_METALLIC_ROUGHNESS_power_cabinet OFF)`n$compileLoop"))
     Reject { Check-Models } 'stale or differs'
-    Assert ((Build-Models).Contains('Compiling model')) 'Material policy change did not invalidate compilation.'
+    $materialBuild = Build-Models
+    Assert ($materialBuild.Contains('Compiling model power_cabinet.glb') -and
+        ([regex]::Matches($materialBuild, 'Compiling model ')).Count -eq 1) 'Material policy must recompile only its model.'
     Assert ((Get-FileHash -LiteralPath $cabinetProduct).Hash -ne $materialProductHash) 'Material policy did not reach the product.'
     Check-Models | Out-Null
     [IO.File]::WriteAllBytes($materialDeclaration, $materialDeclarationBytes)
@@ -153,15 +155,19 @@ add_dependencies(staged_assets relaycore_model_assets)
     $originalDeclaration = [IO.File]::ReadAllText($declaration)
     Copy-Item -LiteralPath $source -Destination (Join-Path $fixture 'content/models/extra.glb')
     [IO.File]::WriteAllText($declaration, $originalDeclaration.Replace('    lab_bench.glb', "    lab_bench.glb`n    extra.glb"))
-    Build-Models | Out-Null
+    Reject { Check-Models } 'stale or differs'
+    $addition = Build-Models
+    Assert ($addition.Contains('Compiling model extra.glb') -and
+        ([regex]::Matches($addition, 'Compiling model ')).Count -eq 1) 'Adding a model must not recompile unrelated models.'
     Assert (@(Check-Models).Count -eq ($modelCount + 1)) 'New declared model was not compiled and staged.'
     $obsolete = Join-Path $runtime 'models/extra.rcmodel'
     Assert (Test-Path -LiteralPath $obsolete) 'New model was not added to runtime assets.'
     [IO.File]::WriteAllText($declaration, $originalDeclaration)
     [IO.File]::WriteAllText((Join-Path $build 'generated/model-assets/models/unused.rcmodel'), 'undeclared generated file')
-    Build-Models | Out-Null
+    Reject { Check-Models } 'stale or differs'
+    Assert (-not (Build-Models).Contains('Compiling model')) 'Removing a declaration recompiled an unrelated model.'
     Assert (-not (Test-Path -LiteralPath $obsolete)) 'Removed declaration left a stale runtime model.'
-    Assert (@(Check-Models).Count -eq $modelCount) 'Model declaration update did not refresh receipts.'
+    Assert (@(Check-Models).Count -eq $modelCount) 'Remaining model receipts did not validate after removal.'
     Assert (-not (Test-Path -LiteralPath (Join-Path $runtime 'models/unused.rcmodel'))) 'Undeclared generated model was staged.'
     [IO.Directory]::CreateDirectory((Join-Path $fixture 'assets/models')) | Out-Null
     Copy-Item -LiteralPath $product -Destination (Join-Path $fixture "assets/$relative")

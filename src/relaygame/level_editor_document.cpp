@@ -425,9 +425,35 @@ namespace RelayGame
         level_.entities.at(selection_->index).properties[key] = value;
         if (!old_name.empty() && old_name != value)
             for (auto& entity : level_.entities)
+            {
                 for (const char* link : {"target", "chain_target", "required_target", "stop_target", "close_door"})
                     if (property(entity, link) == old_name)
                         entity.properties[link] = value;
+                if (selected.classname == "level_entry" && entity.classname == "mission_step")
+                    if (const auto retry = entity.properties.find("retry_entry");
+                        retry != entity.properties.end() && retry->second == old_name)
+                        retry->second = value;
+            }
+        changed();
+    }
+
+    void LevelEditorDocument::set_level_exit_destination(std::string map, std::string entry)
+    {
+        if (!selection_ || !selection_->entity)
+            return;
+        auto& entity = level_.entities.at(selection_->index);
+        if (entity.classname != "level_exit")
+            return;
+        if (map.empty() || entry.empty())
+            throw std::runtime_error("Выберите карту и именованный вход.");
+        if (property(entity, "next_map") == map && property(entity, "next_entry") == entry)
+            return;
+
+        auto properties = entity.properties;
+        properties.insert_or_assign("next_map", std::move(map));
+        properties.insert_or_assign("next_entry", std::move(entry));
+        checkpoint();
+        entity.properties = std::move(properties);
         changed();
     }
 
@@ -491,10 +517,28 @@ namespace RelayGame
                 throw std::runtime_error("Старт игрока нельзя удалить.");
             const auto name = property(entity, "targetname");
             if (!name.empty())
-                for (const auto& other : level_.entities)
+            {
+                const bool is_entry = entity.classname == "level_entry";
+                const bool is_door = entity.classname == "gameplay_entity" && property(entity, "kind") == "door";
+                for (std::size_t i = 0; i < level_.entities.size(); ++i)
+                {
+                    const auto& other = level_.entities[i];
                     for (const char* key : {"target", "chain_target", "required_target"})
                         if (property(other, key) == name)
                             throw std::runtime_error("Объект используется другим объектом: " + name);
+
+                    const char* local_link = nullptr;
+                    if (is_entry && other.classname == "mission_step")
+                        local_link = "retry_entry";
+                    if (is_door && other.classname == "episode_end")
+                        local_link = "close_door";
+                    if (local_link && property(other, local_link) == name)
+                        throw std::runtime_error(
+                            "Нельзя удалить «" + name + "»: объект #" + std::to_string(i + 1) + " ссылается на него через "
+                            + other.classname + "." + local_link
+                        );
+                }
+            }
         }
         checkpoint();
         if (selection_->entity)

@@ -1,8 +1,12 @@
 #include "relaycore/core/log.h"
+#include "relaycore/core/paths.h"
+#include "relaycore/render/camera.h"
 #include "relaycore/render/render_authoring_config.h"
+#include "relaycore/render/texture2d.h"
 #include "relaycore/world/blockout_level.h"
 #include "relaygame/world_scene_renderer.h"
 
+#include <array>
 #include <doctest/doctest.h>
 #include <filesystem>
 #include <fstream>
@@ -182,4 +186,113 @@ TEST_CASE("render authoring config rejects render light defaults outside configu
         doctest::Contains("default_radius inside [min_radius, max_radius]"),
         std::runtime_error
     );
+}
+
+TEST_CASE("scene preparation can omit unused turret models without retaining stale resources")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    using namespace RelayCore::render;
+    using RelayGame::WorldSceneRenderer;
+    const RelayCore::BlockoutLevel level;
+    const auto data = RelayGame::build_prepared_world_scene_data(
+        level, load_default_render_authoring_config(), ColorPipelineMode::hardware_srgb
+    );
+    StaticModelCache models;
+    WorldSceneRenderer scene;
+
+    scene.initialize(data, models);
+    const auto preloaded = scene.resource_items().size();
+    scene.initialize(data, models, WorldSceneRenderer::TurretAssets::Unneeded);
+    CHECK(scene.resource_items().size() + 3 == preloaded);
+
+    const std::array turrets{RelayCore::gameplay::RuntimeTurret{}};
+    const PerspectiveCamera camera;
+    CHECK_THROWS_WITH_AS(
+        scene.prepare_render_queue(camera, 0, {}, turrets, {}, -1, {}, false),
+        "Turret render items require preloaded turret assets",
+        std::logic_error
+    );
+
+    scene.initialize(data, models, WorldSceneRenderer::TurretAssets::Preload);
+    CHECK(scene.resource_items().size() == preloaded);
+    CHECK_NOTHROW(scene.prepare_render_queue(camera, 0, {}, turrets, {}, -1, {}, false));
+}
+
+TEST_CASE("static prop draws follow the installed scene and color mode")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    using namespace RelayCore::render;
+
+    RelayGame::PreparedWorldSceneData data;
+    data.props.emplace_back();
+    auto& prop = data.props.front();
+    StaticModelCache models;
+    RelayGame::WorldSceneRenderer scene;
+    PerspectiveCamera camera;
+    const auto verify = [&](const char* model_path, ColorPipelineMode mode, TextureEncoding encoding, bool shadow) {
+        data.color_pipeline_mode = mode;
+        prop.model = RelayCore::core::asset_path(model_path);
+        prop.transform[3].x += 2.0F;
+        prop.casts_shadow = shadow;
+        scene.initialize(data, models, RelayGame::WorldSceneRenderer::TurretAssets::Unneeded);
+        const auto model = models.load(prop.model, encoding);
+        for (const float time : {0.0F, 1.0F})
+        {
+            scene.prepare_render_queue(camera, time, {}, {}, {}, -1, {}, false);
+            const auto draws = scene.render_items();
+            REQUIRE(draws.size() == model->parts.size());
+            for (std::size_t i = 0; i < draws.size(); ++i)
+            {
+                const auto& part = model->parts[i];
+                CHECK(draws[i].mesh == &model->meshes[part.mesh]);
+                CHECK(draws[i].model_matrix == prop.transform * part.transform);
+                CHECK(draws[i].previous_model_matrix == draws[i].model_matrix);
+                CHECK(draws[i].diffuse_texture == &model->materials[part.material].base_color);
+                CHECK(draws[i].casts_shadow == shadow);
+            }
+        }
+    };
+    verify("models/service_key.rcmodel", ColorPipelineMode::hardware_srgb, TextureEncoding::srgb, false);
+    verify("models/panel_door.rcmodel", ColorPipelineMode::legacy_gamma, TextureEncoding::linear, true);
+    scene.shutdown();
+    CHECK(scene.render_items().empty());
+}
+
+TEST_CASE("opaque shadow draw items retain the usual render queue defaults")
+{
+    using namespace RelayCore::render;
+    const StaticColorMesh mesh;
+    const Texture2D texture;
+    glm::mat4 transform{1};
+    transform[3].x = 3.0F;
+    RenderQueue ordinary;
+    RenderQueue shadow;
+    ordinary.push(mesh, transform, RenderPass::Opaque, &texture, false);
+    ordinary.push(mesh, glm::mat4{1}, RenderPass::Opaque, nullptr, true);
+    shadow.push_opaque_shadow(mesh, transform, &texture, false);
+    shadow.push_opaque_shadow(mesh, glm::mat4{1}, nullptr, true);
+
+    REQUIRE(shadow.items().size() == ordinary.items().size());
+    for (std::size_t i = 0; i < ordinary.items().size(); ++i)
+    {
+        const auto& expected = ordinary.items()[i];
+        const auto& actual = shadow.items()[i];
+        CHECK(actual.mesh == expected.mesh);
+        CHECK(actual.model_matrix == expected.model_matrix);
+        CHECK(actual.pass == expected.pass);
+        CHECK(actual.diffuse_texture == expected.diffuse_texture);
+        CHECK(actual.casts_directional_shadow == expected.casts_directional_shadow);
+        CHECK(actual.casts_shadow == expected.casts_shadow);
+        CHECK(actual.normal_texture == expected.normal_texture);
+        CHECK(actual.normal_scale == expected.normal_scale);
+        CHECK(actual.metallic_roughness == expected.metallic_roughness);
+        CHECK(actual.metallic_roughness_map == expected.metallic_roughness_map);
+        CHECK(actual.occlusion_texture == expected.occlusion_texture);
+        CHECK(actual.occlusion_strength == expected.occlusion_strength);
+        CHECK(actual.emissive_texture == expected.emissive_texture);
+        CHECK(actual.emissive_factor == expected.emissive_factor);
+        CHECK(actual.previous_model_matrix == expected.previous_model_matrix);
+    }
 }

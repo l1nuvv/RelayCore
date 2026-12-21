@@ -126,8 +126,13 @@ namespace RelayGame
         );
 
         void set_session_capture(RelayCore::Window& window, bool allow_capture) const;
+        void inherit_mouse_capture_request(const GroundedPlayerController& previous) noexcept
+        {
+            mouse_capture_requested_ = previous.mouse_capture_requested_;
+        }
 
         void set_input_ownership(GameplayInputOwnership ownership) noexcept;
+        void require_fresh_jump_press() noexcept { jump_input_.clear_for_keyboard_handoff(); }
         void set_mouse_sensitivity(float radians) noexcept
         {
             config_.mouse_sensitivity_radians = radians;
@@ -229,7 +234,7 @@ namespace RelayGame
         bool fire_pressed_ = false;
         std::optional<PlayerWeapon> weapon_selection_;
         bool use_pressed_ = false;
-        bool jump_pressed_ = false;
+        GameplayJumpInput jump_input_;
         bool inspector_pin_pressed_ = false;
         bool reload_level_pressed_ = false;
         bool open_inspector_source_pressed_ = false;

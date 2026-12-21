@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 #include <array>
+#include <bit>
 #include <charconv>
 #include <cmath>
 #include <cstring>
@@ -9,12 +10,26 @@
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <limits>
-#include <sstream>
+#include <istream>
+#include <locale>
+#include <streambuf>
 #include <stdexcept>
 #include <utility>
 
 namespace RelayCore::render
 {
+    namespace
+    {
+        // The OBJ loader owns the current line until the next getline.
+        class ObjLineBuffer final : public std::streambuf {
+        public:
+            void reset(std::string& text) noexcept
+            {
+                setg(text.data(), text.data(), text.data() + text.size());
+            }
+        };
+    } // namespace
+
     auto load_obj_mesh(const std::filesystem::path& path) -> CpuColorMeshData
     {
         std::ifstream input(path);
@@ -39,11 +54,21 @@ namespace RelayCore::render
             return static_cast<std::size_t>(resolved);
         };
         std::string line;
+        ObjLineBuffer line_buffer;
+        std::istream row{&line_buffer};
+        auto locale = row.getloc();
         while (std::getline(input, line))
         {
             ++line_number;
-            line.resize(line.find('#') == std::string::npos ? line.size() : line.find('#'));
-            std::istringstream row(line);
+            if (const auto comment = line.find('#'); comment != std::string::npos)
+                line.resize(comment);
+            if (const std::locale current; current != locale)
+            {
+                locale = current;
+                row.imbue(locale);
+            }
+            line_buffer.reset(line);
+            row.clear();
             std::string kind;
             if (!(row >> kind))
                 continue;
@@ -117,6 +142,30 @@ namespace RelayCore::render
         const TextureEncoding encoding
     ) -> std::shared_ptr<const StaticModel>
     {
+        return load_obj(mesh, texture, encoding, nullptr);
+    }
+
+    auto StaticModelCache::load_obj_group(
+        const std::span<const std::filesystem::path> meshes,
+        const std::filesystem::path& texture,
+        const TextureEncoding encoding
+    ) -> std::vector<std::shared_ptr<const StaticModel>>
+    {
+        ObjTextureBatch batch;
+        std::vector<std::shared_ptr<const StaticModel>> results;
+        results.reserve(meshes.size());
+        for (const auto& mesh : meshes)
+            results.push_back(load_obj(mesh, texture, encoding, &batch));
+        return results;
+    }
+
+    auto StaticModelCache::load_obj(
+        const std::filesystem::path& mesh,
+        const std::filesystem::path& texture,
+        const TextureEncoding encoding,
+        ObjTextureBatch* batch
+    ) -> std::shared_ptr<const StaticModel>
+    {
         const auto mesh_path = std::filesystem::canonical(mesh);
         const auto texture_path = std::filesystem::canonical(texture);
         const auto key = mesh_path.generic_string() + '\n' + texture_path.generic_string()
@@ -133,32 +182,39 @@ namespace RelayCore::render
             && found->second.texture_time == staged.texture_time && found->second.mesh_size == staged.mesh_size
             && found->second.texture_size == staged.texture_size)
             return found->second.resource;
-        const auto data = load_obj_mesh(mesh_path);
-        using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
-        Surface source(SDL_LoadBMP(texture_path.string().c_str()), SDL_DestroySurface);
-        if (!source)
-            throw std::runtime_error("Cannot load model texture " + texture_path.string() + ": " + SDL_GetError());
-        Surface rgba(SDL_ConvertSurface(source.get(), SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
-        if (!rgba)
-            throw std::runtime_error("Cannot convert model texture " + texture_path.string() + ": " + SDL_GetError());
-        const auto row_size = static_cast<std::size_t>(rgba->w) * 4;
-        std::vector<std::uint8_t> pixels(row_size * rgba->h);
-        // OBJ's UV origin is bottom-left; SDL image rows start at the top.
-        for (int y = 0; y < rgba->h; ++y)
-            std::memcpy(
-                pixels.data() + y * row_size,
-                static_cast<const std::uint8_t*>(rgba->pixels) + (rgba->h - 1 - y) * rgba->pitch,
-                row_size
-            );
+        auto data = load_obj_mesh(mesh_path);
+        const bool reuse = batch && batch->data && batch->path == texture_path && batch->time == staged.texture_time
+                           && batch->size == staged.texture_size;
         auto resource = std::make_shared<StaticModel>();
-        resource->mins = resource->maxs = data.vertices.front().position;
-        for (const auto& vertex : data.vertices)
+        if (!reuse)
         {
-            resource->mins = glm::min(resource->mins, vertex.position);
-            resource->maxs = glm::max(resource->maxs, vertex.position);
+            using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
+            Surface source(SDL_LoadBMP(texture_path.string().c_str()), SDL_DestroySurface);
+            if (!source)
+                throw std::runtime_error("Cannot load model texture " + texture_path.string() + ": " + SDL_GetError());
+            Surface rgba(SDL_ConvertSurface(source.get(), SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
+            if (!rgba)
+                throw std::runtime_error("Cannot convert model texture " + texture_path.string() + ": " + SDL_GetError());
+            const auto row_size = static_cast<std::size_t>(rgba->w) * 4;
+            std::vector<std::uint8_t> pixels(row_size * rgba->h);
+            // OBJ's UV origin is bottom-left; SDL image rows start at the top.
+            for (int y = 0; y < rgba->h; ++y)
+                std::memcpy(
+                    pixels.data() + y * row_size,
+                    static_cast<const std::uint8_t*>(rgba->pixels) + (rgba->h - 1 - y) * rgba->pitch,
+                    row_size
+                );
+            resource->texture.initialize_rgba(CpuRgbaTextureData{rgba->w, rgba->h, std::move(pixels)}, encoding);
+        } else
+        {
+            resource->texture.cpu_data_ = batch->data;
+            resource->texture.encoding_ = encoding;
         }
-        resource->mesh.initialize(data);
-        resource->texture.initialize_rgba(rgba->w, rgba->h, pixels, encoding);
+        resource->mesh.initialize(std::move(data));
+        resource->mins = resource->mesh.bounds_min();
+        resource->maxs = resource->mesh.bounds_max();
+        if (batch && !reuse)
+            *batch = {texture_path, staged.texture_time, staged.texture_size, resource->texture.cpu_data()};
         staged.resource = resource;
         entries_.insert_or_assign(key, std::move(staged));
         return resource;
@@ -183,23 +239,83 @@ namespace RelayCore::render
                 resource->mins = glm::min(resource->mins, position);
                 resource->maxs = glm::max(resource->maxs, position);
             }
+        enum class TextureKind {
+            Color,
+            Normal,
+            Data,
+        };
+        struct TextureCandidate {
+            std::uint64_t sample = 0;
+            TextureEncoding encoding{};
+            TextureKind kind{};
+            std::shared_ptr<const CpuRgbaTextureData> image;
+        };
+        // Scoped to one decoded product. The sample only rejects candidates; complete RGBA
+        // equality is required before sharing immutable pixels, never across encodings.
+        std::array<TextureCandidate, 32> candidates;
+        std::size_t candidate_count = 0;
+        const auto adopt = [&](
+            Texture2D& destination, CpuRgbaTextureData image, const TextureEncoding color, const TextureKind kind
+        ) {
+            constexpr std::size_t large_image_bytes = 256 * 1024;
+            if (image.pixels.size() < large_image_bytes)
+            {
+                destination.initialize_rgba(std::move(image), color);
+                return;
+            }
+
+            std::uint64_t sample = 0;
+            constexpr std::size_t intervals = 7;
+            for (std::size_t i = 0; i <= intervals; ++i)
+            {
+                std::uint64_t word;
+                const auto offset = (image.pixels.size() - sizeof(word)) * i / intervals;
+                std::memcpy(&word, image.pixels.data() + offset, sizeof(word));
+                sample = std::rotl(sample, 7) ^ word;
+            }
+
+            unsigned comparisons = 0;
+            for (std::size_t i = 0; i < candidate_count; ++i)
+            {
+                const auto& candidate = candidates[i];
+                if (candidate.sample != sample || candidate.encoding != color || candidate.kind != kind
+                    || candidate.image->width != image.width || candidate.image->height != image.height)
+                    continue;
+                if (candidate.image->pixels == image.pixels)
+                {
+                    destination.cpu_data_ = candidate.image;
+                    destination.encoding_ = color;
+                    return;
+                }
+                if (++comparisons == 4)
+                    break;
+            }
+
+            destination.initialize_rgba(std::move(image), color);
+            if (candidate_count < candidates.size())
+                candidates[candidate_count++] = {sample, color, kind, destination.cpu_data()};
+        };
         for (auto& material : data.materials)
         {
             resource->materials.emplace_back();
             auto& surface = resource->materials.back();
-            surface.base_color.initialize_rgba(std::move(material.base_color), encoding);
+            adopt(surface.base_color, std::move(material.base_color), encoding, TextureKind::Color);
             if (material.normal)
-                surface.normal.initialize_rgba(std::move(*material.normal), TextureEncoding::linear);
+                adopt(surface.normal, std::move(*material.normal), TextureEncoding::linear, TextureKind::Normal);
             surface.normal_scale = material.normal_scale;
             surface.metallic_roughness = material.metallic_roughness;
             if (material.metallic_roughness_map)
-                surface.metallic_roughness_map
-                    .initialize_rgba(std::move(*material.metallic_roughness_map), TextureEncoding::linear);
+                adopt(
+                    surface.metallic_roughness_map,
+                    std::move(*material.metallic_roughness_map),
+                    TextureEncoding::linear,
+                    TextureKind::Data
+                );
             if (material.occlusion)
-                surface.occlusion.initialize_rgba(std::move(*material.occlusion), TextureEncoding::linear);
+                adopt(surface.occlusion, std::move(*material.occlusion), TextureEncoding::linear, TextureKind::Data);
             surface.occlusion_strength = material.occlusion_strength;
             if (material.emissive)
-                surface.emissive.initialize_rgba(std::move(*material.emissive), TextureEncoding::srgb);
+                adopt(surface.emissive, std::move(*material.emissive), TextureEncoding::srgb, TextureKind::Color);
             surface.emissive_factor = material.emissive_factor;
         }
         for (auto& mesh : data.meshes)

@@ -76,6 +76,14 @@ namespace RelayGame
             std::span<const std::string> signaled_targets
         );
 
+        // A lethal tick can commit a world action before the next normal mission update.
+        [[nodiscard]] auto retry_progress(
+            std::span<const RelayCore::gameplay::RuntimeDoor> doors,
+            std::span<const std::string> inventory_items,
+            std::span<const std::string> activated_targets,
+            std::span<const std::string> signaled_targets
+        ) const -> std::size_t;
+
         [[nodiscard]] auto status() const -> MissionStatus;
 
         [[nodiscard]] auto completed() const noexcept -> bool;
@@ -85,13 +93,14 @@ namespace RelayGame
         [[nodiscard]] auto restore(const MissionRuntimeSnapshot& snapshot, std::string& out_error) -> bool;
 
     private:
-        [[nodiscard]] auto current_step_complete(
-            const RelayCore::physics::Aabb& player_bounds,
+        [[nodiscard]] static auto step_complete(
+            const MissionStep& step,
+            const RelayCore::physics::Aabb* player_bounds,
             std::span<const RelayCore::gameplay::RuntimeDoor> doors,
             std::span<const std::string> inventory_items,
             std::span<const std::string> activated_targets,
             std::span<const std::string> signaled_targets
-        ) const -> bool;
+        ) -> bool;
 
         MissionDefinition definition_{};
         std::size_t current_step_index_ = 0;

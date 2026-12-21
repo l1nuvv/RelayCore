@@ -240,13 +240,37 @@ namespace RelayGame
         }
 
         while (current_step_index_ < definition_.steps.size()
-               && current_step_complete(player_bounds, doors, inventory_items, activated_targets, signaled_targets))
+               && step_complete(
+                   definition_.steps[current_step_index_],
+                   &player_bounds,
+                   doors,
+                   inventory_items,
+                   activated_targets,
+                   signaled_targets
+               ))
         {
             RELAYCORE_PROFILE_FUNCTION();
             ++current_step_index_;
         }
 
         completed_ = current_step_index_ >= definition_.steps.size();
+    }
+
+    auto MissionRuntime::retry_progress(
+        const std::span<const RuntimeDoor> doors,
+        const std::span<const std::string> inventory_items,
+        const std::span<const std::string> activated_targets,
+        const std::span<const std::string> signaled_targets
+    ) const -> std::size_t
+    {
+        // Select the retry pose from durable actions only; never credit the dead player's zone overlap.
+        auto step = current_step_index_;
+        while (step < definition_.steps.size()
+               && step_complete(
+                   definition_.steps[step], nullptr, doors, inventory_items, activated_targets, signaled_targets
+               ))
+            ++step;
+        return step;
     }
 
     auto MissionRuntime::status() const -> MissionStatus
@@ -334,21 +358,16 @@ namespace RelayGame
         return true;
     }
 
-    auto MissionRuntime::current_step_complete(
-        const physics::Aabb& player_bounds,
+    auto MissionRuntime::step_complete(
+        const MissionStep& step,
+        const physics::Aabb* player_bounds,
         const std::span<const RuntimeDoor> doors,
         const std::span<const std::string> inventory_items,
         const std::span<const std::string> activated_targets,
         const std::span<const std::string> signaled_targets
-    ) const -> bool
+    ) -> bool
     {
         RELAYCORE_PROFILE_FUNCTION();
-        if (current_step_index_ >= definition_.steps.size())
-        {
-            return true;
-        }
-
-        const MissionStep& step = definition_.steps[current_step_index_];
         if (step.kind == MissionStepKind::DoorOpened)
         {
             const auto it = std::ranges::find_if(doors, [&step](const RuntimeDoor& door) {
@@ -370,6 +389,6 @@ namespace RelayGame
             return std::ranges::find(signaled_targets, step.target) != signaled_targets.end();
         }
 
-        return aabb_overlaps(player_bounds, step.bounds);
+        return player_bounds != nullptr && aabb_overlaps(*player_bounds, step.bounds);
     }
 } // namespace RelayGame

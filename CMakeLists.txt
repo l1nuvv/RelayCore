@@ -322,20 +322,10 @@ if (CLANG_FORMAT_EXE AND Git_FOUND)
     )
 endif()
 
+include(RelayCoreModelTools)
 add_subdirectory(src/relaycore)
-add_library(relaycore_model_importer STATIC tools/model_import.cpp)
-target_link_libraries(relaycore_model_importer PRIVATE RelayCore::engine fastgltf::fastgltf windowscodecs ole32)
-target_include_directories(relaycore_model_importer PUBLIC "${PROJECT_SOURCE_DIR}/tools")
-target_compile_definitions(relaycore_model_importer PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-relaycore_apply_standard_target_settings(relaycore_model_importer)
-set_target_properties(relaycore_model_importer PROPERTIES FOLDER "tools" UNITY_BUILD OFF)
-add_executable(relaycore_model_import tools/model_import_main.cpp)
-target_link_libraries(relaycore_model_import PRIVATE relaycore_model_importer RelayCore::engine)
-relaycore_apply_standard_target_settings(relaycore_model_import)
-set_target_properties(relaycore_model_import PROPERTIES FOLDER "tools")
-add_custom_command(TARGET relaycore_model_import POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy -t "$<TARGET_FILE_DIR:relaycore_model_import>" $<TARGET_RUNTIME_DLLS:relaycore_model_import>
-    COMMAND_EXPAND_LISTS VERBATIM)
+relaycore_add_model_importer("${PROJECT_SOURCE_DIR}/tools/model_import.cpp"
+    "${PROJECT_SOURCE_DIR}/tools/model_import_main.cpp" fastgltf::fastgltf windowscodecs ole32)
 include(cmake/RelayCoreModelAssets.cmake)
 add_executable(relaycore_collision_compile tools/collision_compile.cpp)
 target_link_libraries(relaycore_collision_compile PRIVATE RelayCore::engine RelayCore::toml_headers)

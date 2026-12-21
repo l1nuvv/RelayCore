@@ -5,6 +5,7 @@
 #include "relaygame/demo_game_runtime_ops.h"
 #include "relaygame/game_updates.h"
 #include "relaygame/game_world_runtime.h"
+#include "relaygame/gameplay_input_ownership.h"
 #include "relaygame/level_editor.h"
 #include "relaygame/player_settings.h"
 #include "relaygame/runtime_model.h"
@@ -93,13 +94,15 @@ namespace RelayGame
         void request_episode(EpisodeRequest request, RelayCore::EngineServices& services);
         void initialize_progress();
         void refresh_progress();
-        auto save_progress() noexcept -> bool;
+        auto save_progress(bool completing = false) noexcept -> bool;
+        void schedule_progress_retry(std::string message);
         void begin_finale(RelayCore::EngineServices& services, bool restored = false);
         void update_finale(float dt, RelayCore::EngineServices& services);
         void draw_finale(RelayCore::EngineServices& services);
         std::filesystem::path user_data_directory_;
         std::filesystem::path progress_path_;
         std::optional<SavedGame> disk_save_;
+        std::optional<SavedGame> pending_completion_save_;
         std::string progress_message_;
         Screen screen_ = Screen::MainMenu;
         bool progress_enabled_ = false;
@@ -107,8 +110,9 @@ namespace RelayGame
         bool show_settings_ = false;
         bool confirm_new_game_ = false;
         bool save_file_exists_ = false;
-        bool window_focused_ = true;
+        GameplayWindowFocus window_focus_;
         float played_seconds_ = 0;
+        static constexpr float autosave_interval_seconds = 25;
         float autosave_elapsed_ = 0;
         std::uint32_t saved_step_ = 0;
         float finale_time_ = 0;

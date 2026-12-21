@@ -52,9 +52,50 @@ if(CMAKE_GENERATOR MATCHES "^Ninja")
         COMMAND "${CMAKE_COMMAND}"
             "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"
             "-DSHADER_RULE=${PROJECT_SOURCE_DIR}/cmake/RelayCoreShaderCompile.cmake"
+            "-DSHADER_STAGER=${PROJECT_SOURCE_DIR}/cmake/stage_runtime_shaders.cmake"
             "-DSLANGC_EXECUTABLE=${SLANGC_EXECUTABLE}" "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/shader_dependencies_test.cmake")
     set_tests_properties(relaycore.tooling.shader_dependencies PROPERTIES TIMEOUT 60)
+    add_test(NAME relaycore.tooling.collision_fixture_dependencies
+        COMMAND "${CMAKE_COMMAND}"
+            "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"
+            "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
+            "-DCOLLISION_COMPILER=$<TARGET_FILE:relaycore_collision_compile>"
+            "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/collision_fixture_dependencies_test.cmake")
+    set_tests_properties(relaycore.tooling.collision_fixture_dependencies PROPERTIES TIMEOUT 60)
+    add_test(NAME relaycore.tooling.collision_source_fields
+        COMMAND "${CMAKE_COMMAND}"
+            "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"
+            "-DCOLLISION_RULE=${PROJECT_SOURCE_DIR}/cmake/compile_collision_asset.cmake"
+            "-DCOLLISION_COMPILER=$<TARGET_FILE:relaycore_collision_compile>"
+            "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/collision_source_fields_test.cmake")
+    set_tests_properties(relaycore.tooling.collision_source_fields PROPERTIES TIMEOUT 60)
+    add_test(NAME relaycore.tooling.model_import_dependencies
+        COMMAND "${CMAKE_COMMAND}"
+            "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}" "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
+            "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}" "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
+            "-DGLM_INCLUDE_DIRS=$<TARGET_PROPERTY:glm::glm,INTERFACE_INCLUDE_DIRECTORIES>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/model_import_dependencies_test.cmake")
+    set_tests_properties(relaycore.tooling.model_import_dependencies PROPERTIES TIMEOUT 120)
+    add_test(NAME relaycore.tooling.probe_cache_recovery
+        COMMAND "${CMAKE_COMMAND}"
+            "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}" "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
+            "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
+            "-DIRRADIANCE_BAKER=$<TARGET_FILE:relaycore_irradiance_bake>"
+            "-DREFLECTION_BAKER=$<TARGET_FILE:relaycore_reflection_bake>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/probe_cache_recovery_test.cmake")
+    set_tests_properties(relaycore.tooling.probe_cache_recovery PROPERTIES TIMEOUT 60)
+    if(WIN32)
+        add_test(NAME relaycore.tooling.runtime_dll_staging
+            COMMAND "${CMAKE_COMMAND}"
+                "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"
+                "-DDLL_RULE=${PROJECT_SOURCE_DIR}/cmake/RelayCoreDependencies.cmake"
+                "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}" "-DC_COMPILER=${CMAKE_C_COMPILER}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/runtime_dll_staging_test.cmake")
+        set_tests_properties(relaycore.tooling.runtime_dll_staging PROPERTIES TIMEOUT 60)
+    endif()
 endif()
 add_executable(relaycore_content_validation)
 add_executable(relaycore_physics_tests content_validation_main.cpp physics_world_tests.cpp collision_asset_tests.cpp

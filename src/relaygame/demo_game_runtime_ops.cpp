@@ -62,11 +62,11 @@ namespace RelayGame::detail
 
         [[nodiscard]] auto prepare_level_reload(
             RelayCore::EngineServices& services,
-            const std::string& current_level_path,
+            const GameWorldRuntime& runtime,
             const std::optional<RelayGame::GameWorldRuntime::InspectorRestoreState>& pinned_inspector
         ) -> PreparedLevelReload
         {
-            if (current_level_path.empty())
+            if (runtime.level_path().empty())
                 throw std::runtime_error("Cannot reload without an active level");
             RelayCore::core::EngineConfig reloaded_config =
                 RelayCore::core::load_engine_config(services.config().source_path);
@@ -92,9 +92,14 @@ namespace RelayGame::detail
                                 .prepare_live_content_reload(reloaded_config.renderer, reloaded_authoring_config),
             };
 
+            const LevelSessionBuilder builder{prepared.config.gameplay};
+            const std::filesystem::path path{runtime.level_path()};
+            const auto& entry = runtime.level_entry();
+            // Reload restarts the encounter at its session entry, not at the last player position.
+            auto level = entry.empty() ? builder.build(path) : builder.build_at_entry(path, entry);
             prepared.session = prepare_level_session(
                 prepared.config,
-                LevelSessionBuilder{prepared.config.gameplay}.build(std::filesystem::path{current_level_path}),
+                std::move(level),
                 prepared.renderer.authoring_config,
                 services.renderer().color_pipeline_mode(),
                 services.renderer().static_models()
@@ -137,7 +142,9 @@ namespace RelayGame::detail
             prepared.runtime.restore_saved_game(*save);
         prepared.world_scene.initialize(
             build_prepared_world_scene_data(prepared.runtime.level(), authoring, pipeline),
-            models
+            models,
+            prepared.runtime.turrets().empty() ? WorldSceneRenderer::TurretAssets::Unneeded
+                                               : WorldSceneRenderer::TurretAssets::Preload
         );
         return prepared;
     }
@@ -151,7 +158,7 @@ namespace RelayGame::detail
         static_assert(std::is_nothrow_move_assignable_v<GameWorldRuntime>);
         static_assert(std::is_nothrow_move_assignable_v<WorldSceneRenderer>);
         static_assert(std::is_nothrow_move_assignable_v<RelayCore::render::IterationDiagnostics>);
-        state.runtime.retire_level_session(services);
+        state.runtime.retire_level_session(services, prepared.fade_outgoing_ambient);
         state.world_scene.shutdown();
         state.runtime = std::move(prepared.runtime);
         state.world_scene = std::move(prepared.world_scene);
@@ -188,7 +195,9 @@ namespace RelayGame::detail
     auto reload_live_content(DemoGameRuntimeState state, RelayCore::EngineServices& services) -> bool
     {
         RELAYCORE_PROFILE_ZONE_N("DemoGame::reload_live_content");
-        LevelTransitionDiagnostics transition{services, state.runtime, "live_reload", state.runtime.level_path()};
+        LevelTransitionDiagnostics transition{
+            services, state.runtime, "live_reload", state.runtime.level_path(), state.runtime.level_entry()
+        };
         const std::string level_name = services.renderer().runtime_diagnostics().level_name;
         RelayCore::log::info(
             "[gameplay] Reloading live content for {}",
@@ -202,9 +211,14 @@ namespace RelayGame::detail
         const bool previous_capture = services.window().relative_mouse_mode();
         try
         {
-            staged = prepare_level_reload(services, state.runtime.level_path(), pinned_inspector);
+            staged = prepare_level_reload(services, state.runtime, pinned_inspector);
             staged.renderer.prepare_resources(staged.session.world_scene.resource_items());
-            staged.session.runtime.prepare_level_session_activation(services, true, &staged.renderer.config.camera);
+            staged.session.runtime.inherit_mouse_capture_request(state.runtime);
+            staged.session.runtime.prepare_level_session_activation(
+                services,
+                state.runtime.allows_gameplay_mouse_capture(),
+                &staged.renderer.config.camera
+            );
 
             services.renderer().commit_live_content_reload(std::move(staged.renderer));
         } catch (const std::exception& error)

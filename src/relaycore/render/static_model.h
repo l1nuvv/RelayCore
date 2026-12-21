@@ -6,7 +6,9 @@
 
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <unordered_map>
+#include <vector>
 
 namespace RelayCore::render
 {
@@ -27,6 +29,12 @@ namespace RelayCore::render
         load(const std::filesystem::path& mesh, const std::filesystem::path& texture, TextureEncoding encoding)
             -> std::shared_ptr<const StaticModel>;
 
+        // A group shares a fresh decode only across misses in this call. Earlier cache hits do not seed it.
+        [[nodiscard]] auto load_obj_group(
+            std::span<const std::filesystem::path> meshes,
+            const std::filesystem::path& texture,
+            TextureEncoding encoding
+        ) -> std::vector<std::shared_ptr<const StaticModel>>;
         [[nodiscard]] auto load(const std::filesystem::path& product, TextureEncoding encoding)
             -> std::shared_ptr<const ModelAsset>;
 
@@ -37,6 +45,18 @@ namespace RelayCore::render
             std::shared_ptr<const StaticModel> resource;
         };
         std::unordered_map<std::string, Entry> entries_;
+        struct ObjTextureBatch {
+            std::filesystem::path path;
+            std::filesystem::file_time_type time{};
+            std::uintmax_t size = 0;
+            std::shared_ptr<const CpuRgbaTextureData> data;
+        };
+        [[nodiscard]] auto load_obj(
+            const std::filesystem::path& mesh,
+            const std::filesystem::path& texture,
+            TextureEncoding encoding,
+            ObjTextureBatch* batch
+        ) -> std::shared_ptr<const StaticModel>;
         struct ProductEntry {
             std::filesystem::file_time_type time;
             std::uintmax_t size;

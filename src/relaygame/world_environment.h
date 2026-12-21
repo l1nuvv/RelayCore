@@ -34,6 +34,7 @@ namespace RelayGame
         float phase = 0;
         float audible_gain = 0;
         bool active = false;
+        float audio_forward_offset = 0; // Metres along the effect direction, audio only.
     };
 
     [[nodiscard]] auto build_world_environment(const RelayCore::BlockoutLevel& level) -> std::vector<EnvironmentEffect>;
@@ -43,4 +44,5 @@ namespace RelayGame
         float dt
     );
     [[nodiscard]] auto environment_sound(EnvironmentKind kind) -> const char*;
+    [[nodiscard]] auto environment_sound_origin(const EnvironmentEffect& effect) noexcept -> glm::vec3;
 } // namespace RelayGame

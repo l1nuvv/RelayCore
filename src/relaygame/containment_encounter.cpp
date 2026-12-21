@@ -18,6 +18,17 @@ namespace RelayGame
             return std::ranges::find(values, name) != values.end();
         }
 
+        auto has_recovery_phase(GuardianMode mode) noexcept -> bool
+        {
+            return mode == GuardianMode::Recovery || mode == GuardianMode::Capturing;
+        }
+
+        auto recovery_remaining(const ContainmentState& state) noexcept -> float
+        {
+            return state.mode == GuardianMode::Recovery ? state.timer
+                                                        : state.recovery_at_capture - 2 * state.capture_fraction;
+        }
+
         auto visible(RelayCore::physics::WorldQuery world, glm::vec3 from, glm::vec3 to) -> bool
         {
             const auto delta = to - from;
@@ -45,11 +56,9 @@ namespace RelayGame
             const float elapsed = .9F - state.timer;
             lift = ease(elapsed / .63F);
             impact = ease((elapsed - .66F) / .24F);
-        } else if (state.mode == GuardianMode::Recovery || state.mode == GuardianMode::Capturing)
+        } else if (has_recovery_phase(state.mode))
         {
-            const float remaining =
-                state.mode == GuardianMode::Recovery ? state.timer : state.recovery_at_capture - 2 * stroke;
-            const float age = 4 - remaining;
+            const float age = 4 - recovery_remaining(state);
             lift = 1 - ease((age - .18F) / 2.9F);
             impact = lift;
         }
@@ -60,6 +69,15 @@ namespace RelayGame
             (-2.03F * lift + .86F * impact) * (1 - press) - .32F * press,
             load
         };
+    }
+
+    auto containment_pressure_release_due(const ContainmentState& before, const ContainmentState& state)
+        noexcept -> bool
+    {
+        constexpr float kReleaseRemaining = 3.75F;
+        // Engaging the clamp clears the general timer, but the guardian's recovery phase continues.
+        return has_recovery_phase(before.mode) && has_recovery_phase(state.mode)
+               && recovery_remaining(before) > kReleaseRemaining && recovery_remaining(state) <= kReleaseRemaining;
     }
 
     auto ContainmentEncounter::head() const -> glm::vec3

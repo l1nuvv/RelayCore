@@ -174,3 +174,37 @@ TEST_CASE("countercurrent enemies threaten the exposed floor and traverse the ga
     CHECK(glm::distance(rover->state.position, upper) < initial_distance);
     CHECK(glm::distance(rover->state.position, upper) < 1.2F);
 }
+
+TEST_CASE("countercurrent rover takes the rear lane around the shooter")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    auto session = hall();
+    REQUIRE(session.physics_fixture);
+    const WorldQuery world{*session.physics_fixture};
+    RelayGame::prepare_enemy_navigation(world, session.enemies);
+    const auto rover = std::ranges::find(session.enemies, true, &RelayGame::RuntimeEnemy::lunge_attack);
+    const auto shooter = std::ranges::find(session.enemies, true, &RelayGame::RuntimeEnemy::ranged_attack);
+    REQUIRE(rover != session.enemies.end());
+    REQUIRE(shooter != session.enemies.end());
+
+    const glm::vec3 feet{-3.25F, 3.01F, -4.30F};
+    REQUIRE(probe_ground(world, feet, {}));
+    const auto player_bounds = make_player_aabb(feet, .3F, 1.8F);
+    RelayCore::gameplay::PlayerCombatState player;
+    std::vector<WorldCollider> blockers;
+    bool took_rear_lane = false;
+    unsigned strikes = 0;
+    for (int tick = 0; tick < 960 && strikes == 0 && player.alive; ++tick)
+    {
+        const auto threats =
+            RelayGame::update_enemies(world, player_bounds, feet + eye_height, player, session.enemies, dt, blockers);
+        strikes += threats.strikes;
+        took_rear_lane |= rover->state.position.z < -4.6F;
+        REQUIRE(rover->state.position.y > 2.9F);
+        REQUIRE_FALSE(overlaps(RelayGame::enemy_bounds(rover->state), RelayGame::enemy_bounds(shooter->state), .001F));
+    }
+    CHECK(took_rear_lane);
+    CHECK(strikes > 0);
+    CHECK(rover->state.position.x < -1.4F);
+}

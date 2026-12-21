@@ -5,10 +5,13 @@
 #include "relaygame/runtime_model.h"
 
 #include <filesystem>
+#include <optional>
 #include <string>
 
 namespace RelayGame
 {
+    struct LevelSession;
+
     inline constexpr std::int64_t saved_game_format_version = 5;
     struct SavedGame {
         RelayGame::RuntimeLevelSnapshot world;
@@ -24,6 +27,9 @@ namespace RelayGame
     };
 
     [[nodiscard]] auto fingerprint_level(const RelayCore::BlockoutLevel& level) -> std::uint64_t;
+    // In-memory bridge for one stock map update; the caller still performs normal snapshot validation.
+    [[nodiscard]] auto remap_pre_g023_containment_save(const LevelSession& session, const SavedGame& save)
+        -> std::optional<SavedGame>;
     [[nodiscard]] auto load_saved_game(const std::filesystem::path& path) -> SavedGame;
     void write_saved_game(const std::filesystem::path& path, const SavedGame& save);
 } // namespace RelayGame

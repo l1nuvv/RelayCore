@@ -527,10 +527,13 @@ namespace RelayGame
 
     void WorldSceneRenderer::initialize(
         const PreparedWorldSceneData& scene_data,
-        RelayCore::render::StaticModelCache& models
+        RelayCore::render::StaticModelCache& models,
+        const TurretAssets turret_assets
     )
     {
         RELAYCORE_PROFILE_FUNCTION();
+        static_prop_draws_.clear();
+        static_prop_triangles_ = 0;
         props_.clear();
         viewmodel_motion_ = {};
         panel_presentations_ = scene_data.panel_presentations;
@@ -570,36 +573,30 @@ namespace RelayGame
         }
         if (scene_data.has_enemies)
         {
-            enemy_model_ = models.load(
-                RelayCore::core::asset_path("models/security_rover_body.obj"),
-                RelayCore::core::asset_path("models/security_rover.bmp"),
-                scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
-                    ? RelayCore::render::TextureEncoding::srgb
-                    : RelayCore::render::TextureEncoding::linear
-            );
+            const auto encoding = scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
+                                      ? RelayCore::render::TextureEncoding::srgb
+                                      : RelayCore::render::TextureEncoding::linear;
+            std::array<std::filesystem::path, 6> paths;
+            paths.front() = RelayCore::core::asset_path("models/security_rover_body.obj");
             for (std::size_t i = 0; i < rover_wheel_models_.size(); ++i)
-                rover_wheel_models_[i] = models.load(
-                    RelayCore::core::asset_path("models/security_rover_wheel_" + std::to_string(i) + ".obj"),
-                    RelayCore::core::asset_path("models/security_rover.bmp"),
-                    scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
-                        ? RelayCore::render::TextureEncoding::srgb
-                        : RelayCore::render::TextureEncoding::linear
-                );
-            destroyed_enemy_model_ = models.load(
-                RelayCore::core::asset_path("models/security_rover_destroyed.obj"),
-                RelayCore::core::asset_path("models/security_rover.bmp"),
+                paths[i + 1] = RelayCore::core::asset_path("models/security_rover_wheel_" + std::to_string(i) + ".obj");
+            paths.back() = RelayCore::core::asset_path("models/security_rover_destroyed.obj");
+            auto rover = models.load_obj_group(
+                paths, RelayCore::core::asset_path("models/security_rover.bmp"), encoding
+            );
+            enemy_model_ = std::move(rover.front());
+            for (std::size_t i = 0; i < rover_wheel_models_.size(); ++i)
+                rover_wheel_models_[i] = std::move(rover[i + 1]);
+            destroyed_enemy_model_ = std::move(rover.back());
+        }
+        if (turret_assets == TurretAssets::Preload)
+            turret_model_ = models.load(
+                RelayCore::core::asset_path("models/security_turret.obj"),
+                RelayCore::core::asset_path("models/security_turret.bmp"),
                 scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
                     ? RelayCore::render::TextureEncoding::srgb
                     : RelayCore::render::TextureEncoding::linear
             );
-        }
-        turret_model_ = models.load(
-            RelayCore::core::asset_path("models/security_turret.obj"),
-            RelayCore::core::asset_path("models/security_turret.bmp"),
-            scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
-                ? RelayCore::render::TextureEncoding::srgb
-                : RelayCore::render::TextureEncoding::linear
-        );
         service_key_model_ = models.load(
             RelayCore::core::asset_path("models/service_key.rcmodel"),
             RelayCore::render::TextureEncoding::srgb
@@ -624,13 +621,14 @@ namespace RelayGame
                 ? RelayCore::render::TextureEncoding::srgb
                 : RelayCore::render::TextureEncoding::linear
         );
-        destroyed_turret_model_ = models.load(
-            RelayCore::core::asset_path("models/security_turret_destroyed.obj"),
-            RelayCore::core::asset_path("models/security_turret_destroyed.bmp"),
-            scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
-                ? RelayCore::render::TextureEncoding::srgb
-                : RelayCore::render::TextureEncoding::linear
-        );
+        if (turret_assets == TurretAssets::Preload)
+            destroyed_turret_model_ = models.load(
+                RelayCore::core::asset_path("models/security_turret_destroyed.obj"),
+                RelayCore::core::asset_path("models/security_turret_destroyed.bmp"),
+                scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
+                    ? RelayCore::render::TextureEncoding::srgb
+                    : RelayCore::render::TextureEncoding::linear
+            );
         shotgun_world_model_ = models.load(
             RelayCore::core::asset_path("models/shotgun_world.rcmodel"),
             RelayCore::render::TextureEncoding::srgb
@@ -682,6 +680,42 @@ namespace RelayGame
                  prop.casts_shadow}
             );
         }
+        // Static prop materials and world transforms last for the installed scene.
+        for (const auto& prop : props_)
+        {
+            if (prop.asset)
+            {
+                for (const auto& part : prop.asset->parts)
+                {
+                    const auto& mesh = prop.asset->meshes[part.mesh];
+                    const auto& surface = prop.asset->materials[part.material];
+                    static_prop_draws_.push(
+                        mesh,
+                        prop.transform * part.transform,
+                        RelayCore::render::RenderPass::Opaque,
+                        &surface.base_color,
+                        true,
+                        surface.normal.cpu_data() ? &surface.normal : nullptr,
+                        surface.normal_scale,
+                        surface.metallic_roughness,
+                        surface.metallic_roughness_map.valid() ? &surface.metallic_roughness_map : nullptr,
+                        surface.occlusion.valid() ? &surface.occlusion : nullptr,
+                        surface.occlusion_strength,
+                        surface.emissive.valid() ? &surface.emissive : nullptr,
+                        surface.emissive_factor,
+                        prop.casts_shadow
+                    );
+                    static_prop_triangles_ += static_cast<std::uint32_t>(mesh.index_count() / 3);
+                }
+                continue;
+            }
+            static_prop_draws_
+                .push(prop.model->mesh, prop.transform, RelayCore::render::RenderPass::Opaque, &prop.model->texture);
+            static_prop_draws_.items().back().casts_shadow = prop.casts_shadow;
+            static_prop_triangles_ += static_cast<std::uint32_t>(prop.model->mesh.index_count() / 3);
+        }
+        for (auto& item : static_prop_draws_.items())
+            item.previous_model_matrix = item.model_matrix;
         RelayCore::render::CpuColorMeshData door_mesh_data = RelayCore::render::make_color_box_mesh_data();
         RelayCore::render::CpuColorMeshData pickup_mesh_data = RelayCore::render::make_color_box_mesh_data();
         RelayCore::render::CpuColorMeshData pickup_highlight_mesh_data = RelayCore::render::make_color_box_mesh_data();
@@ -855,6 +889,8 @@ namespace RelayGame
         transparent_submissions_.clear();
         render_chunks_.clear();
         render_chunks_.shrink_to_fit();
+        static_prop_draws_ = {};
+        static_prop_triangles_ = 0;
         props_.clear();
         viewmodel_motion_ = {};
         enemy_model_.reset();
@@ -984,14 +1020,17 @@ namespace RelayGame
     )
     {
         RELAYCORE_PROFILE_ZONE_N("WorldSceneRenderer::render");
+        if (!turrets.empty() && (!turret_model_ || !destroyed_turret_model_))
+            throw std::logic_error("Turret render items require preloaded turret assets");
 
         diagnostics_.visible_solids = 0;
         diagnostics_.visible_chunks = 0;
         diagnostics_.culled_chunks = 0;
         diagnostics_.opaque_visible_chunks = 0;
         diagnostics_.transparent_visible_chunks = 0;
-        diagnostics_.draw_calls = 0;
-        diagnostics_.opaque_draw_calls = 0;
+        const auto static_prop_count = static_prop_draws_.items().size();
+        diagnostics_.draw_calls = static_cast<std::uint32_t>(static_prop_count);
+        diagnostics_.opaque_draw_calls = diagnostics_.draw_calls;
         diagnostics_.overlay_draw_calls = 0;
         diagnostics_.transparent_draw_calls = 0;
         diagnostics_.door_draw_calls = 0;
@@ -1000,60 +1039,21 @@ namespace RelayGame
         diagnostics_.feedback_draw_calls = 0;
         diagnostics_.inspector_draw_calls = 0;
         diagnostics_.inspector_marker_draw_calls = 0;
-        diagnostics_.triangles = 0;
-        diagnostics_.opaque_triangles = 0;
+        diagnostics_.triangles = static_prop_triangles_;
+        diagnostics_.opaque_triangles = static_prop_triangles_;
         diagnostics_.overlay_triangles = 0;
         diagnostics_.transparent_triangles = 0;
         diagnostics_.local_light_count = 0;
-        render_queue_.clear();
+        render_queue_ = static_prop_draws_;
         shadow_casters_.clear();
         transparent_submissions_.clear();
         render_queue_.reserve(
-            render_chunks_.size() + props_.size() + doors.size() + turrets.size() + enemies.size()
+            render_chunks_.size() + static_prop_count + doors.size() + turrets.size() + enemies.size()
             + (usables.size() * 3)
         );
         shadow_casters_.reserve(
             render_chunks_.size() + props_.size() + doors.size() + turrets.size() + enemies.size() + usables.size() * 2
         );
-        for (const auto& prop : props_)
-        {
-            if (prop.asset)
-            {
-                for (const auto& part : prop.asset->parts)
-                {
-                    const auto& mesh = prop.asset->meshes[part.mesh];
-                    const auto& surface = prop.asset->materials[part.material];
-                    render_queue_.push(
-                        mesh,
-                        prop.transform * part.transform,
-                        RelayCore::render::RenderPass::Opaque,
-                        &surface.base_color,
-                        true,
-                        surface.normal.cpu_data() ? &surface.normal : nullptr,
-                        surface.normal_scale,
-                        surface.metallic_roughness,
-                        surface.metallic_roughness_map.valid() ? &surface.metallic_roughness_map : nullptr,
-                        surface.occlusion.valid() ? &surface.occlusion : nullptr,
-                        surface.occlusion_strength,
-                        surface.emissive.valid() ? &surface.emissive : nullptr,
-                        surface.emissive_factor,
-                        prop.casts_shadow
-                    );
-                    record_render_draw(
-                        RelayCore::render::RenderPass::Opaque,
-                        static_cast<std::uint32_t>(mesh.index_count() / 3)
-                    );
-                }
-                continue;
-            }
-            render_queue_
-                .push(prop.model->mesh, prop.transform, RelayCore::render::RenderPass::Opaque, &prop.model->texture);
-            render_queue_.items().back().casts_shadow = prop.casts_shadow;
-            record_render_draw(
-                RelayCore::render::RenderPass::Opaque,
-                static_cast<std::uint32_t>(prop.model->mesh.index_count() / 3)
-            );
-        }
         transparent_submissions_.reserve(
             render_chunks_.size() + (environment.empty() ? environment_.size() : environment.size()) * 12
         );
@@ -1067,12 +1067,8 @@ namespace RelayGame
                 {
                     ++diagnostics_.culled_chunks;
                     if (!chunk.transparent)
-                        shadow_casters_.push(
-                            chunk.mesh,
-                            glm::mat4{1.0F},
-                            RelayCore::render::RenderPass::Opaque,
-                            nullptr,
-                            chunk.casts_directional_shadow
+                        shadow_casters_.push_opaque_shadow(
+                            chunk.mesh, glm::mat4{1.0F}, nullptr, chunk.casts_directional_shadow
                         );
                     continue;
                 }
@@ -1099,8 +1095,8 @@ namespace RelayGame
             }
         }
 
-        // Authored props and level chunks do not move; dynamic submissions below require correspondence.
-        for (auto& item : render_queue_.items())
+        // Cached props already carry their transform. Visible blockout chunks are also stationary.
+        for (auto& item : render_queue_.items().subspan(static_prop_count))
             item.previous_model_matrix = item.model_matrix;
 
         render_doors(camera, doors);
@@ -1319,12 +1315,8 @@ namespace RelayGame
         for (const RelayCore::render::RenderItem& item : render_queue_.items())
         {
             if (item.mesh != nullptr && item.pass == RelayCore::render::RenderPass::Opaque && item.casts_shadow)
-                shadow_casters_.push(
-                    *item.mesh,
-                    item.model_matrix,
-                    item.pass,
-                    item.diffuse_texture,
-                    item.casts_directional_shadow
+                shadow_casters_.push_opaque_shadow(
+                    *item.mesh, item.model_matrix, item.diffuse_texture, item.casts_directional_shadow
                 );
         }
     }

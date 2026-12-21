@@ -37,6 +37,8 @@ namespace RelayGame
     };
 
     [[nodiscard]] auto containment_pose(const ContainmentState& state) -> ContainmentPose;
+    [[nodiscard]] auto containment_pressure_release_due(const ContainmentState& before, const ContainmentState& state)
+        noexcept -> bool;
 
     struct ContainmentEncounter {
         static constexpr float strike_radius = 1.5F;

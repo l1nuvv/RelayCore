@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <glm/vec3.hpp>
 #include <memory>
@@ -85,6 +86,11 @@ namespace RelayCore
          * @param file_path Path to the sound file to play.
          */
         void play_one_shot(const std::filesystem::path& file_path, std::optional<glm::vec3> position = std::nullopt);
+
+        // Replace a cue on one source without interrupting the same file on other or ungrouped sources.
+        // An empty path stops this channel's previous cue without starting a replacement.
+        void play_exclusive_one_shot(std::size_t channel, const std::filesystem::path& file_path);
+
         void stop_one_shots() noexcept;
         void preload_one_shots(std::span<const std::filesystem::path> paths);
         void set_master_volume(float volume);
@@ -109,6 +115,9 @@ namespace RelayCore
          * @brief Stops the currently active loop, if any.
          */
         void stop_loop(float fade_seconds = 0.0F) noexcept;
+
+        // End the active ambience on the PCM clock, independent of scene preparation or frame stalls.
+        void fade_loop_on_mixer(unsigned milliseconds) noexcept;
 
         /**
          * @brief Advances active loop fades and transitions.
@@ -137,8 +146,14 @@ namespace RelayCore
     private:
         struct CachedOneShot {
             std::filesystem::path path;
+            std::optional<std::size_t> channel;
             InitializedSound sound;
         };
+
+        [[nodiscard]] auto find_or_load_one_shot(
+            const std::filesystem::path& path, std::optional<std::size_t> channel = std::nullopt
+        ) -> ma_sound*;
+
         AudioSystemConfig config_{};        ///< Stored audio configuration.
         std::unique_ptr<ma_engine> engine_; ///< Owned miniaudio engine instance.
         std::vector<CachedOneShot> one_shots_;
@@ -150,9 +165,11 @@ namespace RelayCore
         float active_loop_volume_ = 0.0F;
         float target_loop_volume_ = 0.0F;
         float fading_loop_start_volume_ = 0.0F;
+        float fade_in_start_volume_ = 0.0F;
         float fade_in_total_seconds_ = 0.0F;
         float fade_in_remaining_seconds_ = 0.0F;
         float fade_out_total_seconds_ = 0.0F;
         float fade_out_remaining_seconds_ = 0.0F;
+        bool mixer_fade_out_ = false;
     };
 } // namespace RelayCore

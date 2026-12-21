@@ -1,3 +1,4 @@
+#include "relaycore/audio/audio_system.h"
 #include "relaycore/core/log.h"
 #include "relaycore/core/profiling.h"
 #include "relaycore/render/renderer.h"
@@ -24,6 +25,18 @@ namespace RelayGame
         const std::string source_level_path = runtime_.level_path();
         std::vector<SavedGame> history;
         SavedGame arrival;
+        const auto completion_cue = runtime_.take_pending_mission_completion_cue();
+        const auto play_completion_cue = [&] {
+            if (completion_cue.empty())
+                return;
+            try
+            {
+                services.audio_system().play_one_shot(completion_cue);
+            } catch (const std::exception& error)
+            {
+                RelayCore::log::warn("[audio] Mission completion cue could not be played: {}", error.what());
+            }
+        };
         try
         {
             auto previous = runtime_.capture_saved_game(played_seconds_, flashlight_on_);
@@ -72,10 +85,15 @@ namespace RelayGame
             if (source_path != destination_path)
                 history.push_back(std::move(previous));
             arrival.visited_levels = history;
-            install_level_session(std::move(prepared), services);
+            prepared.runtime.inherit_mouse_capture_request(runtime_);
+            const bool allow_capture = window_focus_.active() && runtime_.allows_gameplay_mouse_capture();
+            prepared.fade_outgoing_ambient = true;
+            install_level_session(std::move(prepared), services, allow_capture);
             transition.succeeded();
         } catch (const std::exception& error)
         {
+            play_completion_cue();
+            runtime_.defer_level_exit_until_left(exit);
             progress_message_.clear();
             set_pause(true, services);
             const auto save_error = std::move(progress_message_);
@@ -87,6 +105,8 @@ namespace RelayGame
             RelayCore::log::error("[gameplay] {}", progress_message_);
             return;
         }
+
+        play_completion_cue();
 
         visited_levels_ = std::move(history);
         saved_step_ = runtime_.mission_status().current_step;
@@ -101,8 +121,7 @@ namespace RelayGame
                 save_file_exists_ = true;
             } catch (const std::exception& error)
             {
-                progress_message_ = std::string{"Уровень загружен, но прогресс не сохранён: "} + error.what();
-                RelayCore::log::error("[gameplay] {}", progress_message_);
+                schedule_progress_retry(std::string{"Уровень загружен, но прогресс не сохранён: "} + error.what());
             }
         }
         try

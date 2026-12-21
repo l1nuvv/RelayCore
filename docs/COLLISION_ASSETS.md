@@ -12,6 +12,7 @@ Source v1 requires `version = 1`, `units = "metres"`, `axes = "right-handed-y-up
 `winding = "ccw"` and `model`. `[[boxes]]` entries contain `mins`, `maxs`, `surface`;
 `[[triangles]]` entries contain `a`, `b`, `c`, `surface`. Surface names use the existing
 `SurfaceMaterial` vocabulary. Empty geometry, degenerate triangles, invalid surfaces and non-finite positions fail compilation.
+Unknown source or shape fields fail with their TOML location rather than being silently ignored.
 An optional 16-number column-major `transform` bakes an invertible affine transform into model-local positions.
 Nonuniform scale is supported; negative determinant swaps triangle vertices to retain outward CCW winding.
 Runtime fixture instance transforms use the same operation before constructing `PhysicsWorld`.

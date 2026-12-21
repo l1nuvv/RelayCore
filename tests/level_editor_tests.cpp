@@ -7,9 +7,29 @@
 
 #include <algorithm>
 #include <doctest/doctest.h>
+#include <string_view>
 
 #include "scoped_temp_directory.h"
 #include "scoped_test_logger.h"
+
+namespace
+{
+    auto editor_entity(
+        const RelayGame::LevelEditorDocument& document,
+        std::string_view classname,
+        const char* key,
+        std::string_view value
+    ) -> RelayGame::EditorSelection
+    {
+        const auto& entities = document.level().entities;
+        const auto it = std::ranges::find_if(entities, [&](const auto& item) {
+            const auto property = item.properties.find(key);
+            return item.classname == classname && property != item.properties.end() && property->second == value;
+        });
+        REQUIRE(it != entities.end());
+        return {true, static_cast<std::size_t>(it - entities.begin())};
+    }
+}
 
 TEST_CASE("editor decals attach to surfaces and survive save reload undo")
 {
@@ -195,6 +215,166 @@ TEST_CASE("editor flattened episode preserves the full mission and authored valu
     }
 }
 
+TEST_CASE("renaming a cooling loop entry keeps mission respawns linked through preview and save")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto source = RelayCore::core::asset_path("levels/cooling_loop.toml");
+    constexpr auto old_name = "isolated_retry";
+    constexpr auto new_name = "isolated_retry_renamed";
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(source));
+    const auto index_of = [&](std::string_view classname, const char* key, std::string_view value) {
+        const auto& entities = document.level().entities;
+        const auto found = std::ranges::find_if(entities, [&](const auto& entity) {
+            const auto property = entity.properties.find(key);
+            return entity.classname == classname && property != entity.properties.end() && property->second == value;
+        });
+        REQUIRE(found != entities.end());
+        return static_cast<std::size_t>(found - entities.begin());
+    };
+    const auto property = [&](std::size_t index, const char* key) -> const std::string& {
+        return document.level().entities[index].properties.at(key);
+    };
+    const auto entry = index_of("level_entry", "targetname", old_name);
+    const auto first_retry = index_of("mission_step", "retry_entry", old_name);
+    const auto exit = index_of("level_exit", "next_entry", "campaign_arrival");
+    const auto external_map = property(exit, "next_map");
+    const auto spawn = document.level().entities[entry].origin;
+    RelayCore::core::GameplayConfig config;
+    const RelayGame::LevelSessionBuilder builder{config};
+    std::size_t retry_count = 1;
+    std::string_view external_entry = "campaign_arrival";
+    SUBCASE("the shipped link is intact")
+    {}
+    SUBCASE("two local steps share the checkpoint and an external reference uses the same name")
+    {
+        REQUIRE(document.level().entities[first_retry + 1].classname == "mission_step");
+        document.select(RelayGame::EditorSelection{true, first_retry + 1});
+        document.set_property("retry_entry", old_name);
+        ++retry_count;
+        document.select(RelayGame::EditorSelection{true, exit});
+        document.set_property("next_entry", old_name);
+        external_entry = old_name;
+    }
+    const auto verify = [&](const std::string& name) {
+        CHECK(property(entry, "targetname") == name);
+        for (std::size_t i = 0; i < retry_count; ++i)
+            CHECK(property(first_retry + i, "retry_entry") == name);
+        CHECK(property(exit, "next_map") == external_map);
+        CHECK(property(exit, "next_entry") == external_entry);
+        const auto preview = builder.build(document.level(), source);
+        REQUIRE(preview.retry_spawns.size() == retry_count);
+        for (const auto& retry : preview.retry_spawns)
+            CHECK(retry.position == spawn);
+    };
+    verify(old_name);
+    document.select(RelayGame::EditorSelection{true, entry});
+    const auto revision = document.revision();
+    CHECK_THROWS(document.set_property("targetname", "campaign_arrival"));
+    CHECK(document.revision() == revision);
+    verify(old_name);
+    document.set_property("targetname", new_name);
+    verify(new_name);
+    document.undo();
+    verify(old_name);
+    document.redo();
+    verify(new_name);
+
+    const auto destination = temp.path() / "cooling_loop.toml";
+    static_cast<void>(builder.build(document.level(), destination));
+    document.save(destination);
+    const auto reopened = builder.build(destination);
+    REQUIRE(reopened.retry_spawns.size() == retry_count);
+    for (const auto& retry : reopened.retry_spawns)
+        CHECK(retry.position == spawn);
+    for (std::size_t i = 0; i < retry_count; ++i)
+        CHECK(reopened.level.entities[first_retry + i].properties.at("retry_entry") == new_name);
+    CHECK(reopened.level.entities[exit].properties.at("next_entry") == external_entry);
+}
+
+TEST_CASE("editor delete protects the local Cooling Loop mission retry entry")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto source = RelayCore::core::asset_path("levels/cooling_loop.toml");
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(source));
+    const auto preview = [&] {
+        const RelayCore::core::GameplayConfig config;
+        return RelayGame::LevelSessionBuilder{config}.build_for_editor_preview(document.level(), source);
+    };
+    const auto original = preview();
+    REQUIRE(original.retry_spawns.size() == 1);
+    constexpr auto retry_name = "isolated_retry";
+    const auto entry = editor_entity(document, "level_entry", "targetname", retry_name);
+    document.select(entry);
+    const auto revision = document.revision();
+    CHECK_THROWS_WITH(document.erase(), doctest::Contains("mission_step.retry_entry"));
+    CHECK(document.selection() == entry);
+    CHECK(document.revision() == revision);
+    CHECK_FALSE(document.dirty());
+    CHECK(document.level().entities.size() == original.level.entities.size());
+    CHECK_NOTHROW(static_cast<void>(preview()));
+    REQUIRE(document.selection() == entry);
+    REQUIRE(preview().retry_spawns.size() == 1);
+    CHECK(preview().retry_spawns[0].position == original.retry_spawns[0].position);
+    document.undo();
+    CHECK(document.revision() == revision);
+
+    document.select(editor_entity(document, "mission_step", "retry_entry", retry_name));
+    document.erase();
+    document.select(editor_entity(document, "level_entry", "targetname", retry_name));
+    document.erase();
+    CHECK(preview().retry_spawns.empty());
+    CHECK(document.level().entities.size() == original.level.entities.size() - 2);
+    document.undo();
+    CHECK(document.selection() == entry);
+    document.undo();
+    REQUIRE(preview().retry_spawns.size() == 1);
+    document.select(entry);
+    CHECK_THROWS_WITH(document.erase(), doctest::Contains("isolated_retry"));
+    document.redo();
+    document.redo();
+    CHECK(preview().retry_spawns.empty());
+    CHECK(document.level().entities.size() == original.level.entities.size() - 2);
+}
+
+TEST_CASE("editor delete protects the Foundation Pump ending door independently of panels and mission steps")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto source = RelayCore::core::asset_path("levels/foundation_pump.toml");
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(source));
+    const auto preview = [&] {
+        const RelayCore::core::GameplayConfig config;
+        return RelayGame::LevelSessionBuilder{config}.build_for_editor_preview(document.level(), source);
+    };
+    constexpr auto door = "pump_door";
+    document.add_door({2, 0, 7});
+    const auto replacement = document.level().entities[document.selection()->index].properties.at("targetname");
+    document.select(editor_entity(document, "gameplay_entity", "targetname", "pump_button"));
+    document.set_property("target", replacement);
+    document.select(editor_entity(document, "mission_step", "target", door));
+    document.erase();
+    const auto before = preview();
+    REQUIRE(before.ending.has_value());
+    CHECK(before.doors.at(before.ending->closing_door).name == door);
+
+    const auto selection = editor_entity(document, "gameplay_entity", "targetname", door);
+    document.select(selection);
+    const auto blocked_revision = document.revision();
+    CHECK_THROWS_WITH(document.erase(), doctest::Contains("episode_end.close_door"));
+    CHECK(document.selection() == selection);
+    CHECK(document.revision() == blocked_revision);
+    CHECK_NOTHROW(static_cast<void>(preview()));
+    REQUIRE(document.selection() == selection);
+    const auto preserved = preview();
+    REQUIRE(preserved.ending.has_value());
+    CHECK(preserved.doors.at(preserved.ending->closing_door).name == door);
+}
+
 TEST_CASE("editor floor placement uses the selected object's bottom and undo restores height")
 {
     RelayGame::LevelEditorDocument document;
@@ -208,6 +388,38 @@ TEST_CASE("editor floor placement uses the selected object's bottom and undo res
     document.place_spawn({3, 3, 0});
     document.drop_to_floor();
     CHECK(document.level().entities[0].origin.y == doctest::Approx(0));
+}
+
+TEST_CASE("editor preview refuses blocked starts but keeps draft saves and undo")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto source = RelayCore::core::asset_path("levels/foundation_intake.toml");
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(source));
+    const RelayCore::core::GameplayConfig config{};
+    const RelayGame::LevelSessionBuilder builder{config};
+    const auto preview = [&] { return builder.build_for_editor_preview(document.level(), source); };
+    const auto start = preview().spawn_position;
+
+    const glm::vec3 wall{-4, .01F, -2};
+    document.place_spawn(wall);
+    CHECK_THROWS_WITH(static_cast<void>(preview()), doctest::Contains("[-4, 0.01, -2]"));
+    CHECK(std::ranges::any_of(document.validation_messages(source), [](const auto& message) {
+        return message.find("[-4, 0.01, -2]") != std::string::npos && message.find("геометрию") != std::string::npos;
+    }));
+    const auto draft = temp.path() / "blocked_intake.toml";
+    document.save(draft);
+    CHECK(builder.build(draft).spawn_position == wall);
+    document.undo();
+    CHECK(preview().spawn_position == start);
+    document.redo();
+    CHECK_THROWS_WITH(static_cast<void>(preview()), doctest::Contains("геометрию"));
+
+    document.place_spawn({-3, .01F, 1.5F});
+    CHECK_THROWS_WITH(static_cast<void>(preview()), doctest::Contains("коллайдер объекта"));
+    document.place_spawn({0, 0, -2});
+    CHECK(preview().spawn_position == (glm::vec3{0, 0, -2}));
 }
 
 TEST_CASE("editor markers do not swallow scene picks from inside the player spawn")
@@ -316,4 +528,74 @@ TEST_CASE("linked user maps still resolve after their folder is moved")
     CHECK(std::ranges::any_of(issues, [&](const auto& issue) {
         return issue.find(destination.string()) != std::string::npos && issue.find(entry) != std::string::npos;
     }));
+}
+
+TEST_CASE("editor exit destination and named entry update together through undo and redo")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto source = RelayCore::core::asset_path("levels/foundation_pump.toml");
+    const auto intake = RelayCore::core::asset_path("levels/foundation_intake.toml");
+    const auto cooling = RelayCore::core::asset_path("levels/cooling_loop.toml");
+    const auto bench = RelayCore::core::asset_path("levels/bench_relay.toml");
+    const RelayCore::core::GameplayConfig config;
+    const RelayGame::LevelSessionBuilder builder{config};
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(source));
+    const auto selected = editor_entity(document, "level_exit", "next_entry", "return");
+    const auto original = document.level().entities[selected.index].properties;
+    const auto modified_map = RelayGame::make_level_exit_reference(source, cooling);
+    constexpr auto modified_entry = "campaign_arrival";
+    document.select(selected);
+
+    const auto check_links = [&](
+        const RelayGame::LevelSession& session,
+        const std::filesystem::path& destination,
+        const std::string& entry,
+        float entry_z
+    ) {
+        REQUIRE(session.exits.size() == 2);
+        const auto& edited = session.exits[0];
+        CHECK(edited.destination == destination);
+        CHECK(edited.entry == entry);
+        CHECK_FALSE(edited.requires_completion);
+        const auto target = builder.build_at_entry(edited.destination, edited.entry);
+        CHECK(target.spawn_position == (glm::vec3{0, .01F, entry_z}));
+        CHECK(session.exits[1].destination == bench);
+        CHECK(session.exits[1].entry == "campaign_arrival");
+        CHECK(session.exits[1].requires_completion);
+    };
+    const auto preview = [&] { return builder.build_for_editor_preview(document.level(), source); };
+    const auto revision = document.revision();
+    document.set_level_exit_destination(original.at("next_map"), original.at("next_entry"));
+    document.undo();
+    CHECK(document.revision() == revision);
+    CHECK_FALSE(document.dirty());
+    check_links(preview(), intake, "return", 3.5F);
+
+    document.set_level_exit_destination(modified_map, modified_entry);
+    CHECK(document.revision() == revision + 1);
+    CHECK(document.dirty());
+    check_links(preview(), cooling, modified_entry, 2.F);
+    document.undo();
+    CHECK(document.revision() == revision + 2);
+    CHECK(document.selection() == selected);
+    CHECK(document.level().entities[selected.index].properties == original);
+    check_links(preview(), intake, "return", 3.5F);
+
+    document.set_level_exit_destination(original.at("next_map"), original.at("next_entry"));
+    CHECK(document.revision() == revision + 2);
+    document.redo();
+    CHECK(document.revision() == revision + 3);
+    CHECK(document.selection() == selected);
+    check_links(preview(), cooling, modified_entry, 2.F);
+
+    const auto absolute_map = cooling.generic_string();
+    document.set_level_exit_destination(absolute_map, modified_entry);
+    CHECK(document.level().entities[selected.index].properties.at("next_map") == absolute_map);
+    const auto draft = temp.path() / "redirected_pump.toml";
+    document.save(draft);
+    const auto reopened = builder.build(draft);
+    CHECK(reopened.level.entities[selected.index].properties.at("next_map") == absolute_map);
+    check_links(reopened, cooling, modified_entry, 2.F);
 }

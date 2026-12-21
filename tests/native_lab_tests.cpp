@@ -1,12 +1,15 @@
 #include "relaycore/core/paths.h"
 #include "relaycore/physics/collision.h"
+#include "relaycore/physics/collision_asset.h"
 #include "relaycore/render/static_model.h"
+#include "relaycore/world/blockout_level.h"
 #include "relaygame/game_world_runtime.h"
 #include "relaygame/level_editor_document.h"
 #include "relaygame/level_session_builder.h"
 #include "relaygame/static_props.h"
 
 #include <algorithm>
+#include <array>
 #include <doctest/doctest.h>
 
 #include "scoped_temp_directory.h"
@@ -177,4 +180,63 @@ TEST_CASE("B17 laboratory loads native graphics and keeps its inspection routes 
     REQUIRE(runtime.usables().size() == 1);
     static_cast<void>(runtime.debug_apply_usable_interaction(0));
     CHECK(std::ranges::find(runtime.activated_target_ids(), "b17_isolated") != runtime.activated_target_ids().end());
+}
+
+TEST_CASE("B17 shallow native camera contact permits moving away but cannot pass another contact")
+{
+    using namespace RelayCore;
+    using namespace RelayCore::physics;
+    const auto camera = read_collision_asset(
+        core::asset_path("collision/b17_observation_camera.rccollision"),
+        "models/b17_observation_camera.rcmodel"
+    );
+    const std::array camera_mesh{PhysicsMesh{camera.triangles, {WorldObjectKind::CollisionMesh, 0}}};
+    const PhysicsWorld camera_world{{}, camera_mesh};
+    const WorldQuery camera_only{camera_world};
+    const CollisionConfig config;
+
+    // Reached on the normal return to the B-17 corridor; the leading leg stops travel on Z.
+    const glm::vec3 shallow{-0.28734F, 0.001F, -3.27248F};
+    const glm::vec3 near{-0.28665F, shallow.y, shallow.z};
+    for (const auto& position : {shallow, near})
+    {
+        const auto away = camera_only.move_axis(position, config, 0, 0.03F);
+        CHECK_FALSE(away.hit);
+        CHECK(away.position_axis == doctest::Approx(position.x + 0.03F));
+        const auto toward = camera_only.move_axis(position, config, 0, -0.03F);
+        CHECK(toward.hit);
+        CHECK(toward.position_axis == position.x);
+    }
+    const auto forward = camera_only.move_axis(shallow, config, 2, -0.03F);
+    CHECK(forward.hit);
+    CHECK(forward.position_axis == shallow.z);
+    CHECK_FALSE(camera_only.move_axis(shallow, config, 2, 0.03F).hit);
+
+    const glm::vec3 deep{-0.30F, shallow.y, shallow.z};
+    const auto deep_away = camera_only.move_axis(deep, config, 0, 0.03F);
+    CHECK(deep_away.hit);
+    CHECK(deep_away.position_axis == deep.x);
+
+    const auto wall = [](float x) {
+        return std::array{
+            PhysicsTriangle{{x, 0, -4}, {x, 2, -2}, {x, 2, -4}, SurfaceMaterial::Metal},
+            PhysicsTriangle{{x, 0, -4}, {x, 0, -2}, {x, 2, -2}, SurfaceMaterial::Metal},
+        };
+    };
+    const auto farther_wall = wall(0.06F);
+    const std::array farther_meshes{camera_mesh.front(), PhysicsMesh{farther_wall, {WorldObjectKind::CollisionMesh, 1}}};
+    const PhysicsWorld farther_world{{}, farther_meshes};
+    const auto toward_other_mesh = WorldQuery{farther_world}.move_axis(shallow, config, 0, 0.15F);
+    CHECK(toward_other_mesh.hit);
+    CHECK(toward_other_mesh.position_axis > shallow.x);
+    CHECK(toward_other_mesh.position_axis == doctest::Approx(0.06F - config.radius));
+
+    const auto touching_wall = wall(0.0123F);
+    const std::array touching_meshes{
+        camera_mesh.front(), PhysicsMesh{touching_wall, {WorldObjectKind::CollisionMesh, 1}}
+    };
+    const PhysicsWorld touching_world{{}, touching_meshes};
+    const auto toward_initial_contact = WorldQuery{touching_world}.move_axis(shallow, config, 0, 0.15F);
+    CHECK(toward_initial_contact.hit);
+    CHECK(toward_initial_contact.position_axis == shallow.x);
 }

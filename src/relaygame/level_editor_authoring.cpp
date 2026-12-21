@@ -336,21 +336,23 @@ namespace RelayGame
                             + (target == entity.properties.end() ? std::string("<не задана>") : target->second)
                         );
                 }
-            const auto session = LevelSessionBuilder{RelayCore::core::GameplayConfig{}
-            }.build(level_, source_map.empty() ? std::filesystem::path{"editor"} : source_map);
+            const RelayCore::core::GameplayConfig config{};
+            const LevelSessionBuilder builder{config};
+            const auto session = builder.build(level_, source_map.empty() ? std::filesystem::path{"editor"} : source_map);
+            const auto blocked_spawn = find_default_spawn_overlap(session, config.spawn_classname);
+            if (blocked_spawn)
+                messages.push_back(describe_default_spawn_overlap(session, *blocked_spawn));
             for (const auto& exit : session.exits)
                 try
                 {
-                    (void) LevelSessionBuilder{RelayCore::core::GameplayConfig{}
-                    }.build_at_entry(exit.destination, exit.entry);
+                    (void) builder.build_at_entry(exit.destination, exit.entry);
                 } catch (const std::exception& error)
                 {
                     messages.push_back(
                         "Переход в '" + exit.destination.string() + "', вход '" + exit.entry + "': " + error.what()
                     );
                 }
-            const auto spawn =
-                std::ranges::find(level_.entities, std::string("player_spawn"), &RelayCore::EntitySpawnData::classname);
+            const auto spawn = std::ranges::find(level_.entities, config.spawn_classname, &RelayCore::EntitySpawnData::classname);
             if (spawn == level_.entities.end())
                 messages.push_back("Нет старта игрока.");
             for (const auto& door : session.doors)
@@ -386,7 +388,7 @@ namespace RelayGame
                        }))
                     messages.push_back("Закрытая дверь без действующей кнопки/триггера: " + door.name);
             // A bounded walkability check at the spawn elevation; stairs/jumps remain a playtest concern.
-            if (spawn != level_.entities.end())
+            if (spawn != level_.entities.end() && !blocked_spawn)
             {
                 constexpr float cell = .5F;
                 constexpr int limit = 128;

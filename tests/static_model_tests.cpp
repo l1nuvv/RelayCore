@@ -4,6 +4,9 @@
 #include "relaygame/player_feedback.h"
 #include "relaygame/static_props.h"
 
+#include <SDL3/SDL.h>
+#include <array>
+#include <chrono>
 #include <doctest/doctest.h>
 #include <fstream>
 #include <glm/common.hpp>
@@ -106,4 +109,97 @@ TEST_CASE("Static props keep transformed collision separate from visible geometr
     level.entities[0].properties.erase("scale");
     level.entities[0].properties.erase("collision_maxs");
     CHECK_THROWS(static_cast<void>(RelayGame::build_static_props(level)));
+}
+
+TEST_CASE("OBJ cache shares unchanged RGBA only within one encoding and invalidates changed files")
+{
+    RelayCore::test::ScopedTempDirectory directory;
+    const auto mesh_a = directory.path() / "a.obj";
+    const auto mesh_b = directory.path() / "b.obj";
+    const auto texture = directory.path() / "shared.bmp";
+    const char* triangle = "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nvn 0 0 1\nf 1/1/1 2/2/1 3/3/1\n";
+    std::ofstream(mesh_a) << triangle;
+    std::ofstream(mesh_b) << triangle;
+    const auto write_color = [&](Uint8 red) {
+        std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>
+            image{SDL_CreateSurface(2, 2, SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface};
+        REQUIRE(image);
+        REQUIRE(SDL_FillSurfaceRect(image.get(), nullptr, SDL_MapSurfaceRGBA(image.get(), red, 20, 30, 255)));
+        REQUIRE(SDL_SaveBMP(image.get(), texture.string().c_str()));
+    };
+    write_color(10);
+    const auto start_time = std::filesystem::last_write_time(texture);
+    const auto start_size = std::filesystem::file_size(texture);
+
+    using namespace RelayCore::render;
+    StaticModelCache cache;
+    const std::array meshes{mesh_a, mesh_b};
+    const auto resources = cache.load_obj_group(meshes, texture, TextureEncoding::srgb);
+    REQUIRE(resources.size() == 2);
+    const auto& first = resources[0];
+    const auto& second = resources[1];
+    const auto linear = cache.load(mesh_a, texture, TextureEncoding::linear);
+    CHECK(first->texture.cpu_data() == second->texture.cpu_data());
+    CHECK(first->mesh.cpu_data() != second->mesh.cpu_data());
+    CHECK(first->texture.cpu_data() != linear->texture.cpu_data());
+    CHECK(first->texture.cpu_data()->pixels == linear->texture.cpu_data()->pixels);
+    CHECK(first->texture.cpu_data()->pixels.front() == 10);
+    CHECK(first->texture.encoding() == TextureEncoding::srgb);
+    CHECK(linear->texture.encoding() == TextureEncoding::linear);
+
+    write_color(40);
+    REQUIRE(std::filesystem::file_size(texture) == start_size);
+    std::filesystem::last_write_time(texture, start_time + std::chrono::seconds{2});
+    const auto edited = cache.load_obj_group(meshes, texture, TextureEncoding::srgb);
+    REQUIRE(edited.size() == 2);
+    REQUIRE(edited[0]->texture.cpu_data() != first->texture.cpu_data());
+    CHECK(edited[0]->texture.cpu_data() == edited[1]->texture.cpu_data());
+    CHECK(edited[0]->texture.cpu_data()->pixels.front() == 40);
+    CHECK(first->texture.cpu_data()->pixels.front() == 10);
+
+    // Earlier mesh hits must not suppress a fresh decode on a miss.
+    const auto same_timestamp = std::filesystem::last_write_time(texture);
+    write_color(70);
+    REQUIRE(std::filesystem::file_size(texture) == start_size);
+    std::filesystem::last_write_time(texture, same_timestamp);
+    const auto mesh_c = directory.path() / "c.obj";
+    std::ofstream(mesh_c) << triangle;
+    const auto mixed = cache.load_obj_group(std::array{mesh_a, mesh_c}, texture, TextureEncoding::srgb);
+    REQUIRE(mixed.size() == 2);
+    CHECK(mixed[0]->texture.cpu_data() == edited[0]->texture.cpu_data());
+    CHECK(mixed[0]->texture.cpu_data()->pixels.front() == 40);
+    CHECK(mixed[1]->texture.cpu_data()->pixels.front() == 70);
+}
+
+TEST_CASE("OBJ lines preserve relative indices after comments and mixed line endings")
+{
+    RelayCore::test::ScopedTempDirectory directory;
+    const auto path = directory.path() / "line-buffer.obj";
+    {
+        std::ofstream input(path, std::ios::binary);
+        input << "# leading comment\r\n"
+                 " v 0 0 0 # origin\r\n"
+                 " \t\r\n"
+                 "v 1e0 0 0\t\r\n"
+                 "v 0 +1.0 0\r\n"
+                 "vt .25 .75\r\n"
+                 "vn 0 0 2\r\n"
+                 "# face data\r\n"
+                 "f -3/1/1 -2/1/1 -1/1/1 # triangle\r\n"
+                 "f 1/1/1 2/1/1 3/1/1";
+    }
+
+    const auto mesh = RelayCore::render::load_obj_mesh(path);
+    REQUIRE(mesh.vertices.size() == 3);
+    CHECK(mesh.indices == std::vector<std::uint32_t>{0, 1, 2, 0, 1, 2});
+    CHECK(mesh.vertices[1].position.x == 1);
+    CHECK(mesh.vertices[0].uv == glm::vec2{0.25F, 0.75F});
+    CHECK(mesh.vertices[0].normal == glm::vec3{0, 0, 1});
+
+    std::ofstream(path, std::ios::binary | std::ios::app) << "\r\nf 1/1/1 2/1/1";
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(RelayCore::render::load_obj_mesh(path)),
+        doctest::Contains("line-buffer.obj:11: faces must contain three v/vt/vn vertices"),
+        std::runtime_error
+    );
 }

@@ -3,6 +3,7 @@
 #include "relaycore/audio/audio_system.h"
 #include "relaycore/core/log.h"
 #include "relaycore/core/paths.h"
+#include "relaycore/debug/inspector_source_reference.h"
 #include "relaycore/platform/window.h"
 #include "relaycore/render/renderer.h"
 #include "relaygame/demo_game.h"
@@ -944,6 +945,207 @@ namespace
 
 namespace
 {
+    void test_resume_after_failed_level_exit(RelayCore::EngineServices& services, const std::filesystem::path& profile)
+    {
+        const auto shipped_pump = RelayCore::core::asset_path("levels/foundation_pump.toml");
+        const auto shipped_intake = RelayCore::core::asset_path("levels/foundation_intake.toml");
+        const auto map = profile / shipped_pump.filename();
+        const auto missing = profile / shipped_intake.filename();
+        auto text = read_file(shipped_pump);
+        constexpr std::string_view link = "levels/foundation_intake.toml";
+        const auto offset = text.find(link);
+        require(offset != std::string::npos, "The authored pump return exit was not found");
+        text.replace(offset, link.size(), "./foundation_intake.toml");
+        std::filesystem::create_directories(profile);
+        std::ofstream{map} << text;
+
+        const auto& config = services.config();
+        auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(map);
+        const auto back = std::ranges::find(session.exits, "return", &RelayGame::LevelExit::entry);
+        require(back != session.exits.end() && back->destination == missing, "The isolated exit points to the wrong map");
+        auto feet = (back->bounds.mins + back->bounds.maxs) * .5F;
+        feet.y = back->bounds.mins.y + .01F;
+        RelayGame::GameWorldRuntime seed;
+        seed.load_level_session(config, std::move(session));
+        seed.debug_set_player_position(feet);
+        auto save = seed.capture_saved_game(17, true);
+        save.world.inventory_item_ids = {"service_key"};
+        save.world.player_combat.health = 73;
+        const auto progress = profile / "progress.toml";
+        RelayGame::write_saved_game(progress, save);
+
+        RelayGame::DemoGame game{profile};
+        game.on_startup(services);
+        game.begin_episode(true, services);
+        require(!game.has_custom_ui(), "The pump should resume before probing its exit");
+        const RelayCore::FrameInfo no_tick{.delta_seconds = 0};
+        game.on_update(no_tick, services);
+        require(game.has_custom_ui(), "An unavailable exit must report its error in pause");
+        SDL_Event escape{};
+        escape.type = SDL_EVENT_KEY_DOWN;
+        escape.key.scancode = SDL_SCANCODE_ESCAPE;
+        escape.key.key = SDLK_ESCAPE;
+        services.renderer().process_event(escape);
+        game.on_event(escape, services);
+        game.on_update(no_tick, services);
+        require(!game.has_custom_ui(), "Resuming inside the failed exit immediately paused a second time");
+
+        std::filesystem::copy_file(shipped_intake, missing);
+        game.on_update(no_tick, services);
+        game.on_shutdown(services);
+        const auto retained = RelayGame::load_saved_game(progress);
+        require(
+            retained.world.level_path == map.string() && retained.player.position == feet
+                && retained.world.inventory_item_ids == save.world.inventory_item_ids
+                && retained.world.player_combat.health == 73 && retained.flashlight && retained.visited_levels.empty(),
+            "Repairing the target while still inside the exit replaced the active pump state"
+        );
+    }
+
+    void test_countercurrent_completion_save(
+        RelayCore::EngineServices& services,
+        const std::filesystem::path& profile
+    )
+    {
+        const auto& config = services.config();
+        const auto path = RelayCore::core::asset_path("levels/countercurrent.toml");
+        auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(path);
+        require(session.mission_definition.steps.size() == 1, "Countercurrent must have one objective");
+        const auto& bounds = session.mission_definition.steps.front().bounds;
+        auto threshold = (bounds.mins + bounds.maxs) * .5F;
+        threshold.y = bounds.mins.y + .01F;
+        RelayGame::GameWorldRuntime seed;
+        seed.load_level_session(config, std::move(session));
+        seed.debug_set_player_position(threshold);
+        const auto progress = profile / "progress.toml";
+        RelayGame::write_saved_game(progress, seed.capture_saved_game(23, false));
+
+        auto& renderer = services.renderer();
+        const RelayCore::FrameInfo frame{.delta_seconds = 1.0 / 60.0};
+        RelayGame::DemoGame game{profile};
+        game.on_startup(services);
+        const auto menu = [&] {
+            renderer.begin_frame();
+            game.on_render(frame, services);
+            require(
+                renderer.begin_ui(frame, services.audio_system(), game.has_custom_ui()),
+                "Countercurrent menu unavailable"
+            );
+            game.on_ui(services);
+            renderer.end_ui();
+            return Rml::GetContext("player")->GetDocument("menu");
+        };
+        require(
+            menu()->GetElementById("save-summary")->GetInnerRML().starts_with("Сохранено: этап 1"),
+            "The unfinished Countercurrent save should show stage 1"
+        );
+        game.begin_episode(true, services);
+        require(!game.has_custom_ui(), "Continue prematurely completed Countercurrent");
+        game.on_update(frame, services);
+        require(
+            game.has_custom_ui() && RelayGame::load_saved_game(progress).world.mission.completed,
+            "Reaching the upper threshold must persist the ordinary mission completion"
+        );
+        const auto keypad_enter = [&](bool repeat = false) {
+            SDL_Event key{};
+            key.type = SDL_EVENT_KEY_DOWN;
+            key.key.scancode = SDL_SCANCODE_KP_ENTER;
+            key.key.key = SDLK_KP_ENTER;
+            key.key.repeat = repeat;
+            renderer.process_event(key);
+            game.on_event(key, services);
+            game.on_update(frame, services);
+        };
+        const auto completed_save = read_file(progress);
+        require(menu()->Focus(), "Countercurrent completion document did not receive focus");
+        keypad_enter(true);
+        require(menu()->GetElementById("complete-actions")->IsVisible(), "Repeated keypad Enter left completion");
+        keypad_enter();
+        require(menu()->GetElementById("main-actions")->IsVisible(), "Keypad Enter did not return to the main menu");
+        require(
+            menu()->GetElementById("save-summary")->GetInnerRML().starts_with("Сохранено: задачи уровня выполнены"),
+            "The completed Countercurrent save must not invent a second stage"
+        );
+        game.begin_episode(true, services);
+        require(
+            game.has_custom_ui()
+                && menu()->GetElementById("complete-title")->GetInnerRML() == "Верхняя дверь достигнута",
+            "Continue must return to the real Countercurrent completion screen"
+        );
+        require(
+            menu()->GetElementById("complete-menu")->Focus(), "Countercurrent completion button did not receive focus"
+        );
+        keypad_enter(true);
+        require(
+            menu()->GetElementById("complete-actions")->IsVisible(), "Repeated keypad Enter clicked the focused button"
+        );
+        keypad_enter();
+        require(menu()->GetElementById("main-actions")->IsVisible(), "Keypad Enter did not click the focused button");
+        game.on_shutdown(services);
+        require(read_file(progress) == completed_save, "Menu or Continue rewrote the completed progress");
+    }
+
+    void test_retry_unreadable_save(
+        RelayCore::EngineServices& services,
+        const std::filesystem::path& profile,
+        const RelayGame::SavedGame& backup
+    )
+    {
+        std::filesystem::create_directories(profile);
+        const auto progress = profile / "progress.toml";
+        constexpr std::string_view malformed = "format_version = [";
+        std::ofstream{progress} << malformed;
+        RelayGame::DemoGame game{profile};
+        game.on_startup(services);
+        auto* context = Rml::GetContext("player");
+        auto* menu = context->GetDocument("menu");
+        auto* confirmation = menu->GetElementById("confirmation");
+        const auto draw = [&] {
+            game.on_ui(services);
+            context->Update();
+        };
+        const auto click = [&](const char* id) {
+            menu->GetElementById(id)->DispatchEvent("click", {});
+            game.on_update({}, services);
+            draw();
+        };
+        const auto key = [&](SDL_Scancode scancode, SDL_Keycode keycode) {
+            SDL_Event event{};
+            event.type = SDL_EVENT_KEY_DOWN;
+            event.key.scancode = scancode;
+            event.key.key = keycode;
+            services.renderer().process_event(event);
+            game.on_event(event, services);
+            draw();
+        };
+
+        draw();
+        require(!menu->GetElementById("continue")->HasAttribute("disabled"), "Unreadable slot must allow retry");
+        click("continue");
+        require(menu->GetElementById("progress-error")->IsVisible(), "Retry must retain the save read error");
+        require(menu->Focus(), "Could not focus the menu for its default shortcut");
+        key(SDL_SCANCODE_RETURN, SDLK_RETURN);
+        require(
+            game.has_custom_ui() && !confirmation->IsVisible() && menu->GetElementById("progress-error")->IsVisible()
+                && read_file(progress) == malformed,
+            "Enter did not retry the unreadable save safely"
+        );
+
+        click("new-game");
+        require(
+            confirmation->IsVisible() && read_file(progress) == malformed,
+            "New must confirm replacing unreadable progress"
+        );
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        require(!confirmation->IsVisible(), "Escape did not cancel replacing unreadable progress");
+        RelayGame::write_saved_game(progress, backup);
+        const auto restored = read_file(progress);
+        require(menu->Focus(), "Could not refocus the menu after restoring the save");
+        key(SDL_SCANCODE_KP_ENTER, SDLK_KP_ENTER);
+        require(!game.has_custom_ui() && read_file(progress) == restored, "Enter could not resume the restored save");
+        game.on_shutdown(services);
+    }
+
     auto test_campaign_route() -> int
     {
         if (!SDL_Init(SDL_INIT_VIDEO))
@@ -1051,9 +1253,16 @@ namespace
             game.on_startup(services);
             game.begin_episode(true, services);
             require(!game.has_custom_ui(), "Campaign completed before the final zone was reached");
+            const auto terminal_save_blocker = progress.string() + ".tmp";
+            std::filesystem::create_directory(terminal_save_blocker);
             game.on_update(frame, services);
             game.on_update(frame, services);
             require(game.has_custom_ui(), "The final Guardian chapter did not finish the campaign");
+            require(
+                !RelayGame::load_saved_game(progress).world.mission.completed,
+                "Failed completion save replaced the preceding checkpoint"
+            );
+            std::filesystem::remove(terminal_save_blocker);
             RelayCore::log::flush();
             const auto completion_log = read_file(RelayCore::log::latest_log_path());
             const auto event = completion_log.find("Campaign completed:");
@@ -1076,6 +1285,10 @@ namespace
             capture_frame(renderer, "campaign-complete.bmp");
             completion->GetElementById("complete-menu")->Click();
             game.on_update(frame, services);
+            require(
+                RelayGame::load_saved_game(progress).world.mission.completed,
+                "Returning to the menu did not retry saving completed progress"
+            );
             renderer.begin_frame();
             require(renderer.begin_ui(frame, audio, game.has_custom_ui()), "Return menu unavailable");
             game.on_ui(services);
@@ -1099,6 +1312,9 @@ namespace
                 restored_log.find("Campaign completed:", event + 1) == std::string::npos,
                 "Continue or shutdown emitted a false runtime completion"
             );
+            test_resume_after_failed_level_exit(services, directory.path() / "failed_exit");
+            test_countercurrent_completion_save(services, directory.path() / "countercurrent");
+            test_retry_unreadable_save(services, directory.path() / "unreadable_progress", initial);
             std::cout << "campaign_route=passed (" << maps.size() << " chapters, " << maps.size() - 1
                       << " transitions, disk continue, carried player state, "
                          "final completion)\n";
@@ -1925,9 +2141,15 @@ int main(int argc, char** argv)
             RelayGame::DemoGame campaign{campaign_dir};
             campaign.on_startup(services);
             campaign.begin_episode(true, services);
+            require(window.relative_mouse_mode(), "Continuing from the main menu did not use fresh capture");
+            SDL_Event release_capture{};
+            release_capture.type = SDL_EVENT_KEY_DOWN;
+            release_capture.key.scancode = SDL_SCANCODE_F1;
+            campaign.on_event(release_capture, services);
+            require(!window.relative_mouse_mode(), "F1 did not release the cursor before the level exit");
             campaign.on_update(frame, services);
             auto pump = RelayGame::load_saved_game(campaign_path);
-            require(window.relative_mouse_mode(), "Level transition lost mouse capture");
+            require(!window.relative_mouse_mode(), "The authored level exit recaptured the released cursor");
             renderer.begin_frame();
             campaign.on_render(frame, services);
             capture_frame(renderer, "campaign_pump.bmp");
@@ -2081,11 +2303,20 @@ int main(int argc, char** argv)
                 "Failed progress write replaced the previous disk save"
             );
             std::filesystem::remove(blocked_temp_path);
-            save_failure.return_to_menu(services);
+            const RelayCore::FrameInfo retry_frame{.delta_seconds = 1.0 / 60.0};
+            for (int i = 0; i < 30; ++i)
+                save_failure.on_update(retry_frame, services);
+            require(
+                std::filesystem::path(RelayGame::load_saved_game(save_failure_path).world.level_path) == a,
+                "Failed arrival write was retried without a delay"
+            );
+            for (int i = 0; i < 120; ++i)
+                save_failure.on_update(retry_frame, services);
             require(
                 std::filesystem::path(RelayGame::load_saved_game(save_failure_path).world.level_path) == b,
-                "Failed progress write left the runtime on the previous level"
+                "Progress did not recover during play after a transient arrival write failure"
             );
+            save_failure.return_to_menu(services);
             save_failure.on_shutdown(services);
 
             RelayGame::LevelEditor editor;
@@ -2129,6 +2360,45 @@ int main(int argc, char** argv)
             }
 
             capture_frame(renderer, "editor_workshop.bmp");
+
+            const auto sample = RelayCore::core::asset_path("levels/foundation_intake.toml");
+            const auto user_copy = relocated_editor_maps / sample.filename();
+            const auto original_sample = read_file(sample);
+            auto existing_copy = original_sample;
+            constexpr std::string_view original_label = "Открыть технический проход";
+            const auto label = existing_copy.find(original_label);
+            require(label != std::string::npos, "Intake sample is missing the authored panel label");
+            existing_copy.replace(label, original_label.size(), "Пользовательская версия");
+            std::ofstream{user_copy, std::ios::binary} << existing_copy;
+
+            editor.open_map(sample, services);
+            require(editor.save_path() == user_copy, "Sample did not target the expected user copy");
+            editor.leave(services);
+            editor.resume(services);
+            bool overwrite_rejected = false;
+            try
+            {
+                editor.save_map(editor.save_path(), services);
+            } catch (const std::exception& error)
+            {
+                overwrite_rejected = std::string_view{error.what()}.find("Сохранить как") != std::string_view::npos;
+            }
+            require(overwrite_rejected && read_file(user_copy) == existing_copy, "Sample Save overwrote a user map");
+
+            editor.open_map(user_copy, services);
+            editor.save_map(editor.save_path(), services);
+            require(
+                read_file(user_copy).find("Пользовательская версия") != std::string::npos,
+                "Saving the opened user map lost its authoring"
+            );
+            editor.open_map(sample, services);
+            editor.save_map(editor.save_path(), services, true);
+            require(
+                read_file(user_copy).find("Пользовательская версия") == std::string::npos
+                    && read_file(sample) == original_sample,
+                "Explicitly replacing the user copy did not preserve the original sample"
+            );
+
             editor.open_map(native_map, services, true);
             editor.set_collision_debug_visible(true);
             services.camera().set_position({0, 1.0F, -1});
@@ -2208,6 +2478,9 @@ int main(int argc, char** argv)
             }
             SDL_Event reload_key{};
             reload_key.type = SDL_EVENT_KEY_DOWN;
+            reload_key.key.scancode = SDL_SCANCODE_F1;
+            reload_game.on_event(reload_key, reload_services);
+            require(!window.relative_mouse_mode(), "F1 did not release the cursor before F7");
             reload_key.key.scancode = SDL_SCANCODE_F7;
             reload_game.on_event(reload_key, reload_services);
             reload_game.on_update(frame, reload_services);
@@ -2216,6 +2489,7 @@ int main(int argc, char** argv)
                     && renderer.interaction_diagnostics().use_binding_label == "Q",
                 "Reload changed the active map or ignored the new binding"
             );
+            require(!window.relative_mouse_mode(), "F7 recaptured the released cursor");
             require(
                 reload_services.config().input.move_speed == 7.25F
                     && reload_services.config().gameplay.level_path == "levels/foundation_pump.toml"
@@ -2232,6 +2506,7 @@ int main(int argc, char** argv)
                     && renderer.runtime_diagnostics().level_path == intake.string(),
                 "Failed reload changed effective settings or the active map"
             );
+            require(!window.relative_mouse_mode(), "Failed F7 recaptured the released cursor");
 
             reload_game.transition_to({{}, pump, "arrival", false}, reload_services);
             require(
@@ -2246,13 +2521,175 @@ int main(int argc, char** argv)
                 "Editor preview did not use the reloaded gameplay settings"
             );
             reload_game.return_to_menu(reload_services);
+            require(!window.relative_mouse_mode(), "Returning to the menu captured the cursor");
             reload_game.begin_episode(false, reload_services);
+            require(window.relative_mouse_mode(), "New game inherited the outgoing session's released cursor");
             require(
                 renderer.runtime_diagnostics().level_path == pump.string()
                     && renderer.interaction_diagnostics().use_binding_label == "Q",
                 "New Game did not use the reloaded start map and controls"
             );
             reload_game.on_shutdown(reload_services);
+        }
+        {
+            const auto pump = RelayCore::core::asset_path("levels/foundation_pump.toml");
+            const auto intake = RelayCore::core::asset_path("levels/foundation_intake.toml");
+            const auto staged_intake = directory.path() / "named_reload_intake.toml";
+            const auto authored = read_file(intake);
+            std::ofstream{staged_intake, std::ios::binary} << authored;
+
+            auto reload_config = config;
+            reload_config.source_path = directory.path() / "named-reload.toml";
+            reload_config.gameplay.level_path = pump.string();
+            std::ofstream{reload_config.source_path} << "[game]\nlevel_path = \"levels/foundation_pump.toml\"\n";
+            RelayCore::EngineServices reload_services{reload_config, window, renderer, audio, running};
+            const auto profile = directory.path() / "named_reload";
+            const auto progress_path = profile / "progress.toml";
+            RelayGame::DemoGame reload_game{profile};
+            reload_game.on_startup(reload_services);
+            renderer.set_diagnostics_visible(true);
+            reload_game.begin_episode(false, reload_services);
+            const auto session = RelayGame::LevelSessionBuilder{reload_config.gameplay}.build(pump);
+            const auto back = std::ranges::find(session.exits, "return", &RelayGame::LevelExit::entry);
+            require(back != session.exits.end() && back->destination == intake, "Authored Pump return exit not found");
+            auto exit = *back;
+            exit.destination = staged_intake; // A copy lets the test remove the named marker without editing assets.
+            reload_game.transition_to(std::move(exit), reload_services);
+
+            const auto entry_position = reload_services.camera().position();
+            const auto entry_forward = reload_services.camera().forward();
+            require(
+                entry_position.z == 3.5F && entry_forward.z < -.99F,
+                "Authored Intake return entry did not spawn at the expected pose"
+            );
+            const auto send_key = [&](SDL_Scancode scancode) {
+                SDL_Event key{};
+                key.type = SDL_EVENT_KEY_DOWN;
+                key.key.scancode = scancode;
+                reload_game.on_event(key, reload_services);
+            };
+            const auto reload = [&] {
+                send_key(SDL_SCANCODE_F7);
+                reload_game.on_update({}, reload_services);
+            };
+            const auto disk_before = read_file(progress_path);
+            reload();
+            require(
+                renderer.iteration_diagnostics().last_reload_succeeded
+                    && reload_services.camera().position() == entry_position
+                    && reload_services.camera().forward() == entry_forward,
+                "F7 discarded the authored return entry or facing"
+            );
+            require(read_file(progress_path) == disk_before, "F7 wrote over the campaign checkpoint");
+            send_key(SDL_SCANCODE_ESCAPE);
+            const auto checkpoint = RelayGame::load_saved_game(progress_path);
+            require(
+                checkpoint.level_entry == "return" && checkpoint.visited_levels.size() == 1
+                    && checkpoint.visited_levels.front().world.level_path == pump.string(),
+                "F7 cleared the saved return entry or added a campaign transition"
+            );
+            send_key(SDL_SCANCODE_ESCAPE);
+
+            auto renamed = authored;
+            constexpr std::string_view return_property = "targetname = \"return\"";
+            const auto marker = renamed.find(return_property);
+            require(marker != std::string::npos, "Could not find the authored return entry property");
+            renamed.replace(marker, return_property.size(), "targetname = \"renamed_return\"");
+            std::ofstream{staged_intake, std::ios::binary} << renamed;
+            const auto checkpoint_bytes = read_file(progress_path);
+            reload();
+            require(
+                !renderer.iteration_diagnostics().last_reload_succeeded
+                    && renderer.iteration_diagnostics().last_reload_error.find("missing level_entry 'return'")
+                           != std::string::npos
+                    && reload_services.camera().position() == entry_position
+                    && !reload_game.has_custom_ui(),
+                "F7 with a missing return entry changed the live session or hid the error"
+            );
+            require(read_file(progress_path) == checkpoint_bytes, "Failed F7 rewrote the campaign checkpoint");
+            std::ofstream{staged_intake, std::ios::binary} << authored;
+            reload();
+            require(
+                renderer.iteration_diagnostics().last_reload_succeeded
+                    && reload_services.camera().position() == entry_position,
+                "Live reload did not recover after restoring the authored return entry"
+            );
+            reload_game.on_shutdown(reload_services);
+        }
+        {
+            auto pin_config = config;
+            pin_config.source_path = directory.path() / "inspector-reload.toml";
+            std::ofstream{pin_config.source_path} << "[game]\nlevel_path = \"levels/foundation_intake.toml\"\n";
+            RelayCore::EngineServices pin_services{pin_config, window, renderer, audio, running};
+            const auto map = directory.path() / "inspector-intake.toml";
+            const auto authored = read_file(RelayCore::core::asset_path("levels/foundation_intake.toml"));
+            std::ofstream{map, std::ios::binary} << authored;
+            auto level = RelayGame::LevelSessionBuilder{pin_config.gameplay}.build(map);
+            level.spawn_position = {0, .01F, 1.7F};
+            RelayGame::GameWorldRuntime runtime;
+            RelayGame::WorldSceneRenderer scene;
+            RelayCore::render::IterationDiagnostics iteration;
+            std::optional<RelayGame::EncounterSnapshot> snapshot;
+            float played = 0, scene_time = 0;
+            bool flashlight = false;
+            const RelayGame::detail::DemoGameRuntimeState state{
+                runtime, scene, iteration, snapshot, played, scene_time, flashlight
+            };
+            auto prepared = RelayGame::detail::prepare_level_session(
+                pin_config,
+                std::move(level),
+                renderer.authoring_config(),
+                renderer.color_pipeline_mode(),
+                renderer.static_models()
+            );
+            prepared.runtime.prepare_level_session_activation(pin_services, true);
+            RelayGame::detail::replace_level_session(state, std::move(prepared), pin_services);
+            const bool visualize = renderer.inspector_visualization_enabled();
+            if (!visualize)
+                renderer.toggle_inspector_visualization_enabled();
+            const auto key = [&](SDL_Scancode scancode) {
+                SDL_Event event{};
+                event.type = SDL_EVENT_KEY_DOWN;
+                event.key.scancode = scancode;
+                runtime.on_event(event, pin_services);
+                runtime.update({}, pin_services);
+                runtime.publish_diagnostics(renderer);
+                return runtime.consume_iteration_command_requests();
+            };
+            const auto reload = [&] {
+                require(key(SDL_SCANCODE_F7).reload_level, "F7 did not request a live reload");
+                return RelayGame::detail::reload_live_content(state, pin_services);
+            };
+            const auto source = [&] {
+                return RelayCore::debug::build_primary_inspector_source_location(renderer.inspector_diagnostics());
+            };
+            static_cast<void>(key(SDL_SCANCODE_F5));
+            require(
+                renderer.inspector_diagnostics().pinned && renderer.inspector_diagnostics().name == "intake_door",
+                "F5 did not pin the authored intake door"
+            );
+            const auto before = source();
+            require(before.valid(), "Pinned door has no source location");
+            require(
+                reload() && renderer.inspector_diagnostics().pinned && source().line == before.line,
+                "Unchanged F7 lost the original inspector pin"
+            );
+            std::ofstream{map, std::ios::binary} << "# Move source locations without moving the door.\n" << authored;
+            require(
+                reload() && renderer.inspector_diagnostics().pinned
+                    && renderer.inspector_diagnostics().name == "intake_door" && source().file_path == before.file_path
+                    && source().line == before.line + 1,
+                "F7 did not update the source line for the still-pinned door"
+            );
+            std::ofstream{map, std::ios::binary} << "broken = [\n";
+            require(
+                !reload() && renderer.inspector_diagnostics().pinned && source().line == before.line + 1,
+                "Failed F7 changed the active inspector pin"
+            );
+            if (!visualize)
+                renderer.toggle_inspector_visualization_enabled();
+            runtime.shutdown(pin_services);
+            scene.shutdown();
         }
         for (const bool native_collision : {false, true})
         {

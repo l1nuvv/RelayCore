@@ -62,6 +62,27 @@ namespace RelayCore::gameplay
             }
         }
 
+        auto activate_door_target(
+            const std::string_view target,
+            std::vector<RuntimeDoor>& doors,
+            const bool direct_use
+        ) -> bool
+        {
+            bool activated = false;
+            for (RuntimeDoor& door : doors)
+            {
+                if (door.name != target)
+                    continue;
+                // The player can undo a closing toggle; scripted sensors can still finish sealing it.
+                const bool reverse_close = direct_use && door.activation_policy == DoorActivationPolicy::Toggle
+                                           && door.state == DoorState::Closing;
+                door.state = reverse_close ? DoorState::Opening
+                                           : resolve_activation_strategy(door.activation_policy).activate(door);
+                activated = true;
+            }
+            return activated;
+        }
+
         void apply_usable_signal(RuntimeUsable& usable)
         {
             RELAYCORE_PROFILE_FUNCTION();
@@ -160,17 +181,7 @@ namespace RelayCore::gameplay
     auto activate_target(std::string_view target, std::vector<RuntimeDoor>& doors) -> bool
     {
         RELAYCORE_PROFILE_FUNCTION();
-        bool activated = false;
-        for (RuntimeDoor& door : doors)
-        {
-            if (door.name != target)
-            {
-                continue;
-            }
-            door.state = resolve_activation_strategy(door.activation_policy).activate(door);
-            activated = true;
-        }
-        return activated;
+        return activate_door_target(target, doors, false);
     }
 
     auto signal_target(std::string_view target, std::vector<RuntimeDoor>& doors, std::vector<RuntimeUsable>& usables)
@@ -220,7 +231,7 @@ namespace RelayCore::gameplay
                 {
                     return false;
                 }
-                (void) activate_target(usable.target, doors);
+                (void) activate_door_target(usable.target, doors, true);
                 return true;
 
             case UsableActionKind::PickupItem:
@@ -266,11 +277,14 @@ namespace RelayCore::gameplay
                     ++active_doors;
                     break;
 
-                case DoorState::Closing:
+                case DoorState::Closing: {
+                    const float before_close = door.open_fraction;
                     door.open_fraction = glm::clamp(door.open_fraction - (door.move_speed * dt), 0.0F, 1.0F);
                     ++active_doors;
                     if (door_overlaps_actor(door, actor_bounds))
                     {
+                        // Reverse without publishing the obstructed step to the next movement tick.
+                        door.open_fraction = before_close;
                         door.state = DoorState::Opening;
                         break;
                     }
@@ -280,6 +294,7 @@ namespace RelayCore::gameplay
                         door.state = DoorState::Closed;
                     }
                     break;
+                }
             }
         }
 

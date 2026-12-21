@@ -408,6 +408,7 @@ kind = "steam"
 origin = [39.30,1.68,34.6]
 angles = [270,0,0]
 scale = 0.45
+audio_forward_offset = 0.27 # Outside the manifold collider, within the visible plume.
 stop_target = "transfer_running"
 
 [[entity]]

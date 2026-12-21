@@ -4,6 +4,7 @@
 #include "relaycore/core/paths.h"
 
 #include <array>
+#include <cmath>
 #include <exception>
 #include <filesystem>
 #include <iostream>
@@ -44,6 +45,44 @@ int main()
                 const auto effect = RelayCore::core::asset_path("audio/door_open.wav");
                 const auto cues = RelayCore::core::load_default_engine_config().gameplay.audio;
                 audio.set_master_volume(0);
+                const auto require_gain = [&](float expected, const char* message) {
+                    require(std::abs(audio.current_loop_volume() - expected) < 0.0001F, message);
+                };
+                constexpr float fade = 0.55F;
+                audio.play_loop(ambient, 0.28F);
+                audio.play_loop(ambient, 0.62F, fade);
+                audio.update(fade * 0.5F);
+                require_gain(0.45F, "Shared ambient loop gain jumped instead of fading");
+                audio.play_loop(ambient, 0.62F, fade);
+                audio.update(fade * 0.25F);
+                require_gain(0.535F, "Identical ambient request restarted the ramp");
+                audio.play_loop(ambient, 0.28F, fade);
+                audio.update(fade * 0.5F);
+                require_gain(0.4075F, "Retargeting the ambient ramp lost the current gain");
+                audio.play_loop(ambient, 0.62F);
+                require_gain(0.62F, "Zero fade no longer applies the changed gain immediately");
+                audio.stop_loop();
+
+                audio.play_loop(ambient, 0.4F);
+                audio.fade_loop_on_mixer(80);
+                require(!audio.has_active_loop() && audio.current_loop_path().empty(), "Mixer tail stayed selected");
+                audio.play_loop(ambient, 0.4F, 0.1F);
+                require_gain(0, "A new ambience reused a voice with a scheduled mixer stop");
+                audio.update(0.1F);
+                require_gain(0.4F, "New ambience did not fade in after a mixer tail");
+                audio.play_loop(effect, 0.2F, 0.1F);
+                audio.update(0.04F);
+                audio.play_loop(ambient, 0.4F, 0.1F);
+                require(audio.current_loop_path() == ambient, "Reversal failed to select the previous loop");
+                require_gain(0.24F, "Reversal of a crossfade cut the previous loop to silence");
+                audio.update(0.04F);
+                require_gain(0.304F, "Reverse fade did not resume from the previous loop's current gain");
+                audio.update(0.1F);
+                audio.stop_loop(0.1F);
+                audio.update(0.025F);
+                audio.play_loop(ambient, 0.4F, 0.1F);
+                require_gain(0.30F, "Returning before the loop faded out restarted it from silence");
+                audio.stop_loop();
                 for (const auto& cue : std::array{
                          cues.weapon_fire,
                          std::string{"audio/combat/shotgun_fire.wav"},
@@ -87,6 +126,15 @@ int main()
                 audio.configure_spatial_loops(spatial);
                 audio.play_loop(ambient, 0.5F, 0.1F);
                 require(audio.has_active_loop(), "Could not start ambient loop");
+                const auto door_close = RelayCore::core::asset_path("audio/door_close.wav");
+                audio.play_exclusive_one_shot(0, effect);
+                audio.play_exclusive_one_shot(1, effect);
+                audio.play_exclusive_one_shot(0, door_close);
+                audio.play_exclusive_one_shot(0, effect);
+                audio.stop_one_shots();
+                audio.play_one_shot(effect);
+                audio.play_exclusive_one_shot(0, effect);
+                require(audio.current_loop_path() == ambient, "Door channel lifecycle changed the ambient loop");
                 const auto missing = temp.path() / "missing.wav";
                 audio.preload_one_shots(std::span{&missing, 1});
                 audio.play_one_shot(missing);

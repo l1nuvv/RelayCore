@@ -9,12 +9,12 @@ namespace RelayGame
 {
     void DemoGame::change_screen(Screen screen, RelayCore::EngineServices& services)
     {
-        if (screen == Screen::Playing && !window_focused_ && services.renderer().ui_available())
+        if (screen == Screen::Playing && !window_focus_.active() && services.renderer().ui_available())
         {
             paused_screen_ = Screen::Playing;
             screen = Screen::Paused;
         }
-        runtime_.set_paused(screen != Screen::Playing || !window_focused_, services);
+        runtime_.set_paused(screen != Screen::Playing || !window_focus_.active(), services);
         screen_ = screen;
         menu_bindings_dirty_ = true;
         update_frame_context(services);
@@ -26,7 +26,7 @@ namespace RelayGame
         );
         if (screen != Screen::Editor)
             editor_.suspend_camera();
-        if (screen == Screen::Finale && window_focused_)
+        if (screen == Screen::Finale && window_focus_.active())
             services.audio_system().set_paused(false);
     }
 
@@ -108,14 +108,17 @@ namespace RelayGame
         {
             auto prepared = detail::prepare_level_session(
                 services.config(),
-                LevelSessionBuilder{services.config().gameplay}.build(editor_.document().level(), editor_.save_path()),
+                LevelSessionBuilder{services.config().gameplay}.build_for_editor_preview(
+                    editor_.document().level(),
+                    editor_.save_path()
+                ),
                 services.renderer().authoring_config(),
                 services.renderer().color_pipeline_mode(),
                 services.renderer().static_models()
             );
             editor_camera_position_ = services.camera().position();
             editor_camera_angles_ = {services.camera().yaw_radians(), services.camera().pitch_radians()};
-            install_level_session(std::move(prepared), services, window_focused_);
+            install_level_session(std::move(prepared), services, window_focus_.active());
             transition.succeeded();
             visited_levels_.clear();
             editor_.leave_scene();
@@ -147,7 +150,7 @@ namespace RelayGame
             install_level_session(
                 std::move(editor_return_->session),
                 services,
-                return_screen == Screen::Playing && window_focused_
+                return_screen == Screen::Playing && window_focus_.active()
             );
         } catch (const std::exception& error)
         {

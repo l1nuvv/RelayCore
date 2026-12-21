@@ -44,6 +44,11 @@ collision и действия задаются прежними игровыми
 `panel_style` исключён из level fingerprint, чтобы смена корпуса сохраняла
 совместимость прогресса; gameplay properties и геометрия по-прежнему проверяются.
 
+Общий экспортёр записывает конечный GLB только после успешного экспорта и
+исправления тангенсов. При ошибке прежний GLB сохраняется; рабочий `.blend`
+сохраняется отдельно и может содержать текущую сцену. Проверка без проектных
+ассетов: `blender --background --factory-startup --disable-autoexec --threads 2 --python-exit-code 1 --python tests/export_glb_publication_test.py`.
+
 `relaycore_model_import` компилирует статический GLB в `.rcmodel`. Поддерживаются
 triangle primitives с POSITION/NORMAL, TEXCOORD_0 для текстур, default scene,
 иерархия и transforms узлов, повторное использование meshes, зеркальные экземпляры,

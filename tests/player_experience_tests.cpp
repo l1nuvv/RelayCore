@@ -1,4 +1,6 @@
+#include "relaycore/core/paths.h"
 #include "relaycore/gameplay/interaction_runtime.h"
+#include "relaygame/level_session_builder.h"
 #include "relaygame/player_feedback.h"
 #include "relaygame/player_settings.h"
 
@@ -7,6 +9,7 @@
 #include <limits>
 
 #include "scoped_temp_directory.h"
+#include "scoped_test_logger.h"
 #include "world_query_fixture.h"
 
 TEST_CASE("footsteps follow traveled ground distance, not airborne or blocked movement")
@@ -63,6 +66,26 @@ TEST_CASE("footstep material comes from the support directly below the feet")
     CHECK(RelayGame::footstep_surface(level, {1, 0.1F, 1}) == RelayGame::FootstepSurface::Metal);
     CHECK(RelayGame::footstep_surface(level, {-1, 0.1F, -1}) == RelayGame::FootstepSurface::Tile);
     CHECK(RelayGame::footstep_surface(level, {3, 0, 3}) == RelayGame::FootstepSurface::Concrete);
+}
+
+TEST_CASE("native bench footsteps follow current support, including a supported edge")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const RelayCore::core::GameplayConfig config;
+    const auto session =
+        RelayGame::LevelSessionBuilder{config}.build(RelayCore::core::asset_path("levels/bench_relay.toml"));
+    REQUIRE(session.physics_fixture);
+    const auto surface = [&](glm::vec3 feet) {
+        return RelayGame::native_footstep_surface(
+            *session.physics_fixture, RelayCore::physics::make_player_aabb(feet, 0.3F, 1.8F)
+        );
+    };
+    CHECK(surface({-2.5F, .921F, -1}) == RelayGame::FootstepSurface::Tile);
+    CHECK(surface({-1.17F, .921F, -1}) == RelayGame::FootstepSurface::Tile);
+    CHECK_FALSE(surface({-.95F, .921F, -1}).has_value());
+    CHECK_FALSE(surface({-2.5F, 1.03F, -1}).has_value());
+    CHECK_FALSE(surface({.35F, .001F, -2.75F}).has_value());
 }
 
 TEST_CASE("player settings persist edits atomically and reject invalid authored values")

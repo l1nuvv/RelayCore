@@ -39,7 +39,7 @@ namespace RelayGame
         }
     }
 
-    auto DemoGame::save_progress() noexcept -> bool
+    auto DemoGame::save_progress(bool completing) noexcept -> bool
     {
         if (!progress_enabled_ || editor_return_)
             return true;
@@ -47,18 +47,37 @@ namespace RelayGame
         saved_step_ = runtime_.mission_status().current_step;
         try
         {
-            auto save = runtime_.capture_saved_game(played_seconds_, flashlight_on_);
-            save.visited_levels = visited_levels_;
-            write_saved_game(progress_path_, save);
+            std::optional<SavedGame> current;
+            // Retry the pre-finale state; the cinematic can move authored doors afterwards.
+            auto& save = (completing || pending_completion_save_) ? pending_completion_save_ : current;
+            if (!save)
+            {
+                auto snapshot = runtime_.capture_saved_game(played_seconds_, flashlight_on_);
+                snapshot.visited_levels = visited_levels_;
+                save.emplace(std::move(snapshot));
+            }
+            write_saved_game(progress_path_, *save);
             save_file_exists_ = true;
-            disk_save_ = std::move(save);
+            disk_save_ = std::move(*save);
+            pending_completion_save_.reset();
             progress_message_.clear();
             return true;
         } catch (const std::exception& error)
         {
-            progress_message_ = std::string{"Прогресс не сохранён: "} + error.what();
-            RelayCore::log::error("[gameplay] {}", progress_message_);
+            schedule_progress_retry(std::string{"Прогресс не сохранён: "} + error.what());
             return false;
+        }
+    }
+
+    void DemoGame::schedule_progress_retry(std::string message)
+    {
+        // Retry after two seconds of play, without attempting the same checkpoint every frame.
+        constexpr float retry_delay_seconds = 2;
+        autosave_elapsed_ = autosave_interval_seconds - retry_delay_seconds;
+        if (progress_message_ != message)
+        {
+            progress_message_ = std::move(message);
+            RelayCore::log::error("[gameplay] {}", progress_message_);
         }
     }
 
@@ -73,14 +92,14 @@ namespace RelayGame
             return;
         if (request != EpisodeRequest::ConfirmedNew)
             refresh_progress();
-        if (save_file_exists_
-            && (request == EpisodeRequest::New || (request == EpisodeRequest::Default && !disk_save_)))
+        if (save_file_exists_ && request == EpisodeRequest::New)
         {
             confirm_new_game_ = true;
             return;
         }
-        const bool continuing = request == EpisodeRequest::Continue
-                                || (request == EpisodeRequest::Default && disk_save_.has_value());
+        // Enter retries an existing slot even when progress could not be read.
+        const bool continuing =
+            request == EpisodeRequest::Continue || (request == EpisodeRequest::Default && save_file_exists_);
         if (continuing && !disk_save_)
             return;
         const auto destination = continuing                ? disk_save_->world.level_path
@@ -103,17 +122,20 @@ namespace RelayGame
             if (continuing)
                 initial_history = disk_save_->visited_levels;
             const LevelSessionBuilder builder{services.config().gameplay};
+            auto level = continuing                ? builder.build_for_continue(*disk_save_)
+                         : new_game_level_.empty() ? builder.build()
+                                                   : builder.build(RelayCore::core::asset_path(new_game_level_));
+            const auto remapped =
+                continuing ? remap_pre_g023_containment_save(level, *disk_save_) : std::nullopt;
             auto prepared = detail::prepare_level_session(
                 services.config(),
-                continuing                ? builder.build_for_continue(*disk_save_)
-                : new_game_level_.empty() ? builder.build()
-                                          : builder.build(RelayCore::core::asset_path(new_game_level_)),
+                std::move(level),
                 services.renderer().authoring_config(),
                 services.renderer().color_pipeline_mode(),
                 services.renderer().static_models(),
-                continuing ? &*disk_save_ : nullptr
+                remapped ? &*remapped : continuing ? &*disk_save_ : nullptr
             );
-            install_level_session(std::move(prepared), services, window_focused_);
+            install_level_session(std::move(prepared), services, window_focus_.active());
             transition.succeeded();
         } catch (const std::exception& error)
         {
@@ -151,16 +173,17 @@ namespace RelayGame
 
     void DemoGame::return_to_menu(RelayCore::EngineServices& services)
     {
-        if (screen_ != Screen::Complete && !save_progress())
+        if ((screen_ != Screen::Complete || pending_completion_save_) && !save_progress())
             return;
         if (settings_dirty_)
         {
             try
             {
                 persist_player_settings();
+                settings_message_.clear();
             } catch (const std::exception& error)
             {
-                settings_message_ = error.what();
+                settings_message_ = std::string{"Не удалось сохранить настройки: "} + error.what();
                 return;
             }
         }

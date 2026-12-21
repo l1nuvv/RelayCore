@@ -436,8 +436,34 @@ int main(int argc, char** argv)
         input.type = SDL_EVENT_MOUSE_BUTTON_UP;
         renderer.process_event(input);
         game.on_event(input, services);
+        const auto blocked_settings = user_path / "player_settings.toml.tmp";
+        std::filesystem::create_directory(blocked_settings);
+        click("settings-button");
+        click("to-menu");
+        (void) draw("");
+        require(
+            delegate->frame_rate_limit() == 60 && !control("volume")->IsVisible(true)
+                && control("settings-navigation-error")->IsVisible(true)
+                && !control("settings-navigation-error")->GetInnerRML().empty(),
+            "Save and Menu hid the settings write error when Settings was closed"
+        );
+        click("settings-button");
+        click("resume");
+        (void) draw("");
+        require(
+            delegate->frame_rate_limit() == 60 && control("volume")->IsVisible(true)
+                && !control("settings-navigation-error")->IsVisible(true)
+                && !control("settings-message")->GetInnerRML().empty(),
+            "Failed settings save did not keep the settings panel open in Pause"
+        );
+        std::filesystem::remove(blocked_settings);
         key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
         (void) draw("");
+        require(
+            delegate->frame_rate_limit() == 60 && !control("volume")->IsVisible(true),
+            "Escape did not close visible settings without resuming gameplay"
+        );
+        click("settings-button");
         click("resume");
         require(delegate->frame_rate_limit() == 0, "Resume retained the pause limit");
         require(
@@ -448,9 +474,40 @@ int main(int argc, char** argv)
         require(renderer.player_diagnostics().shots_fired == initial.shots_fired, "Resume click fired a weapon");
         key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
         (void) draw("");
+        require(
+            delegate->frame_rate_limit() == 60 && renderer.player_ui().captures_input()
+                && !control("volume")->IsVisible(true),
+            "First Escape after resuming with settings open did not open plain Pause"
+        );
         click("to-menu");
         require(renderer.player_ui().captures_input(), "Save and menu lost UI focus");
         (void) draw("");
+        change("scenario", "levels/cooling_loop.toml");
+        (void) draw("");
+        require(
+            control("save-summary")->GetInnerRML().find("Перепуск давления") != std::string::npos,
+            "Continue did not identify the saved map after the New Game route selection changed"
+        );
+        click("new-game");
+        (void) draw("");
+        auto* confirmation = control("confirmation");
+        require(confirmation->IsVisible(true), "New Game did not ask before replacing a saved route");
+        auto* confirm = confirmation->GetChild(1);
+        require(
+            confirm && confirm->GetAttribute<Rml::String>("data-action", "") == "confirm",
+            "Missing confirm action"
+        );
+        change("scenario", "levels/foundation_intake.toml");
+        (void) draw("");
+        const bool confirmation_closed = !confirmation->IsVisible(true);
+        confirm->DispatchEvent("click", {});
+        game.on_update({}, services);
+        require(
+            confirmation_closed && renderer.player_ui().captures_input()
+                && RelayGame::load_saved_game(user_path / "progress.toml").world.level_path
+                       == RelayCore::core::asset_path("levels/pressure_transfer.toml").string(),
+            "Changing the route allowed a stale confirmation to replace the saved game"
+        );
         click("continue");
         require(window.relative_mouse_mode(), "Continue did not start saved gameplay");
         game.transition_to({.destination = RelayCore::core::asset_path("levels/missing-rmlui-test.toml")}, services);

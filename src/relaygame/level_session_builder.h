@@ -78,6 +78,16 @@ namespace RelayGame
         std::vector<EnvironmentEffect> environment{};
     };
 
+    struct DefaultSpawnOverlap {
+        std::size_t spawn_entity_index;
+        std::size_t world_collider_index;
+    };
+
+    [[nodiscard]] auto find_default_spawn_overlap(const LevelSession& session, std::string_view spawn_classname)
+        -> std::optional<DefaultSpawnOverlap>;
+    [[nodiscard]] auto describe_default_spawn_overlap(const LevelSession& session, const DefaultSpawnOverlap& overlap)
+        -> std::string;
+
     class LevelSessionBuilder {
     public:
         explicit LevelSessionBuilder(const RelayCore::core::GameplayConfig& config) noexcept;
@@ -89,6 +99,8 @@ namespace RelayGame
             -> LevelSession;
 
         [[nodiscard]] auto build(RelayCore::BlockoutLevel level, std::filesystem::path path) const -> LevelSession;
+        [[nodiscard]] auto build_for_editor_preview(RelayCore::BlockoutLevel level, std::filesystem::path path) const
+            -> LevelSession;
         [[nodiscard]] auto build_physics_fixture(
             RelayCore::BlockoutLevel level,
             std::filesystem::path path,

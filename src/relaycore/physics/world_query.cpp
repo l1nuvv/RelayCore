@@ -154,8 +154,17 @@ namespace RelayCore::physics
             const auto centre = start_position + glm::vec3{0, config.height * .5F, 0};
             glm::vec3 displacement{};
             displacement[axis] = delta;
-            if (const auto contact =
-                    physics_->cast_box(centre, half_extents, displacement, WorldQueryMask::World, true))
+            auto contact = physics_->cast_box(centre, half_extents, displacement, WorldQueryMask::World, true);
+            // Another axis may have left the player within its overlap tolerance. Only a shallow
+            // initial contact that is separating can be retried; the full movement is swept again.
+            if (contact && contact->fraction == 0 && axis != 1 && config.epsilon > 0
+                && half_extents[axis] > config.epsilon
+                && physics_->separating_from_shallow_mesh_contact(centre, half_extents, displacement, config.epsilon))
+            {
+                half_extents[axis] -= config.epsilon;
+                contact = physics_->cast_box(centre, half_extents, displacement, WorldQueryMask::World, true);
+            }
+            if (contact)
             {
                 const auto travel = std::max(0.0F, std::abs(delta) * contact->fraction - config.epsilon);
                 position[axis] = start_position[axis] + std::copysign(travel, delta);

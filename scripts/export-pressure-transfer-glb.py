@@ -6,6 +6,7 @@ Run with -- --model=<name> to regenerate only one product.
 from pathlib import Path
 from math import sin, cos, pi
 from random import Random
+from tempfile import TemporaryDirectory
 import sys
 import json
 import struct
@@ -393,13 +394,21 @@ def export(name):
                 uv.data[index].uv = (point[axes[0]] / metres, point[axes[1]] / metres)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT / (name + ".blend")))
-    bpy.ops.export_scene.gltf(filepath=str(OUT / (name + ".glb")), export_format="GLB",
-                              export_yup=True, export_normals=True, export_texcoords=True,
-                              export_tangents=any("uv_metres" in mat for mat in groups),
-                              export_animations=False, export_skins=False,
-                              export_cameras=False, export_lights=False, export_extras=False)
-    if any("uv_metres" in mat for mat in groups):
-        repair_exported_tangents(OUT / (name + ".glb"))
+    product = OUT / (name + ".glb")
+    tangents = any("uv_metres" in mat for mat in groups)
+    # The authored GLB is a build input. Complete export and tangent repair before replacing it.
+    with TemporaryDirectory(prefix=".glb-export-", dir=OUT) as directory:
+        pending = Path(directory) / product.name
+        result = bpy.ops.export_scene.gltf(filepath=str(pending), export_format="GLB",
+                                          export_yup=True, export_normals=True, export_texcoords=True,
+                                          export_tangents=tangents, export_animations=False,
+                                          export_skins=False, export_cameras=False, export_lights=False,
+                                          export_extras=False)
+        if "FINISHED" not in result or not pending.is_file():
+            raise RuntimeError(f"{product}: Blender did not complete the GLB export ({result})")
+        if tangents:
+            repair_exported_tangents(pending)
+        pending.replace(product)
 
 
 def manifold(m):

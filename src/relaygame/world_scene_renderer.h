@@ -77,7 +77,17 @@ namespace RelayGame
 
     class WorldSceneRenderer {
     public:
-        void initialize(const PreparedWorldSceneData& scene_data, RelayCore::render::StaticModelCache& models);
+        enum class TurretAssets {
+            Preload,
+            Unneeded,
+        };
+
+        // Only opt out when the caller owns the complete runtime turret list for this scene.
+        void initialize(
+            const PreparedWorldSceneData& scene_data,
+            RelayCore::render::StaticModelCache& models,
+            TurretAssets turret_assets = TurretAssets::Preload
+        );
 
         void shutdown() noexcept;
         [[nodiscard]] auto resource_items() const -> std::vector<RelayCore::render::RenderItem>;
@@ -336,5 +346,7 @@ namespace RelayGame
         RelayCore::render::RenderQueue render_queue_{};
         RelayCore::render::RenderQueue shadow_casters_{};
         RelayCore::render::WorldDiagnostics diagnostics_{};
+        RelayCore::render::RenderQueue static_prop_draws_{};
+        std::uint32_t static_prop_triangles_ = 0;
     };
 } // namespace RelayGame

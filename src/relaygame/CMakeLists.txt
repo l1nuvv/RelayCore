@@ -184,8 +184,12 @@ add_dependencies(relaycore_demo_assets relaycore_irradiance_assets)
 add_dependencies(relaycore_demo_assets relaycore_reflection_assets)
 add_dependencies(relaycore_demo_assets relaycore_asset_compare)
 add_custom_command(TARGET relaycore_demo_assets POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${RELAYCORE_MESH_SPIRV}
-        "$<TARGET_FILE_DIR:relaycore_demo>/assets/shaders/vulkan"
+    COMMAND ${CMAKE_COMMAND}
+        "-DSHADER_PRODUCTS=${RELAYCORE_SPIRV_DIRECTORY}"
+        "-DSHADER_AUTHORED=${PROJECT_SOURCE_DIR}/assets/shaders/vulkan"
+        "-DSHADER_ASSETS=$<TARGET_FILE_DIR:relaycore_demo>/assets"
+        "-DSHADER_STAGED_MANIFEST=${CMAKE_CURRENT_BINARY_DIR}/relaycore_demo_shaders.manifest"
+        -P "${PROJECT_SOURCE_DIR}/cmake/stage_runtime_shaders.cmake"
     VERBATIM)
 add_dependencies(relaycore_demo relaycore_vulkan_shaders)
 
@@ -244,14 +248,9 @@ if(WIN32)
             ${PROJECT_SOURCE_DIR}/assets/branding/relaycore-wordmark.png VERBATIM)
     add_custom_target(relaycore_updater DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/RelayCoreUpdater.exe)
     add_dependencies(relaycore_demo relaycore_updater)
-endif()
 
-add_custom_command(
-        TARGET relaycore_demo
-        POST_BUILD
-        COMMAND
-        ${CMAKE_COMMAND} -E copy -t "$<TARGET_FILE_DIR:relaycore_demo>" $<TARGET_RUNTIME_DLLS:relaycore_demo>
-        COMMENT
-        "Copying runtime DLLs"
-        COMMAND_EXPAND_LISTS
-)
+    # Repair missing or outdated runtime DLLs even when Ninja does not relink the game.
+    relaycore_add_runtime_dll_stage(relaycore_demo)
+    # This baker runs during asset staging and shares the demo's runtime directory.
+    add_dependencies(relaycore_irradiance_bake relaycore_demo_runtime_dlls)
+endif()

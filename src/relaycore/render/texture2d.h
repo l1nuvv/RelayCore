@@ -47,6 +47,7 @@ namespace RelayCore::render
         [[nodiscard]] auto valid() const noexcept -> bool;
 
     private:
+        friend class StaticModelCache;
         void reset() noexcept;
 
         std::shared_ptr<const CpuRgbaTextureData> cpu_data_;

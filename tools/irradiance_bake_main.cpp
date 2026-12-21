@@ -8,13 +8,16 @@
 #include <chrono>
 #include <iostream>
 
+#include "bake_cached_product.h"
 #include "bake_depfile.h"
 
 int main(int argc, char** argv)
 {
-    if (argc != 4 && argc != 5)
+    const bool repair_cache = RelayCore::tools::repair_generated_probe_cache(argc, argv);
+    if (argc != 4 && argc != 5 && !repair_cache)
     {
-        std::cerr << "usage: relaycore_irradiance_bake level.toml render_authoring.toml output.rcprobe [depfile]\n";
+        std::cerr << "usage: relaycore_irradiance_bake level.toml render_authoring.toml output.rcprobe "
+                     "[depfile [--repair-generated-cache]]\n";
         return 1;
     }
     using Clock = std::chrono::steady_clock;
@@ -45,16 +48,17 @@ int main(int argc, char** argv)
             RelayCore::render::ColorPipelineMode::hardware_srgb
         );
         const auto inputs = RelayGame::build_world_irradiance_scene(prepared, authoring);
-        if (argc == 5)
+        if (argc >= 5)
             RelayCore::tools::write_bake_depfile(argv[4], argv[3], prepared);
         finish_stage("check-product");
-        if (std::filesystem::exists(argv[3]))
+        if (const auto existing = RelayCore::tools::read_bake_cache(
+                argv[3], repair_cache, RelayCore::render::read_irradiance_probes
+            ))
         {
-            const auto existing = RelayCore::render::read_irradiance_probes(argv[3]);
-            if (RelayCore::render::irradiance_inputs_match(existing, inputs, source->settings))
+            if (RelayCore::render::irradiance_inputs_match(*existing, inputs, source->settings))
             {
                 finish_stage("shutdown");
-                std::cout << "reused " << existing.probes.size() << " probes; signature=" << existing.source_signature
+                std::cout << "reused " << existing->probes.size() << " probes; signature=" << existing->source_signature
                           << '\n';
                 RelayCore::log::shutdown();
                 return 0;

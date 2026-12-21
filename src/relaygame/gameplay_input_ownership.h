@@ -1,10 +1,75 @@
 #pragma once
 
+#include <SDL3/SDL_events.h>
+
 namespace RelayGame
 {
+    class GameplayWindowFocus {
+    public:
+        [[nodiscard]] constexpr auto update(const Uint32 event_type) noexcept -> bool
+        {
+            switch (event_type)
+            {
+                case SDL_EVENT_WINDOW_FOCUS_LOST:
+                    focused_ = false;
+                    break;
+                case SDL_EVENT_WINDOW_FOCUS_GAINED:
+                    focused_ = true;
+                    break;
+                case SDL_EVENT_WINDOW_MINIMIZED:
+                    minimized_ = true;
+                    break;
+                case SDL_EVENT_WINDOW_RESTORED:
+                    minimized_ = false;
+                    break;
+                default:
+                    return false;
+            }
+            return true;
+        }
+
+        [[nodiscard]] constexpr auto active() const noexcept -> bool
+        {
+            return focused_ && !minimized_;
+        }
+
+    private:
+        bool focused_ = true;
+        bool minimized_ = false;
+    };
+
     struct GameplayInputOwnership {
         bool keyboard_blocked = false;
         bool mouse_blocked = false;
+    };
+
+    class GameplayJumpInput {
+    public:
+        constexpr void press() noexcept
+        {
+            pending_press_ = true;
+            held_allowed_ = true;
+        }
+
+        constexpr void clear_pending() noexcept { pending_press_ = false; }
+
+        constexpr void clear_for_keyboard_handoff() noexcept
+        {
+            clear_pending();
+            held_allowed_ = false;
+        }
+
+        [[nodiscard]] constexpr auto consume(const bool held) noexcept -> bool
+        {
+            // Keep short presses and ordinary held jumps, but never inherit a menu's held key.
+            const bool jump = pending_press_ || (held && held_allowed_);
+            clear_pending();
+            return jump;
+        }
+
+    private:
+        bool pending_press_ = false;
+        bool held_allowed_ = true;
     };
 
     [[nodiscard]] constexpr auto resolve_gameplay_input_ownership(

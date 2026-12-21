@@ -341,13 +341,21 @@ namespace RelayGame
                 continue;
             }
 
+            const std::filesystem::path* cue = nullptr;
             if (current_state == RelayCore::gameplay::DoorState::Opening)
+                cue = &audio_cues_.door_open;
+            else if (current_state == RelayCore::gameplay::DoorState::Closing)
+                cue = &audio_cues_.door_close;
+            if (!cue)
+                continue;
+
+            // The mission and respawn may use these same WAVs independently of any door.
+            if (!cue->empty())
             {
-                play_gameplay_audio(services, audio_cues_.door_open);
-            } else if (current_state == RelayCore::gameplay::DoorState::Closing)
-            {
-                play_gameplay_audio(services, audio_cues_.door_close);
+                audio_state_.last_one_shot_path = *cue;
+                ++audio_state_.one_shot_count;
             }
+            services.audio_system().play_exclusive_one_shot(i, *cue);
         }
     }
 
@@ -488,7 +496,8 @@ namespace RelayGame
         RELAYCORE_PROFILE_FUNCTION();
         auto position = combat_state_.spawn_position;
         auto view_angles = combat_state_.spawn_view_angles;
-        const auto progress = mission_runtime_.snapshot().current_step;
+        const auto progress =
+            mission_runtime_.retry_progress(doors_, inventory_item_ids_, activated_target_ids_, signaled_target_ids_);
         for (const auto& retry : retry_spawns_)
             if (progress >= retry.completed_steps)
             {
@@ -498,6 +507,8 @@ namespace RelayGame
         if (containment_)
             containment_->reset_threat_after_death();
         player_controller_.initialize(position, view_angles);
+        // Space pressed during the death wait must not jump in the new life.
+        player_controller_.require_fresh_jump_press();
         player_feedback_.reset();
         combat_state_.pellet_traces = {};
         combat_state_.shotgun_cycle_remaining_seconds = 0;

@@ -8,6 +8,57 @@
 #include "scoped_temp_directory.h"
 #include "scoped_test_logger.h"
 
+TEST_CASE("stock containment remaps only the known pre-G023 v5 object identities")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const RelayCore::core::EngineConfig config;
+    const RelayGame::LevelSessionBuilder builder{config.gameplay};
+    const auto path = RelayCore::core::asset_path("levels/containment_loop.toml").lexically_normal();
+    const auto current = builder.build(path);
+
+    // Recreate the bda3ae6 snapshot registry at the native installation path without copying shipped content.
+    // The actual predecessor asset's only registry change in 5d450fe was this panel's source line (592 → 638).
+    auto old_level = current.level;
+    const auto handles = current.runtime_registry.objects();
+    const auto panel = std::ranges::find(handles, "containment_fire", &RelayGame::RuntimeObjectHandle::name);
+    REQUIRE(panel != handles.end());
+    REQUIRE(panel->source_line == 638);
+    old_level.entity_sources.at(static_cast<std::size_t>(panel->authored_entity_index)).line = 592;
+    RelayGame::GameWorldRuntime predecessor;
+    predecessor.load_level_session(config, builder.build(std::move(old_level), path));
+    auto legacy = predecessor.capture_saved_game(12, true);
+    legacy.level_fingerprint = 5536036153648614057ULL;
+    REQUIRE(legacy.world.registry_signature != current.runtime_registry.signature());
+
+    RelayGame::GameWorldRuntime runtime;
+    runtime.load_level_session(config, current);
+    CHECK_THROWS(runtime.restore_saved_game(legacy));
+    const auto updated = RelayGame::remap_pre_g023_containment_save(current, legacy);
+    REQUIRE(updated);
+    CHECK(updated->world.registry_signature == current.runtime_registry.signature());
+    const auto legacy_handles = predecessor.runtime_registry().objects();
+    const auto legacy_panel = std::ranges::find(legacy_handles, "containment_fire", &RelayGame::RuntimeObjectHandle::name);
+    REQUIRE(legacy_panel != legacy_handles.end());
+    CHECK(legacy_panel->id != panel->id);
+    CHECK(
+        std::ranges::find(updated->world.usables, panel->id, &RelayGame::RuntimeUsableSnapshot::runtime_id)
+        != updated->world.usables.end()
+    );
+    CHECK(updated->played_seconds == 12);
+    CHECK(updated->flashlight);
+    CHECK_NOTHROW(runtime.restore_saved_game(*updated));
+
+    ++legacy.world.registry_signature;
+    CHECK_THROWS_WITH(
+        static_cast<void>(RelayGame::remap_pre_g023_containment_save(current, legacy)),
+        doctest::Contains("Сохранение не изменено")
+    );
+    --legacy.world.registry_signature;
+    std::swap(legacy.world.doors.front().runtime_id, legacy.world.usables.front().runtime_id);
+    CHECK_THROWS(static_cast<void>(RelayGame::remap_pre_g023_containment_save(current, legacy)));
+}
+
 TEST_CASE("containment room ambience follows both routes and resolves on fresh entry")
 {
     RelayCore::test::ScopedTempDirectory temp;
@@ -519,6 +570,29 @@ TEST_CASE("containment bullets suppress but never kill and walls prevent strikes
     CHECK(health_after_strike(1.5F, 31.5F) == 100);
     CHECK(health_after_strike(1.501F, 31.5F) == 100);
     CHECK(health_after_strike(1.2F, 32.7F) == 100);
+}
+
+TEST_CASE("containment pressure release follows recovery through the clamp transition")
+{
+    RelayGame::ContainmentEncounter encounter;
+    encounter.state.mode = RelayGame::GuardianMode::Recovery;
+    encounter.state.timer = 4.F;
+    const auto start = encounter.state;
+    auto release = start;
+    release.timer = 3.75F;
+    CHECK_FALSE(RelayGame::containment_pressure_release_due(start, start));
+    CHECK(RelayGame::containment_pressure_release_due(start, release));
+
+    encounter.begin_capture();
+    CHECK_FALSE(RelayGame::containment_pressure_release_due(start, encounter.state));
+    const auto early_capture = encounter.state;
+    encounter.state.capture_fraction = 0.125F;
+    CHECK(RelayGame::containment_pressure_release_due(early_capture, encounter.state));
+    CHECK_FALSE(RelayGame::containment_pressure_release_due(encounter.state, encounter.state));
+
+    encounter.state = release;
+    encounter.begin_capture();
+    CHECK_FALSE(RelayGame::containment_pressure_release_due(release, encounter.state));
 }
 
 TEST_CASE("containment malformed apparatus definitions fail with actionable errors")

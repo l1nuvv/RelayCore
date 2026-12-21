@@ -54,6 +54,7 @@ namespace RelayGame
         void add_door(glm::vec3 position);
         void add_button(glm::vec3 position);
         void set_property(const std::string& key, const std::string& value);
+        void set_level_exit_destination(std::string map, std::string entry);
         void drop_to_floor();
         void place_spawn(glm::vec3 position);
         void duplicate();

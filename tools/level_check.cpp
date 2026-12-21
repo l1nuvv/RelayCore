@@ -1,9 +1,13 @@
 #include "relaycore/core/log.h"
 #include "relaycore/core/paths.h"
+#include "relaycore/physics/world_query.h"
 #include "relaygame/level_session_builder.h"
 
 #include <cstdint>
 #include <iostream>
+#include <optional>
+#include <string_view>
+#include <utility>
 #include <toml++/toml.hpp>
 
 namespace
@@ -18,6 +22,47 @@ namespace
         return toml::table{
             {"file", source.file_path}, {"line", source.line}, {"column", source.column}, {"instance", source.instance_name}
         };
+    }
+
+    auto report_default_spawn_overlap(const RelayGame::LevelSession& session, std::string_view spawn_classname)
+        -> std::optional<toml::table>
+    {
+        const auto overlap = RelayGame::find_default_spawn_overlap(session, spawn_classname);
+        if (!overlap)
+            return std::nullopt;
+
+        const auto& level = session.level;
+        const auto& blocker = session.world_colliders[overlap->world_collider_index];
+        namespace physics = RelayCore::physics;
+        const auto& object = blocker.object;
+        const bool solid = object.kind == physics::WorldObjectKind::Solid;
+        toml::table blocker_report{
+            {"kind", solid ? "solid" : "prop_collider"},
+            {"index", static_cast<std::int64_t>(object.index)},
+            {"bounds", toml::table{{"mins", vector(blocker.bounds.mins)}, {"maxs", vector(blocker.bounds.maxs)}}}
+        };
+        if (solid && object.index < level.solid_sources.size())
+            blocker_report.insert("source", source_report(level.solid_sources[object.index]));
+        if (!solid && object.authored_entity_index >= 0)
+        {
+            const auto index = static_cast<std::size_t>(object.authored_entity_index);
+            blocker_report.insert("entity_index", static_cast<std::int64_t>(index));
+            if (index < level.entity_sources.size())
+                blocker_report.insert("source", source_report(level.entity_sources[index]));
+        }
+
+        const auto spawn_index = overlap->spawn_entity_index;
+        toml::table output{
+            {"valid", false},
+            {"error", "The authored player_spawn intersects static collision geometry"},
+            {"map", session.level_path.generic_string()},
+            {"spawn", vector(session.spawn_position)},
+            {"spawn_entity_index", static_cast<std::int64_t>(spawn_index)},
+            {"blocker", std::move(blocker_report)}
+        };
+        if (spawn_index < level.entity_sources.size())
+            output.insert("spawn_source", source_report(level.entity_sources[spawn_index]));
+        return output;
     }
 
     auto report_exit_failure(const RelayGame::LevelSession& session, std::size_t index, std::string_view error)
@@ -141,7 +186,15 @@ int main(int argc, char** argv)
         const RelayGame::LevelSessionBuilder builder{config};
         const auto path = std::filesystem::absolute(argv[1]).lexically_normal();
         const auto session = argc == 4 ? builder.build_at_entry(path, argv[3]) : builder.build(path);
-        for (std::size_t index = 0; index < session.exits.size(); ++index)
+        if (argc == 2)
+        {
+            if (auto spawn_error = report_default_spawn_overlap(session, config.spawn_classname))
+            {
+                output = std::move(*spawn_error);
+                exit_code = 1;
+            }
+        }
+        for (std::size_t index = 0; exit_code == 0 && index < session.exits.size(); ++index)
         {
             const auto& exit = session.exits[index];
             try

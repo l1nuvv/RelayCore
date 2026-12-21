@@ -47,7 +47,9 @@ namespace RelayGame
         [[nodiscard]] auto capture_encounter_snapshot(float played_seconds, float scene_time, bool flashlight) const
             -> EncounterSnapshot;
         void restore_encounter_snapshot(const EncounterSnapshot& snapshot);
-        [[nodiscard]] auto active_level_exit() const -> const LevelExit*;
+        [[nodiscard]] auto active_level_exit() -> const LevelExit*;
+        void defer_level_exit_until_left(const LevelExit& failed_exit);
+        [[nodiscard]] auto take_pending_mission_completion_cue() -> std::filesystem::path;
         [[nodiscard]] auto has_completion_exit() const noexcept -> bool
         {
             for (const auto& exit : exits_)
@@ -72,6 +74,14 @@ namespace RelayGame
             const RelayCore::render::PerspectiveCameraConfig* projection = nullptr
         );
         void activate_level_session(RelayCore::EngineServices& services);
+        void inherit_mouse_capture_request(const GameWorldRuntime& previous) noexcept
+        {
+            player_controller_.inherit_mouse_capture_request(previous.player_controller_);
+        }
+        [[nodiscard]] auto allows_gameplay_mouse_capture() const noexcept -> bool
+        {
+            return window_has_focus_ && !window_minimized_ && !paused_;
+        }
         void set_paused(bool paused, RelayCore::EngineServices& services);
         [[nodiscard]] auto paused() const noexcept -> bool
         {
@@ -80,7 +90,7 @@ namespace RelayGame
         void apply_player_settings(float sensitivity, float camera_motion) noexcept;
 
         void shutdown(RelayCore::EngineServices& services) noexcept;
-        void retire_level_session(RelayCore::EngineServices& services) noexcept;
+        void retire_level_session(RelayCore::EngineServices& services, bool fade_outgoing_ambient = false) noexcept;
 
         void on_event(const SDL_Event& event, RelayCore::EngineServices& services);
 
@@ -121,8 +131,15 @@ namespace RelayGame
         [[nodiscard]] auto consume_iteration_command_requests() noexcept -> IterationCommandRequests;
 
         struct InspectorRestoreState {
+            struct NamedObject {
+                RuntimeObjectKind kind = RuntimeObjectKind::None;
+                std::string name;
+                bool was_unique = false;
+            };
+
             RelayGame::RuntimeObjectId runtime_object_id = 0;
             std::string primary_source_reference{};
+            std::optional<NamedObject> named_object{};
         };
 
         [[nodiscard]] auto capture_pinned_inspector_restore_state() const -> std::optional<InspectorRestoreState>;
@@ -143,6 +160,10 @@ namespace RelayGame
             -> std::vector<RelayCore::render::RuntimeBindingDiagnostics>;
 
         [[nodiscard]] auto level_path() const noexcept -> const std::string&;
+        [[nodiscard]] auto level_entry() const noexcept -> const std::string&
+        {
+            return runtime_state_.level_entry;
+        }
 
         [[nodiscard]] auto simulation_tick() const noexcept -> std::uint64_t;
 
@@ -250,6 +271,7 @@ namespace RelayGame
         struct AudioState {
             bool initialized = false;
             bool has_active_loop = false;
+            bool mission_completion_pending = false;
             int active_zone_index = -1;
             float master_volume = 0.0F;
             float active_loop_volume = 0.0F;
@@ -440,6 +462,7 @@ namespace RelayGame
         std::size_t step_variant_ = 0;
         RelayCore::BlockoutLevel level_{};
         std::vector<LevelExit> exits_;
+        std::vector<std::size_t> deferred_level_exits_;
         std::vector<RelayCore::gameplay::RuntimeDoor> doors_{};
         std::vector<RelayCore::gameplay::RuntimeTrigger> triggers_{};
         std::vector<RelayCore::gameplay::RuntimeUsable> usables_{};

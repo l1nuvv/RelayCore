@@ -1,3 +1,4 @@
+#include "relaygame/save_game.h"
 #include "relaygame/world_environment.h"
 
 #include <doctest/doctest.h>
@@ -85,5 +86,40 @@ TEST_CASE("lamp fixtures reject invalid dimensions and follow stop and damaged s
     level.entities[0].properties["fixture_width"] = "0";
     CHECK_NOTHROW((void) RelayGame::build_world_environment(level));
     level.entities[0].properties["fixture_depth"] = "0";
+    CHECK_THROWS((void) RelayGame::build_world_environment(level));
+}
+
+TEST_CASE("World effect audio offset leaves its visual origin and saved revision unchanged")
+{
+    RelayCore::BlockoutLevel level;
+    RelayCore::EntitySpawnData steam;
+    steam.classname = "world_effect";
+    steam.origin = {39.30F, 1.68F, 34.6F};
+    steam.angles = {270, 0, 0};
+    steam.properties = {{"kind", "steam"}, {"stop_target", "transfer_running"}, {"scale", "0.45"}};
+    level.entities.push_back(steam);
+
+    const auto original = RelayGame::fingerprint_level(level);
+    const auto unshifted = RelayGame::build_world_environment(level).front();
+    CHECK(RelayGame::environment_sound_origin(unshifted) == steam.origin);
+
+    auto& properties = level.entities.front().properties;
+    properties["audio_forward_offset"] = "0.27";
+    const auto shifted = RelayGame::build_world_environment(level).front();
+    const auto audio = RelayGame::environment_sound_origin(shifted);
+    CHECK(audio.x == doctest::Approx(39.03F));
+    CHECK(audio.y == steam.origin.y);
+    CHECK(audio.z == doctest::Approx(steam.origin.z));
+    CHECK(shifted.origin == steam.origin);
+    CHECK(RelayGame::fingerprint_level(level) == original);
+
+    properties["stop_target"] = "different_gameplay_target";
+    CHECK(RelayGame::fingerprint_level(level) != original);
+    properties["audio_forward_offset"] = "-0.01";
+    CHECK_THROWS((void) RelayGame::build_world_environment(level));
+    properties["audio_forward_offset"] = "nan";
+    CHECK_THROWS((void) RelayGame::build_world_environment(level));
+    properties["audio_forward_offset"] = "0.27";
+    properties["kind"] = "decal";
     CHECK_THROWS((void) RelayGame::build_world_environment(level));
 }

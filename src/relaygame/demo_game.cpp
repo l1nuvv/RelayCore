@@ -35,7 +35,7 @@ namespace RelayGame
                     services.renderer().static_models()
                 ),
                 services,
-                window_focused_
+                window_focus_.active()
             );
             transition.succeeded();
             return;
@@ -151,19 +151,18 @@ namespace RelayGame
     void DemoGame::on_event(const SDL_Event& event, RelayCore::EngineServices& services)
     {
         RELAYCORE_PROFILE_FUNCTION();
-        if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MINIMIZED)
-            window_focused_ = false;
-        if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED || event.type == SDL_EVENT_WINDOW_RESTORED)
+        if (window_focus_.update(event.type))
         {
-            window_focused_ = true;
-            if (screen_ == Screen::MainMenu && !disk_save_)
+            const bool active = window_focus_.active();
+            if (active && screen_ == Screen::MainMenu && !disk_save_)
                 refresh_progress();
+            if (screen_ == Screen::Finale)
+                services.audio_system().set_paused(!active);
         }
-        if (screen_ == Screen::Finale
-            && (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MINIMIZED
-                || event.type == SDL_EVENT_WINDOW_FOCUS_GAINED || event.type == SDL_EVENT_WINDOW_RESTORED))
-            services.audio_system().set_paused(!window_focused_);
-        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.scancode == SDL_SCANCODE_RETURN)
+        if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat
+            && (event.key.scancode == SDL_SCANCODE_RETURN
+                || (event.key.scancode == SDL_SCANCODE_KP_ENTER
+                    && (screen_ == Screen::MainMenu || screen_ == Screen::Finale || screen_ == Screen::Complete))))
         {
             menu_bindings_dirty_ = true;
             if (screen_ == Screen::MainMenu && !show_settings_ && !confirm_new_game_
@@ -241,7 +240,7 @@ namespace RelayGame
         log_effective_settings(services);
         if (screen_ == Screen::Finale)
         {
-            if (window_focused_)
+            if (window_focus_.active())
                 update_finale(static_cast<float>(frame.delta_seconds), services);
             return;
         }
@@ -277,10 +276,11 @@ namespace RelayGame
         }
         if (runtime_.mission_status().completed && !runtime_.has_completion_exit())
         {
-            static_cast<void>(save_progress());
+            static_cast<void>(save_progress(true));
             begin_finale(services);
         } else if (progress_enabled_
-                   && (autosave_elapsed_ >= 25 || saved_step_ != runtime_.mission_status().current_step))
+                   && (autosave_elapsed_ >= autosave_interval_seconds
+                       || saved_step_ != runtime_.mission_status().current_step))
             static_cast<void>(save_progress());
         runtime_.publish_diagnostics(services.renderer());
         runtime_.apply_player_settings(settings_.sensitivity, settings_.camera_motion);
@@ -377,8 +377,9 @@ namespace RelayGame
                 RelayCore::log::error("[gameplay] Player settings on shutdown: {}", error.what());
             }
         }
-        if (screen_ == Screen::Playing || screen_ == Screen::Paused)
+        if (screen_ == Screen::Playing || screen_ == Screen::Paused || pending_completion_save_)
             static_cast<void>(save_progress());
+        pending_completion_save_.reset();
         runtime_.shutdown(services);
         editor_.shutdown();
         world_scene_.shutdown();
