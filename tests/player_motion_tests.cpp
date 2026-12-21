@@ -3,7 +3,9 @@
 #include "relaycore/physics/player_motion.h"
 #include "relaycore/world/blockout_level.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <doctest/doctest.h>
 #include <glm/common.hpp>
 #include <vector>
@@ -460,4 +462,63 @@ TEST_CASE("local grounded query falls back when a contact cascade leaves its win
     CHECK(full.position_axis < -4);
     CHECK(filtered.hit == full.hit);
     CHECK(filtered.position_axis == full.position_axis);
+}
+
+TEST_CASE("native axis moves preserve hits at mesh bounds and still resolve authored AABBs")
+{
+    using namespace RelayCore;
+    using namespace RelayCore::physics;
+    const std::array first_wall{PhysicsTriangle{{-2, 0, 3}, {2, 0, 3}, {0, 3, 3}, SurfaceMaterial::Metal}};
+    const std::array second_wall{PhysicsTriangle{{-2, 0, 8}, {2, 0, 8}, {0, 3, 8}, SurfaceMaterial::Metal}};
+    const std::array meshes{
+        PhysicsMesh{first_wall, {WorldObjectKind::CollisionMesh, 0}},
+        PhysicsMesh{second_wall, {WorldObjectKind::CollisionMesh, 1}},
+    };
+    const PhysicsWorld mesh_world{{}, meshes};
+    const WorldQuery world{mesh_world};
+    const auto config = make_config().collision;
+    const glm::vec3 half{config.radius - config.epsilon, config.height * .5F - config.epsilon, config.radius};
+    struct Sweep {
+        float x, z, delta;
+    };
+    const float endpoint = 3.0F - config.radius;
+    const std::array sweeps{
+        Sweep{0, 0, 3.0F},       // Enters the first mesh bound from outside.
+        // Preserve the native result at the boundary, including the adjacent float on each side.
+        Sweep{0, 0, std::nextafter(endpoint, 0.0F)},
+        Sweep{0, 0, endpoint},
+        Sweep{0, 0, std::nextafter(endpoint, 3.0F)},
+        Sweep{0, 3, .15F},       // Starts in the mesh bound.
+        Sweep{0, 9.0F, -2.0F},   // Enters the second mesh bound from the other side.
+        Sweep{0, 4.0F, 2.0F},    // The enclosing bound can overlap without a mesh hit.
+        Sweep{10, 0, 20.0F},    // Misses the enclosing bound in a transverse axis.
+    };
+    for (const auto& sweep : sweeps)
+    {
+        const glm::vec3 start{sweep.x, 0, sweep.z};
+        const auto unfiltered =
+            mesh_world.cast_box(start + glm::vec3{0, config.height * .5F, 0}, half, {0, 0, sweep.delta});
+        const float expected = unfiltered
+                               ? start.z + std::copysign(
+                                     std::max(0.0F, std::abs(sweep.delta) * unfiltered->fraction - config.epsilon),
+                                     sweep.delta
+                                 )
+                               : start.z + sweep.delta;
+        CAPTURE(sweep.x);
+        CAPTURE(sweep.z);
+        CAPTURE(sweep.delta);
+        const auto filtered = world.move_axis(start, config, 2, sweep.delta);
+        CHECK(filtered.hit == unfiltered.has_value());
+        CHECK(filtered.position_axis == expected);
+    }
+    REQUIRE(world.move_axis({0, 0, 0}, config, 2, 3).hit);
+    REQUIRE(world.move_axis({0, 0, 9}, config, 2, -2).hit);
+    const std::array boxes{WorldCollider{{{9, 0, 3}, {11, 3, 4}}, SurfaceMaterial::Concrete}};
+    const PhysicsWorld mixed{boxes, meshes};
+    const PhysicsWorld aabbs{boxes};
+    const auto hit = WorldQuery{mixed}.move_axis({10, 0, 0}, config, 2, 3);
+    const auto expected = WorldQuery{aabbs}.move_axis({10, 0, 0}, config, 2, 3);
+    CHECK(hit.hit);
+    CHECK(expected.hit);
+    CHECK(hit.position_axis == expected.position_axis);
 }
