@@ -173,6 +173,92 @@ namespace
         );
     }
 
+    void test_dead_inputs_do_not_fire_after_checkpoint(RelayCore::EngineServices& services)
+    {
+        const auto& config = services.config();
+        auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(
+            RelayCore::core::asset_path("levels/cooling_loop.toml")
+        );
+        require(session.retry_spawns.size() == 1, "Cooling checkpoint fixture not found");
+        const auto retry_position = session.retry_spawns.front().position;
+        const auto isolator = std::ranges::find(
+            session.usables, "cooling_isolator", &RelayCore::gameplay::RuntimeUsable::name
+        );
+        require(isolator != session.usables.end(), "Authored isolation control not found");
+        session.spawn_position = {-5.3F, session.spawn_position.y, 18.5F};
+        const auto eye_height = RelayGame::build_player_controller_config(config).eye_height;
+        const auto delta = isolator->origin - session.spawn_position - glm::vec3{0, eye_height, 0};
+        session.spawn_view_angles =
+            glm::vec2{std::atan2(delta.z, delta.x), std::atan2(delta.y, std::hypot(delta.x, delta.z))};
+
+        RelayGame::GameWorldRuntime runtime;
+        runtime.load_level_session(config, std::move(session));
+        const auto send_use = [&] {
+            SDL_Event use{};
+            use.type = SDL_EVENT_KEY_DOWN;
+            use.key.scancode = SDL_SCANCODE_E;
+            runtime.on_event(use, services);
+        };
+        const auto send_fire = [&] {
+            SDL_Event fire{};
+            fire.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+            fire.button.button = SDL_BUTTON_LEFT;
+            runtime.on_event(fire, services);
+        };
+        const RelayCore::FrameInfo tick{.delta_seconds = 1.0 / 120.0};
+        send_use();
+        runtime.update(tick, services);
+        require(
+            runtime.mission_status().current_step == 2,
+            "The player must activate the cooling checkpoint through Use"
+        );
+
+        // Enter the turret's firing lane without altering threats or player health.
+        runtime.debug_set_player_position({5.4F, retry_position.y, 17.0F});
+        for (int i = 0; i < 3600 && runtime.player_combat_state().alive; ++i)
+            runtime.update(tick, services);
+        require(!runtime.player_combat_state().alive, "Cooling encounter did not kill the player");
+        SDL_Event focus{};
+        focus.type = SDL_EVENT_WINDOW_FOCUS_GAINED;
+        runtime.on_event(focus, services);
+        const bool previous_capture = services.window().relative_mouse_mode();
+        services.window().set_relative_mouse_mode(true);
+        require(services.window().relative_mouse_mode(), "The combat input test requires relative mouse mode");
+
+        send_use();
+        send_fire();
+        runtime.update(tick, services);
+        require(!runtime.player_combat_state().alive, "The test input must arrive during the death wait");
+
+        for (int i = 0; i < 900 && !runtime.player_combat_state().alive; ++i)
+            runtime.update(tick, services);
+        require(
+            runtime.player_combat_state().alive && runtime.debug_player_position() == retry_position
+                && runtime.mission_status().current_step == 2,
+            "Respawn must return to the authored checkpoint and retain the objective"
+        );
+        runtime.update(tick, services);
+        runtime.publish_diagnostics(services.renderer());
+        require(
+            !services.renderer().player_diagnostics().fire_pressed
+                && !services.renderer().interaction_diagnostics().use_pressed
+                && runtime.player_combat_state().weapon_cooldown_remaining_seconds == 0,
+            "Use or fire pressed while dead leaked into the first live tick"
+        );
+
+        send_use();
+        send_fire();
+        runtime.update(tick, services);
+        runtime.publish_diagnostics(services.renderer());
+        require(
+            services.renderer().player_diagnostics().fire_pressed
+                && services.renderer().interaction_diagnostics().use_pressed
+                && runtime.player_combat_state().weapon_cooldown_remaining_seconds > 0,
+            "Fresh use and fire after respawn must still work"
+        );
+        services.window().set_relative_mouse_mode(previous_capture);
+    }
+
     auto read_file(const std::filesystem::path& path) -> std::string
     {
         std::ifstream input{path, std::ios::binary};
@@ -1040,6 +1126,7 @@ int main(int argc, char** argv)
         RelayCore::EngineServices services{config, window, renderer, audio, running};
         test_short_jump_input(services);
         test_locked_mission_panel_feedback(services);
+        test_dead_inputs_do_not_fire_after_checkpoint(services);
         RelayGame::DemoGame game{directory.path() / "player"};
         const auto progress_path = directory.path() / "player/progress.toml";
         const RelayCore::FrameInfo frame{.delta_seconds = 1.0 / 60.0};

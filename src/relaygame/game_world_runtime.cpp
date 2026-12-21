@@ -1016,6 +1016,8 @@ namespace RelayGame
 
         if (!combat_state_.player.alive)
         {
+            actions.use_pressed = false;
+            actions.fire_pressed = false;
             actions.weapon_selection.reset();
             if (advance_dead_player_state(sim_delta_seconds))
             {
