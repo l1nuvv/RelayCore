@@ -1067,12 +1067,8 @@ namespace RelayGame
                 {
                     ++diagnostics_.culled_chunks;
                     if (!chunk.transparent)
-                        shadow_casters_.push(
-                            chunk.mesh,
-                            glm::mat4{1.0F},
-                            RelayCore::render::RenderPass::Opaque,
-                            nullptr,
-                            chunk.casts_directional_shadow
+                        shadow_casters_.push_opaque_shadow(
+                            chunk.mesh, glm::mat4{1.0F}, nullptr, chunk.casts_directional_shadow
                         );
                     continue;
                 }
@@ -1319,12 +1315,8 @@ namespace RelayGame
         for (const RelayCore::render::RenderItem& item : render_queue_.items())
         {
             if (item.mesh != nullptr && item.pass == RelayCore::render::RenderPass::Opaque && item.casts_shadow)
-                shadow_casters_.push(
-                    *item.mesh,
-                    item.model_matrix,
-                    item.pass,
-                    item.diffuse_texture,
-                    item.casts_directional_shadow
+                shadow_casters_.push_opaque_shadow(
+                    *item.mesh, item.model_matrix, item.diffuse_texture, item.casts_directional_shadow
                 );
         }
     }

@@ -2,6 +2,7 @@
 #include "relaycore/core/paths.h"
 #include "relaycore/render/camera.h"
 #include "relaycore/render/render_authoring_config.h"
+#include "relaycore/render/texture2d.h"
 #include "relaycore/world/blockout_level.h"
 #include "relaygame/world_scene_renderer.h"
 
@@ -257,4 +258,41 @@ TEST_CASE("static prop draws follow the installed scene and color mode")
     verify("models/panel_door.rcmodel", ColorPipelineMode::legacy_gamma, TextureEncoding::linear, true);
     scene.shutdown();
     CHECK(scene.render_items().empty());
+}
+
+TEST_CASE("opaque shadow draw items retain the usual render queue defaults")
+{
+    using namespace RelayCore::render;
+    const StaticColorMesh mesh;
+    const Texture2D texture;
+    glm::mat4 transform{1};
+    transform[3].x = 3.0F;
+    RenderQueue ordinary;
+    RenderQueue shadow;
+    ordinary.push(mesh, transform, RenderPass::Opaque, &texture, false);
+    ordinary.push(mesh, glm::mat4{1}, RenderPass::Opaque, nullptr, true);
+    shadow.push_opaque_shadow(mesh, transform, &texture, false);
+    shadow.push_opaque_shadow(mesh, glm::mat4{1}, nullptr, true);
+
+    REQUIRE(shadow.items().size() == ordinary.items().size());
+    for (std::size_t i = 0; i < ordinary.items().size(); ++i)
+    {
+        const auto& expected = ordinary.items()[i];
+        const auto& actual = shadow.items()[i];
+        CHECK(actual.mesh == expected.mesh);
+        CHECK(actual.model_matrix == expected.model_matrix);
+        CHECK(actual.pass == expected.pass);
+        CHECK(actual.diffuse_texture == expected.diffuse_texture);
+        CHECK(actual.casts_directional_shadow == expected.casts_directional_shadow);
+        CHECK(actual.casts_shadow == expected.casts_shadow);
+        CHECK(actual.normal_texture == expected.normal_texture);
+        CHECK(actual.normal_scale == expected.normal_scale);
+        CHECK(actual.metallic_roughness == expected.metallic_roughness);
+        CHECK(actual.metallic_roughness_map == expected.metallic_roughness_map);
+        CHECK(actual.occlusion_texture == expected.occlusion_texture);
+        CHECK(actual.occlusion_strength == expected.occlusion_strength);
+        CHECK(actual.emissive_texture == expected.emissive_texture);
+        CHECK(actual.emissive_factor == expected.emissive_factor);
+        CHECK(actual.previous_model_matrix == expected.previous_model_matrix);
+    }
 }

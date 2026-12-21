@@ -102,6 +102,16 @@ namespace RelayCore::render
             });
         }
 
+        void push_opaque_shadow(
+            const StaticColorMesh& mesh,
+            const glm::mat4& model_matrix,
+            const Texture2D* diffuse_texture,
+            const bool casts_directional_shadow
+        )
+        {
+            items_.emplace_back(&mesh, model_matrix, RenderPass::Opaque, diffuse_texture, casts_directional_shadow);
+        }
+
         [[nodiscard]] auto items() const noexcept -> std::span<const RenderItem>
         {
             return items_;
