@@ -180,7 +180,9 @@ namespace RelayGame
             if (services.renderer().ui_available())
             {
                 menu_bindings_dirty_ = true;
-                if (show_settings_)
+                if (screen_ == Screen::MainMenu && confirm_new_game_)
+                    confirm_new_game_ = false;
+                else if (show_settings_)
                     show_settings_ = false;
                 else if (screen_ == Screen::Playing || screen_ == Screen::Editor || screen_ == Screen::Paused)
                     set_pause(screen_ != Screen::Paused, services);

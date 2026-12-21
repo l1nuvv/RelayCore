@@ -207,7 +207,7 @@ namespace RelayGame
                     confirm_new_game_ = true;
                 else
                     begin_episode(false, services);
-            } else if (name == "confirm" && screen_ == Screen::MainMenu)
+            } else if (name == "confirm" && screen_ == Screen::MainMenu && confirm_new_game_)
                 begin_episode(false, services);
             else if (name == "cancel")
                 confirm_new_game_ = false;

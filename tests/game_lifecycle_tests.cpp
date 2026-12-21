@@ -1564,6 +1564,46 @@ int main(int argc, char** argv)
         game.on_shutdown(services);
         require(!window.relative_mouse_mode(), "Shutdown retained mouse capture");
         game.on_startup(services);
+        {
+            const auto prior_save = read_file(progress_path);
+            auto* context = Rml::GetContext("player");
+            auto* menu = context->GetDocument("menu");
+            auto* confirmation = menu->GetElementById("confirmation");
+            game.on_ui(services);
+            menu->GetElementById("new-game")->DispatchEvent("click", {});
+            game.on_update({}, services);
+            game.on_ui(services);
+            context->Update();
+            require(confirmation->IsVisible(), "New game did not ask before replacing the save");
+
+            SDL_Event escape{};
+            escape.type = SDL_EVENT_KEY_DOWN;
+            escape.key.scancode = SDL_SCANCODE_ESCAPE;
+            game.on_event(escape, services);
+            game.on_ui(services);
+            context->Update();
+            require(!confirmation->IsVisible(), "Escape left the new-game confirmation open");
+
+            // Reopen, queue a click, then cancel before the next game update handles that click.
+            menu->GetElementById("new-game")->DispatchEvent("click", {});
+            game.on_update({}, services);
+            game.on_ui(services);
+            context->Update();
+            require(confirmation->IsVisible(), "Could not reopen the new-game confirmation");
+            const auto prior_level_path = config.gameplay.level_path;
+            config.gameplay.level_path = saved.world.level_path;
+            auto* confirm = confirmation->GetChild(1);
+            require(
+                confirm && confirm->GetAttribute<Rml::String>("data-action", "") == "confirm",
+                "Could not find the new-game confirmation button"
+            );
+            confirm->DispatchEvent("click", {});
+            game.on_event(escape, services);
+            game.on_update({}, services);
+            config.gameplay.level_path = prior_level_path;
+            require(game.has_custom_ui() && !window.relative_mouse_mode(), "Canceling a restart left the main menu");
+            require(read_file(progress_path) == prior_save, "Canceling a restart modified the saved game");
+        }
         game.begin_episode(true, services);
         require(!game.has_custom_ui(), "Restart failed to restore saved map");
         game.on_shutdown(services);
