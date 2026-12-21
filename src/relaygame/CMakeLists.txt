@@ -184,8 +184,12 @@ add_dependencies(relaycore_demo_assets relaycore_irradiance_assets)
 add_dependencies(relaycore_demo_assets relaycore_reflection_assets)
 add_dependencies(relaycore_demo_assets relaycore_asset_compare)
 add_custom_command(TARGET relaycore_demo_assets POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${RELAYCORE_MESH_SPIRV}
-        "$<TARGET_FILE_DIR:relaycore_demo>/assets/shaders/vulkan"
+    COMMAND ${CMAKE_COMMAND}
+        "-DSHADER_PRODUCTS=${RELAYCORE_SPIRV_DIRECTORY}"
+        "-DSHADER_AUTHORED=${PROJECT_SOURCE_DIR}/assets/shaders/vulkan"
+        "-DSHADER_ASSETS=$<TARGET_FILE_DIR:relaycore_demo>/assets"
+        "-DSHADER_STAGED_MANIFEST=${CMAKE_CURRENT_BINARY_DIR}/relaycore_demo_shaders.manifest"
+        -P "${PROJECT_SOURCE_DIR}/cmake/stage_runtime_shaders.cmake"
     VERBATIM)
 add_dependencies(relaycore_demo relaycore_vulkan_shaders)
 

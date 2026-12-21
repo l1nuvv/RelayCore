@@ -52,6 +52,7 @@ if(CMAKE_GENERATOR MATCHES "^Ninja")
         COMMAND "${CMAKE_COMMAND}"
             "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"
             "-DSHADER_RULE=${PROJECT_SOURCE_DIR}/cmake/RelayCoreShaderCompile.cmake"
+            "-DSHADER_STAGER=${PROJECT_SOURCE_DIR}/cmake/stage_runtime_shaders.cmake"
             "-DSLANGC_EXECUTABLE=${SLANGC_EXECUTABLE}" "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/shader_dependencies_test.cmake")
     set_tests_properties(relaycore.tooling.shader_dependencies PROPERTIES TIMEOUT 60)
