@@ -256,10 +256,11 @@ namespace RelayGame
                     const auto distance = glm::length(delta);
                     if (distance > .12F)
                     {
+                        // Plan around live bodies that also block movement. The player is the goal, not an obstacle.
                         velocity = enemy.route_points.empty()
                                        ? delta / distance * std::min(enemy.move_speed, distance / dt)
                                        : enemy_route_velocity(
-                                             world,
+                                             world.with_actors(std::span{blockers}.subspan(1)),
                                              enemy,
                                              state.last_seen,
                                              player_eye.y - player_bounds.mins.y,
