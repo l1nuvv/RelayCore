@@ -23,6 +23,7 @@ namespace RelayCore::render
             return std::abs(a - b) <= kEpsilon;
         }
 
+        // Paired by coordinate axis, with the positive face first.
         enum class FaceAxis : std::uint8_t {
             PosX,
             NegX,
@@ -387,114 +388,13 @@ namespace RelayCore::render
             return 1.0F;
         }
 
-        [[nodiscard]] auto face_cover_rect(const BlockoutSolid& solid, const BlockoutSolid& other, const FaceAxis face)
-            -> Rect2D
-        {
-            switch (face)
-            {
-                case FaceAxis::PosX:
-                case FaceAxis::NegX:
-                    return {
-                        std::max(solid.mins.z, other.mins.z),
-                        std::min(solid.maxs.z, other.maxs.z),
-                        std::max(solid.mins.y, other.mins.y),
-                        std::min(solid.maxs.y, other.maxs.y),
-                    };
-                case FaceAxis::PosY:
-                case FaceAxis::NegY:
-                    return {
-                        std::max(solid.mins.x, other.mins.x),
-                        std::min(solid.maxs.x, other.maxs.x),
-                        std::max(solid.mins.z, other.mins.z),
-                        std::min(solid.maxs.z, other.maxs.z),
-                    };
-                case FaceAxis::PosZ:
-                case FaceAxis::NegZ:
-                    return {
-                        std::max(solid.mins.x, other.mins.x),
-                        std::min(solid.maxs.x, other.maxs.x),
-                        std::max(solid.mins.y, other.mins.y),
-                        std::min(solid.maxs.y, other.maxs.y),
-                    };
-            }
-
-            throw std::runtime_error("Unsupported face axis");
-        }
-
-        [[nodiscard]] auto
-        solid_covers_face_from_outside(const BlockoutSolid& solid, const BlockoutSolid& other, const FaceAxis face)
-            -> bool
-        {
-            const float plane = face_plane(solid, face);
-            const Rect2D cover_rect = face_cover_rect(solid, other, face);
-            if (!rect_valid(cover_rect))
-            {
-                return false;
-            }
-
-            switch (face)
-            {
-                case FaceAxis::PosX:
-                    return other.mins.x <= plane + kEpsilon && other.maxs.x > plane + kEpsilon;
-                case FaceAxis::NegX:
-                    return other.maxs.x >= plane - kEpsilon && other.mins.x < plane - kEpsilon;
-                case FaceAxis::PosY:
-                    return other.mins.y <= plane + kEpsilon && other.maxs.y > plane + kEpsilon;
-                case FaceAxis::NegY:
-                    return other.maxs.y >= plane - kEpsilon && other.mins.y < plane - kEpsilon;
-                case FaceAxis::PosZ:
-                    return other.mins.z <= plane + kEpsilon && other.maxs.z > plane + kEpsilon;
-                case FaceAxis::NegZ:
-                    return other.maxs.z >= plane - kEpsilon && other.mins.z < plane - kEpsilon;
-            }
-
-            return false;
-        }
-
-        [[nodiscard]] auto
-        solid_has_coplanar_face(const BlockoutSolid& solid, const BlockoutSolid& other, const FaceAxis face) -> bool
-        {
-            const float plane = face_plane(solid, face);
-            const Rect2D cover_rect = face_cover_rect(solid, other, face);
-            if (!rect_valid(cover_rect))
-            {
-                return false;
-            }
-
-            switch (face)
-            {
-                case FaceAxis::PosX:
-                    return nearly_equal(other.maxs.x, plane) && other.mins.x < plane - kEpsilon;
-                case FaceAxis::NegX:
-                    return nearly_equal(other.mins.x, plane) && other.maxs.x > plane + kEpsilon;
-                case FaceAxis::PosY:
-                    return nearly_equal(other.maxs.y, plane) && other.mins.y < plane - kEpsilon;
-                case FaceAxis::NegY:
-                    return nearly_equal(other.mins.y, plane) && other.maxs.y > plane + kEpsilon;
-                case FaceAxis::PosZ:
-                    return nearly_equal(other.maxs.z, plane) && other.mins.z < plane - kEpsilon;
-                case FaceAxis::NegZ:
-                    return nearly_equal(other.mins.z, plane) && other.maxs.z > plane + kEpsilon;
-            }
-
-            return false;
-        }
-
         [[nodiscard]] auto coplanar_face_is_overridden(
-            const BlockoutSolid& solid,
+            const float solid_depth,
             const std::size_t solid_index,
-            const BlockoutSolid& other,
-            const std::size_t other_index,
-            const FaceAxis face
+            const float other_depth,
+            const std::size_t other_index
         ) -> bool
         {
-            if (!solid_has_coplanar_face(solid, other, face))
-            {
-                return false;
-            }
-
-            const float solid_depth = face_depth(solid, face);
-            const float other_depth = face_depth(other, face);
             if (other_depth + kEpsilon < solid_depth)
             {
                 return true;
@@ -787,27 +687,43 @@ namespace RelayCore::render
         )
         {
             auto& visible_rects = scratch.visible_rects;
+            const auto full_face = face_rect(solid, face);
+            const float plane = face_plane(solid, face);
+            const auto axis = static_cast<int>(face) / 2;
+            const bool positive = (static_cast<int>(face) % 2) == 0;
+            const float upper_plane = plane + kEpsilon;
+            const float lower_plane = plane - kEpsilon;
+            const float depth = solid.maxs[axis] - solid.mins[axis];
             visible_rects.clear();
-            visible_rects.push_back(face_rect(solid, face));
+            visible_rects.push_back(full_face);
             bool face_was_cut = false;
 
             for (const std::size_t other_index : scratch.nearby_solids)
             {
                 const BlockoutSolid& other = solids[other_index];
+                const float other_min = other.mins[axis];
+                const float other_max = other.maxs[axis];
+                // Reject along the depth axis before computing the projected overlap.
+                const bool outside = positive ? other_min <= upper_plane && other_max > upper_plane
+                                              : other_max >= lower_plane && other_min < lower_plane;
+                if (!outside)
+                {
+                    const bool coplanar = positive ? nearly_equal(other_max, plane) && other_min < lower_plane
+                                                   : nearly_equal(other_min, plane) && other_max > upper_plane;
+                    if (!coplanar
+                        || !coplanar_face_is_overridden(depth, solid_index, other_max - other_min, other_index))
+                    {
+                        continue;
+                    }
+                }
 
-                const bool covered_from_outside = solid_covers_face_from_outside(solid, other, face);
-
-                // Для копланарных дубликатов нужен детерминированный "владелец" overlap.
-                // Иначе два solids вычтут друг друга и можно получить дырку.
-                const bool covered_by_coplanar_face =
-                    coplanar_face_is_overridden(solid, solid_index, other, other_index, face);
-
-                if (!covered_from_outside && !covered_by_coplanar_face)
+                const Rect2D cover_rect = rect_intersection(full_face, face_rect(other, face));
+                if (!rect_valid(cover_rect))
                 {
                     continue;
                 }
 
-                subtract_rect(visible_rects, scratch.next_rects, face_cover_rect(solid, other, face));
+                subtract_rect(visible_rects, scratch.next_rects, cover_rect);
                 face_was_cut = true;
                 if (visible_rects.empty())
                 {
@@ -815,7 +731,6 @@ namespace RelayCore::render
                 }
             }
 
-            const float plane = face_plane(solid, face);
             const float material_kind = static_cast<float>(static_cast<std::uint8_t>(solid.material));
             for (const Rect2D& rect : visible_rects)
             {

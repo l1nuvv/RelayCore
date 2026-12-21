@@ -266,3 +266,34 @@ TEST_CASE("blockout broad phase does not change authored ownership on coplanar t
         return vertex.material_kind == material_id(SurfaceMaterial::Metal);
     }));
 }
+
+TEST_CASE("blockout face coverage requires both depth contact and projected overlap")
+{
+    using RelayCore::SurfaceMaterial;
+    for (int axis = 0; axis < 3; ++axis)
+        for (const int direction : {-1, 1})
+            for (const float gap : {0.00005F, 0.00015F})
+                for (const bool projected_overlap : {false, true})
+                {
+                    CAPTURE(axis);
+                    CAPTURE(direction);
+                    CAPTURE(gap);
+                    CAPTURE(projected_overlap);
+                    RelayCore::BlockoutLevel level{};
+                    level.solids.push_back({{0, 0, 0}, {1, 1, 1}, SurfaceMaterial::Concrete});
+                    RelayCore::BlockoutSolid neighbour{{0, 0, 0}, {1, 1, 1}, SurfaceMaterial::Glass};
+                    neighbour.mins[axis] = direction > 0 ? 1 + gap : -0.1F - gap;
+                    neighbour.maxs[axis] = direction > 0 ? 1.1F + gap : -gap;
+                    if (!projected_overlap)
+                    {
+                        neighbour.mins[(axis + 1) % 3] = 1 - 0.00005F;
+                        neighbour.maxs[(axis + 1) % 3] = 2;
+                    }
+                    level.solids.push_back(neighbour);
+
+                    const auto data = RelayCore::render::build_blockout_render_data(level);
+                    REQUIRE(data.chunks.size() == 2);
+                    CHECK(data.chunks[0].triangle_count == (projected_overlap && gap < 0.0001F ? 10U : 12U));
+                    CHECK(data.chunks[1].transparent);
+                }
+}
