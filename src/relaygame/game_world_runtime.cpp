@@ -865,6 +865,7 @@ namespace RelayGame
         );
         if (result.restored)
         {
+            audio_state_.mission_completion_pending = false;
             for (auto& turret : combat_state_.turrets)
                 turret.hit_feedback = {};
             for (auto& enemy : enemies_)
@@ -931,6 +932,12 @@ namespace RelayGame
                 return &exit;
         }
         return nullptr;
+    }
+
+    auto GameWorldRuntime::take_pending_mission_completion_cue() -> std::filesystem::path
+    {
+        return std::exchange(audio_state_.mission_completion_pending, false) ? audio_cues_.mission_complete
+                                                                           : std::filesystem::path{};
     }
 
     void GameWorldRuntime::defer_level_exit_until_left(const LevelExit& failed_exit)
@@ -1260,7 +1267,7 @@ namespace RelayGame
             signaled_target_ids_
         );
         if (!mission_was_complete && mission_runtime_.snapshot().completed)
-            play_gameplay_audio(services, audio_cues_.mission_complete);
+            audio_state_.mission_completion_pending = !audio_cues_.mission_complete.empty();
     }
 
     void GameWorldRuntime::refresh_runtime_usables_and_focus()

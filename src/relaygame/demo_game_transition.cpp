@@ -1,3 +1,4 @@
+#include "relaycore/audio/audio_system.h"
 #include "relaycore/core/log.h"
 #include "relaycore/core/profiling.h"
 #include "relaycore/render/renderer.h"
@@ -24,6 +25,18 @@ namespace RelayGame
         const std::string source_level_path = runtime_.level_path();
         std::vector<SavedGame> history;
         SavedGame arrival;
+        const auto completion_cue = runtime_.take_pending_mission_completion_cue();
+        const auto play_completion_cue = [&] {
+            if (completion_cue.empty())
+                return;
+            try
+            {
+                services.audio_system().play_one_shot(completion_cue);
+            } catch (const std::exception& error)
+            {
+                RelayCore::log::warn("[audio] Mission completion cue could not be played: {}", error.what());
+            }
+        };
         try
         {
             auto previous = runtime_.capture_saved_game(played_seconds_, flashlight_on_);
@@ -78,6 +91,7 @@ namespace RelayGame
             transition.succeeded();
         } catch (const std::exception& error)
         {
+            play_completion_cue();
             runtime_.defer_level_exit_until_left(exit);
             progress_message_.clear();
             set_pause(true, services);
@@ -90,6 +104,8 @@ namespace RelayGame
             RelayCore::log::error("[gameplay] {}", progress_message_);
             return;
         }
+
+        play_completion_cue();
 
         visited_levels_ = std::move(history);
         saved_step_ = runtime_.mission_status().current_step;

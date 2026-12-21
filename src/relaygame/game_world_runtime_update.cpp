@@ -26,6 +26,18 @@ namespace RelayGame
                 simulate_fixed_step(sim_frame, frame_actions_, services);
             });
 
+        if (audio_state_.mission_completion_pending)
+        {
+            if (!combat_state_.player.alive)
+                audio_state_.mission_completion_pending = false;
+            else if (active_level_exit() == nullptr)
+            {
+                // Otherwise let the exit play it after the outgoing one-shots are stopped.
+                audio_state_.mission_completion_pending = false;
+                play_gameplay_audio(services, audio_cues_.mission_complete);
+            }
+        }
+
         refresh_runtime_usables_and_focus();
         handle_inspector_pin_input();
         update_trigger_overlap_count();

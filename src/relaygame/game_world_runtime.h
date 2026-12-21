@@ -49,6 +49,7 @@ namespace RelayGame
         void restore_encounter_snapshot(const EncounterSnapshot& snapshot);
         [[nodiscard]] auto active_level_exit() -> const LevelExit*;
         void defer_level_exit_until_left(const LevelExit& failed_exit);
+        [[nodiscard]] auto take_pending_mission_completion_cue() -> std::filesystem::path;
         [[nodiscard]] auto has_completion_exit() const noexcept -> bool
         {
             for (const auto& exit : exits_)
@@ -263,6 +264,7 @@ namespace RelayGame
         struct AudioState {
             bool initialized = false;
             bool has_active_loop = false;
+            bool mission_completion_pending = false;
             int active_zone_index = -1;
             float master_volume = 0.0F;
             float active_loop_volume = 0.0F;
