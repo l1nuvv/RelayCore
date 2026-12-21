@@ -22,6 +22,20 @@ namespace RelayCore::render
         constexpr std::uint32_t magic = 0x46455252; // RREF.
         constexpr std::uint32_t version = 1;
         constexpr std::uint32_t bake_revision = 1;
+        constexpr std::size_t texel_bytes = 16;
+        constexpr std::size_t block_texels = 1024;
+
+        auto read_word(const unsigned char* bytes) -> std::uint32_t
+        {
+            return static_cast<std::uint32_t>(bytes[0]) | (static_cast<std::uint32_t>(bytes[1]) << 8)
+                   | (static_cast<std::uint32_t>(bytes[2]) << 16) | (static_cast<std::uint32_t>(bytes[3]) << 24);
+        }
+
+        void write_word(unsigned char* bytes, std::uint32_t word)
+        {
+            for (std::size_t i = 0; i < 4; ++i)
+                bytes[i] = static_cast<unsigned char>(word >> (8 * i));
+        }
         auto finite(glm::vec3 v) -> bool
         {
             return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
@@ -283,8 +297,9 @@ namespace RelayCore::render
         validate_reflection_probe(p);
         std::ofstream output(path, std::ios::binary | std::ios::trunc);
         const auto integer = [&](std::uint32_t v) {
-            for (int shift = 0; shift < 32; shift += 8)
-                output.put(static_cast<char>(v >> shift));
+            std::array<unsigned char, 4> bytes;
+            write_word(bytes.data(), v);
+            output.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         };
         const auto vector = [&](glm::vec3 v) {
             for (int axis = 0; axis < 3; ++axis)
@@ -299,11 +314,22 @@ namespace RelayCore::render
         integer(p.settings.samples);
         integer(static_cast<std::uint32_t>(p.source_signature));
         integer(static_cast<std::uint32_t>(p.source_signature >> 32));
+        // Encode bounded little-endian blocks without depending on GLM layout or native endianness.
+        std::array<unsigned char, texel_bytes * block_texels> block;
         for (const auto& mip : p.mips)
-            for (const auto texel : mip)
+            for (std::size_t first = 0; first < mip.size(); first += block_texels)
             {
-                vector(glm::vec3{texel});
-                integer(std::bit_cast<std::uint32_t>(texel.w));
+                const auto count = std::min(block_texels, mip.size() - first);
+                for (std::size_t i = 0; i < count; ++i)
+                    for (int channel = 0; channel < 4; ++channel)
+                        write_word(
+                            block.data() + i * texel_bytes + channel * 4,
+                            std::bit_cast<std::uint32_t>(mip[first + i][channel])
+                        );
+                output.write(
+                    reinterpret_cast<const char*>(block.data()),
+                    static_cast<std::streamsize>(count * texel_bytes)
+                );
             }
         output.close();
         require(static_cast<bool>(output), "cannot write reflection product");
@@ -317,14 +343,15 @@ namespace RelayCore::render
             require(length >= 60 && length <= 9 * 1024 * 1024, "invalid reflection product size");
             input.seekg(0);
             const auto integer = [&]() -> std::uint32_t {
-                std::uint32_t value = 0;
-                for (int shift = 0; shift < 32; shift += 8)
-                {
-                    const auto byte = input.get();
-                    require(byte != EOF, "truncated reflection product");
-                    value |= static_cast<std::uint32_t>(byte) << shift;
-                }
-                return value;
+                std::array<unsigned char, 4> bytes;
+                require(
+                    static_cast<bool>(input.read(
+                        reinterpret_cast<char*>(bytes.data()),
+                        static_cast<std::streamsize>(bytes.size())
+                    )),
+                    "truncated reflection product"
+                );
+                return read_word(bytes.data());
             };
             const auto vector = [&]() -> glm::vec3 {
                 return {
@@ -346,18 +373,29 @@ namespace RelayCore::render
             validate_reflection_settings(p.settings);
             std::size_t expected = 60;
             for (auto size = p.settings.resolution; size; size >>= 1)
-                expected += 6 * size * size * 16;
+                expected += 6 * size * size * texel_bytes;
             require(
                 length == static_cast<std::streamoff>(expected),
                 "reflection product payload size differs from dimensions"
             );
+            std::array<unsigned char, texel_bytes * block_texels> block;
             for (auto size = p.settings.resolution; size; size >>= 1)
             {
                 auto& mip = p.mips.emplace_back(6 * size * size);
-                for (auto& texel : mip)
+                for (std::size_t first = 0; first < mip.size(); first += block_texels)
                 {
-                    const auto rgb = vector();
-                    texel = {rgb, std::bit_cast<float>(integer())};
+                    const auto count = std::min(block_texels, mip.size() - first);
+                    require(
+                        static_cast<bool>(input.read(
+                            reinterpret_cast<char*>(block.data()),
+                            static_cast<std::streamsize>(count * texel_bytes)
+                        )),
+                        "truncated reflection product"
+                    );
+                    for (std::size_t i = 0; i < count; ++i)
+                        for (int channel = 0; channel < 4; ++channel)
+                            mip[first + i][channel] =
+                                std::bit_cast<float>(read_word(block.data() + i * texel_bytes + channel * 4));
                 }
             }
             validate_reflection_probe(p);

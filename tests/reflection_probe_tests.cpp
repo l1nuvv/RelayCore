@@ -3,6 +3,7 @@
 #include "relaygame/world_irradiance.h"
 
 #include <doctest/doctest.h>
+#include <array>
 #include <fstream>
 #include <glm/geometric.hpp>
 #include <utility>
@@ -112,4 +113,50 @@ TEST_CASE("reflection authoring rejects duplicate probes, invalid bounds and uns
         bad.entities[0].properties[key] = value;
         CHECK_THROWS_AS(static_cast<void>(RelayGame::world_reflection_source(bad)), std::runtime_error);
     }
+}
+
+TEST_CASE("reflection product preserves little-endian texels across blocks and mips")
+{
+    using namespace RelayCore::render;
+    ReflectionProbe probe{{{}, {-2, -2, -2}, {2, 2, 2}, 16, 64}, 0x123456789abcdef0ULL, {}};
+    for (auto size = 16u; size; size >>= 1)
+        probe.mips.emplace_back(6 * size * size, glm::vec4{0, 0, 0, 1});
+    probe.mips[0][1023] = {1, 0, 0, 1};
+    probe.mips[0][1024] = {0, 2, 0, 1};
+    probe.mips[1][0] = {0, 0, 4, 1};
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto path = temp.path() / "blocks.rcreflection";
+    write_reflection_probe(path, probe);
+    {
+        std::ifstream input(path, std::ios::binary);
+        const auto texel_at = [&](std::size_t index) {
+            std::array<unsigned char, 16> bytes{};
+            input.seekg(static_cast<std::streamoff>(60 + index * bytes.size()));
+            REQUIRE(input.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size())));
+            return bytes;
+        };
+        CHECK(texel_at(1023) == (std::array<unsigned char, 16>{0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63}));
+        CHECK(texel_at(1024) == (std::array<unsigned char, 16>{0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 128, 63}));
+        CHECK(
+            texel_at(6 * 16 * 16)
+            == (std::array<unsigned char, 16>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 64, 0, 0, 128, 63})
+        );
+    }
+    const auto loaded = read_reflection_probe(path);
+    CHECK(loaded.source_signature == probe.source_signature);
+    CHECK(loaded.mips == probe.mips);
+    {
+        std::fstream file(path, std::ios::binary | std::ios::in | std::ios::out);
+        file.seekp(60 + 1024 * 16 + 15);
+        file.put(0);
+    }
+    CHECK_THROWS_WITH(
+        static_cast<void>(read_reflection_probe(path)),
+        doctest::Contains("reflection texels require finite nonnegative radiance and alpha 1")
+    );
+    std::filesystem::resize_file(path, std::filesystem::file_size(path) - 1);
+    CHECK_THROWS_WITH(
+        static_cast<void>(read_reflection_probe(path)),
+        doctest::Contains("reflection product payload size differs from dimensions")
+    );
 }
