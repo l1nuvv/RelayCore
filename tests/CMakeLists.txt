@@ -72,6 +72,13 @@ if(CMAKE_GENERATOR MATCHES "^Ninja")
             "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/collision_source_fields_test.cmake")
     set_tests_properties(relaycore.tooling.collision_source_fields PROPERTIES TIMEOUT 60)
+    add_test(NAME relaycore.tooling.model_import_dependencies
+        COMMAND "${CMAKE_COMMAND}"
+            "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}" "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
+            "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}" "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
+            "-DGLM_INCLUDE_DIRS=$<TARGET_PROPERTY:glm::glm,INTERFACE_INCLUDE_DIRECTORIES>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/model_import_dependencies_test.cmake")
+    set_tests_properties(relaycore.tooling.model_import_dependencies PROPERTIES TIMEOUT 120)
     add_test(NAME relaycore.tooling.probe_cache_recovery
         COMMAND "${CMAKE_COMMAND}"
             "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}" "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"

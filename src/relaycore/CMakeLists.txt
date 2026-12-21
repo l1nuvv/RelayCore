@@ -47,9 +47,7 @@ set(RELAYCORE_ENGINE_SOURCES
     render/vulkan_material_table.cpp
     render/vma_impl.cpp
     render/mesh.cpp
-    render/meshlets.cpp
     render/static_model.cpp
-    render/model_asset.cpp
     render/reflection_probe.cpp
     render/irradiance_probes.cpp
     render/render_authoring_config.cpp
@@ -142,6 +140,8 @@ set(RELAYCORE_ENGINE_HEADERS
     world/world_collision.h
 )
 
+relaycore_add_model_codec()
+
 add_library(relaycore_engine STATIC)
 add_library(RelayCore::engine ALIAS relaycore_engine)
 
@@ -188,6 +188,7 @@ target_link_libraries(
         spdlog::spdlog
         glm::glm
     PRIVATE
+        RelayCore::model_codec
         RelayCore::miniaudio_headers
         ${RELAYCORE_IMGUI_TARGET}
         RmlUi::RmlUi
