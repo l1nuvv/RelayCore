@@ -1,6 +1,7 @@
 #include "relaycore/physics/world_query.h"
 
 #include "relaycore/core/profiling.h"
+#include "relaycore/physics/aabb_ray.h"
 #include "relaycore/physics/physics_world.h"
 
 #include <algorithm>
@@ -77,27 +78,56 @@ namespace RelayCore::physics
         RELAYCORE_PROFILE_FUNCTION();
         auto result =
             physics_ ? physics_->raycast(origin, direction, max_distance, mask) : std::optional<WorldQueryHit>{};
+        const auto static_colliders = physics_ ? std::span<const WorldCollider>{} : colliders_[0];
+        const auto count = static_colliders.size() + colliders_[1].size() + colliders_[2].size();
+        if (count == 0)
+            return result;
+
         float distance = result ? result->distance : max_distance;
-        for (const auto colliders :
-             {physics_ ? std::span<const WorldCollider>{} : colliders_[0], colliders_[1], colliders_[2]})
+        const auto included = [mask](const WorldCollider& collider) {
+            return (static_cast<std::uint8_t>(mask) & static_cast<std::uint8_t>(query_layer(collider.object.kind)))
+                   != 0;
+        };
+        const auto accept_hit = [&](const WorldCollider& collider, const RayIntersection& hit) {
+            distance = hit.distance;
+            result = WorldQueryHit{
+                .distance = distance,
+                .fraction = max_distance > 0 ? distance / max_distance : 0,
+                .position = origin + direction * distance,
+                .normal = hit.normal,
+                .surface = collider.surface,
+                .object = collider.object,
+            };
+        };
+
+        // With only one candidate, calculate reciprocals only for the axes we actually reach.
+        if (count == 1)
+        {
+            const auto group = !static_colliders.empty() ? static_colliders
+                               : !colliders_[1].empty()   ? colliders_[1]
+                                                          : colliders_[2];
+            const auto& collider = group.front();
+            if (included(collider))
+                if (const auto hit = ray_intersection(origin, direction, collider.bounds, distance))
+                    accept_hit(collider, *hit);
+            return result;
+        }
+
+        const std::array slabs{
+            detail::make_ray_slab_axis(direction.x),
+            detail::make_ray_slab_axis(direction.y),
+            detail::make_ray_slab_axis(direction.z),
+        };
+        const auto slab_axis = [&](int axis) { return slabs[axis]; };
+        for (const auto colliders : {static_colliders, colliders_[1], colliders_[2]})
+        {
             for (const auto& collider : colliders)
             {
-                if ((static_cast<std::uint8_t>(mask) & static_cast<std::uint8_t>(query_layer(collider.object.kind)))
-                    == 0)
-                    continue;
-                const auto hit = ray_intersection(origin, direction, collider.bounds, distance);
-                if (!hit)
-                    continue;
-                distance = hit->distance;
-                result = WorldQueryHit{
-                    .distance = distance,
-                    .fraction = max_distance > 0 ? distance / max_distance : 0,
-                    .position = origin + direction * distance,
-                    .normal = hit->normal,
-                    .surface = collider.surface,
-                    .object = collider.object,
-                };
+                if (included(collider))
+                    if (const auto hit = detail::intersect_aabb_ray(origin, collider.bounds, distance, slab_axis))
+                        accept_hit(collider, *hit);
             }
+        }
         return result;
     }
 
