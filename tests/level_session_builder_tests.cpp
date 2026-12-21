@@ -1,6 +1,7 @@
 #include "relaycore/core/log.h"
 #include "relaycore/core/profiling.h"
 #include "relaygame/level_session_builder.h"
+#include "relaygame/save_game.h"
 
 #include <array>
 #include <cmath>
@@ -21,6 +22,40 @@ namespace
         return std::abs(lhs - rhs) <= 0.0001F;
     }
 } // namespace
+
+TEST_CASE("continue explains how to recover a missing saved level after moving the folder")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto original_folder = temp.path() / "original";
+    const auto moved_folder = temp.path() / "moved";
+    const auto original_map = original_folder / "level.toml";
+    const auto moved_map = moved_folder / "level.toml";
+    std::filesystem::create_directory(original_folder);
+    {
+        std::ofstream out{original_map};
+        REQUIRE(out.is_open());
+        out << "[[solid]]\norigin = [0, -0.1, 0]\nsize = [4, 0.2, 4]\nmaterial = \"Floor\"\n"
+            << "[[entity]]\nclassname = \"player_spawn\"\norigin = [0, 0.01, 0]\n";
+    }
+
+    RelayCore::core::GameplayConfig config;
+    config.level_path = moved_map.string();
+    const RelayGame::LevelSessionBuilder builder{config};
+    RelayGame::SavedGame save;
+    save.world.level_path = original_map.string();
+    REQUIRE(builder.build_for_continue(save).level_path == original_map);
+
+    std::filesystem::rename(original_folder, moved_folder);
+    REQUIRE(builder.build().level_path == moved_map);
+    CHECK_THROWS_WITH(
+        static_cast<void>(builder.build_for_continue(save)),
+        doctest::Contains("Если вы перенесли игру, верните её в прежнюю папку.")
+    );
+
+    std::filesystem::rename(moved_folder, original_folder);
+    CHECK(builder.build_for_continue(save).level_path == original_map);
+}
 
 TEST_CASE("level session builder rejects an unresolvable presentation activation")
 {

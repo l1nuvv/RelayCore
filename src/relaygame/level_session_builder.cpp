@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <glm/trigonometric.hpp>
 #include <stdexcept>
+#include <system_error>
 
 namespace RelayGame
 {
@@ -122,9 +123,16 @@ namespace RelayGame
 
     auto LevelSessionBuilder::build_for_continue(const SavedGame& save) const -> LevelSession
     {
+        const std::filesystem::path path{save.world.level_path};
+        std::error_code path_error;
+        if (path.is_absolute() && !std::filesystem::exists(path, path_error) && !path_error)
+            throw std::runtime_error(
+                "Карта из сохранения не найдена. Если вы перенесли игру, верните её в прежнюю папку. "
+                "Сохранение не изменено."
+            );
         if (save.level_entry.empty())
-            return build(save.world.level_path);
-        return build_at_entry(save.world.level_path, save.level_entry);
+            return build(path);
+        return build_at_entry(path, save.level_entry);
     }
 
     auto LevelSessionBuilder::build(const std::filesystem::path& path) const -> LevelSession
