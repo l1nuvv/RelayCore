@@ -114,11 +114,17 @@ namespace RelayCore::core
 
         [[nodiscard]] auto cell_coord(const float axis) const -> int
         {
-            const double cell = std::floor(static_cast<double>(axis) / static_cast<double>(cell_size_));
-            if (!std::isfinite(cell) || cell < std::numeric_limits<int>::min()
-                || cell > std::numeric_limits<int>::max())
+            const double coordinate = static_cast<double>(axis);
+            // The default power-of-two grid scales exactly; custom grids keep double division.
+            const double scaled = cell_size_ == 4.0F ? coordinate * 0.25 : coordinate / static_cast<double>(cell_size_);
+            constexpr double min_cell = std::numeric_limits<int>::min();
+            constexpr double end_cell = static_cast<double>(std::numeric_limits<int>::max()) + 1.0;
+            if (!(scaled >= min_cell && scaled < end_cell))
                 throw std::out_of_range("SpatialIndex2D coordinate is outside the signed cell range");
-            return static_cast<int>(cell);
+
+            // Conversion truncates toward zero. Correct negative fractions to keep floor semantics.
+            const auto truncated = static_cast<int>(scaled);
+            return truncated - static_cast<int>(scaled < truncated);
         }
 
         [[nodiscard]] auto checked_range(const physics::Aabb& bounds) const -> CellRange
