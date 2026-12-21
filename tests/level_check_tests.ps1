@@ -20,6 +20,39 @@ try {
     Assert-Check ($LASTEXITCODE -eq 0 -and $entry.spawn[0] -eq 4 -and $entry.spawn[2] -eq 9) 'Named entry was not applied.'
     $invalidEntry = (& $Executable $map --entry missing) -join "`n" | ConvertFrom-Json
     Assert-Check ($LASTEXITCODE -eq 1 -and -not $invalidEntry.valid -and $invalidEntry.error -match 'missing level_entry') 'Missing entry needs a useful failure.'
+    $sandbox = [IO.File]::ReadAllText($map)
+    $spawnPattern = '(?m)(classname = "player_spawn"\r?\n)origin = \[0,0\.02,0\]'
+    Assert-Check ([regex]::Matches($sandbox, $spawnPattern).Count -eq 1) 'Sandbox spawn fixture no longer matches.'
+    $shifted = Join-Path $fixture 'sandbox spawn by wall.toml'
+    [IO.File]::WriteAllText($shifted, [regex]::Replace($sandbox, $spawnPattern, '${1}origin = [0,0.02,6.25]'))
+    $spawnError = (& $Executable $shifted) -join "`n" | ConvertFrom-Json
+    Assert-Check ($LASTEXITCODE -eq 1 -and -not $spawnError.valid -and $spawnError.error -match 'player_spawn') 'A player start overlapping a solid must not validate.'
+    Assert-Check ($spawnError.spawn[2] -eq 6.25 -and $spawnError.spawn_source.line -gt 0) 'The report must locate the authored player start.'
+    Assert-Check ($spawnError.blocker.kind -eq 'solid' -and $spawnError.blocker.source.line -gt 0) 'The report must locate the authored wall.'
+    Assert-Check ($spawnError.blocker.bounds.maxs[2] -lt $spawnError.spawn[2]) 'The fixture should catch a player box overlap even with the spawn centre outside the wall.'
+    $namedControl = (& $Executable $shifted --entry arena) -join "`n" | ConvertFrom-Json
+    Assert-Check ($LASTEXITCODE -eq 0 -and $namedControl.valid -and $namedControl.spawn[2] -eq 9) 'A selected safe entry must not validate the unused default spawn.'
+    [IO.File]::WriteAllText($shifted, [regex]::Replace($sandbox, $spawnPattern, '${1}origin = [0,-0.0005,0]'))
+    $floorControl = (& $Executable $shifted) -join "`n" | ConvertFrom-Json
+    Assert-Check ($LASTEXITCODE -eq 0 -and $floorControl.valid) 'A floor contact inside the movement epsilon must remain valid.'
+    $propMap = Join-Path $fixture 'sandbox spawn in prop.toml'
+    $propSource = @'
+[[entity]]
+classname = 'player_spawn'
+origin = [3,0.2,0]
+
+[[entity]]
+classname = 'prop_static'
+origin = [3,0,0]
+model = 'models/service_cylinder.rcmodel'
+collision_mins = [-0.2,0,-0.2]
+collision_maxs = [0.2,1,0.2]
+collision_material = 'metal'
+'@
+    [IO.File]::WriteAllText($propMap, $propSource)
+    $propError = (& $Executable $propMap) -join "`n" | ConvertFrom-Json
+    Assert-Check ($LASTEXITCODE -eq 1 -and -not $propError.valid -and $propError.blocker.kind -eq 'prop_collider') 'A derived prop collider must also block a player start.'
+    Assert-Check ($propError.blocker.entity_index -eq 1 -and $propError.blocker.source.line -gt 0) 'The report must identify the collision owner, not a derived solid index.'
     $invalid = Join-Path $fixture 'invalid.toml'
     [IO.File]::WriteAllText($invalid, "[[entity]]`nclassname = [")
     $parseError = (& $Executable $invalid) -join "`n" | ConvertFrom-Json
@@ -56,7 +89,7 @@ next_entry = 'bad_entry'
     Write-Host 'level_check_tests: passed'
 } finally {
     $resolvedFixture = [IO.Path]::GetFullPath($fixture)
-    $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
-    if (-not $resolvedFixture.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe fixture cleanup path.' }
+    $fixtureParent = [IO.Path]::GetDirectoryName($resolvedFixture)
+    if ([IO.Path]::GetRelativePath([IO.Path]::GetTempPath(), $fixtureParent) -ne '.') { throw 'Unsafe fixture cleanup path.' }
     Remove-Item -LiteralPath $resolvedFixture -Recurse -Force
 }
