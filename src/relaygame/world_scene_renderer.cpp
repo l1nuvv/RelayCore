@@ -532,6 +532,8 @@ namespace RelayGame
     )
     {
         RELAYCORE_PROFILE_FUNCTION();
+        static_prop_draws_.clear();
+        static_prop_triangles_ = 0;
         props_.clear();
         viewmodel_motion_ = {};
         panel_presentations_ = scene_data.panel_presentations;
@@ -678,6 +680,42 @@ namespace RelayGame
                  prop.casts_shadow}
             );
         }
+        // Static prop materials and world transforms last for the installed scene.
+        for (const auto& prop : props_)
+        {
+            if (prop.asset)
+            {
+                for (const auto& part : prop.asset->parts)
+                {
+                    const auto& mesh = prop.asset->meshes[part.mesh];
+                    const auto& surface = prop.asset->materials[part.material];
+                    static_prop_draws_.push(
+                        mesh,
+                        prop.transform * part.transform,
+                        RelayCore::render::RenderPass::Opaque,
+                        &surface.base_color,
+                        true,
+                        surface.normal.cpu_data() ? &surface.normal : nullptr,
+                        surface.normal_scale,
+                        surface.metallic_roughness,
+                        surface.metallic_roughness_map.valid() ? &surface.metallic_roughness_map : nullptr,
+                        surface.occlusion.valid() ? &surface.occlusion : nullptr,
+                        surface.occlusion_strength,
+                        surface.emissive.valid() ? &surface.emissive : nullptr,
+                        surface.emissive_factor,
+                        prop.casts_shadow
+                    );
+                    static_prop_triangles_ += static_cast<std::uint32_t>(mesh.index_count() / 3);
+                }
+                continue;
+            }
+            static_prop_draws_
+                .push(prop.model->mesh, prop.transform, RelayCore::render::RenderPass::Opaque, &prop.model->texture);
+            static_prop_draws_.items().back().casts_shadow = prop.casts_shadow;
+            static_prop_triangles_ += static_cast<std::uint32_t>(prop.model->mesh.index_count() / 3);
+        }
+        for (auto& item : static_prop_draws_.items())
+            item.previous_model_matrix = item.model_matrix;
         RelayCore::render::CpuColorMeshData door_mesh_data = RelayCore::render::make_color_box_mesh_data();
         RelayCore::render::CpuColorMeshData pickup_mesh_data = RelayCore::render::make_color_box_mesh_data();
         RelayCore::render::CpuColorMeshData pickup_highlight_mesh_data = RelayCore::render::make_color_box_mesh_data();
@@ -851,6 +889,8 @@ namespace RelayGame
         transparent_submissions_.clear();
         render_chunks_.clear();
         render_chunks_.shrink_to_fit();
+        static_prop_draws_ = {};
+        static_prop_triangles_ = 0;
         props_.clear();
         viewmodel_motion_ = {};
         enemy_model_.reset();
@@ -988,8 +1028,9 @@ namespace RelayGame
         diagnostics_.culled_chunks = 0;
         diagnostics_.opaque_visible_chunks = 0;
         diagnostics_.transparent_visible_chunks = 0;
-        diagnostics_.draw_calls = 0;
-        diagnostics_.opaque_draw_calls = 0;
+        const auto static_prop_count = static_prop_draws_.items().size();
+        diagnostics_.draw_calls = static_cast<std::uint32_t>(static_prop_count);
+        diagnostics_.opaque_draw_calls = diagnostics_.draw_calls;
         diagnostics_.overlay_draw_calls = 0;
         diagnostics_.transparent_draw_calls = 0;
         diagnostics_.door_draw_calls = 0;
@@ -998,60 +1039,21 @@ namespace RelayGame
         diagnostics_.feedback_draw_calls = 0;
         diagnostics_.inspector_draw_calls = 0;
         diagnostics_.inspector_marker_draw_calls = 0;
-        diagnostics_.triangles = 0;
-        diagnostics_.opaque_triangles = 0;
+        diagnostics_.triangles = static_prop_triangles_;
+        diagnostics_.opaque_triangles = static_prop_triangles_;
         diagnostics_.overlay_triangles = 0;
         diagnostics_.transparent_triangles = 0;
         diagnostics_.local_light_count = 0;
-        render_queue_.clear();
+        render_queue_ = static_prop_draws_;
         shadow_casters_.clear();
         transparent_submissions_.clear();
         render_queue_.reserve(
-            render_chunks_.size() + props_.size() + doors.size() + turrets.size() + enemies.size()
+            render_chunks_.size() + static_prop_count + doors.size() + turrets.size() + enemies.size()
             + (usables.size() * 3)
         );
         shadow_casters_.reserve(
             render_chunks_.size() + props_.size() + doors.size() + turrets.size() + enemies.size() + usables.size() * 2
         );
-        for (const auto& prop : props_)
-        {
-            if (prop.asset)
-            {
-                for (const auto& part : prop.asset->parts)
-                {
-                    const auto& mesh = prop.asset->meshes[part.mesh];
-                    const auto& surface = prop.asset->materials[part.material];
-                    render_queue_.push(
-                        mesh,
-                        prop.transform * part.transform,
-                        RelayCore::render::RenderPass::Opaque,
-                        &surface.base_color,
-                        true,
-                        surface.normal.cpu_data() ? &surface.normal : nullptr,
-                        surface.normal_scale,
-                        surface.metallic_roughness,
-                        surface.metallic_roughness_map.valid() ? &surface.metallic_roughness_map : nullptr,
-                        surface.occlusion.valid() ? &surface.occlusion : nullptr,
-                        surface.occlusion_strength,
-                        surface.emissive.valid() ? &surface.emissive : nullptr,
-                        surface.emissive_factor,
-                        prop.casts_shadow
-                    );
-                    record_render_draw(
-                        RelayCore::render::RenderPass::Opaque,
-                        static_cast<std::uint32_t>(mesh.index_count() / 3)
-                    );
-                }
-                continue;
-            }
-            render_queue_
-                .push(prop.model->mesh, prop.transform, RelayCore::render::RenderPass::Opaque, &prop.model->texture);
-            render_queue_.items().back().casts_shadow = prop.casts_shadow;
-            record_render_draw(
-                RelayCore::render::RenderPass::Opaque,
-                static_cast<std::uint32_t>(prop.model->mesh.index_count() / 3)
-            );
-        }
         transparent_submissions_.reserve(
             render_chunks_.size() + (environment.empty() ? environment_.size() : environment.size()) * 12
         );
@@ -1097,8 +1099,8 @@ namespace RelayGame
             }
         }
 
-        // Authored props and level chunks do not move; dynamic submissions below require correspondence.
-        for (auto& item : render_queue_.items())
+        // Cached props already carry their transform. Visible blockout chunks are also stationary.
+        for (auto& item : render_queue_.items().subspan(static_prop_count))
             item.previous_model_matrix = item.model_matrix;
 
         render_doors(camera, doors);

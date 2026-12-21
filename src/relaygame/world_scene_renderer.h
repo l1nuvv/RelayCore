@@ -346,5 +346,7 @@ namespace RelayGame
         RelayCore::render::RenderQueue render_queue_{};
         RelayCore::render::RenderQueue shadow_casters_{};
         RelayCore::render::WorldDiagnostics diagnostics_{};
+        RelayCore::render::RenderQueue static_prop_draws_{};
+        std::uint32_t static_prop_triangles_ = 0;
     };
 } // namespace RelayGame

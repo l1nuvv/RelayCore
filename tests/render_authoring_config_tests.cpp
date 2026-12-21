@@ -1,4 +1,5 @@
 #include "relaycore/core/log.h"
+#include "relaycore/core/paths.h"
 #include "relaycore/render/camera.h"
 #include "relaycore/render/render_authoring_config.h"
 #include "relaycore/world/blockout_level.h"
@@ -215,4 +216,45 @@ TEST_CASE("scene preparation can omit unused turret models without retaining sta
     scene.initialize(data, models, WorldSceneRenderer::TurretAssets::Preload);
     CHECK(scene.resource_items().size() == preloaded);
     CHECK_NOTHROW(scene.prepare_render_queue(camera, 0, {}, turrets, {}, -1, {}, false));
+}
+
+TEST_CASE("static prop draws follow the installed scene and color mode")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    using namespace RelayCore::render;
+
+    RelayGame::PreparedWorldSceneData data;
+    data.props.emplace_back();
+    auto& prop = data.props.front();
+    StaticModelCache models;
+    RelayGame::WorldSceneRenderer scene;
+    PerspectiveCamera camera;
+    const auto verify = [&](const char* model_path, ColorPipelineMode mode, TextureEncoding encoding, bool shadow) {
+        data.color_pipeline_mode = mode;
+        prop.model = RelayCore::core::asset_path(model_path);
+        prop.transform[3].x += 2.0F;
+        prop.casts_shadow = shadow;
+        scene.initialize(data, models, RelayGame::WorldSceneRenderer::TurretAssets::Unneeded);
+        const auto model = models.load(prop.model, encoding);
+        for (const float time : {0.0F, 1.0F})
+        {
+            scene.prepare_render_queue(camera, time, {}, {}, {}, -1, {}, false);
+            const auto draws = scene.render_items();
+            REQUIRE(draws.size() == model->parts.size());
+            for (std::size_t i = 0; i < draws.size(); ++i)
+            {
+                const auto& part = model->parts[i];
+                CHECK(draws[i].mesh == &model->meshes[part.mesh]);
+                CHECK(draws[i].model_matrix == prop.transform * part.transform);
+                CHECK(draws[i].previous_model_matrix == draws[i].model_matrix);
+                CHECK(draws[i].diffuse_texture == &model->materials[part.material].base_color);
+                CHECK(draws[i].casts_shadow == shadow);
+            }
+        }
+    };
+    verify("models/service_key.rcmodel", ColorPipelineMode::hardware_srgb, TextureEncoding::srgb, false);
+    verify("models/panel_door.rcmodel", ColorPipelineMode::legacy_gamma, TextureEncoding::linear, true);
+    scene.shutdown();
+    CHECK(scene.render_items().empty());
 }
