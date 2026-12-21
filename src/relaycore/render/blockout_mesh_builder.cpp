@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <glm/geometric.hpp>
 #include <stdexcept>
@@ -37,6 +38,36 @@ namespace RelayCore::render
             float v0;
             float v1;
         };
+
+        struct BlockoutMeshScratch {
+            std::vector<std::size_t> nearby_solids;
+            std::vector<Rect2D> visible_rects;
+            std::vector<Rect2D> next_rects;
+        };
+
+        void collect_nearby_solids(
+            const std::vector<BlockoutSolid>& solids,
+            const std::size_t solid_index,
+            std::vector<std::size_t>& nearby
+        )
+        {
+            // Conservative broad phase: the clipping predicates still decide all face coverage
+            // and resolve coplanar ties. Keep near gaps and keep the original authored order.
+            constexpr float padding = 2.0F * kEpsilon;
+            const auto mins = solids[solid_index].mins - glm::vec3{padding};
+            const auto maxs = solids[solid_index].maxs + glm::vec3{padding};
+            nearby.clear();
+            for (std::size_t index = 0; index < solids.size(); ++index)
+            {
+                const auto& other = solids[index];
+                if (index == solid_index || other.maxs.x < mins.x || other.mins.x > maxs.x || other.maxs.y < mins.y
+                    || other.mins.y > maxs.y || other.maxs.z < mins.z || other.mins.z > maxs.z)
+                {
+                    continue;
+                }
+                nearby.push_back(index);
+            }
+        }
 
         [[nodiscard]] auto
         material_base_color(const SurfaceMaterial material, const RenderAuthoringConfig& authoring_config) -> glm::vec3
@@ -259,9 +290,9 @@ namespace RelayCore::render
             };
         }
 
-        void subtract_rect(std::vector<Rect2D>& visible_rects, const Rect2D& cutter)
+        void subtract_rect(std::vector<Rect2D>& visible_rects, std::vector<Rect2D>& next_rects, const Rect2D& cutter)
         {
-            std::vector<Rect2D> next_rects;
+            next_rects.clear();
             next_rects.reserve(visible_rects.size() * 4);
 
             for (const Rect2D& rect : visible_rects)
@@ -294,7 +325,7 @@ namespace RelayCore::render
                 }
             }
 
-            visible_rects = std::move(next_rects);
+            visible_rects.swap(next_rects);
         }
 
         [[nodiscard]] auto face_rect(const BlockoutSolid& solid, const FaceAxis face) -> Rect2D
@@ -751,20 +782,17 @@ namespace RelayCore::render
             const std::size_t solid_index,
             const FaceAxis face,
             const glm::vec3& color,
-            const RenderAuthoringConfig& authoring_config
+            const RenderAuthoringConfig& authoring_config,
+            BlockoutMeshScratch& scratch
         )
         {
-            const Rect2D original_rect = face_rect(solid, face);
-            std::vector<Rect2D> visible_rects{original_rect};
+            auto& visible_rects = scratch.visible_rects;
+            visible_rects.clear();
+            visible_rects.push_back(face_rect(solid, face));
             bool face_was_cut = false;
 
-            for (std::size_t other_index = 0; other_index < solids.size(); ++other_index)
+            for (const std::size_t other_index : scratch.nearby_solids)
             {
-                if (other_index == solid_index)
-                {
-                    continue;
-                }
-
                 const BlockoutSolid& other = solids[other_index];
 
                 const bool covered_from_outside = solid_covers_face_from_outside(solid, other, face);
@@ -779,7 +807,7 @@ namespace RelayCore::render
                     continue;
                 }
 
-                subtract_rect(visible_rects, face_cover_rect(solid, other, face));
+                subtract_rect(visible_rects, scratch.next_rects, face_cover_rect(solid, other, face));
                 face_was_cut = true;
                 if (visible_rects.empty())
                 {
@@ -805,11 +833,12 @@ namespace RelayCore::render
         }
     } // namespace
 
-    [[nodiscard]] auto build_blockout_mesh_for_solid(
+    [[nodiscard]] static auto build_blockout_mesh_for_solid(
         const BlockoutLevel& level,
         const std::size_t solid_index,
         const RenderAuthoringConfig& authoring_config,
-        const ColorPipelineMode color_pipeline_mode
+        const ColorPipelineMode color_pipeline_mode,
+        BlockoutMeshScratch& scratch
     ) -> CpuColorMeshData
     {
         const BlockoutSolid& solid = level.solids[solid_index];
@@ -818,11 +847,10 @@ namespace RelayCore::render
             throw std::runtime_error("Blockout solid has invalid bounds");
         }
 
-        CpuColorMeshData mesh{};
-        mesh.vertices.reserve(24);
-        mesh.indices.reserve(36);
-
         const auto& material = material_authoring(authoring_config, solid.material);
+        CpuColorMeshData mesh{};
+        mesh.vertices.reserve(material.transparent ? 4 : 24);
+        mesh.indices.reserve(material.transparent ? 6 : 36);
         const glm::vec3 base_color =
             color_pipeline_mode == ColorPipelineMode::hardware_srgb
                 ? compose_linear_surface_color(material.base_color, solid.tint, solid.brightness)
@@ -834,60 +862,23 @@ namespace RelayCore::render
             return mesh;
         }
 
-        append_visible_face(
-            mesh,
-            solid,
-            level.solids,
-            solid_index,
-            FaceAxis::PosZ,
-            shade(base_color, face_shade_factor(FaceAxis::PosZ)),
-            authoring_config
-        );
-        append_visible_face(
-            mesh,
-            solid,
-            level.solids,
-            solid_index,
-            FaceAxis::NegZ,
-            shade(base_color, face_shade_factor(FaceAxis::NegZ)),
-            authoring_config
-        );
-        append_visible_face(
-            mesh,
-            solid,
-            level.solids,
-            solid_index,
-            FaceAxis::NegX,
-            shade(base_color, face_shade_factor(FaceAxis::NegX)),
-            authoring_config
-        );
-        append_visible_face(
-            mesh,
-            solid,
-            level.solids,
-            solid_index,
-            FaceAxis::PosX,
-            shade(base_color, face_shade_factor(FaceAxis::PosX)),
-            authoring_config
-        );
-        append_visible_face(
-            mesh,
-            solid,
-            level.solids,
-            solid_index,
-            FaceAxis::PosY,
-            shade(base_color, face_shade_factor(FaceAxis::PosY)),
-            authoring_config
-        );
-        append_visible_face(
-            mesh,
-            solid,
-            level.solids,
-            solid_index,
-            FaceAxis::NegY,
-            shade(base_color, face_shade_factor(FaceAxis::NegY)),
-            authoring_config
-        );
+        collect_nearby_solids(level.solids, solid_index, scratch.nearby_solids);
+        constexpr std::array faces{
+            FaceAxis::PosZ, FaceAxis::NegZ, FaceAxis::NegX, FaceAxis::PosX, FaceAxis::PosY, FaceAxis::NegY
+        };
+        for (const FaceAxis face : faces)
+        {
+            append_visible_face(
+                mesh,
+                solid,
+                level.solids,
+                solid_index,
+                face,
+                shade(base_color, face_shade_factor(face)),
+                authoring_config,
+                scratch
+            );
+        }
 
         return mesh;
     }
@@ -904,10 +895,11 @@ namespace RelayCore::render
         mesh.vertices.reserve(level.solids.size() * 24);
         mesh.indices.reserve(level.solids.size() * 36);
 
+        BlockoutMeshScratch scratch;
         for (std::size_t solid_index = 0; solid_index < level.solids.size(); ++solid_index)
         {
             CpuColorMeshData solid_mesh =
-                build_blockout_mesh_for_solid(level, solid_index, authoring_config, color_pipeline_mode);
+                build_blockout_mesh_for_solid(level, solid_index, authoring_config, color_pipeline_mode, scratch);
 
             const std::uint32_t base_index = static_cast<std::uint32_t>(mesh.vertices.size());
             mesh.vertices.insert(mesh.vertices.end(), solid_mesh.vertices.begin(), solid_mesh.vertices.end());
@@ -937,13 +929,14 @@ namespace RelayCore::render
         BlockoutRenderData render_data{};
         render_data.chunks.reserve(level.solids.size());
 
+        BlockoutMeshScratch scratch;
         for (std::size_t solid_index = 0; solid_index < level.solids.size(); ++solid_index)
         {
             const BlockoutSolid& solid = level.solids[solid_index];
             const auto& material = material_authoring(authoring_config, solid.material);
 
             BlockoutRenderChunkData chunk{};
-            chunk.mesh = build_blockout_mesh_for_solid(level, solid_index, authoring_config, color_pipeline_mode);
+            chunk.mesh = build_blockout_mesh_for_solid(level, solid_index, authoring_config, color_pipeline_mode, scratch);
             if (chunk.mesh.indices.empty())
             {
                 continue;

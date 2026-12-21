@@ -227,3 +227,42 @@ TEST_CASE("bulkhead frame overlays cut the wall face without leaving front-plane
     CHECK(post_front_vertex_count == 4);
     CHECK(beam_front_vertex_count == 4);
 }
+
+TEST_CASE("blockout broad phase preserves near-contact glass clipping and transparency")
+{
+    using RelayCore::SurfaceMaterial;
+    for (const float gap : {0.00005F, 0.00015F, 0.25F})
+    {
+        CAPTURE(gap);
+        RelayCore::BlockoutLevel level{};
+        level.solids.push_back({{0, 0, 0}, {1, 1, 1}, SurfaceMaterial::Concrete});
+        level.solids.push_back({{1 + gap, 0, 0}, {1.1F + gap, 1, 1}, SurfaceMaterial::Glass});
+        const auto data = RelayCore::render::build_blockout_render_data(level);
+
+        REQUIRE(data.chunks.size() == 2);
+        CHECK_FALSE(data.chunks[0].transparent);
+        CHECK(data.chunks[0].triangle_count == (gap < 0.0001F ? 10U : 12U));
+        CHECK(data.chunks[1].transparent);
+        CHECK(data.chunks[1].triangle_count == 2);
+        CHECK(data.chunks[1].mesh.vertices.size() == 4);
+    }
+}
+
+TEST_CASE("blockout broad phase does not change authored ownership on coplanar ties")
+{
+    using RelayCore::SurfaceMaterial;
+    RelayCore::BlockoutLevel level{};
+    level.solids.push_back({{0, 0, 0}, {1, 1, 1}, SurfaceMaterial::Concrete});
+    level.solids.push_back({{5, 0, 0}, {6, 1, 1}, SurfaceMaterial::Concrete});
+    level.solids.push_back({{0, 0, 0}, {1, 1, 1}, SurfaceMaterial::Metal});
+
+    const auto data = RelayCore::render::build_blockout_render_data(level);
+    REQUIRE(data.chunks.size() == 2);
+    CHECK(data.chunks[0].mins.x == 5);
+    CHECK(data.chunks[1].mins.x == 0);
+    CHECK(data.chunks[0].triangle_count == 12);
+    CHECK(data.chunks[1].triangle_count == 12);
+    CHECK(std::ranges::all_of(data.chunks[1].mesh.vertices, [](const auto& vertex) {
+        return vertex.material_kind == material_id(SurfaceMaterial::Metal);
+    }));
+}
