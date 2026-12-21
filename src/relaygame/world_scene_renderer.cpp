@@ -219,11 +219,11 @@ namespace RelayGame
 
         [[nodiscard]] auto local_light_score(
             const RelayCore::render::LocalLight& light,
-            const RelayCore::render::PerspectiveCamera& camera
+            const glm::vec3& camera_position
         ) -> float
         {
             RELAYCORE_PROFILE_FUNCTION();
-            const glm::vec3 delta = light.position - camera.position();
+            const glm::vec3 delta = light.position - camera_position;
             const float distance_squared = glm::dot(delta, delta);
             const float radius = std::max(light.radius, 0.5F);
             return distance_squared / (radius * radius);
@@ -1189,9 +1189,10 @@ namespace RelayGame
                 if (effect.kind == EnvironmentKind::Sparks && effect.strength > 0
                     && std::fmod(effect.age, 3.2F) < 0.08F)
                     sorted_lights.push_back({effect.origin, {1.6F, 0.85F, 0.35F}, 2.1F});
-            std::ranges::sort(sorted_lights, [&camera](const auto& lhs, const auto& rhs) {
-                const float lhs_score = local_light_score(lhs, camera);
-                const float rhs_score = local_light_score(rhs, camera);
+            const auto& camera_position = camera.position();
+            std::ranges::sort(sorted_lights, [&camera_position](const auto& lhs, const auto& rhs) {
+                const float lhs_score = local_light_score(lhs, camera_position);
+                const float rhs_score = local_light_score(rhs, camera_position);
                 return detail::local_light_precedes(lhs_score, lhs.radius, rhs_score, rhs.radius);
             });
 
