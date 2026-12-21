@@ -2,7 +2,6 @@
 #include "relaygame/player_controller.h"
 
 #include <algorithm>
-#include <utility>
 
 namespace RelayGame
 {
@@ -43,7 +42,7 @@ namespace RelayGame
             grounded_ = false;
         }
 
-        jump_pressed_ = false;
+        jump_input_.clear_pending();
         velocity_ = glm::vec3{0.0F};
         motion_state_.velocity = glm::vec3{0.0F};
         motion_state_.grounded = false;
@@ -74,8 +73,7 @@ namespace RelayGame
 
         refresh_collision_world(dynamic_blockers);
         auto input = poll_move_input();
-        // Keep a quick press through frames with no simulation step, without changing held-key jumping.
-        input.jump_pressed = std::exchange(jump_pressed_, false) || input.jump_pressed;
+        input.jump_pressed = jump_input_.consume(input.jump_pressed);
         const auto config = build_motion_config();
 
         motion_state_.position = position_;

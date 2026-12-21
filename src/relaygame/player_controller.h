@@ -233,7 +233,7 @@ namespace RelayGame
         bool fire_pressed_ = false;
         std::optional<PlayerWeapon> weapon_selection_;
         bool use_pressed_ = false;
-        bool jump_pressed_ = false;
+        GameplayJumpInput jump_input_;
         bool inspector_pin_pressed_ = false;
         bool reload_level_pressed_ = false;
         bool open_inspector_source_pressed_ = false;

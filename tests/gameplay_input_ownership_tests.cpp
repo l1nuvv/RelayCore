@@ -56,6 +56,21 @@ TEST_CASE("gameplay input ownership blocks both devices when the window is unava
     CHECK(minimized.mouse_blocked);
 }
 
+TEST_CASE("keyboard handoff drops pending and held jumps until a fresh gameplay press")
+{
+    RelayGame::GameplayJumpInput jump;
+    CHECK(jump.consume(true));
+    jump.press();
+    jump.clear_for_keyboard_handoff();
+    CHECK_FALSE(jump.consume(true));
+    CHECK_FALSE(jump.consume(true));
+    CHECK_FALSE(jump.consume(false));
+    jump.press();
+    CHECK(jump.consume(false)); // A fresh press/release before the simulation step.
+    CHECK_FALSE(jump.consume(false));
+    CHECK(jump.consume(true)); // Ordinary held-key jumping still works after rearming.
+}
+
 TEST_CASE("pending gameplay mouse input clears on cursor mode without ImGui capture")
 {
     const RelayGame::GameplayInputOwnership captured =

@@ -43,6 +43,35 @@ namespace RelayGame
         bool mouse_blocked = false;
     };
 
+    class GameplayJumpInput {
+    public:
+        constexpr void press() noexcept
+        {
+            pending_press_ = true;
+            held_allowed_ = true;
+        }
+
+        constexpr void clear_pending() noexcept { pending_press_ = false; }
+
+        constexpr void clear_for_keyboard_handoff() noexcept
+        {
+            clear_pending();
+            held_allowed_ = false;
+        }
+
+        [[nodiscard]] constexpr auto consume(const bool held) noexcept -> bool
+        {
+            // Keep short presses and ordinary held jumps, but never inherit a menu's held key.
+            const bool jump = pending_press_ || (held && held_allowed_);
+            clear_pending();
+            return jump;
+        }
+
+    private:
+        bool pending_press_ = false;
+        bool held_allowed_ = true;
+    };
+
     [[nodiscard]] constexpr auto resolve_gameplay_input_ownership(
         const bool window_focused,
         const bool window_minimized,
