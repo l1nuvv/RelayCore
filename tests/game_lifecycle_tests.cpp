@@ -2491,6 +2491,91 @@ int main(int argc, char** argv)
             );
             reload_game.on_shutdown(reload_services);
         }
+        {
+            const auto pump = RelayCore::core::asset_path("levels/foundation_pump.toml");
+            const auto intake = RelayCore::core::asset_path("levels/foundation_intake.toml");
+            const auto staged_intake = directory.path() / "named_reload_intake.toml";
+            const auto authored = read_file(intake);
+            std::ofstream{staged_intake, std::ios::binary} << authored;
+
+            auto reload_config = config;
+            reload_config.source_path = directory.path() / "named-reload.toml";
+            reload_config.gameplay.level_path = pump.string();
+            std::ofstream{reload_config.source_path} << "[game]\nlevel_path = \"levels/foundation_pump.toml\"\n";
+            RelayCore::EngineServices reload_services{reload_config, window, renderer, audio, running};
+            const auto profile = directory.path() / "named_reload";
+            const auto progress_path = profile / "progress.toml";
+            RelayGame::DemoGame reload_game{profile};
+            reload_game.on_startup(reload_services);
+            renderer.set_diagnostics_visible(true);
+            reload_game.begin_episode(false, reload_services);
+            const auto session = RelayGame::LevelSessionBuilder{reload_config.gameplay}.build(pump);
+            const auto back = std::ranges::find(session.exits, "return", &RelayGame::LevelExit::entry);
+            require(back != session.exits.end() && back->destination == intake, "Authored Pump return exit not found");
+            auto exit = *back;
+            exit.destination = staged_intake; // A copy lets the test remove the named marker without editing assets.
+            reload_game.transition_to(std::move(exit), reload_services);
+
+            const auto entry_position = reload_services.camera().position();
+            const auto entry_forward = reload_services.camera().forward();
+            require(
+                entry_position.z == 3.5F && entry_forward.z < -.99F,
+                "Authored Intake return entry did not spawn at the expected pose"
+            );
+            const auto send_key = [&](SDL_Scancode scancode) {
+                SDL_Event key{};
+                key.type = SDL_EVENT_KEY_DOWN;
+                key.key.scancode = scancode;
+                reload_game.on_event(key, reload_services);
+            };
+            const auto reload = [&] {
+                send_key(SDL_SCANCODE_F7);
+                reload_game.on_update({}, reload_services);
+            };
+            const auto disk_before = read_file(progress_path);
+            reload();
+            require(
+                renderer.iteration_diagnostics().last_reload_succeeded
+                    && reload_services.camera().position() == entry_position
+                    && reload_services.camera().forward() == entry_forward,
+                "F7 discarded the authored return entry or facing"
+            );
+            require(read_file(progress_path) == disk_before, "F7 wrote over the campaign checkpoint");
+            send_key(SDL_SCANCODE_ESCAPE);
+            const auto checkpoint = RelayGame::load_saved_game(progress_path);
+            require(
+                checkpoint.level_entry == "return" && checkpoint.visited_levels.size() == 1
+                    && checkpoint.visited_levels.front().world.level_path == pump.string(),
+                "F7 cleared the saved return entry or added a campaign transition"
+            );
+            send_key(SDL_SCANCODE_ESCAPE);
+
+            auto renamed = authored;
+            constexpr std::string_view return_property = "targetname = \"return\"";
+            const auto marker = renamed.find(return_property);
+            require(marker != std::string::npos, "Could not find the authored return entry property");
+            renamed.replace(marker, return_property.size(), "targetname = \"renamed_return\"");
+            std::ofstream{staged_intake, std::ios::binary} << renamed;
+            const auto checkpoint_bytes = read_file(progress_path);
+            reload();
+            require(
+                !renderer.iteration_diagnostics().last_reload_succeeded
+                    && renderer.iteration_diagnostics().last_reload_error.find("missing level_entry 'return'")
+                           != std::string::npos
+                    && reload_services.camera().position() == entry_position
+                    && !reload_game.has_custom_ui(),
+                "F7 with a missing return entry changed the live session or hid the error"
+            );
+            require(read_file(progress_path) == checkpoint_bytes, "Failed F7 rewrote the campaign checkpoint");
+            std::ofstream{staged_intake, std::ios::binary} << authored;
+            reload();
+            require(
+                renderer.iteration_diagnostics().last_reload_succeeded
+                    && reload_services.camera().position() == entry_position,
+                "Live reload did not recover after restoring the authored return entry"
+            );
+            reload_game.on_shutdown(reload_services);
+        }
         for (const bool native_collision : {false, true})
         {
             auto death_config = config;

@@ -152,6 +152,10 @@ namespace RelayGame
             -> std::vector<RelayCore::render::RuntimeBindingDiagnostics>;
 
         [[nodiscard]] auto level_path() const noexcept -> const std::string&;
+        [[nodiscard]] auto level_entry() const noexcept -> const std::string&
+        {
+            return runtime_state_.level_entry;
+        }
 
         [[nodiscard]] auto simulation_tick() const noexcept -> std::uint64_t;
 
