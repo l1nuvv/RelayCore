@@ -115,11 +115,13 @@ namespace RelayGame
         glm::vec3 finale_start_position_{};
         glm::vec2 finale_start_angles_{};
         void initialize_player_settings(RelayCore::EngineServices& services);
+        void persist_player_settings();
         void apply_player_settings(RelayCore::EngineServices& services);
         void set_pause(bool paused, RelayCore::EngineServices& services);
         void draw_pause_menu(RelayCore::EngineServices& services);
         void apply_ui_actions(RelayCore::EngineServices& services);
         PlayerSettings settings_{};
+        PlayerSettings settings_baseline_{};
         RelayCore::render::ColorPipelineMode sdr_color_pipeline_ = RelayCore::render::ColorPipelineMode::legacy_gamma;
         std::filesystem::path settings_path_;
         std::string settings_message_;

@@ -86,6 +86,15 @@ namespace RelayGame
             settings_message_ = error.what();
             RelayCore::log::warn("[gameplay] Player settings: {}", error.what());
         }
+        settings_baseline_ = settings_;
+        settings_dirty_ = false;
+    }
+
+    void DemoGame::persist_player_settings()
+    {
+        save_player_settings(settings_path_, settings_);
+        settings_baseline_ = settings_;
+        settings_dirty_ = false;
     }
 
     void DemoGame::apply_player_settings(RelayCore::EngineServices& services)
@@ -173,8 +182,7 @@ namespace RelayGame
         {
             try
             {
-                save_player_settings(settings_path_, settings_);
-                settings_dirty_ = false;
+                persist_player_settings();
                 settings_message_.clear();
             } catch (const std::exception& error)
             {
@@ -225,8 +233,7 @@ namespace RelayGame
             {
                 try
                 {
-                    save_player_settings(settings_path_, settings_);
-                    settings_dirty_ = false;
+                    persist_player_settings();
                     settings_message_ = "Сохранено";
                 } catch (const std::exception& error)
                 {
@@ -315,7 +322,8 @@ namespace RelayGame
                     settings_.dynamic_resolution_enabled = services.renderer().config().dynamic_resolution_enabled;
                     settings_message_ = error.what();
                 }
-                settings_dirty_ = settings_dirty_ || settings_ != previous;
+                if (settings_ != previous)
+                    settings_dirty_ = settings_ != settings_baseline_;
             } else if (name == "check-update" && !update_check_.valid() && can_update_game())
             {
                 update_release_.reset();
@@ -327,8 +335,7 @@ namespace RelayGame
                 {
                     if (settings_dirty_)
                     {
-                        save_player_settings(settings_path_, settings_);
-                        settings_dirty_ = false;
+                        persist_player_settings();
                     }
                     install_game_update(update_release_->version);
                     services.request_quit();
@@ -342,8 +349,7 @@ namespace RelayGame
                 {
                     try
                     {
-                        save_player_settings(settings_path_, settings_);
-                        settings_dirty_ = false;
+                        persist_player_settings();
                     } catch (const std::exception& error)
                     {
                         settings_message_ = error.what();

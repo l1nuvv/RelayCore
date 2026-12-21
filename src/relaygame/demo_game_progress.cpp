@@ -98,8 +98,7 @@ namespace RelayGame
         {
             if (settings_dirty_)
             {
-                save_player_settings(settings_path_, settings_);
-                settings_dirty_ = false;
+                persist_player_settings();
             }
             if (continuing)
                 initial_history = disk_save_->visited_levels;
@@ -158,8 +157,7 @@ namespace RelayGame
         {
             try
             {
-                save_player_settings(settings_path_, settings_);
-                settings_dirty_ = false;
+                persist_player_settings();
             } catch (const std::exception& error)
             {
                 settings_message_ = error.what();

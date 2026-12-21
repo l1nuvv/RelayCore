@@ -516,6 +516,28 @@ namespace
                 event.key.scancode = code;
                 game.on_event(event, services);
             };
+            activate_menu("Настройки");
+            const auto startup_volume = audio.config().master_volume;
+            const auto set_volume = [&](float value) {
+                auto* control = dynamic_cast<Rml::ElementFormControl*>(
+                    Rml::GetContext("player")->GetDocument("menu")->GetElementById("volume")
+                );
+                require(control != nullptr, "RmlUi volume control was unavailable");
+                control->SetValue(std::to_string(value));
+                control->DispatchEvent("change", {});
+                game.on_update({}, services);
+                (void) draw();
+                require(audio.config().master_volume == value, "Volume change did not apply live");
+            };
+            set_volume(startup_volume == .42F ? .66F : .42F);
+            set_volume(startup_volume);
+            key(SDL_SCANCODE_ESCAPE);
+            game.on_shutdown(services);
+            require(
+                !std::filesystem::exists(player_path / "player_settings.toml"),
+                "Undoing the volume change still wrote player settings"
+            );
+            game.on_startup(services);
             game.begin_episode(false, services);
             key(SDL_SCANCODE_ESCAPE);
             const auto scene_image = [&] {

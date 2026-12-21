@@ -366,8 +366,7 @@ namespace RelayGame
             // Closing the window bypasses the menu's quit button.
             try
             {
-                save_player_settings(settings_path_, settings_);
-                settings_dirty_ = false;
+                persist_player_settings();
             } catch (const std::exception& error)
             {
                 RelayCore::log::error("[gameplay] Player settings on shutdown: {}", error.what());
