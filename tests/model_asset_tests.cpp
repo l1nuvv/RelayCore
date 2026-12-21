@@ -108,6 +108,35 @@ TEST_CASE("native model product is deterministic and preserves geometry/material
     );
 }
 
+TEST_CASE("native writer protects prior products on validation and publication failure")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto path = temp.path() / "kept.rcmodel";
+    auto model = triangle_model();
+    // Cross the scalar buffer size with an already-populated authored texture.
+    auto& texture = model.materials[0].base_color;
+    texture = {257, 65, std::vector<std::uint8_t>(257 * 65 * 4, 255)};
+    for (std::size_t i = 0; i < texture.pixels.size(); i += 4)
+        texture.pixels[i] = static_cast<std::uint8_t>((i / 4) % 251);
+    write_model_asset(path, model);
+    const auto original = read_bytes(path);
+    REQUIRE(!original.empty());
+    CHECK(read_model_asset(path).materials[0].base_color.pixels == texture.pixels);
+    texture.pixels.back() = 0;
+    CHECK_THROWS_WITH_AS(write_model_asset(path, model), doctest::Contains("must be opaque"), std::runtime_error);
+    CHECK(read_bytes(path) == original);
+    CHECK_FALSE(std::filesystem::exists(temp.path() / "kept.rcmodel.tmp"));
+
+    texture.pixels.back() = 255;
+    const auto occupied = temp.path() / "occupied.rcmodel";
+    std::filesystem::create_directory(occupied);
+    const auto marker = occupied / "previous";
+    std::ofstream(marker) << "original";
+    CHECK_THROWS_AS(write_model_asset(occupied, model), std::filesystem::filesystem_error);
+    CHECK(read_bytes(marker) == "original");
+    CHECK_FALSE(std::filesystem::exists(temp.path() / "occupied.rcmodel.tmp"));
+}
+
 TEST_CASE("lighting model reader validates normal maps even when throwing their pixels away")
 {
     RelayCore::test::ScopedTempDirectory temp;

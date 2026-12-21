@@ -3,6 +3,7 @@
 #include "relaycore/core/profiling.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -87,16 +88,66 @@ namespace RelayCore::render
             return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
         }
 
-        void append(std::vector<std::uint8_t>& bytes, const std::uint32_t value)
-        {
-            for (int shift = 0; shift < 32; shift += 8)
-                bytes.push_back(static_cast<std::uint8_t>(value >> shift));
-        }
+        class ProductWriter {
+        public:
+            ProductWriter(std::ofstream& output, const std::filesystem::path& path) : output_{output}, path_{path} {}
 
-        void append_float(std::vector<std::uint8_t>& bytes, const float value)
-        {
-            append(bytes, std::bit_cast<std::uint32_t>(value));
-        }
+            void append(std::uint32_t value)
+            {
+                if (buffered_ == buffer_.size())
+                    flush();
+                for (int shift = 0; shift < 32; shift += 8)
+                    buffer_[buffered_++] = static_cast<std::uint8_t>(value >> shift);
+            }
+
+            void append_float(float value)
+            {
+                append(std::bit_cast<std::uint32_t>(value));
+            }
+
+            void append_texture(std::span<const std::uint8_t> pixels)
+            {
+                flush();
+                write(pixels);
+            }
+
+            void finish()
+            {
+                flush();
+                output_.close();
+                check_output();
+            }
+
+        private:
+            void flush()
+            {
+                write({buffer_.data(), buffered_});
+                buffered_ = 0;
+            }
+
+            void write(std::span<const std::uint8_t> bytes)
+            {
+                if (bytes.empty())
+                    return;
+                require(bytes.size() <= remaining_, "model product exceeds 256 MiB including meshlets");
+                output_.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+                check_output();
+                remaining_ -= bytes.size();
+            }
+
+            void check_output() const
+            {
+                if (!output_)
+                    throw std::runtime_error("Cannot write model product: " + path_.string());
+            }
+
+            // Scalars use a fixed buffer. The already-validated RGBA arrays go straight to the stream.
+            std::array<std::uint8_t, 64 * 1024> buffer_;
+            std::ofstream& output_;
+            const std::filesystem::path& path_;
+            std::size_t buffered_ = 0;
+            std::size_t remaining_ = kMaxBytes;
+        };
 
         class ProductReader {
         public:
@@ -379,20 +430,18 @@ namespace RelayCore::render
         validate_model_asset_impl(model, false);
     }
 
-    void write_model_asset(const std::filesystem::path& path, const ModelAssetData& model)
+    static void write_model_payload(ProductWriter& bytes, const ModelAssetData& model)
     {
-        validate_model_asset(model);
-        std::vector<std::uint8_t> bytes;
-        append(bytes, kMagic);
-        append(bytes, kVersion);
-        append(bytes, static_cast<std::uint32_t>(model.meshes.size()));
-        append(bytes, static_cast<std::uint32_t>(model.materials.size()));
-        append(bytes, static_cast<std::uint32_t>(model.parts.size()));
+        bytes.append(kMagic);
+        bytes.append(kVersion);
+        bytes.append(static_cast<std::uint32_t>(model.meshes.size()));
+        bytes.append(static_cast<std::uint32_t>(model.materials.size()));
+        bytes.append(static_cast<std::uint32_t>(model.parts.size()));
         for (const auto& mesh : model.meshes)
         {
-            append(bytes, mesh.has_tangents ? 1u : 0u);
-            append(bytes, static_cast<std::uint32_t>(mesh.geometry.vertices.size()));
-            append(bytes, static_cast<std::uint32_t>(mesh.geometry.indices.size()));
+            bytes.append(mesh.has_tangents ? 1u : 0u);
+            bytes.append(static_cast<std::uint32_t>(mesh.geometry.vertices.size()));
+            bytes.append(static_cast<std::uint32_t>(mesh.geometry.indices.size()));
             for (const auto& vertex : mesh.geometry.vertices)
             {
                 for (const auto value :
@@ -412,80 +461,92 @@ namespace RelayCore::render
                       vertex.tangent.y,
                       vertex.tangent.z,
                       vertex.tangent.w})
-                    append_float(bytes, value);
+                    bytes.append_float(value);
             }
             for (const auto index : mesh.geometry.indices)
-                append(bytes, index);
+                bytes.append(index);
         }
         for (const auto& material : model.materials)
         {
-            append(bytes, static_cast<std::uint32_t>(material.base_color.width));
-            append(bytes, static_cast<std::uint32_t>(material.base_color.height));
-            bytes.insert(bytes.end(), material.base_color.pixels.begin(), material.base_color.pixels.end());
-            append(bytes, material.normal ? static_cast<std::uint32_t>(material.normal->width) : 0u);
-            append(bytes, material.normal ? static_cast<std::uint32_t>(material.normal->height) : 0u);
-            append_float(bytes, material.normal_scale);
+            bytes.append(static_cast<std::uint32_t>(material.base_color.width));
+            bytes.append(static_cast<std::uint32_t>(material.base_color.height));
+            bytes.append_texture(material.base_color.pixels);
+            bytes.append(material.normal ? static_cast<std::uint32_t>(material.normal->width) : 0u);
+            bytes.append(material.normal ? static_cast<std::uint32_t>(material.normal->height) : 0u);
+            bytes.append_float(material.normal_scale);
             if (material.normal)
-                bytes.insert(bytes.end(), material.normal->pixels.begin(), material.normal->pixels.end());
-            append(bytes, material.metallic_roughness ? 1u : 0u);
-            append_float(bytes, material.metallic_roughness ? material.metallic_roughness->roughness : 1);
-            append_float(bytes, material.metallic_roughness ? material.metallic_roughness->metallic : 0);
+                bytes.append_texture(material.normal->pixels);
+            bytes.append(material.metallic_roughness ? 1u : 0u);
+            bytes.append_float(material.metallic_roughness ? material.metallic_roughness->roughness : 1);
+            bytes.append_float(material.metallic_roughness ? material.metallic_roughness->metallic : 0);
             for (const auto* map : {&material.metallic_roughness_map, &material.occlusion})
             {
-                append(bytes, *map ? static_cast<std::uint32_t>((*map)->width) : 0u);
-                append(bytes, *map ? static_cast<std::uint32_t>((*map)->height) : 0u);
+                bytes.append(*map ? static_cast<std::uint32_t>((*map)->width) : 0u);
+                bytes.append(*map ? static_cast<std::uint32_t>((*map)->height) : 0u);
                 if (*map)
-                    bytes.insert(bytes.end(), (*map)->pixels.begin(), (*map)->pixels.end());
+                    bytes.append_texture((*map)->pixels);
             }
-            append_float(bytes, material.occlusion_strength);
-            append(bytes, material.emissive ? static_cast<std::uint32_t>(material.emissive->width) : 0u);
-            append(bytes, material.emissive ? static_cast<std::uint32_t>(material.emissive->height) : 0u);
+            bytes.append_float(material.occlusion_strength);
+            bytes.append(material.emissive ? static_cast<std::uint32_t>(material.emissive->width) : 0u);
+            bytes.append(material.emissive ? static_cast<std::uint32_t>(material.emissive->height) : 0u);
             if (material.emissive)
-                bytes.insert(bytes.end(), material.emissive->pixels.begin(), material.emissive->pixels.end());
+                bytes.append_texture(material.emissive->pixels);
             for (const auto factor :
                  {material.emissive_factor.x, material.emissive_factor.y, material.emissive_factor.z})
-                append_float(bytes, factor);
+                bytes.append_float(factor);
         }
         for (const auto& part : model.parts)
         {
-            append(bytes, part.mesh);
-            append(bytes, part.material);
+            bytes.append(part.mesh);
+            bytes.append(part.material);
             for (int column = 0; column < 4; ++column)
                 for (int row = 0; row < 4; ++row)
-                    append_float(bytes, part.transform[column][row]);
+                    bytes.append_float(part.transform[column][row]);
         }
         for (const auto& mesh : model.meshes)
         {
             const auto data = build_meshlets(mesh.geometry);
-            append(bytes, uint32_t(data.clusters.size()));
-            append(bytes, uint32_t(data.vertices.size()));
-            append(bytes, uint32_t(data.triangles.size()));
+            bytes.append(uint32_t(data.clusters.size()));
+            bytes.append(uint32_t(data.vertices.size()));
+            bytes.append(uint32_t(data.triangles.size()));
             for (const auto& cluster : data.clusters)
             {
                 for (uint32_t i = 0; i < 4; ++i)
-                    append(bytes, cluster.range[i]);
+                    bytes.append(cluster.range[i]);
                 for (uint32_t i = 0; i < 4; ++i)
-                    append_float(bytes, cluster.mins[i]);
+                    bytes.append_float(cluster.mins[i]);
                 for (uint32_t i = 0; i < 4; ++i)
-                    append_float(bytes, cluster.maxs[i]);
+                    bytes.append_float(cluster.maxs[i]);
             }
             for (auto index : data.vertices)
-                append(bytes, index);
+                bytes.append(index);
             for (auto triangle : data.triangles)
-                append(bytes, triangle);
+                bytes.append(triangle);
         }
-        require(bytes.size() <= kMaxBytes, "model product exceeds 256 MiB including meshlets");
+    }
+
+    void write_model_asset(const std::filesystem::path& path, const ModelAssetData& model)
+    {
+        validate_model_asset(model);
         auto temporary = path;
         temporary += ".tmp";
         std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
-        output.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-        output.close();
         if (!output)
-        {
-            std::filesystem::remove(temporary);
             throw std::runtime_error("Cannot write model product: " + path.string());
+        try
+        {
+            ProductWriter writer{output, path};
+            write_model_payload(writer, model);
+            writer.finish();
+            std::filesystem::rename(temporary, path);
+        } catch (...)
+        {
+            if (output.is_open())
+                output.close();
+            std::error_code ignored;
+            std::filesystem::remove(temporary, ignored);
+            throw;
         }
-        std::filesystem::rename(temporary, path);
     }
 
     static auto read_model_asset_impl(const std::filesystem::path& path, bool lighting_only) -> ModelAssetData
