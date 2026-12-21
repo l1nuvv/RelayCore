@@ -64,6 +64,15 @@ if(CMAKE_GENERATOR MATCHES "^Ninja")
             "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/collision_fixture_dependencies_test.cmake")
     set_tests_properties(relaycore.tooling.collision_fixture_dependencies PROPERTIES TIMEOUT 60)
+    if(WIN32)
+        add_test(NAME relaycore.tooling.runtime_dll_staging
+            COMMAND "${CMAKE_COMMAND}"
+                "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"
+                "-DDLL_RULE=${PROJECT_SOURCE_DIR}/cmake/RelayCoreDependencies.cmake"
+                "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}" "-DC_COMPILER=${CMAKE_C_COMPILER}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/runtime_dll_staging_test.cmake")
+        set_tests_properties(relaycore.tooling.runtime_dll_staging PROPERTIES TIMEOUT 60)
+    endif()
 endif()
 add_executable(relaycore_content_validation)
 add_executable(relaycore_physics_tests content_validation_main.cpp physics_world_tests.cpp collision_asset_tests.cpp

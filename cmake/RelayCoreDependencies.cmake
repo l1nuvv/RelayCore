@@ -59,3 +59,15 @@ macro(relaycore_create_dependency_targets)
         target_include_directories(relaycore_doctest_headers SYSTEM INTERFACE ${RELAYCORE_DOCTEST_INCLUDE_DIR})
     endif()
 endmacro()
+
+function(relaycore_add_runtime_dll_stage executable)
+    set(stage "${executable}_runtime_dlls")
+    add_custom_target("${stage}"
+        COMMAND "${CMAKE_COMMAND}"
+            "-DRELAYCORE_RUNTIME_DLLS=$<TARGET_RUNTIME_DLLS:${executable}>"
+            "-DRELAYCORE_RUNTIME_DIRECTORY=$<TARGET_FILE_DIR:${executable}>"
+            -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/stage_runtime_dlls.cmake"
+        COMMENT "Synchronizing ${executable} runtime DLLs"
+        VERBATIM)
+    add_dependencies("${executable}" "${stage}")
+endfunction()
