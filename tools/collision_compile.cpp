@@ -2,17 +2,43 @@
 #include "relaycore/world/blockout_loader_parse.h"
 #include "relaycore/world/surface_material_utils.h"
 
+#include <algorithm>
 #include <array>
+#include <initializer_list>
 #include <iostream>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 
 namespace
 {
+    void require_known_fields(
+        const toml::table& table, std::initializer_list<std::string_view> fields, std::string_view context
+    )
+    {
+        for (const auto& entry : table)
+        {
+            const auto& key = entry.first;
+            if (std::ranges::find(fields, key.str()) != fields.end())
+                continue;
+            const auto origin = key.source().begin;
+            throw std::runtime_error(
+                "unknown " + std::string{context} + " field '" + std::string{key.str()} + "' at line "
+                + std::to_string(origin.line) + ", column " + std::to_string(origin.column)
+            );
+        }
+    }
+
     auto compile(const std::filesystem::path& source, std::string_view model) -> RelayCore::physics::CollisionAsset
     {
         using namespace RelayCore;
         using namespace RelayCore::physics;
         const auto document = toml::parse_file(source.string());
+        require_known_fields(
+            document,
+            {"version", "units", "axes", "winding", "model", "boxes", "triangles", "transform"},
+            "collision source"
+        );
         if (document["version"].value<int>() != 1 || document["units"].value<std::string>() != "metres"
             || document["axes"].value<std::string>() != "right-handed-y-up"
             || document["winding"].value<std::string>() != "ccw")
@@ -42,6 +68,7 @@ namespace
                 const auto* table = box.as_table();
                 if (!table)
                     throw std::runtime_error("box must be a table");
+                require_known_fields(*table, {"mins", "maxs", "surface"}, "collision box");
                 const auto mins = point(*table, "mins"), maxs = point(*table, "maxs");
                 if (!(mins.x < maxs.x && mins.y < maxs.y && mins.z < maxs.z))
                     throw std::runtime_error("box mins must be strictly below maxs");
@@ -75,6 +102,7 @@ namespace
                 const auto* table = triangle.as_table();
                 if (!table)
                     throw std::runtime_error("triangle must be a table");
+                require_known_fields(*table, {"a", "b", "c", "surface"}, "collision triangle");
                 asset.triangles.push_back({point(*table, "a"), point(*table, "b"), point(*table, "c"), surface(*table)}
                 );
             }
