@@ -383,7 +383,8 @@ namespace RelayGame
         const auto& level = main ? new_game_level_ : runtime_.level_path();
         const bool pressure = level.ends_with("pressure_transfer.toml"), cooling = level.ends_with("cooling_loop.toml"),
                    bench = level.ends_with("bench_relay.toml"), occult = level.ends_with("occult_lab_b17.toml"),
-                   containment = level.ends_with("containment_loop.toml");
+                   containment = level.ends_with("containment_loop.toml"),
+                   countercurrent = level.ends_with("countercurrent.toml");
         ui.set_text("version", RELAYCORE_GAME_VERSION);
         ui.set_text(
             "menu-title",
@@ -393,6 +394,7 @@ namespace RelayGame
             : bench              ? "РЕЛЕ МАСТЕРСКОЙ"
             : occult             ? "ЛАБОРАТОРИЯ B-17"
             : containment        ? "КОНТУР СДЕРЖИВАНИЯ"
+            : countercurrent     ? "ВСТРЕЧНЫЙ ТОК"
                                  : "КОНТУР 03 / ВОССТАНОВЛЕНИЕ"
         );
         ui.set_visible("main-actions", main);
@@ -404,6 +406,7 @@ namespace RelayGame
             !main ? (editor_.active() ? "Редактор приостановлен" : "Игра приостановлена")
             : development_sandbox_
                 ? "Движение, устройства, стрельбище и арена. F7 — сброс карты; F9/F10 — повтор встречи."
+            : countercurrent          ? "Доберитесь до верхней двери."
             : new_game_level_.empty() ? "Весь комплекс: питание, два сектора, мастерская, перепуск давления, "
                                         "охлаждение, лаборатория B-17 и финальный контур сдерживания Хранителя. "
                                         "Главы связаны переходами; прогресс сохраняется."
