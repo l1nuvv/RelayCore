@@ -11,6 +11,7 @@
 #include <limits>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace RelayCore::render
 {
@@ -226,7 +227,7 @@ namespace RelayCore::render
                             value <= .0031308F ? value * 12.92F : 1.055F * std::pow(value, 1.0F / 2.4F) - .055F;
                     }
             resource->meshes.emplace_back();
-            resource->meshes.back().initialize(mesh.geometry);
+            resource->meshes.back().initialize(std::move(mesh.geometry));
         }
         resource->parts = std::move(data.parts);
         staged.resource = resource;

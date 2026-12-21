@@ -113,28 +113,47 @@ namespace RelayCore::render
         return *this;
     }
 
+    namespace
+    {
+        void validate_static_color_mesh(const CpuColorMeshData& mesh_data)
+        {
+            if (mesh_data.vertices.empty() || mesh_data.indices.empty())
+            {
+                throw std::runtime_error("StaticColorMesh requires non-empty vertex and index buffers");
+            }
+
+            if (mesh_data.indices.size() > static_cast<size_t>(std::numeric_limits<std::int32_t>::max()))
+                throw std::invalid_argument("StaticColorMesh index count exceeds draw limits");
+            for (const auto index : mesh_data.indices)
+                if (index >= mesh_data.vertices.size())
+                    throw std::invalid_argument("StaticColorMesh index is outside its vertex buffer");
+
+            if (!mesh_data.meshlets.clusters.empty())
+                validate_meshlets(mesh_data, mesh_data.meshlets);
+        }
+    } // namespace
+
     void StaticColorMesh::initialize(const CpuColorMeshData& mesh_data)
     {
         RELAYCORE_PROFILE_FUNCTION();
-        if (mesh_data.vertices.empty() || mesh_data.indices.empty())
-        {
-            throw std::runtime_error("StaticColorMesh requires non-empty vertex and index buffers");
-        }
+        validate_static_color_mesh(mesh_data);
+        initialize_validated_mesh(std::make_shared<CpuColorMeshData>(mesh_data));
+    }
 
-        if (mesh_data.indices.size() > static_cast<size_t>(std::numeric_limits<std::int32_t>::max()))
-            throw std::invalid_argument("StaticColorMesh index count exceeds draw limits");
-        for (const auto index : mesh_data.indices)
-            if (index >= mesh_data.vertices.size())
-                throw std::invalid_argument("StaticColorMesh index is outside its vertex buffer");
+    void StaticColorMesh::initialize(CpuColorMeshData&& mesh_data)
+    {
+        RELAYCORE_PROFILE_FUNCTION();
+        validate_static_color_mesh(mesh_data);
+        initialize_validated_mesh(std::make_shared<CpuColorMeshData>(std::move(mesh_data)));
+    }
 
-        if (!mesh_data.meshlets.clusters.empty())
-            validate_meshlets(mesh_data, mesh_data.meshlets);
-        reset();
-        cpu_data_ = std::make_shared<CpuColorMeshData>(mesh_data);
-        index_count_ = static_cast<std::int32_t>(mesh_data.indices.size());
-        bounds_min_ = mesh_data.vertices.front().position;
+    void StaticColorMesh::initialize_validated_mesh(std::shared_ptr<const CpuColorMeshData> mesh_data) noexcept
+    {
+        cpu_data_ = std::move(mesh_data);
+        index_count_ = static_cast<std::int32_t>(cpu_data_->indices.size());
+        bounds_min_ = cpu_data_->vertices.front().position;
         bounds_max_ = bounds_min_;
-        for (const ColorVertex& vertex : mesh_data.vertices)
+        for (const ColorVertex& vertex : cpu_data_->vertices)
         {
             bounds_min_ = glm::min(bounds_min_, vertex.position);
             bounds_max_ = glm::max(bounds_max_, vertex.position);
