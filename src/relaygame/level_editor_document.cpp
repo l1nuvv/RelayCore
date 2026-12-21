@@ -437,6 +437,26 @@ namespace RelayGame
         changed();
     }
 
+    void LevelEditorDocument::set_level_exit_destination(std::string map, std::string entry)
+    {
+        if (!selection_ || !selection_->entity)
+            return;
+        auto& entity = level_.entities.at(selection_->index);
+        if (entity.classname != "level_exit")
+            return;
+        if (map.empty() || entry.empty())
+            throw std::runtime_error("Выберите карту и именованный вход.");
+        if (property(entity, "next_map") == map && property(entity, "next_entry") == entry)
+            return;
+
+        auto properties = entity.properties;
+        properties.insert_or_assign("next_map", std::move(map));
+        properties.insert_or_assign("next_entry", std::move(entry));
+        checkpoint();
+        entity.properties = std::move(properties);
+        changed();
+    }
+
     void LevelEditorDocument::drop_to_floor()
     {
         if (!selection_)

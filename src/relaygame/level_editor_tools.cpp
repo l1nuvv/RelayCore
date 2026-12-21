@@ -501,10 +501,7 @@ namespace RelayGame
             {
                 ImGui::BeginDisabled(next_entry_.empty());
                 if (ImGui::Button("Обновить выбранный переход"))
-                {
-                    document_.set_property("next_map", next_map_);
-                    document_.set_property("next_entry", next_entry_);
-                }
+                    document_.set_level_exit_destination(next_map_, next_entry_);
                 ImGui::EndDisabled();
             }
             ImGui::TreePop();

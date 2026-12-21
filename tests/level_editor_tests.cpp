@@ -529,3 +529,73 @@ TEST_CASE("linked user maps still resolve after their folder is moved")
         return issue.find(destination.string()) != std::string::npos && issue.find(entry) != std::string::npos;
     }));
 }
+
+TEST_CASE("editor exit destination and named entry update together through undo and redo")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto source = RelayCore::core::asset_path("levels/foundation_pump.toml");
+    const auto intake = RelayCore::core::asset_path("levels/foundation_intake.toml");
+    const auto cooling = RelayCore::core::asset_path("levels/cooling_loop.toml");
+    const auto bench = RelayCore::core::asset_path("levels/bench_relay.toml");
+    const RelayCore::core::GameplayConfig config;
+    const RelayGame::LevelSessionBuilder builder{config};
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(source));
+    const auto selected = editor_entity(document, "level_exit", "next_entry", "return");
+    const auto original = document.level().entities[selected.index].properties;
+    const auto modified_map = RelayGame::make_level_exit_reference(source, cooling);
+    constexpr auto modified_entry = "campaign_arrival";
+    document.select(selected);
+
+    const auto check_links = [&](
+        const RelayGame::LevelSession& session,
+        const std::filesystem::path& destination,
+        const std::string& entry,
+        float entry_z
+    ) {
+        REQUIRE(session.exits.size() == 2);
+        const auto& edited = session.exits[0];
+        CHECK(edited.destination == destination);
+        CHECK(edited.entry == entry);
+        CHECK_FALSE(edited.requires_completion);
+        const auto target = builder.build_at_entry(edited.destination, edited.entry);
+        CHECK(target.spawn_position == (glm::vec3{0, .01F, entry_z}));
+        CHECK(session.exits[1].destination == bench);
+        CHECK(session.exits[1].entry == "campaign_arrival");
+        CHECK(session.exits[1].requires_completion);
+    };
+    const auto preview = [&] { return builder.build_for_editor_preview(document.level(), source); };
+    const auto revision = document.revision();
+    document.set_level_exit_destination(original.at("next_map"), original.at("next_entry"));
+    document.undo();
+    CHECK(document.revision() == revision);
+    CHECK_FALSE(document.dirty());
+    check_links(preview(), intake, "return", 3.5F);
+
+    document.set_level_exit_destination(modified_map, modified_entry);
+    CHECK(document.revision() == revision + 1);
+    CHECK(document.dirty());
+    check_links(preview(), cooling, modified_entry, 2.F);
+    document.undo();
+    CHECK(document.revision() == revision + 2);
+    CHECK(document.selection() == selected);
+    CHECK(document.level().entities[selected.index].properties == original);
+    check_links(preview(), intake, "return", 3.5F);
+
+    document.set_level_exit_destination(original.at("next_map"), original.at("next_entry"));
+    CHECK(document.revision() == revision + 2);
+    document.redo();
+    CHECK(document.revision() == revision + 3);
+    CHECK(document.selection() == selected);
+    check_links(preview(), cooling, modified_entry, 2.F);
+
+    const auto absolute_map = cooling.generic_string();
+    document.set_level_exit_destination(absolute_map, modified_entry);
+    CHECK(document.level().entities[selected.index].properties.at("next_map") == absolute_map);
+    const auto draft = temp.path() / "redirected_pump.toml";
+    document.save(draft);
+    const auto reopened = builder.build(draft);
+    CHECK(reopened.level.entities[selected.index].properties.at("next_map") == absolute_map);
+    check_links(reopened, cooling, modified_entry, 2.F);
+}
