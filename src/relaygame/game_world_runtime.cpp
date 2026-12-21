@@ -167,6 +167,8 @@ namespace RelayGame
             if (!cue.empty())
                 services.audio_system().preload_one_shots(std::span{&cue, 1});
         player_controller_.set_session_capture(services.window(), allow_capture);
+        if (services.window().relative_mouse_mode())
+            RelayCore::log::info("Player capture enabled (movement bindings loaded from config)");
     }
 
     void GameWorldRuntime::activate_level_session(RelayCore::EngineServices& services)
@@ -220,8 +222,7 @@ namespace RelayGame
 
     void GameWorldRuntime::set_paused(bool paused, RelayCore::EngineServices& services)
     {
-        if (services.window().relative_mouse_mode() == paused)
-            services.window().set_relative_mouse_mode(!paused);
+        player_controller_.set_session_capture(services.window(), !paused);
         paused_ = paused;
         clear_pending_gameplay_actions();
         player_controller_.set_input_ownership({true, true});

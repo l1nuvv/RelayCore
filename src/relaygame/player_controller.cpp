@@ -97,14 +97,13 @@ namespace RelayGame
         movement_mode_ = state.grounded ? MovementMode::Grounded : MovementMode::Air;
     }
 
-    void GroundedPlayerController::set_session_capture(RelayCore::Window& window, const bool capture) const
+    void GroundedPlayerController::set_session_capture(RelayCore::Window& window, const bool allow_capture) const
     {
         RELAYCORE_PROFILE_FUNCTION();
-        window.set_relative_mouse_mode(capture);
-        if (!capture)
-            return;
-
-        RelayCore::log::info("Player capture enabled (movement bindings loaded from config)");
+        // Pause and focus loss temporarily disallow capture without changing the player's F1 choice.
+        const bool capture = allow_capture && mouse_capture_requested_;
+        if (window.relative_mouse_mode() != capture)
+            window.set_relative_mouse_mode(capture);
     }
 
     void GroundedPlayerController::set_input_ownership(const GameplayInputOwnership ownership) noexcept
@@ -187,6 +186,7 @@ namespace RelayGame
                 {
                     const bool enabled = !window.relative_mouse_mode();
                     window.set_relative_mouse_mode(enabled);
+                    mouse_capture_requested_ = enabled;
                     clear_mouse_transient_input();
                     RelayCore::log::info("Relative mouse mode {}", enabled ? "enabled" : "disabled");
                 } else if (binding_matches(config_.bindings.toggle_vsync, event.key.scancode))

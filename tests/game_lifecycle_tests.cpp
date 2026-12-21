@@ -1498,6 +1498,15 @@ int main(int argc, char** argv)
             require(!game.has_custom_ui() && window.relative_mouse_mode(), "New game failed to enter play");
             if (std::string_view{map} == "levels/test_room.toml")
             {
+                key(SDL_SCANCODE_F1);
+                require(!window.relative_mouse_mode(), "F1 failed to release the gameplay cursor");
+                key(SDL_SCANCODE_ESCAPE);
+                require(game.has_custom_ui() && !window.relative_mouse_mode(), "Pause mouse mode changed");
+                key(SDL_SCANCODE_ESCAPE);
+                require(!game.has_custom_ui() && !window.relative_mouse_mode(), "Resume recaptured a released cursor");
+                key(SDL_SCANCODE_F1);
+                require(window.relative_mouse_mode(), "F1 could not recapture after resume");
+
                 auto distant_level = RelayGame::LevelSessionBuilder{config.gameplay}.build();
                 distant_level.spawn_position = {1.0e8F, 1.0e8F, 1.0e8F};
                 auto distant_session = RelayGame::detail::prepare_level_session(
