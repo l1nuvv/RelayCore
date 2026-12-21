@@ -427,7 +427,7 @@ namespace RelayCore::render
         set_visible("prompt-card", !data.prompt.empty());
         set_text("prompt", data.prompt);
         set_text("prompt-detail", data.prompt_detail);
-        set_visible("event-card", !data.event.empty() && data.event_strength > 0.001F);
+        set_visible("event-card", data.event_is_visible());
         set_text("event-text", data.event);
         set_visible("reticle", data.visible && data.alive);
         auto* reticle = state_->element("reticle");

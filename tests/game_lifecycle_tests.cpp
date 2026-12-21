@@ -16,6 +16,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <imgui_internal.h>
 #include <iostream>
@@ -117,6 +118,59 @@ namespace
         key(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_F3);
         advance(step);
         require(player.velocity().y <= 0.0F, "An old jump tap survived toggling noclip");
+    }
+
+    void test_locked_mission_panel_feedback(RelayCore::EngineServices& services)
+    {
+        const auto& config = services.config();
+        auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(
+            RelayCore::core::asset_path("levels/foundation_pump.toml")
+        );
+        const auto panel = std::ranges::find(
+            session.usables, "pump_button", &RelayCore::gameplay::RuntimeUsable::name
+        );
+        require(panel != session.usables.end() && !panel->locked_message.empty(), "Authored exit panel not found");
+        const auto expected_detail = panel->locked_message;
+        session.spawn_position = {-1.45F, session.spawn_position.y, 4.9F};
+        const auto eye_height = RelayGame::build_player_controller_config(config).eye_height;
+        const auto delta = panel->origin - session.spawn_position - glm::vec3{0, eye_height, 0};
+        session.spawn_view_angles =
+            glm::vec2{std::atan2(delta.z, delta.x), std::atan2(delta.y, std::hypot(delta.x, delta.z))};
+
+        RelayGame::GameWorldRuntime runtime;
+        runtime.load_level_session(config, std::move(session));
+        const RelayCore::FrameInfo frame{.delta_seconds = 1.0 / 60.0};
+        runtime.update(frame, services);
+        const auto before = runtime.build_hud_presentation();
+        require(
+            !before.prompt.empty() && before.prompt_detail == expected_detail && before.event.empty(),
+            "The locked exit panel should explain its prerequisite before use"
+        );
+        SDL_Event use{};
+        use.type = SDL_EVENT_KEY_DOWN;
+        use.key.scancode = SDL_SCANCODE_E;
+        runtime.on_event(use, services);
+        runtime.update(frame, services);
+        const auto denied = runtime.build_hud_presentation();
+        require(
+            denied.event == expected_detail && denied.event_tone == RelayCore::render::HudEventTone::Warning
+                && denied.event_strength > .001F && denied.prompt == before.prompt && !denied.interaction_ready,
+            "The refused use must keep the warning and leave the panel locked"
+        );
+        require(
+            !before.objective_title.empty() && denied.objective_title == before.objective_title
+                && denied.objective_header == before.objective_header && runtime.mission_status().current_step == 1,
+            "Refused use must leave the active pump objective unchanged"
+        );
+        require(denied.prompt_detail.empty(), "The HUD displayed the same locked-panel explanation twice");
+
+        for (int i = 0; i < 90; ++i)
+            runtime.update(frame, services);
+        const auto expired = runtime.build_hud_presentation();
+        require(
+            expired.event.empty() && expired.prompt_detail == expected_detail,
+            "The lock detail should return after the warning expires"
+        );
     }
 
     auto read_file(const std::filesystem::path& path) -> std::string
@@ -985,6 +1039,7 @@ int main(int argc, char** argv)
         bool running = true;
         RelayCore::EngineServices services{config, window, renderer, audio, running};
         test_short_jump_input(services);
+        test_locked_mission_panel_feedback(services);
         RelayGame::DemoGame game{directory.path() / "player"};
         const auto progress_path = directory.path() / "player/progress.toml";
         const RelayCore::FrameInfo frame{.delta_seconds = 1.0 / 60.0};
