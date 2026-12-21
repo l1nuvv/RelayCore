@@ -39,7 +39,10 @@ namespace RelayGame
             if (!ray.fired || !ray.world_impact)
                 continue;
             const auto& hit = *ray.world_impact;
-            auto* selected = weapon_impact_is_metal(hit.surface) ? &result.metal : &result.hard;
+            auto* selected = hit.surface == RelayCore::SurfaceMaterial::Glass   ? &result.glass
+                             : hit.surface == RelayCore::SurfaceMaterial::Crate ? &result.crate
+                             : weapon_impact_is_metal(hit.surface)              ? &result.metal
+                                                                                : &result.hard;
             // One nearest cue per surface family keeps a shotgun discharge bounded.
             if (!*selected || hit.distance < (*selected)->distance)
                 *selected = hit;

@@ -13,6 +13,7 @@
 #include "relaygame/enemy_navigation.h"
 #include "relaygame/player_controller_config.h"
 #include "relaygame/usable_interaction.h"
+#include "relaygame/weapon_presentation.h"
 #include "relaygame/world_inspector.h"
 
 #include <algorithm>
@@ -151,18 +152,28 @@ namespace RelayGame
             camera.apply_projection_config(*projection);
         player_controller_.apply_camera(camera);
         services.audio_system().preload_one_shots(player_sounds_);
-        const std::array combat_cues{
-            audio_cues_.weapon_fire,
-            audio_cues_.shotgun_fire,
-            audio_cues_.weapon_hit,
-            audio_cues_.impact_hard,
-            audio_cues_.impact_metal,
-            audio_cues_.threat_windup,
-            audio_cues_.rover_attack,
-            audio_cues_.turret_fire,
-            audio_cues_.turret_destroyed,
-            audio_cues_.player_hurt
-        };
+        const std::array combat_cues{audio_cues_.contactor,
+                                     audio_cues_.drive_start,
+                                     audio_cues_.guardian_lift,
+                                     audio_cues_.guardian_slam,
+                                     audio_cues_.pressure_release,
+                                     audio_cues_.clutch,
+                                     audio_cues_.brake,
+                                     audio_cues_.bolts,
+                                     audio_cues_.weapon_fire,
+                                     audio_cues_.shotgun_fire,
+                                     audio_cues_.weapon_hit,
+                                     audio_cues_.impact_glass,
+                                     audio_cues_.impact_crate,
+                                     audio_cues_.pump_back,
+                                     audio_cues_.pump_forward,
+                                     audio_cues_.impact_hard,
+                                     audio_cues_.impact_metal,
+                                     audio_cues_.threat_windup,
+                                     audio_cues_.rover_attack,
+                                     audio_cues_.turret_fire,
+                                     audio_cues_.turret_destroyed,
+                                     audio_cues_.player_hurt};
         for (const auto& cue : combat_cues)
             if (!cue.empty())
                 services.audio_system().preload_one_shots(std::span{&cue, 1});
@@ -187,6 +198,18 @@ namespace RelayGame
                     {path.empty() ? std::filesystem::path{} : RelayCore::core::asset_path(path), effect.origin}
                 );
             }
+            if (containment_)
+            {
+                const auto pump =
+                    std::ranges::find(usables_, "grip_service", &RelayCore::gameplay::RuntimeUsable::name);
+                const auto path = RelayCore::core::asset_path("audio/combat/hydraulics.wav");
+                loops.push_back({path, pump->origin});
+                loops.push_back({path, (containment_->trap.mins + containment_->trap.maxs) * .5F + glm::vec3{0, 2, 0}});
+            }
+            for (const auto& enemy : enemies_)
+                if (!enemy.ranged_attack)
+                    loops.push_back({RelayCore::core::asset_path("audio/combat/rover_motor.wav"), enemy.state.position}
+                    );
             services.audio_system().configure_spatial_loops(loops);
             update_ambient_audio(services);
             services.audio_system().update(0.0F);
@@ -525,8 +548,7 @@ namespace RelayGame
         );
         if (containment_ && event.primary_applied && event.target == "containment_engaged")
         {
-            containment_->state.mode = GuardianMode::Capturing;
-            containment_->state.timer = 0;
+            containment_->begin_capture();
         }
         return event;
     }
@@ -648,6 +670,8 @@ namespace RelayGame
             .stride_phase = player_feedback_.phase(),
             .stride_amount = player_feedback_.stride(),
             .landing = player_feedback_.landing(),
+            .vertical_speed = player_controller_.velocity().y,
+            .grounded = player_controller_.grounded(),
             .visible = combat_state_.player.alive && player_controller_.movement_mode() != MovementMode::Noclip,
             .travel_direction = player_feedback_.travel_direction(),
         };
@@ -917,6 +941,8 @@ namespace RelayGame
         for (std::size_t i = 0; i < enemies_.size(); ++i)
         {
             enemies_[i].state = save.enemies[i];
+            enemies_[i].presentation = {};
+            enemies_[i].hit_feedback = {};
             enemies_[i].route_count = enemies_[i].route_cursor = 0;
             enemies_[i].route_replan_seconds = 0;
             enemies_[i].seeking_last_seen = false;
@@ -1013,7 +1039,16 @@ namespace RelayGame
     {
         RELAYCORE_PROFILE_FUNCTION();
         const float sim_delta_seconds = static_cast<float>(sim_frame.delta_seconds);
+        const float pump_before = combat_state_.shotgun_cycle_remaining_seconds;
         tick_combat_state(sim_delta_seconds);
+        if (combat_state_.player.alive && selected_weapon_ == PlayerWeapon::Shotgun)
+        {
+            const float after = combat_state_.shotgun_cycle_remaining_seconds;
+            if (crossed_pump_phase(pump_before, after, shotgun_extract_seconds))
+                play_gameplay_audio(services, audio_cues_.pump_back);
+            if (crossed_pump_phase(pump_before, after, shotgun_chamber_seconds))
+                play_gameplay_audio(services, audio_cues_.pump_forward);
+        }
 
         if (!combat_state_.player.alive)
         {
@@ -1102,11 +1137,33 @@ namespace RelayGame
         play_door_state_change_audio(services);
         sync_door_audio_state();
 
-        const auto guardian_before = containment_ ? containment_->state.mode : GuardianMode::Watching;
+        const auto before = containment_ ? containment_->state : ContainmentState{};
         const auto health_before_guardian = combat_state_.player.health;
         update_containment(sim_delta_seconds);
-        if (containment_ && containment_->state.mode == GuardianMode::Windup && guardian_before != GuardianMode::Windup)
-            play_gameplay_audio(services, audio_cues_.threat_windup);
+        if (containment_)
+        {
+            const auto& state = containment_->state;
+            if (before.grip_fraction < .05F && state.grip_fraction >= .05F)
+            {
+                const auto pump =
+                    std::ranges::find(usables_, "grip_service", &RelayCore::gameplay::RuntimeUsable::name);
+                play_gameplay_audio(services, audio_cues_.drive_start, pump->origin);
+            }
+            if (before.grip_fraction < 1 && state.grip_fraction == 1)
+            {
+                const auto pump =
+                    std::ranges::find(usables_, "grip_service", &RelayCore::gameplay::RuntimeUsable::name);
+                play_gameplay_audio(services, audio_cues_.brake, pump->origin);
+            }
+            if (state.mode == GuardianMode::Windup && before.mode != state.mode)
+                play_gameplay_audio(services, audio_cues_.guardian_lift, state.position + glm::vec3{0, 2.8F, 0});
+            if (before.mode == GuardianMode::Windup && state.mode == GuardianMode::Recovery)
+                play_gameplay_audio(services, audio_cues_.guardian_slam, state.strike_target);
+            if (before.mode == GuardianMode::Recovery && before.timer > 3.75F && state.timer <= 3.75F)
+                play_gameplay_audio(services, audio_cues_.pressure_release, state.position + glm::vec3{0, 2, 0});
+            if (before.mode == GuardianMode::Capturing && state.mode == GuardianMode::Contained)
+                play_gameplay_audio(services, audio_cues_.bolts, containment_->head());
+        }
         if (combat_state_.player.health < health_before_guardian)
             play_gameplay_audio(services, audio_cues_.player_hurt);
         const float health_before_enemies = combat_state_.player.health;
@@ -1122,11 +1179,11 @@ namespace RelayGame
                          : std::span<const RelayCore::physics::WorldCollider>{}
         );
         if (enemy_threats.strikes > 0)
-            play_gameplay_audio(services, audio_cues_.rover_attack);
+            play_gameplay_audio(services, audio_cues_.rover_attack, enemy_threats.strike_position);
         if (enemy_threats.windups > 0)
-            play_gameplay_audio(services, audio_cues_.threat_windup);
+            play_gameplay_audio(services, audio_cues_.threat_windup, enemy_threats.windup_position);
         if (enemy_threats.shots > 0)
-            play_gameplay_audio(services, audio_cues_.turret_fire);
+            play_gameplay_audio(services, audio_cues_.turret_fire, enemy_threats.shot_position);
         if (combat_state_.player.health < health_before_enemies)
             play_gameplay_audio(services, audio_cues_.player_hurt);
         const float player_health_before_threats = combat_state_.player.health;

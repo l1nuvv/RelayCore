@@ -317,6 +317,7 @@ namespace
                             require(image.pixels != idle, "Shotgun recoil/pump cycle is invisible");
                         if (elapsed == .45F)
                         {
+                            require(weapon.size() == idle_models.size(), "Transient geometry outlived extraction");
                             std::size_t stationary = 0, moving = 0;
                             for (std::size_t i = 0; i < weapon.size(); ++i)
                             {

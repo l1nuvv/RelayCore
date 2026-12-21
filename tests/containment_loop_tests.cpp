@@ -8,6 +8,34 @@
 #include "scoped_temp_directory.h"
 #include "scoped_test_logger.h"
 
+TEST_CASE("containment room ambience follows both routes and resolves on fresh entry")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    RelayCore::test::ContainmentLoopRoute route;
+    const auto& zones = route.session.audio_zones;
+    int current = -1;
+    const auto visit = [&](float x, float z, std::string_view expected) {
+        const RelayCore::physics::Aabb listener{{x - .3F, 0, z - .3F}, {x + .3F, 1.8F, z + .3F}};
+        current = RelayGame::find_active_audio_zone(zones, listener, current);
+        REQUIRE(current >= 0);
+        CHECK(current == RelayGame::find_active_audio_zone(zones, listener));
+        const auto& zone = zones.at(static_cast<std::size_t>(current));
+        CHECK(zone.name == expected);
+        CHECK(std::filesystem::is_regular_file(zone.loop_path));
+    };
+    visit(-22, 10, "containment_standby");
+    visit(-24, 17, "workshop_drive");
+    visit(-16, 27, "archive_air");
+    visit(-24, 50, "archive_air");
+    visit(0, 50, "containment_standby");
+    visit(19, 48, "lab_circulation");
+    visit(0, 50, "containment_standby");
+    visit(-17, 51, "archive_air");
+    visit(-16, 24, "workshop_drive");
+    visit(-10, 20, "containment_standby");
+}
+
 TEST_CASE("containment graybox branches stairs shortcut and final passage are walkable")
 {
     RelayCore::test::ScopedTempDirectory temp;
@@ -245,6 +273,68 @@ TEST_CASE("containment cassette can be installed before repairing the drive")
     route.lure_and_capture();
 }
 
+TEST_CASE("containment disk continue preserves a kill and the unused cassette during drive repair")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    auto runtime = containment_runtime();
+    auto encounter = runtime.capture_saved_game(0, false);
+    encounter.enemies.at(0).health = 1;
+    runtime.restore_saved_game(encounter);
+    (void) runtime.debug_apply_player_fire({-21, .6F, 19}, {0, 0, 1});
+    REQUIRE(runtime.enemies()[0].state.mode == RelayGame::EnemyMode::Dead);
+    REQUIRE(use(runtime, "limiter_cassette") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
+    REQUIRE(use(runtime, "grip_service") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
+    runtime.debug_update_containment(.25F);
+    const auto fraction = runtime.containment()->state.grip_fraction;
+    REQUIRE(fraction > 0);
+    REQUIRE(fraction < 1);
+    const auto slot = temp.path() / "progress.toml";
+    RelayGame::write_saved_game(slot, runtime.capture_saved_game(12, true));
+
+    auto resumed = containment_runtime();
+    resumed.restore_saved_game(RelayGame::load_saved_game(slot));
+    CHECK(resumed.enemies()[0].state.mode == RelayGame::EnemyMode::Dead);
+    CHECK(resumed.player_combat_state().kills == 1);
+    CHECK(resumed.containment()->state.grip_fraction == doctest::Approx(fraction));
+    CHECK(use(resumed, "limiter_cassette") == RelayCore::gameplay::UseInteractionOutcome::None);
+    CHECK(use(resumed, "limiter_socket") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
+    CHECK(use(resumed, "limiter_socket") == RelayCore::gameplay::UseInteractionOutcome::None);
+    resumed.debug_update_containment(.25F);
+    CHECK(resumed.containment()->state.grip_fraction > fraction);
+}
+
+TEST_CASE("containment drive eases under load and presses only after approach")
+{
+    RelayGame::ContainmentState state;
+    const auto drive = [&](float fraction) {
+        state.grip_fraction = fraction;
+        return RelayGame::containment_pose(state);
+    };
+    const auto idle = drive(0), starting = drive(.1F), running = drive(.5F), braking = drive(.9F), ready = drive(1);
+    CHECK(idle.load == 0);
+    CHECK(starting.load < running.load);
+    CHECK(braking.load < running.load);
+    CHECK(ready.load == 0);
+    CHECK(idle.grip_y - starting.grip_y < (starting.grip_y - running.grip_y) / 4);
+    CHECK(braking.grip_y - ready.grip_y < (running.grip_y - braking.grip_y) / 4);
+    state.mode = RelayGame::GuardianMode::Capturing;
+    state.capture_fraction = .4F;
+    const auto approach = RelayGame::containment_pose(state);
+    CHECK(approach.grip_y < ready.grip_y);
+    CHECK(approach.compression == 0);
+    state.capture_fraction = .75F;
+    const auto pressing = RelayGame::containment_pose(state);
+    CHECK(pressing.compression > 0);
+    CHECK(pressing.compression < 1);
+    state.capture_fraction = 1;
+    state.mode = RelayGame::GuardianMode::Contained;
+    const auto locked = RelayGame::containment_pose(state);
+    CHECK(locked.grip_y < pressing.grip_y);
+    CHECK(locked.compression == 1);
+    CHECK(locked.load == 0);
+}
+
 TEST_CASE("containment rejects early and out of sector activation and missed windows remain repeatable")
 {
     RelayCore::test::ScopedTempDirectory temp;
@@ -308,6 +398,9 @@ TEST_CASE("containment disk and encounter snapshots restore every moving and tim
         state.mode = mode;
         state.position = {0, .241F, 28};
         state.strike_target = {0, 1, 25};
+        state.yaw = 1.27F;
+        if (mode == RelayGame::GuardianMode::Capturing)
+            state.recovery_at_capture = 3.9F;
         state.timer =
             mode == RelayGame::GuardianMode::Recovery
                 ? 2.3F
@@ -332,6 +425,11 @@ TEST_CASE("containment disk and encounter snapshots restore every moving and tim
         RelayGame::write_saved_game(temp.path() / "progress.toml", save);
         runtime.restore_saved_game(RelayGame::load_saved_game(temp.path() / "progress.toml"));
         CHECK(runtime.containment()->state.timer == doctest::Approx(state.timer));
+        CHECK(runtime.containment()->state.yaw == doctest::Approx(state.yaw));
+        CHECK(
+            RelayGame::containment_pose(runtime.containment()->state).arm
+            == doctest::Approx(RelayGame::containment_pose(state).arm)
+        );
         CHECK(runtime.containment()->state.capture_fraction == doctest::Approx(state.capture_fraction));
         CHECK(runtime.containment()->state.position == state.position);
         const auto snapshot = runtime.capture_encounter_snapshot(5, 2, true);
@@ -405,7 +503,15 @@ TEST_CASE("containment bullets suppress but never kill and walls prevent strikes
         encounter.state.mode = RelayGame::GuardianMode::Windup;
         encounter.state.timer = .1F;
         const auto moved = RelayCore::physics::make_player_aabb({x, .01F, z}, .3F, 1.8F);
-        encounter.update({}, moved, {x, 1.65F, z}, player, .2F, doors, activated);
+        encounter.update({}, moved, {x, 1.65F, z}, player, .0999F, doors, activated);
+        CHECK(player.health == 100);
+        const auto contact = RelayGame::containment_pose(encounter.state);
+        encounter.update({}, moved, {x, 1.65F, z}, player, .1001F, doors, activated);
+        REQUIRE(encounter.state.mode == RelayGame::GuardianMode::Recovery);
+        CHECK(contact.pitch > .45F);
+        CHECK(RelayGame::containment_pose(encounter.state).arm == doctest::Approx(contact.arm));
+        encounter.begin_capture();
+        CHECK(RelayGame::containment_pose(encounter.state).pitch == doctest::Approx(contact.pitch));
         return player.health;
     };
     CHECK(health_after_strike(0, 31.5F) == 68);

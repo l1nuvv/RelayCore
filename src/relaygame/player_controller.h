@@ -164,7 +164,6 @@ namespace RelayGame
 
         [[nodiscard]] auto consume_fire_pressed() noexcept -> bool;
         [[nodiscard]] auto consume_weapon_selection() noexcept -> std::optional<PlayerWeapon>;
-        void apply_weapon_recoil(float radians) noexcept;
 
         [[nodiscard]] auto consume_use_pressed() noexcept -> bool;
 

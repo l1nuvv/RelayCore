@@ -247,6 +247,16 @@ namespace RelayCore
         spatial_loops_.clear();
     }
 
+    void AudioSystem::update_spatial_loop(std::size_t index, glm::vec3 position, float volume, float pitch)
+    {
+        if (auto& sound = spatial_loops_.at(index); sound)
+        {
+            ma_sound_set_position(sound.get(), position.x, position.y, position.z);
+            ma_sound_set_pitch(sound.get(), pitch);
+            ma_sound_set_volume(sound.get(), volume);
+        }
+    }
+
     void AudioSystem::set_spatial_loop_volume(std::size_t index, float volume)
     {
         auto& sound = spatial_loops_.at(index);

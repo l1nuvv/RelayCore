@@ -13,6 +13,7 @@
 #include "relaygame/player_feedback.h"
 #include "relaygame/scientist_pose.h"
 #include "relaygame/static_props.h"
+#include "relaygame/weapon_presentation.h"
 #include "relaygame/world_environment.h"
 
 #include <array>
@@ -152,6 +153,22 @@ namespace RelayGame
             float refire_seconds
         );
 
+        void update_viewmodel_motion(float dt, const ScientistPose& pose, bool shotgun)
+        {
+            if (!pose.visible)
+                viewmodel_motion_ = {};
+            else
+                viewmodel_motion_.update(
+                    dt,
+                    pose.forward,
+                    pose.stride_phase,
+                    pose.stride_amount,
+                    pose.landing,
+                    shotgun,
+                    pose.grounded,
+                    pose.vertical_speed
+                );
+        }
         [[nodiscard]] auto diagnostics() const noexcept -> const RelayCore::render::WorldDiagnostics&;
         void render_shotgun_viewmodel(
             RelayCore::Renderer& renderer,
@@ -163,6 +180,7 @@ namespace RelayGame
             -> const std::vector<RelayCore::render::AuthoringWarningDiagnostics>&;
 
     private:
+        ViewmodelMotion viewmodel_motion_{};
         static constexpr glm::vec3 actor_hit_emission{.65F, .35F, .12F};
         void initialize_prop_meshes(RelayCore::render::ColorPipelineMode pipeline);
         void initialize_environment_meshes(RelayCore::render::ColorPipelineMode pipeline);
@@ -172,13 +190,8 @@ namespace RelayGame
         );
 
         void render_scientist(const ScientistPose& pose);
-        void render_containment(
-            const ContainmentEncounter& encounter,
-            bool ready,
-            bool limiter_installed,
-            bool powered,
-            glm::vec3 player_position
-        );
+        void
+        render_containment(const ContainmentEncounter& encounter, bool ready, bool limiter_installed, bool powered);
 
         void render_doors(
             const RelayCore::render::PerspectiveCamera& camera,
@@ -214,8 +227,9 @@ namespace RelayGame
             glm::vec3 normal,
             float age,
             float duration,
-            bool metal = true,
-            float scale = 1
+            RelayCore::SurfaceMaterial surface = RelayCore::SurfaceMaterial::Metal,
+            float scale = 1,
+            bool pellet = false
         );
 
         void render_inspector_pick(
@@ -268,8 +282,10 @@ namespace RelayGame
         RelayCore::render::StaticColorMesh inspector_solid_mesh_{};
         RelayCore::render::StaticColorMesh inspector_hit_mesh_{};
         RelayCore::render::StaticColorMesh player_shot_mesh_{};
+        RelayCore::render::StaticColorMesh dust_mesh_{};
+        RelayCore::render::StaticColorMesh casing_mesh_{};
         RelayCore::render::StaticColorMesh pellet_mesh_{};
-        std::array<RelayCore::render::StaticColorMesh, 2> bullet_impact_meshes_{};
+        std::array<RelayCore::render::StaticColorMesh, 4> bullet_impact_meshes_{};
         RelayCore::render::StaticColorMesh turret_shot_mesh_{};
         RelayCore::render::StaticColorMesh turret_warning_mesh_{};
         std::array<RelayCore::render::StaticColorMesh, 2> rover_signal_meshes_{};
@@ -277,6 +293,7 @@ namespace RelayGame
         std::array<std::shared_ptr<const RelayCore::render::ModelAsset>, 5> containment_models_;
         std::vector<RenderChunk> render_chunks_{};
         std::shared_ptr<const RelayCore::render::StaticModel> enemy_model_;
+        std::array<std::shared_ptr<const RelayCore::render::StaticModel>, 4> rover_wheel_models_{};
         std::shared_ptr<const RelayCore::render::StaticModel> destroyed_enemy_model_;
         std::shared_ptr<const RelayCore::render::StaticModel> power_fuse_model_;
         std::shared_ptr<const RelayCore::render::ModelAsset> service_key_model_;

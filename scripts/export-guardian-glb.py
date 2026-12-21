@@ -158,6 +158,7 @@ def armor_panel(source, name, region, surface):
 
 
 def build():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
     m = c.materials()
     bpy.ops.import_scene.fbx(filepath=str(SOURCE / "SK_Bio_Mutant.fbx"))
     body = next(o for o in bpy.context.scene.objects if o.type == "MESH")
@@ -172,6 +173,12 @@ def build():
     mesh = bpy.data.meshes.new_from_object(evaluated, depsgraph=dependency)
     # FBX importer has already resolved centimetres and source orientation.
     mesh.transform(body.matrix_world)
+    shoulder = rig.pose.bones["upperarm_l"]
+    pivot = rig.matrix_world @ shoulder.head
+    chain = {bone.name for bone in [shoulder, *shoulder.children_recursive]}
+    groups = {g.index for g in body.vertex_groups if g.name in chain}
+    weights = [sum(g.weight for g in v.groups if g.group in groups) for v in body.data.vertices]
+    assert len(weights) == len(mesh.vertices)
     bpy.data.objects.remove(body, do_unlink=True)
     rig.animation_data_clear()
     bpy.data.objects.remove(rig, do_unlink=True)
@@ -188,15 +195,15 @@ def build():
         f.use_smooth = True
     anatomy = mesh.copy()
     # The runtime strike pivot retains the source shoulder and organic UVs.
-    pivot = Vector((.52, .16, 2.88))
+    pivot = Vector((pivot.x, pivot.y, pivot.z-min_z)) * scale
+    print("Shoulder pivot", pivot, flush=True)
     arm_mesh = mesh.copy()
     for data, keep_arm in ((mesh, False), (arm_mesh, True)):
         bm = bmesh.new()
         bm.from_mesh(data)
         remove = []
         for face in bm.faces:
-            center = face.calc_center_median()
-            is_arm = center.x > .52 and center.z > 1.23
+            is_arm = sum(weights[v.index] for v in face.verts) >= .5 * len(face.verts)
             if is_arm != keep_arm:
                 remove.append(face)
         bmesh.ops.delete(bm, geom=remove, context="FACES")
@@ -249,6 +256,9 @@ def build():
         c.cable("Severed restraint feed", [(x, 2.84, -.38), (x*1.5, 3.19, -.49),
                 (x*1.55, 3.48, -.46), (x*1.7, 3.42, -.27)], .045, m["dark"])
     body_objects += list(set(bpy.context.scene.objects)-before)
+    # The socket covers the rigid split throughout the swing.
+    body_objects.append(c.ellipsoid("Strike shoulder bearing", (pivot.x, pivot.z, -pivot.y),
+                                    (.43, .49, .49), m["steel"]))
     arm_objects = [arm]
     export(body_objects, "guardian_body")
     export(arm_objects, "guardian_arm")

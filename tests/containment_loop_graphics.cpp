@@ -7,6 +7,7 @@
 #include "relaycore/render/renderer.h"
 #include "relaygame/game_world_runtime.h"
 #include "relaygame/level_session_builder.h"
+#include "relaygame/player_settings.h"
 #include "relaygame/world_scene_renderer.h"
 
 #include <SDL3/SDL.h>
@@ -40,15 +41,49 @@ int main(int argc, char** argv)
         auto config = RelayCore::core::load_default_engine_config();
         config.window.width = 1280;
         config.window.height = 720;
+        const bool sequence = argc == 3 && std::string_view{argv[1]} == "--sequence";
+        const bool timing = sequence && std::string_view{argv[2]} == "timing";
+        if (sequence)
+        {
+            config.window.width = 1920;
+            config.window.height = 1080;
+            RelayGame::PlayerSettings settings;
+            const std::string_view quality = argv[2];
+            if (!timing && quality != "low" && quality != "balanced" && quality != "high")
+                throw std::runtime_error("Expected low, balanced, high or timing");
+            RelayGame::apply_graphics_preset(
+                settings,
+                quality == "low"    ? RelayGame::GraphicsPreset::Low
+                : quality == "high" ? RelayGame::GraphicsPreset::High
+                                    : RelayGame::GraphicsPreset::Balanced
+            );
+            config.renderer.hdr_enabled = settings.hdr_enabled;
+            config.renderer.bloom_enabled = settings.bloom_enabled;
+            config.renderer.ssao_enabled = settings.ssao_enabled;
+            config.renderer.ssr_enabled = settings.ssr_enabled;
+            config.renderer.volumetrics_enabled = settings.volumetrics_enabled;
+            config.renderer.ssgi_quality = settings.ssgi_quality;
+            config.renderer.reflection_quality = settings.reflection_quality;
+            config.renderer.dof_quality = settings.dof_quality;
+            config.renderer.motion_blur_quality = settings.motion_blur_quality;
+            config.renderer.taa_enabled = settings.taa_enabled;
+            config.renderer.render_scale = settings.render_scale;
+            config.renderer.dynamic_resolution_enabled = settings.dynamic_resolution_enabled;
+        }
         config.window.vsync = false;
         config.renderer.imgui.enabled = false;
-        config.audio.enabled = false;
-        config.renderer.hdr_enabled = argc > 1 && std::string_view{argv[1]} == "--hdr";
+        config.audio.enabled = sequence && std::string_view{argv[2]} == "balanced";
+        if (!sequence)
+            config.renderer.hdr_enabled = argc > 1 && std::string_view{argv[1]} == "--hdr";
         const bool color_audit = argc == 2 && std::string_view{argv[1]} == "--color-audit";
         RelayCore::Window window{config.window};
-        SDL_HideWindow(window.handle());
+        if (!timing)
+            SDL_HideWindow(window.handle());
         RelayCore::Renderer renderer{config.renderer, RelayCore::render::ColorPipelineMode::hardware_srgb};
         renderer.initialize(window);
+        // Keep the original timing workload at 720p inside a 1080p window.
+        if (sequence)
+            renderer.on_resize(timing ? 1280 : 1920, timing ? 720 : 1080);
         phase("startup_renderer");
         auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(
             RelayCore::core::asset_path("levels/containment_loop.toml")
@@ -71,6 +106,8 @@ int main(int argc, char** argv)
         const auto save_capture = [&](const std::string& name) {
             const auto started = std::chrono::steady_clock::now();
             auto pixels = renderer.capture_frame();
+            if (sequence && (pixels.width != (timing ? 1280 : 1920) || pixels.height != (timing ? 720 : 1080)))
+                throw std::runtime_error("Unexpected sequence resolution");
             const auto captured = std::chrono::steady_clock::now();
             capture_ms += std::chrono::duration<double, std::milli>(captured - started).count();
             auto* surface = SDL_CreateSurfaceFrom(
@@ -82,7 +119,7 @@ int main(int argc, char** argv)
             );
             if (!surface)
                 throw std::runtime_error(SDL_GetError());
-            const auto path = directory / (name + (config.renderer.hdr_enabled ? "-hdr.bmp" : "-sdr.bmp"));
+            const auto path = directory / (name + (config.renderer.hdr_enabled && !sequence ? "-hdr.bmp" : "-sdr.bmp"));
             const bool written = SDL_SaveBMP(surface, path.string().c_str());
             SDL_DestroySurface(surface);
             if (!written)
@@ -151,6 +188,9 @@ int main(int argc, char** argv)
         };
         for (const auto& view : views)
         {
+            if (sequence && std::string_view{view.name} != "observation" && std::string_view{view.name} != "frame"
+                && std::string_view{view.name} != "guardian-front")
+                continue;
             draw_view(view);
             const auto sdr = save_capture(view.name);
             if (!color_audit
@@ -191,10 +231,16 @@ int main(int argc, char** argv)
         }
 
         RelayCore::AudioSystem audio{config.audio};
+        audio.initialize();
         bool running = true;
         RelayCore::EngineServices services{config, window, renderer, audio, running};
         RelayGame::GameWorldRuntime runtime;
         runtime.load_level_session(config, std::move(session));
+        if (config.audio.enabled)
+        {
+            runtime.prepare_level_session_activation(services, false);
+            runtime.activate_level_session(services);
+        }
         phase("environment_views");
         RelayCore::test::ScopedTempDirectory isolated;
         for (int i = 1; i < argc; ++i)
@@ -233,6 +279,7 @@ int main(int argc, char** argv)
             return runtime.debug_apply_usable_interaction(static_cast<std::size_t>(found - runtime.usables().begin()))
                 .kind;
         };
+        int missed = 0;
         const auto capture =
             [&](const std::string& name, glm::vec3 eye = {-7, 1.65F, 24}, glm::vec3 target = {0, 2.5F, 29}) {
                 renderer.camera().set_position(eye);
@@ -256,6 +303,18 @@ int main(int argc, char** argv)
                     {},
                     &*runtime.containment()
                 );
+                if (sequence)
+                {
+                    if (name.empty())
+                    {
+                        renderer.finish_scene();
+                        SDL_PumpEvents();
+                        if (!renderer.present() && ++missed > 3)
+                            throw std::runtime_error("Presentation failed");
+                    } else
+                        save_capture("apparatus-" + name);
+                    return;
+                }
                 renderer.player_ui().set_screen(RelayCore::render::PlayerUiScreen::Hud);
                 renderer.player_ui().set_hud(runtime.build_hud_presentation(&renderer.camera()));
                 renderer.finish_scene();
@@ -276,7 +335,17 @@ int main(int argc, char** argv)
         (void) use("limiter_cassette");
         (void) use("limiter_socket");
         (void) use("grip_service");
-        runtime.debug_update_containment(1.5F);
+        if (sequence && !timing)
+        {
+            for (int i = 0; i < 180; ++i)
+            {
+                runtime.update({.delta_seconds = 1. / 120}, services);
+                if (i == 40 || i == 90)
+                    capture("drive-" + std::to_string(i));
+            }
+            capture("pump", {21.5F, 5.65F, 32}, {23, 5.3F, 32});
+        } else
+            runtime.debug_update_containment(1.5F);
         capture("drive-moving");
         runtime.set_paused(true, services);
         const auto paused = runtime.capture_runtime_snapshot();
@@ -288,7 +357,13 @@ int main(int argc, char** argv)
         runtime.update({.delta_seconds = .1}, services);
         if (runtime.containment()->state.grip_fraction <= paused.containment->grip_fraction)
             throw std::runtime_error("Apparatus failed to resume");
-        runtime.debug_update_containment(2);
+        if (sequence && !timing)
+        {
+            for (int i = 0; i < 240; ++i)
+                runtime.update({.delta_seconds = 1. / 120}, services);
+            capture("pump-ready", {21.5F, 5.65F, 32}, {23, 5.3F, 32});
+        } else
+            runtime.debug_update_containment(2);
         capture("ready");
         const auto grip_model = renderer.static_models().load(
             RelayCore::core::asset_path("models/containment_grip.rcmodel"),
@@ -393,6 +468,52 @@ int main(int argc, char** argv)
                 );
                 save_capture("motion-" + std::to_string(frame));
             }
+        if (!timing)
+        {
+            const auto original = runtime.capture_saved_game(0, false);
+            auto attack = original;
+            attack.player.position = {0, .241F, 24.5F};
+            attack.world.containment->position = {0, .241F, 27};
+            for (auto& enemy : attack.enemies)
+            {
+                enemy.mode = RelayGame::EnemyMode::Dead;
+                enemy.health = 0;
+            }
+            runtime.restore_saved_game(attack);
+            renderer.set_diagnostics_visible(true);
+            const auto count = [&] {
+                runtime.publish_diagnostics(renderer);
+                return renderer.audio_diagnostics().one_shot_count;
+            };
+            const auto step = [&] {
+                runtime.update({.delta_seconds = 1. / 120}, services);
+                if (config.audio.enabled)
+                    SDL_Delay(8);
+            };
+            const auto check = [&](auto expected, const char* cue) {
+                if (count() != expected
+                    || renderer.audio_diagnostics().last_one_shot_path != RelayCore::core::asset_path(cue).string())
+                    throw std::runtime_error(
+                        std::string{"Unexpected cue count or path: "} + cue + " got "
+                        + renderer.audio_diagnostics().last_one_shot_path
+                    );
+            };
+            const auto initial = count();
+            step();
+            check(initial + 1, "audio/combat/guardian_lift.wav");
+            const auto warning = runtime.capture_saved_game(0, false);
+            runtime.restore_saved_game(warning);
+            runtime.debug_set_player_position({-3, .241F, 25});
+            for (int i = 0; i < 115; ++i)
+                step();
+            check(initial + 2, "audio/combat/guardian_slam.wav");
+            runtime.restore_saved_game(runtime.capture_saved_game(0, false));
+            for (int i = 0; i < 38; ++i)
+                step();
+            check(initial + 3, "audio/combat/pressure_release.wav");
+            runtime.restore_saved_game(original);
+            renderer.set_diagnostics_visible(false);
+        }
         runtime.debug_set_player_position({0, .241F, 24.5F});
         for (int i = 0; i < 1800 && runtime.containment()->state.mode != RelayGame::GuardianMode::Windup; ++i)
             runtime.debug_update_containment(1.0F / 120);
@@ -400,24 +521,84 @@ int main(int argc, char** argv)
             throw std::runtime_error("Guardian failed to pursue");
         capture("windup");
         runtime.debug_set_player_position({-7, .01F, 26});
-        runtime.debug_update_containment(.72F);
+        if (timing)
+        {
+            const auto start = runtime.capture_saved_game(0, false);
+            std::array<double, 480> samples{};
+            for (int pass = 0; pass < 4; ++pass)
+            {
+                runtime.restore_saved_game(start);
+                for (int tick = 0; tick < 480; ++tick)
+                {
+                    const auto begin = std::chrono::steady_clock::now();
+                    if (tick == 216)
+                        (void) use("containment_fire");
+                    runtime.debug_update_containment(1.F / 120);
+                    capture("");
+                    samples[tick] =
+                        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
+                }
+                if (runtime.containment()->state.mode != RelayGame::GuardianMode::Contained)
+                    throw std::runtime_error("Timing route failed");
+                for (size_t i = 0; i < samples.size(); ++i)
+                    std::cout << "sample " << pass << " " << i << " " << samples[i] << '\n';
+            }
+            return 0;
+        }
+        if (sequence)
+        {
+            capture("return", {-7.3F, 1.65F, 24.7F}, {-5.6F, 1.45F, 26});
+            for (int i = 1; i <= 9; ++i)
+            {
+                runtime.debug_update_containment(.08F);
+                capture("lift-" + std::to_string(i), {4, 1.65F, 24}, {0, 2.1F, 27});
+            }
+        } else
+            runtime.debug_update_containment(.72F);
         capture("windup-raised");
         for (int i = 0; i < 23; ++i)
+        {
             runtime.debug_update_containment(1.0F / 120);
+            if (sequence && i % 4 == 2)
+                capture("strike-" + std::to_string(i), {4, 1.65F, 24}, {0, 2.1F, 27});
+        }
         capture("recovery");
+        if (sequence)
+        {
+            for (int i = 1; i <= 6; ++i)
+            {
+                runtime.debug_update_containment(.45F);
+                capture("recover-" + std::to_string(i), {4, 1.65F, 24}, {0, 2.1F, 27});
+            }
+            capture("start", {-7.3F, 1.65F, 24.7F}, {-5.6F, 1.45F, 26});
+        }
         if (use("containment_fire") != RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget)
             throw std::runtime_error("Trap recovery did not enable activation");
-        runtime.debug_update_containment(1);
+        if (sequence)
+        {
+            for (int i = 1; i <= 8; ++i)
+            {
+                runtime.debug_update_containment(.125F);
+                capture("lower-" + std::to_string(i));
+            }
+        } else
+            runtime.debug_update_containment(1);
         capture("capturing");
         RelayGame::write_saved_game(isolated.path() / "progress.toml", runtime.capture_saved_game(0, false));
         const auto suspended = RelayGame::load_saved_game(isolated.path() / "progress.toml");
         runtime.debug_update_containment(1);
         runtime.restore_saved_game(suspended);
+        if (sequence)
+            capture("continue");
         if (runtime.containment()->state.capture_fraction != .5F)
             throw std::runtime_error("Disk restore lost the moving grip state");
         runtime.update({.delta_seconds = .1}, services);
         for (int i = 0; i < 121; ++i)
+        {
             runtime.update({.delta_seconds = 1.0 / 120}, services);
+            if (sequence && i % 15 == 0)
+                capture("lock-" + std::to_string(i));
+        }
         if (runtime.containment()->state.mode != RelayGame::GuardianMode::Contained)
             throw std::runtime_error("Runtime failed to finish restored containment");
         capture("contained");
@@ -527,6 +708,27 @@ int main(int argc, char** argv)
         combat_save.enemies[2].timer = 0;
         combat.restore_saved_game(combat_save);
         combat_capture("shooter-destroyed");
+
+        if (config.audio.enabled)
+        {
+            // Load each room from disk with the previous loop still active.
+            combat.prepare_level_session_activation(services, false);
+            combat.activate_level_session(services);
+            const auto check_loop = [&](glm::vec3 position, const char* path) {
+                combat_save.player.position = position;
+                const auto slot = isolated.path() / "room.toml";
+                RelayGame::write_saved_game(slot, combat_save);
+                combat.restore_saved_game(RelayGame::load_saved_game(slot));
+                for (int i = 0; i < 60; ++i)
+                    combat.update({.delta_seconds = 1.0 / 120}, services);
+                if (!audio.has_active_loop() || audio.current_loop_path() != RelayCore::core::asset_path(path))
+                    throw std::runtime_error(std::string{"Incorrect ambience after Continue: "} + path);
+            };
+            check_loop({-24, .01F, 17}, "audio/environment/drive.wav");
+            check_loop({-24, .01F, 49}, "audio/environment/ventilation.wav");
+            check_loop({19, .01F, 48}, "audio/environment/steam.wav");
+            check_loop({0, .01F, 49}, "audio/environment/electrical.wav");
+        }
 
         phase("gameplay_views_and_checks");
         std::cout << "test_captures=" << capture_count << "; render_or_readback_ms=" << capture_ms

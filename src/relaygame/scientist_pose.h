@@ -10,6 +10,8 @@ namespace RelayGame
         float stride_phase = 0.0F;
         float stride_amount = 0.0F;
         float landing = 0.0F;
+        float vertical_speed = 0;
+        bool grounded = true;
         bool visible = false;
         glm::vec3 travel_direction{0.0F, 0.0F, 1.0F};
     };

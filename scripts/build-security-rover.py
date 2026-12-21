@@ -133,6 +133,13 @@ def write_obj(path, mesh, label):
 
 root = Path(__file__).resolve().parents[1]/'assets/models'
 write_obj(root/'security_rover.obj', vertices, 'security rover: own mesh')
+write_obj(root/'security_rover_body.obj', vertices[:wheel_starts[0]], 'articulated rover body')
+for index, (begin, end) in enumerate(zip(wheel_starts, wheel_ends)):
+    x = -.32 if index < 2 else .32
+    z = -.22 if index % 2 == 0 else .22
+    mesh = [((p[0]-x, p[1]-.21, p[2]-z), uv, n) for p, uv, n in vertices[begin:end]]
+    write_obj(root/f'security_rover_wheel_{index}.obj', mesh, 'rover wheel, axle at origin')
+
 
 live = vertices
 vertices = []

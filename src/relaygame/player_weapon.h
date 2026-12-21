@@ -10,5 +10,6 @@ namespace RelayGame
         Shotgun
     };
 
+    inline constexpr float shotgun_refire_seconds = .85F;
     inline constexpr std::string_view shotgun_item_id = "weapon_shotgun";
 } // namespace RelayGame

@@ -19,6 +19,8 @@ namespace RelayGame
     };
 
     struct WeaponImpactFeedback {
+        std::optional<RelayCore::physics::WorldQueryHit> glass{};
+        std::optional<RelayCore::physics::WorldQueryHit> crate{};
         std::optional<RelayCore::physics::WorldQueryHit> hard{};
         std::optional<RelayCore::physics::WorldQueryHit> metal{};
     };

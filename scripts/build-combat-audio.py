@@ -70,9 +70,53 @@ def shotgun_report():
     return sample
 
 
+def build_mechanics():
+    # Integer cycles over one second, with a quiet seam under the PCM fade.
+    write("rover_motor.wav", 1, lambda t, n:
+          (.23*tone(t, 87) + .12*tone(t, 174) + .065*tone(t, 522)) *
+          (.84 + .16*tone(t, 29)) + .012*n)
+    for name, duration, pitch in (("pump_back", .16, 320), ("pump_forward", .21, 210)):
+        def stroke(t, n):
+            u = t / duration
+            lock = max(0, t - duration + .046)
+            return (.09*n + .042*tone(t, pitch*(1 + .32*u))) * math.sin(math.pi*u) + (
+                (.42*n + .31*tone(lock, pitch) + .14*tone(lock, 1680))*math.exp(-78*lock)
+                if lock > 0 else 0)
+        write(name + ".wav", duration, stroke)
+    write("impact_glass.wav", .21, lambda t, n:
+          .26*n*math.exp(-155*t) + (.14*tone(t, 3721) + .11*tone(t, 5810))*math.exp(-23*t))
+    write("impact_crate.wav", .14, lambda t, n:
+          (.43*n + .38*tone(t, 224) + .19*tone(t, 481))*math.exp(-53*t))
+
+
 def build_impacts():
     write("impact_hard.wav", .11, lambda t, n: .55*n*math.exp(-95*t) + .16*tone(t, 180)*math.exp(-55*t))
     write("impact_metal.wav", .19, lambda t, n: .24*n*math.exp(-110*t) + (.25*tone(t, 3100) + .13*tone(t, 4730))*math.exp(-28*t))
+
+
+def build_containment():
+    # Original mono synthesis. Shared motor harmonics tie the contactor, pump and brake together.
+    decay = math.exp
+    write("contactor.wav", .32, lambda t, n:
+          (.5*n + .38*tone(t, 230))*decay(-48*t) + .16*tone(t, 100)*decay(-8*t))
+    write("hydraulics.wav", 2, lambda t, n:
+          (.26*tone(t, 85) + .14*tone(t, 170) + .07*tone(t, 343))*(.82+.14*tone(t, 5)) + .035*n)
+    write("drive_start.wav", .82, lambda t, n:
+          (.24*tone(t, 41+28*t)+.12*tone(t, 82+56*t)+.06*n)*min(1,t*20, (.82-t)*4))
+    write("guardian_lift.wav", .89, lambda t, n:
+          (.31*tone(t, 165+165*t)+.15*tone(t, 337+330*t))*min(1,t*15,max(0,(.72-t)*9))
+          + .28*n*max(0,t-.65)*4)
+    write("guardian_slam.wav", .85, lambda t, n:
+          (.63*tone(t, 103-72*t)+.28*tone(t, 187))*decay(-7*t)
+          + .48*n*decay(-21*t) + .14*tone(t, 726)*decay(-6*t))
+    write("pressure_release.wav", 1.26, lambda t, n:
+          (.16*n+.13*tone(t, 138-29*t))*min(1,t*14)*decay(-2.6*t))
+    write("clutch.wav", .46, lambda t, n:
+          (.28*n+.38*tone(t, 132)+.18*tone(t, 418))*decay(-12*t)+.09*n*decay(-3*t))
+    write("brake.wav", .63, lambda t, n:
+          (.22*tone(t, 170-95*t)+.1*n)*decay(-4*t)+.28*n*decay(-53*t))
+    write("bolts.wav", .78, lambda t, n:
+          (.43*n+.48*tone(t, 96))*decay(-15*t)+(.19*tone(t, 401)+.11*tone(t, 817))*decay(-6*t))
 
 
 if __name__ == "__main__":
@@ -80,12 +124,18 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--impacts-only", action="store_true")
+    parser.add_argument("--containment-only", action="store_true")
     args = parser.parse_args()
     ROOT.mkdir(parents=True, exist_ok=True)
+    if args.containment_only:
+        build_containment()
+        raise SystemExit(0)
     build_impacts()
     if args.impacts_only:
         print("Generated 2 impact cues in", ROOT)
         raise SystemExit(0)
+    build_containment()
+    build_mechanics()
     # Dry report, metal impact, rising motor, heavy discharge, servo strike,
     # falling motor with debris, and a low body impact have distinct envelopes.
     write("weapon_fire.wav", .16, pistol_report())
@@ -96,4 +146,4 @@ if __name__ == "__main__":
     write("rover_attack.wav", .20, lambda t, n: (.26*n + .22*tone(t, 420)) * math.exp(-22*t))
     write("destroyed.wav", .55, lambda t, n: .34*n*math.exp(-9*t) + .20*math.sin(2*math.pi*(480*t-330*t*t))*math.exp(-5*t))
     write("player_hurt.wav", .20, lambda t, n: (.35*tone(t, 62) + .13*n) * math.exp(-22*t))
-    print("Generated 10 combat cues in", ROOT)
+    print("Generated 24 combat cues in", ROOT)

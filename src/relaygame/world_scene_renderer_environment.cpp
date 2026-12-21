@@ -231,7 +231,7 @@ namespace RelayGame
                             glm::vec3{model[2]},
                             std::fmod(effect.age, 3.2F),
                             .32F,
-                            true,
+                            RelayCore::SurfaceMaterial::Metal,
                             effect.scale * 1.6F
                         );
                     break;

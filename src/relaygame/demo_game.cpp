@@ -257,6 +257,11 @@ namespace RelayGame
         if (screen_ != Screen::Playing)
             return;
         runtime_.update(frame, services);
+        world_scene_.update_viewmodel_motion(
+            static_cast<float>(frame.delta_seconds),
+            runtime_.scientist_pose(),
+            runtime_.selected_weapon() == PlayerWeapon::Shotgun
+        );
         scene_time_ += static_cast<float>(frame.delta_seconds);
         played_seconds_ += static_cast<float>(frame.delta_seconds);
         autosave_elapsed_ += static_cast<float>(frame.delta_seconds);

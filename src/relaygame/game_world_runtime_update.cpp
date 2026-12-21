@@ -168,6 +168,30 @@ namespace RelayGame
         update_world_environment(environment_, activated_target_ids_, delta_seconds);
         if (!spatial_audio_ready_)
             return;
+        if (containment_)
+        {
+            const auto& state = containment_->state;
+            const float gain = containment_pose(state).load * (state.mode == GuardianMode::Windup ? .18F : .55F);
+            services.audio_system().set_spatial_loop_volume(environment_.size(), gain);
+            services.audio_system().set_spatial_loop_volume(environment_.size() + 1, gain);
+        }
+        auto motor = environment_.size() + (containment_ ? 2 : 0);
+        for (const auto& enemy : enemies_)
+        {
+            if (enemy.ranged_attack)
+                continue;
+            const bool loading = enemy.state.mode == EnemyMode::Windup;
+            const float drive = std::clamp(enemy.presentation.speed / 4.F, 0.F, 1.F);
+            const float gain = !combat_state_.player.alive || enemy.state.mode == EnemyMode::Dead ? 0.F
+                               : loading                                                          ? .16F
+                                         : std::min(.34F, drive * .6F);
+            services.audio_system().update_spatial_loop(
+                motor++,
+                enemy.state.position + glm::vec3{0, .35F, 0},
+                gain,
+                loading ? 1.32F : .77F + .85F * drive
+            );
+        }
         services.audio_system().set_listener(services.camera().position(), services.camera().forward());
         for (std::size_t index = 0; index < environment_.size(); ++index)
         {

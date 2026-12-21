@@ -5,6 +5,7 @@
 #include "relaygame/level_editor_document.h"
 #include "relaygame/static_props.h"
 #include "relaygame/usable_interaction.h"
+#include "relaygame/weapon_presentation.h"
 #include "relaygame/world_audio_zones.h"
 
 #include <algorithm>
@@ -681,5 +682,46 @@ TEST_CASE("pressure transfer native tactics survive disk continue and encounter 
         runtime.restore_saved_game(RelayGame::load_saved_game(disk));
         CHECK(runtime.mission_status().completed);
         CHECK(runtime.player_combat_state().kills == 4);
+    }
+}
+
+TEST_CASE("weapon mechanical phases return to battery before refire")
+{
+    using namespace RelayGame;
+    CHECK(pistol_slide_travel(0) == 0);
+    CHECK(pistol_slide_travel(.025F) == doctest::Approx(.028F));
+    CHECK(pistol_slide_travel(.24F) == 0);
+    CHECK(shotgun_pump_travel(.17F) == 0);
+    CHECK(shotgun_pump_travel(.35F) == doctest::Approx(.07F));
+    CHECK(shotgun_pump_travel(.40F) == doctest::Approx(.07F));
+    CHECK(shotgun_pump_travel(.62F) == 0);
+    for (const float fps : {30.F, 60.F, 120.F, 144.F})
+    {
+        for (float phase : {shotgun_extract_seconds, shotgun_chamber_seconds})
+        {
+            int events = 0;
+            for (float remaining = shotgun_refire_seconds; remaining > 0; remaining -= 1.F / fps)
+                events += crossed_pump_phase(remaining, remaining - 1.F / fps, phase);
+            CHECK(events == 1);
+            CHECK_FALSE(crossed_pump_phase(.7F, .7F, phase));
+            CHECK(crossed_pump_phase(shotgun_refire_seconds, 0, phase));
+        }
+        float maximum = 0;
+        for (float age = 0; age < .24F; age += 1.F / fps)
+            maximum = std::max(maximum, weapon_kick(age, .022F, pistol_recovery_seconds));
+        CHECK(maximum > .6F);
+        CHECK(weapon_kick(.24F, .022F, pistol_recovery_seconds) == 0);
+        CHECK(weapon_kick(.85F, .038F, shotgun_recovery_seconds) == 0);
+        ViewmodelMotion motion;
+        motion.update(1.F / fps, {0, 0, -1}, 0, 0, 0, false);
+        motion.update(1.F / fps, {0, 0, -1}, 0, 0, 0, true);
+        CHECK(motion.switch_drop() > 0);
+        const auto paused = motion.switch_age;
+        motion.update(0, {0, 0, -1}, 0, 0, 0, true);
+        CHECK(motion.switch_age == paused);
+        for (int frame = 0; frame < static_cast<int>(fps); ++frame)
+            motion.update(1.F / fps, {0, 0, -1}, 0, 0, 0, true);
+        CHECK(motion.switch_drop() == 0);
+        CHECK(std::abs(motion.offset.y) <= .001F);
     }
 }

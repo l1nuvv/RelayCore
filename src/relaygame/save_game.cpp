@@ -230,7 +230,9 @@ namespace RelayGame
                     number(data, "timer", 0, 4),
                     number(data, "grip_fraction", 0, 1),
                     number(data, "capture_fraction", 0, 1),
-                    static_cast<GuardianMode>(mode)
+                    static_cast<GuardianMode>(mode),
+                    data.contains("yaw") ? number(data, "yaw", -3.142F, 3.142F) : 3.14159265F,
+                    data.contains("recovery_at_capture") ? number(data, "recovery_at_capture", 0, 4) : 0
                 };
             }
             if (version >= 3)
@@ -394,6 +396,8 @@ namespace RelayGame
                     {"timer", state.timer},
                     {"grip_fraction", state.grip_fraction},
                     {"capture_fraction", state.capture_fraction},
+                    {"yaw", state.yaw},
+                    {"recovery_at_capture", state.recovery_at_capture},
                     {"mode", static_cast<int>(state.mode)}
                 }
             );
