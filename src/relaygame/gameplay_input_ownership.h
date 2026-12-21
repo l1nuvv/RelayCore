@@ -1,7 +1,43 @@
 #pragma once
 
+#include <SDL3/SDL_events.h>
+
 namespace RelayGame
 {
+    class GameplayWindowFocus {
+    public:
+        [[nodiscard]] constexpr auto update(const Uint32 event_type) noexcept -> bool
+        {
+            switch (event_type)
+            {
+                case SDL_EVENT_WINDOW_FOCUS_LOST:
+                    focused_ = false;
+                    break;
+                case SDL_EVENT_WINDOW_FOCUS_GAINED:
+                    focused_ = true;
+                    break;
+                case SDL_EVENT_WINDOW_MINIMIZED:
+                    minimized_ = true;
+                    break;
+                case SDL_EVENT_WINDOW_RESTORED:
+                    minimized_ = false;
+                    break;
+                default:
+                    return false;
+            }
+            return true;
+        }
+
+        [[nodiscard]] constexpr auto active() const noexcept -> bool
+        {
+            return focused_ && !minimized_;
+        }
+
+    private:
+        bool focused_ = true;
+        bool minimized_ = false;
+    };
+
     struct GameplayInputOwnership {
         bool keyboard_blocked = false;
         bool mouse_blocked = false;

@@ -5,6 +5,7 @@
 #include "relaygame/demo_game_runtime_ops.h"
 #include "relaygame/game_updates.h"
 #include "relaygame/game_world_runtime.h"
+#include "relaygame/gameplay_input_ownership.h"
 #include "relaygame/level_editor.h"
 #include "relaygame/player_settings.h"
 #include "relaygame/runtime_model.h"
@@ -108,7 +109,7 @@ namespace RelayGame
         bool show_settings_ = false;
         bool confirm_new_game_ = false;
         bool save_file_exists_ = false;
-        bool window_focused_ = true;
+        GameplayWindowFocus window_focus_;
         float played_seconds_ = 0;
         float autosave_elapsed_ = 0;
         std::uint32_t saved_step_ = 0;

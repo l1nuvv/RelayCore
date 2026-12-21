@@ -124,7 +124,7 @@ namespace RelayGame
                 services.renderer().static_models(),
                 remapped ? &*remapped : continuing ? &*disk_save_ : nullptr
             );
-            install_level_session(std::move(prepared), services, window_focused_);
+            install_level_session(std::move(prepared), services, window_focus_.active());
             transition.succeeded();
         } catch (const std::exception& error)
         {

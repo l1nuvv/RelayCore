@@ -1,6 +1,7 @@
 #include "relaygame/gameplay_input_ownership.h"
 
 #include <doctest/doctest.h>
+#include <initializer_list>
 
 TEST_CASE("gameplay input ownership preserves relative mouse gameplay through ImGui hover")
 {
@@ -69,4 +70,23 @@ TEST_CASE("pending gameplay mouse input clears on cursor mode without ImGui capt
     CHECK(RelayGame::should_clear_pending_gameplay_mouse_input(false, cursor, cursor));
     CHECK(RelayGame::should_clear_pending_gameplay_mouse_input(true, captured, focus_lost));
     CHECK_FALSE(RelayGame::should_clear_pending_gameplay_mouse_input(true, captured, captured));
+}
+
+TEST_CASE("window focus and minimization notifications are independent")
+{
+    for (const bool restore_first : {false, true})
+    {
+        RelayGame::GameplayWindowFocus window;
+        CHECK(window.active());
+        REQUIRE(window.update(SDL_EVENT_WINDOW_FOCUS_LOST));
+        REQUIRE(window.update(SDL_EVENT_WINDOW_MINIMIZED));
+        const auto first = restore_first ? SDL_EVENT_WINDOW_RESTORED : SDL_EVENT_WINDOW_FOCUS_GAINED;
+        const auto second = restore_first ? SDL_EVENT_WINDOW_FOCUS_GAINED : SDL_EVENT_WINDOW_RESTORED;
+        REQUIRE(window.update(first));
+        CHECK_FALSE(window.active());
+        CHECK_FALSE(window.update(SDL_EVENT_MOUSE_MOTION));
+        CHECK_FALSE(window.active());
+        REQUIRE(window.update(second));
+        CHECK(window.active());
+    }
 }

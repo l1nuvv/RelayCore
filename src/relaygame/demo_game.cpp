@@ -35,7 +35,7 @@ namespace RelayGame
                     services.renderer().static_models()
                 ),
                 services,
-                window_focused_
+                window_focus_.active()
             );
             transition.succeeded();
             return;
@@ -151,18 +151,14 @@ namespace RelayGame
     void DemoGame::on_event(const SDL_Event& event, RelayCore::EngineServices& services)
     {
         RELAYCORE_PROFILE_FUNCTION();
-        if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MINIMIZED)
-            window_focused_ = false;
-        if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED || event.type == SDL_EVENT_WINDOW_RESTORED)
+        if (window_focus_.update(event.type))
         {
-            window_focused_ = true;
-            if (screen_ == Screen::MainMenu && !disk_save_)
+            const bool active = window_focus_.active();
+            if (active && screen_ == Screen::MainMenu && !disk_save_)
                 refresh_progress();
+            if (screen_ == Screen::Finale)
+                services.audio_system().set_paused(!active);
         }
-        if (screen_ == Screen::Finale
-            && (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MINIMIZED
-                || event.type == SDL_EVENT_WINDOW_FOCUS_GAINED || event.type == SDL_EVENT_WINDOW_RESTORED))
-            services.audio_system().set_paused(!window_focused_);
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat
             && (event.key.scancode == SDL_SCANCODE_RETURN
                 || (event.key.scancode == SDL_SCANCODE_KP_ENTER
@@ -244,7 +240,7 @@ namespace RelayGame
         log_effective_settings(services);
         if (screen_ == Screen::Finale)
         {
-            if (window_focused_)
+            if (window_focus_.active())
                 update_finale(static_cast<float>(frame.delta_seconds), services);
             return;
         }
