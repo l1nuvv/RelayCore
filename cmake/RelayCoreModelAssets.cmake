@@ -101,6 +101,11 @@ foreach(name IN ITEMS b17_observation_camera electrical_notes_board pressure_not
         mobile_shooter mobile_shooter_destroyed containment_lining countercurrent_hall)
     set(RELAYCORE_MODEL_METALLIC_ROUGHNESS_${name} ON)
 endforeach()
+set(model_declarations)
+set(model_declaration_dependency)
+if(NOT CMAKE_GENERATOR MATCHES "^Ninja")
+    set(model_declaration_dependency "${CMAKE_CURRENT_LIST_FILE}")
+endif()
 foreach(source IN LISTS RELAYCORE_MODEL_SOURCES)
     if(NOT source MATCHES "^[A-Za-z0-9_-]+\\.glb$")
         message(FATAL_ERROR "Model source must be a flat .glb filename using letters, digits, '_' or '-': ${source}")
@@ -113,6 +118,14 @@ foreach(source IN LISTS RELAYCORE_MODEL_SOURCES)
     if(RELAYCORE_MODEL_METALLIC_ROUGHNESS_${name})
         set(metallic_roughness ON)
     endif()
+    set(declaration_contents
+        "source=content/models/${source}\nproduct=${runtime_path}\nmetallic_roughness=${metallic_roughness}\n")
+    string(SHA256 declaration_hash "${declaration_contents}")
+    if(DEFINED RELAYCORE_MODEL_DECLARATIONS_REPORT)
+        string(APPEND model_declarations "${runtime_path}=${declaration_hash}\n")
+        continue()
+    endif()
+    # Ninja tracks the command line: a declaration change only dirties the corresponding model.
     add_custom_command(
         OUTPUT "${product}" "${receipt}"
         COMMAND ${CMAKE_COMMAND}
@@ -120,17 +133,21 @@ foreach(source IN LISTS RELAYCORE_MODEL_SOURCES)
             "-DRELAYCORE_MODEL_PRODUCT=${product}"
             "-DRELAYCORE_MODEL_RECEIPT=${receipt}"
             "-DRELAYCORE_MODEL_IMPORTER=$<TARGET_FILE:relaycore_model_import>"
-            "-DRELAYCORE_MODEL_DECLARATION=${CMAKE_CURRENT_LIST_FILE}"
+            "-DRELAYCORE_MODEL_DECLARATION_SHA256=${declaration_hash}"
             "-DRELAYCORE_MODEL_METALLIC_ROUGHNESS=${metallic_roughness}"
             "-DRELAYCORE_PROJECT_ROOT=${PROJECT_SOURCE_DIR}"
             -P "${CMAKE_CURRENT_LIST_DIR}/compile_model_asset.cmake"
         DEPENDS relaycore_model_import "${PROJECT_SOURCE_DIR}/content/models/${source}"
-            "${CMAKE_CURRENT_LIST_FILE}" "${CMAKE_CURRENT_LIST_DIR}/compile_model_asset.cmake"
+            ${model_declaration_dependency} "${CMAKE_CURRENT_LIST_DIR}/compile_model_asset.cmake"
         COMMENT "Compiling model ${source}"
         VERBATIM)
     list(APPEND model_products "${product}" "${receipt}")
     list(APPEND model_runtime_paths "${runtime_path}")
 endforeach()
+if(DEFINED RELAYCORE_MODEL_DECLARATIONS_REPORT)
+    file(WRITE "${RELAYCORE_MODEL_DECLARATIONS_REPORT}" "${model_declarations}")
+    return()
+endif()
 add_custom_target(relaycore_model_assets DEPENDS ${model_products})
 list(JOIN model_runtime_paths "\n" model_manifest)
 file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/generated")
