@@ -2,12 +2,14 @@
 
 #include "relaycore/core/profiling.h"
 #include "relaycore/debug/inspector_source_reference.h"
+#include "relaycore/physics/aabb_ray.h"
 #include "relaycore/physics/collision.h"
 #include "relaycore/physics/physics_world.h"
 #include "relaycore/world/surface_material_utils.h"
 #include "relaygame/static_props.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstdint>
@@ -362,24 +364,35 @@ namespace RelayGame
                    && candidate.priority > best->priority;
         }
 
+        struct PickRay {
+            glm::vec3 origin;
+            float max_distance;
+            std::array<RelayCore::physics::detail::RaySlabAxis, 3> slabs;
+        };
+
         void update_best_pick(
-            const glm::vec3& origin,
-            const glm::vec3& direction,
+            const PickRay& ray,
             const RelayCore::physics::Aabb& bounds,
-            const float max_distance,
             const PickKind kind,
             const std::size_t index,
             const std::uint32_t priority,
             std::optional<PickHit>& best
         )
         {
-            if (const std::optional<float> distance =
-                    RelayCore::physics::ray_intersection_distance(origin, direction, bounds, max_distance))
+            // A farther hit can only win inside the tie tolerance at a higher
+            // priority. Keep that search unbounded by the current hit.
+            const float distance_limit = best && priority <= best->priority ? best->distance : ray.max_distance;
+            if (const auto intersection = RelayCore::physics::detail::intersect_aabb_ray(
+                    ray.origin,
+                    bounds,
+                    distance_limit,
+                    [&ray](const int axis) { return ray.slabs[axis]; }
+                ))
             {
                 const PickHit candidate{
                     .kind = kind,
                     .index = index,
-                    .distance = *distance,
+                    .distance = intersection->distance,
                     .bounds = bounds,
                     .priority = priority,
                 };
@@ -565,6 +578,94 @@ namespace RelayGame
 
             return diagnostics;
         }
+
+        [[nodiscard]] auto inspect_ray(
+            const RelayCore::BlockoutLevel& level,
+            std::span<const RelayCore::gameplay::RuntimeDoor> doors,
+            std::span<const RelayCore::gameplay::RuntimeTrigger> triggers,
+            std::span<const RelayCore::gameplay::RuntimeUsable> usables,
+            const RelayGame::RuntimeObjectRegistry* registry,
+            const glm::vec3& eye_position,
+            const glm::vec3& view_forward,
+            const float max_distance
+        ) -> RelayCore::render::InspectorDiagnostics
+        {
+            const float view_length = glm::length(view_forward);
+            if (view_length <= 0.0001F)
+            {
+                return {};
+            }
+
+            const glm::vec3 direction = view_forward / view_length;
+            using RelayCore::physics::detail::make_ray_slab_axis;
+            const PickRay ray{
+                .origin = eye_position,
+                .max_distance = max_distance,
+                .slabs = {make_ray_slab_axis(direction.x), make_ray_slab_axis(direction.y), make_ray_slab_axis(direction.z)}
+            };
+            std::optional<PickHit> best_pick{};
+
+            for (std::size_t usable_index = 0; usable_index < usables.size(); ++usable_index)
+            {
+                update_best_pick(
+                    ray,
+                    usable_pick_bounds(usables[usable_index]),
+                    PickKind::Usable,
+                    usable_index,
+                    4,
+                    best_pick
+                );
+            }
+
+            for (std::size_t door_index = 0; door_index < doors.size(); ++door_index)
+            {
+                update_best_pick(
+                    ray,
+                    RelayCore::gameplay::current_door_bounds(doors[door_index]),
+                    PickKind::Door,
+                    door_index,
+                    3,
+                    best_pick
+                );
+            }
+
+            for (std::size_t trigger_index = 0; trigger_index < triggers.size(); ++trigger_index)
+            {
+                update_best_pick(
+                    ray,
+                    triggers[trigger_index].bounds,
+                    PickKind::Trigger,
+                    trigger_index,
+                    2,
+                    best_pick
+                );
+            }
+
+            for (std::size_t solid_index = 0; solid_index < level.solids.size(); ++solid_index)
+            {
+                const RelayCore::physics::Aabb bounds{
+                    .mins = level.solids[solid_index].mins,
+                    .maxs = level.solids[solid_index].maxs,
+                };
+                update_best_pick(ray, bounds, PickKind::Solid, solid_index, 1, best_pick);
+            }
+
+            if (!best_pick.has_value())
+            {
+                return {};
+            }
+
+            return build_diagnostics_for_pick(
+                level,
+                doors,
+                triggers,
+                usables,
+                registry,
+                *best_pick,
+                eye_position,
+                direction
+            );
+        }
     } // namespace
 
     auto build_collision_inspector_diagnostics(
@@ -615,82 +716,7 @@ namespace RelayGame
     {
         RELAYCORE_PROFILE_ZONE_N("WorldInspector::build");
 
-        RelayCore::render::InspectorDiagnostics diagnostics{};
-        const float view_length = glm::length(view_forward);
-        if (view_length <= 0.0001F)
-        {
-            return diagnostics;
-        }
-
-        const glm::vec3 direction = view_forward / view_length;
-        std::optional<PickHit> best_pick{};
-
-        for (std::size_t usable_index = 0; usable_index < usables.size(); ++usable_index)
-        {
-            update_best_pick(
-                eye_position,
-                direction,
-                usable_pick_bounds(usables[usable_index]),
-                max_distance,
-                PickKind::Usable,
-                usable_index,
-                4,
-                best_pick
-            );
-        }
-
-        for (std::size_t door_index = 0; door_index < doors.size(); ++door_index)
-        {
-            update_best_pick(
-                eye_position,
-                direction,
-                RelayCore::gameplay::current_door_bounds(doors[door_index]),
-                max_distance,
-                PickKind::Door,
-                door_index,
-                3,
-                best_pick
-            );
-        }
-
-        for (std::size_t trigger_index = 0; trigger_index < triggers.size(); ++trigger_index)
-        {
-            update_best_pick(
-                eye_position,
-                direction,
-                triggers[trigger_index].bounds,
-                max_distance,
-                PickKind::Trigger,
-                trigger_index,
-                2,
-                best_pick
-            );
-        }
-
-        for (std::size_t solid_index = 0; solid_index < level.solids.size(); ++solid_index)
-        {
-            const RelayCore::physics::Aabb bounds{
-                .mins = level.solids[solid_index].mins,
-                .maxs = level.solids[solid_index].maxs,
-            };
-            update_best_pick(eye_position, direction, bounds, max_distance, PickKind::Solid, solid_index, 1, best_pick);
-        }
-
-        if (!best_pick.has_value())
-        {
-            return diagnostics;
-        }
-
-        return build_diagnostics_for_pick(
-            level,
-            doors,
-            triggers,
-            usables,
-            nullptr,
-            *best_pick,
-            eye_position,
-            direction
-        );
+        return inspect_ray(level, doors, triggers, usables, nullptr, eye_position, view_forward, max_distance);
     }
 
     auto build_world_inspector_diagnostics(
@@ -706,82 +732,7 @@ namespace RelayGame
     {
         RELAYCORE_PROFILE_ZONE_N("WorldInspector::build_with_registry");
 
-        RelayCore::render::InspectorDiagnostics diagnostics{};
-        const float view_length = glm::length(view_forward);
-        if (view_length <= 0.0001F)
-        {
-            return diagnostics;
-        }
-
-        const glm::vec3 direction = view_forward / view_length;
-        std::optional<PickHit> best_pick{};
-
-        for (std::size_t usable_index = 0; usable_index < usables.size(); ++usable_index)
-        {
-            update_best_pick(
-                eye_position,
-                direction,
-                usable_pick_bounds(usables[usable_index]),
-                max_distance,
-                PickKind::Usable,
-                usable_index,
-                4,
-                best_pick
-            );
-        }
-
-        for (std::size_t door_index = 0; door_index < doors.size(); ++door_index)
-        {
-            update_best_pick(
-                eye_position,
-                direction,
-                RelayCore::gameplay::current_door_bounds(doors[door_index]),
-                max_distance,
-                PickKind::Door,
-                door_index,
-                3,
-                best_pick
-            );
-        }
-
-        for (std::size_t trigger_index = 0; trigger_index < triggers.size(); ++trigger_index)
-        {
-            update_best_pick(
-                eye_position,
-                direction,
-                triggers[trigger_index].bounds,
-                max_distance,
-                PickKind::Trigger,
-                trigger_index,
-                2,
-                best_pick
-            );
-        }
-
-        for (std::size_t solid_index = 0; solid_index < level.solids.size(); ++solid_index)
-        {
-            const RelayCore::physics::Aabb bounds{
-                .mins = level.solids[solid_index].mins,
-                .maxs = level.solids[solid_index].maxs,
-            };
-            update_best_pick(eye_position, direction, bounds, max_distance, PickKind::Solid, solid_index, 1, best_pick);
-        }
-
-        if (!best_pick.has_value())
-        {
-            return diagnostics;
-        }
-
-        return build_diagnostics_for_pick(
-            level,
-            doors,
-            triggers,
-            usables,
-            &registry,
-            *best_pick,
-            eye_position,
-            direction
-        );
+        return inspect_ray(level, doors, triggers, usables, &registry, eye_position, view_forward, max_distance);
     }
 
     auto find_world_inspector_diagnostics_by_authored_source(
