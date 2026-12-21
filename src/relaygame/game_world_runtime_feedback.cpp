@@ -341,13 +341,21 @@ namespace RelayGame
                 continue;
             }
 
+            const std::filesystem::path* cue = nullptr;
             if (current_state == RelayCore::gameplay::DoorState::Opening)
+                cue = &audio_cues_.door_open;
+            else if (current_state == RelayCore::gameplay::DoorState::Closing)
+                cue = &audio_cues_.door_close;
+            if (!cue)
+                continue;
+
+            // The mission and respawn may use these same WAVs independently of any door.
+            if (!cue->empty())
             {
-                play_gameplay_audio(services, audio_cues_.door_open);
-            } else if (current_state == RelayCore::gameplay::DoorState::Closing)
-            {
-                play_gameplay_audio(services, audio_cues_.door_close);
+                audio_state_.last_one_shot_path = *cue;
+                ++audio_state_.one_shot_count;
             }
+            services.audio_system().play_exclusive_one_shot(i, *cue);
         }
     }
 

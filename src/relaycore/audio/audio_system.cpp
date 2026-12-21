@@ -159,27 +159,49 @@ namespace RelayCore
             return;
         }
 
-        if (std::ranges::find(one_shots_, file_path, &CachedOneShot::path) == one_shots_.end())
-            preload_one_shots(std::span{&file_path, 1});
-        if (const auto found = std::ranges::find(one_shots_, file_path, &CachedOneShot::path);
-            found != one_shots_.end())
+        if (auto* sound = find_or_load_one_shot(file_path))
         {
-            ma_sound_set_spatialization_enabled(found->sound.get(), position.has_value());
+            ma_sound_set_spatialization_enabled(sound, position.has_value());
             if (position)
             {
-                ma_sound_set_position(found->sound.get(), position->x, position->y, position->z);
-                ma_sound_set_attenuation_model(found->sound.get(), ma_attenuation_model_linear);
-                ma_sound_set_min_distance(found->sound.get(), 1.0F);
-                ma_sound_set_max_distance(found->sound.get(), 24.0F);
+                ma_sound_set_position(sound, position->x, position->y, position->z);
+                ma_sound_set_attenuation_model(sound, ma_attenuation_model_linear);
+                ma_sound_set_min_distance(sound, 1.0F);
+                ma_sound_set_max_distance(sound, 24.0F);
             }
-            ma_sound_seek_to_pcm_frame(found->sound.get(), 0);
-            ma_sound_start(found->sound.get());
+            ma_sound_seek_to_pcm_frame(sound, 0);
+            ma_sound_start(sound);
+        }
+    }
+
+    void AudioSystem::play_exclusive_one_shot(const std::size_t channel, const std::filesystem::path& file_path)
+    {
+        RELAYCORE_PROFILE_FUNCTION();
+        if (!engine_)
             return;
+
+        auto* next = file_path.empty() ? nullptr : find_or_load_one_shot(file_path, channel);
+        for (auto& cue : one_shots_)
+        {
+            if (cue.channel == channel && cue.sound.get() != next && ma_sound_is_playing(cue.sound.get()))
+            {
+                // De-click the replaced voice on the PCM clock even if no game update follows.
+                ma_sound_stop_with_fade_in_milliseconds(cue.sound.get(), 12);
+            }
+        }
+        if (next)
+        {
+            // A quick reversal can return to a cue whose previous stop is still scheduled.
+            ma_sound_reset_stop_time_and_fade(next);
+            ma_sound_seek_to_pcm_frame(next, 0);
+            ma_sound_start(next);
         }
     }
 
     void AudioSystem::stop_one_shots() noexcept
     {
+        // Source indices belong to the current level, not to the persistent file cache.
+        std::erase_if(one_shots_, [](const auto& cue) { return cue.channel.has_value(); });
         for (auto& cached : one_shots_)
             ma_sound_stop(cached.sound.get());
     }
@@ -190,35 +212,39 @@ namespace RelayCore
             return;
         one_shots_.reserve(one_shots_.size() + paths.size());
         for (const auto& path : paths)
+            (void) find_or_load_one_shot(path);
+    }
+
+    auto AudioSystem::find_or_load_one_shot(
+        const std::filesystem::path& path, const std::optional<std::size_t> channel
+    ) -> ma_sound*
+    {
+        const auto cached = std::ranges::find_if(one_shots_, [&](const auto& cue) {
+            return cue.channel == channel && cue.path == path;
+        });
+        if (cached != one_shots_.end())
+            return cached->sound.get();
+        if (!std::filesystem::is_regular_file(path))
         {
-            if (std::ranges::find(one_shots_, path, &CachedOneShot::path) != one_shots_.end())
-                continue;
-            if (!std::filesystem::is_regular_file(path))
-            {
-                log::warn("[audio] One-shot sound file does not exist: {}", path.string());
-                continue;
-            }
-            auto sound = std::make_unique<ma_sound>();
-            const auto result = ma_sound_init_from_file(
-                engine_.get(),
-                path.string().c_str(),
-                MA_SOUND_FLAG_DECODE | MA_SOUND_FLAG_NO_SPATIALIZATION,
-                nullptr,
-                nullptr,
-                sound.get()
-            );
-            if (result != MA_SUCCESS)
-            {
-                log::warn(
-                    "[audio] Could not preload player sound {}: {}",
-                    path.string(),
-                    ma_result_description(result)
-                );
-                continue;
-            }
-            InitializedSound initialized{sound.release()};
-            one_shots_.push_back(CachedOneShot{path, std::move(initialized)});
+            log::warn("[audio] One-shot sound file does not exist: {}", path.string());
+            return nullptr;
         }
+        auto sound = std::make_unique<ma_sound>();
+        const auto result = ma_sound_init_from_file(
+            engine_.get(),
+            path.string().c_str(),
+            MA_SOUND_FLAG_DECODE | MA_SOUND_FLAG_NO_SPATIALIZATION,
+            nullptr,
+            nullptr,
+            sound.get()
+        );
+        if (result != MA_SUCCESS)
+        {
+            log::warn("[audio] Could not preload player sound {}: {}", path.string(), ma_result_description(result));
+            return nullptr;
+        }
+        InitializedSound initialized{sound.release()};
+        return one_shots_.emplace_back(CachedOneShot{path, channel, std::move(initialized)}).sound.get();
     }
 
     void AudioSystem::configure_spatial_loops(std::span<const SpatialLoop> loops)
