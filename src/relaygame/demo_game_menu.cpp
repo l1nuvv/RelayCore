@@ -429,7 +429,9 @@ namespace RelayGame
             disk_save_
                 ? "Сохранено: "
                       + (development_sandbox_ ? std::string{"полигон"}
-                                              : "этап " + std::to_string(disk_save_->world.mission.current_step + 1))
+                         : disk_save_->world.mission.completed
+                             ? "задачи уровня выполнены"
+                             : "этап " + std::to_string(disk_save_->world.mission.current_step + 1))
                       + " · " + std::to_string(int(disk_save_->played_seconds) / 60) + ":"
                       + (int(disk_save_->played_seconds) % 60 < 10 ? "0" : "")
                       + std::to_string(int(disk_save_->played_seconds) % 60)

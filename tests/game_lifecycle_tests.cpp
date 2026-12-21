@@ -944,6 +944,66 @@ namespace
 
 namespace
 {
+    void test_countercurrent_completion_save(
+        RelayCore::EngineServices& services,
+        const std::filesystem::path& profile
+    )
+    {
+        const auto& config = services.config();
+        const auto path = RelayCore::core::asset_path("levels/countercurrent.toml");
+        auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(path);
+        require(session.mission_definition.steps.size() == 1, "Countercurrent must have one objective");
+        const auto& bounds = session.mission_definition.steps.front().bounds;
+        auto threshold = (bounds.mins + bounds.maxs) * .5F;
+        threshold.y = bounds.mins.y + .01F;
+        RelayGame::GameWorldRuntime seed;
+        seed.load_level_session(config, std::move(session));
+        seed.debug_set_player_position(threshold);
+        const auto progress = profile / "progress.toml";
+        RelayGame::write_saved_game(progress, seed.capture_saved_game(23, false));
+
+        auto& renderer = services.renderer();
+        const RelayCore::FrameInfo frame{.delta_seconds = 1.0 / 60.0};
+        RelayGame::DemoGame game{profile};
+        game.on_startup(services);
+        const auto menu = [&] {
+            renderer.begin_frame();
+            game.on_render(frame, services);
+            require(
+                renderer.begin_ui(frame, services.audio_system(), game.has_custom_ui()),
+                "Countercurrent menu unavailable"
+            );
+            game.on_ui(services);
+            renderer.end_ui();
+            return Rml::GetContext("player")->GetDocument("menu");
+        };
+        require(
+            menu()->GetElementById("save-summary")->GetInnerRML().starts_with("Сохранено: этап 1"),
+            "The unfinished Countercurrent save should show stage 1"
+        );
+        game.begin_episode(true, services);
+        require(!game.has_custom_ui(), "Continue prematurely completed Countercurrent");
+        game.on_update(frame, services);
+        require(
+            game.has_custom_ui() && RelayGame::load_saved_game(progress).world.mission.completed,
+            "Reaching the upper threshold must persist the ordinary mission completion"
+        );
+        const auto completed_save = read_file(progress);
+        game.return_to_menu(services);
+        require(
+            menu()->GetElementById("save-summary")->GetInnerRML().starts_with("Сохранено: задачи уровня выполнены"),
+            "The completed Countercurrent save must not invent a second stage"
+        );
+        game.begin_episode(true, services);
+        require(
+            game.has_custom_ui()
+                && menu()->GetElementById("complete-title")->GetInnerRML() == "Верхняя дверь достигнута",
+            "Continue must return to the real Countercurrent completion screen"
+        );
+        game.on_shutdown(services);
+        require(read_file(progress) == completed_save, "Menu or Continue rewrote the completed progress");
+    }
+
     auto test_campaign_route() -> int
     {
         if (!SDL_Init(SDL_INIT_VIDEO))
@@ -1110,6 +1170,7 @@ namespace
                 restored_log.find("Campaign completed:", event + 1) == std::string::npos,
                 "Continue or shutdown emitted a false runtime completion"
             );
+            test_countercurrent_completion_save(services, directory.path() / "countercurrent");
             std::cout << "campaign_route=passed (" << maps.size() << " chapters, " << maps.size() - 1
                       << " transitions, disk continue, carried player state, "
                          "final completion)\n";
