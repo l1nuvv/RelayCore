@@ -1,6 +1,8 @@
 #include "relaygame/save_game.h"
 
+#include "relaycore/core/paths.h"
 #include "relaycore/world/blockout_level.h"
+#include "relaygame/level_session_builder.h"
 
 #include <algorithm>
 #include <bit>
@@ -331,6 +333,89 @@ namespace RelayGame
             }
         }
         return hash;
+    }
+
+    auto remap_pre_g023_containment_save(const LevelSession& session, const SavedGame& save)
+        -> std::optional<SavedGame>
+    {
+        // bda3ae6 → 5d450fe changed only lights, ambience and fans in the stock map.
+        // The insertion shifted the authored location of containment_fire, not its gameplay identity.
+        constexpr std::uint64_t predecessor_fingerprint = 5536036153648614057ULL;
+        constexpr std::uint64_t updated_fingerprint = 4279632659466838497ULL;
+        constexpr std::uint32_t predecessor_panel_line = 592;
+        constexpr std::uint32_t updated_panel_line = 638;
+        if (save.level_fingerprint != predecessor_fingerprint || !save.world.containment
+            || save.world.level_path != session.level_path.string()
+            || session.level_path != RelayCore::core::asset_path("levels/containment_loop.toml").lexically_normal())
+            return std::nullopt;
+
+        const auto incompatible = [] {
+            return std::runtime_error("Не удалось восстановить прежний прогресс главы сдерживания: "
+                                      "уровень или его объекты не совпадают. Сохранение не изменено.");
+        };
+        const auto current_fingerprint = fingerprint_level(session.level);
+        if (current_fingerprint == predecessor_fingerprint)
+            return std::nullopt; // The original map can still restore its original snapshot without translation.
+        if (current_fingerprint != updated_fingerprint
+            || !std::ranges::equal(
+                save.enemies,
+                session.enemies,
+                std::ranges::equal_to{},
+                &EnemyState::entity_index,
+                [](const RuntimeEnemy& enemy) { return enemy.state.entity_index; }
+            )
+            || !std::ranges::equal(
+                save.world.turrets,
+                session.combat.turrets,
+                std::ranges::equal_to{},
+                &RuntimeTurretSnapshot::authored_entity_index,
+                &RelayCore::gameplay::RuntimeTurret::authored_entity_index
+            ))
+            throw incompatible();
+
+        const auto after = session.runtime_registry.objects();
+        const auto panel = std::ranges::find(after, "containment_fire", &RuntimeObjectHandle::name);
+        if (panel == after.end() || panel->kind != RuntimeObjectKind::Usable || panel->source_bucket != "direct"
+            || panel->source_file_path != save.world.level_path || panel->source_line != updated_panel_line
+            || panel->source_column != 1 || panel->authored_entity_index < 0
+            || static_cast<std::size_t>(panel->authored_entity_index) >= session.level.entity_sources.size())
+            throw incompatible();
+
+        auto predecessor = session.level;
+        predecessor.entity_sources[static_cast<std::size_t>(panel->authored_entity_index)].line = predecessor_panel_line;
+        RuntimeObjectRegistry legacy_registry;
+        legacy_registry.build(predecessor, session.doors, session.triggers, session.usables);
+        const auto before = legacy_registry.objects();
+        if (legacy_registry.signature() != save.world.registry_signature || before.size() != after.size())
+            throw incompatible();
+        for (std::size_t i = 0; i < before.size(); ++i)
+        {
+            if (before[i].kind != after[i].kind || before[i].storage_index != after[i].storage_index
+                || ((before[i].id != after[i].id) != (&after[i] == &*panel)))
+                throw incompatible();
+        }
+
+        auto remapped = save;
+        std::unordered_set<RuntimeObjectId> seen;
+        const auto remap = [&](auto& entries, RuntimeObjectKind kind) {
+            for (auto& entry : entries)
+            {
+                const auto* object = legacy_registry.find(entry.runtime_id);
+                if (!object || !seen.insert(entry.runtime_id).second
+                    || (object->kind != kind
+                        && !(kind == RuntimeObjectKind::Usable && object->kind == RuntimeObjectKind::Pickup)))
+                    return false;
+                entry.runtime_id = after[static_cast<std::size_t>(object - before.data())].id;
+            }
+            return true;
+        };
+        if (!remap(remapped.world.doors, RuntimeObjectKind::Door)
+            || !remap(remapped.world.triggers, RuntimeObjectKind::Trigger)
+            || !remap(remapped.world.usables, RuntimeObjectKind::Usable) || seen.size() != before.size())
+            throw incompatible();
+        remapped.level_fingerprint = updated_fingerprint;
+        remapped.world.registry_signature = session.runtime_registry.signature();
+        return remapped;
     }
 
     auto load_saved_game(const std::filesystem::path& path) -> SavedGame

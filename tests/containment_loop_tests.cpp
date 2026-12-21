@@ -8,6 +8,57 @@
 #include "scoped_temp_directory.h"
 #include "scoped_test_logger.h"
 
+TEST_CASE("stock containment remaps only the known pre-G023 v5 object identities")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const RelayCore::core::EngineConfig config;
+    const RelayGame::LevelSessionBuilder builder{config.gameplay};
+    const auto path = RelayCore::core::asset_path("levels/containment_loop.toml").lexically_normal();
+    const auto current = builder.build(path);
+
+    // Recreate the bda3ae6 snapshot registry at the native installation path without copying shipped content.
+    // The actual predecessor asset's only registry change in 5d450fe was this panel's source line (592 → 638).
+    auto old_level = current.level;
+    const auto handles = current.runtime_registry.objects();
+    const auto panel = std::ranges::find(handles, "containment_fire", &RelayGame::RuntimeObjectHandle::name);
+    REQUIRE(panel != handles.end());
+    REQUIRE(panel->source_line == 638);
+    old_level.entity_sources.at(static_cast<std::size_t>(panel->authored_entity_index)).line = 592;
+    RelayGame::GameWorldRuntime predecessor;
+    predecessor.load_level_session(config, builder.build(std::move(old_level), path));
+    auto legacy = predecessor.capture_saved_game(12, true);
+    legacy.level_fingerprint = 5536036153648614057ULL;
+    REQUIRE(legacy.world.registry_signature != current.runtime_registry.signature());
+
+    RelayGame::GameWorldRuntime runtime;
+    runtime.load_level_session(config, current);
+    CHECK_THROWS(runtime.restore_saved_game(legacy));
+    const auto updated = RelayGame::remap_pre_g023_containment_save(current, legacy);
+    REQUIRE(updated);
+    CHECK(updated->world.registry_signature == current.runtime_registry.signature());
+    const auto legacy_handles = predecessor.runtime_registry().objects();
+    const auto legacy_panel = std::ranges::find(legacy_handles, "containment_fire", &RelayGame::RuntimeObjectHandle::name);
+    REQUIRE(legacy_panel != legacy_handles.end());
+    CHECK(legacy_panel->id != panel->id);
+    CHECK(
+        std::ranges::find(updated->world.usables, panel->id, &RelayGame::RuntimeUsableSnapshot::runtime_id)
+        != updated->world.usables.end()
+    );
+    CHECK(updated->played_seconds == 12);
+    CHECK(updated->flashlight);
+    CHECK_NOTHROW(runtime.restore_saved_game(*updated));
+
+    ++legacy.world.registry_signature;
+    CHECK_THROWS_WITH(
+        static_cast<void>(RelayGame::remap_pre_g023_containment_save(current, legacy)),
+        doctest::Contains("Сохранение не изменено")
+    );
+    --legacy.world.registry_signature;
+    std::swap(legacy.world.doors.front().runtime_id, legacy.world.usables.front().runtime_id);
+    CHECK_THROWS(static_cast<void>(RelayGame::remap_pre_g023_containment_save(current, legacy)));
+}
+
 TEST_CASE("containment room ambience follows both routes and resolves on fresh entry")
 {
     RelayCore::test::ScopedTempDirectory temp;

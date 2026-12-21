@@ -111,15 +111,18 @@ namespace RelayGame
             if (continuing)
                 initial_history = disk_save_->visited_levels;
             const LevelSessionBuilder builder{services.config().gameplay};
+            auto level = continuing                ? builder.build_for_continue(*disk_save_)
+                         : new_game_level_.empty() ? builder.build()
+                                                   : builder.build(RelayCore::core::asset_path(new_game_level_));
+            const auto remapped =
+                continuing ? remap_pre_g023_containment_save(level, *disk_save_) : std::nullopt;
             auto prepared = detail::prepare_level_session(
                 services.config(),
-                continuing                ? builder.build_for_continue(*disk_save_)
-                : new_game_level_.empty() ? builder.build()
-                                          : builder.build(RelayCore::core::asset_path(new_game_level_)),
+                std::move(level),
                 services.renderer().authoring_config(),
                 services.renderer().color_pipeline_mode(),
                 services.renderer().static_models(),
-                continuing ? &*disk_save_ : nullptr
+                remapped ? &*remapped : continuing ? &*disk_save_ : nullptr
             );
             install_level_session(std::move(prepared), services, window_focused_);
             transition.succeeded();
