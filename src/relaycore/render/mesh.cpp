@@ -144,6 +144,11 @@ namespace RelayCore::render
     {
         RELAYCORE_PROFILE_FUNCTION();
         validate_static_color_mesh(mesh_data);
+        initialize_native_geometry(std::move(mesh_data));
+    }
+
+    void StaticColorMesh::initialize_native_geometry(CpuColorMeshData&& mesh_data)
+    {
         initialize_validated_mesh(std::make_shared<CpuColorMeshData>(std::move(mesh_data)));
     }
 

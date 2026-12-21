@@ -214,7 +214,8 @@ namespace RelayCore::render
                             value <= .0031308F ? value * 12.92F : 1.055F * std::pow(value, 1.0F / 2.4F) - .055F;
                     }
             resource->meshes.emplace_back();
-            resource->meshes.back().initialize(std::move(mesh.geometry));
+            // The product reader validated the geometry; the conversion above only changes colours.
+            resource->meshes.back().initialize_native_geometry(std::move(mesh.geometry));
         }
         resource->parts = std::move(data.parts);
         staged.resource = resource;

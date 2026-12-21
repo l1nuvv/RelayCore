@@ -392,6 +392,11 @@ TEST_CASE("native v6 meshlets round trip and retain v5 indexed products")
     auto source = triangle_model();
     write_model_asset(path, source);
     const auto current = read_model_asset(path);
+    StaticModelCache cache;
+    const auto owner = cache.load(path, TextureEncoding::srgb);
+    CHECK(owner->meshes.front().index_count() == 3);
+    CHECK((owner->mins == glm::vec3{3, 2, 1}));
+    CHECK((owner->maxs == glm::vec3{4, 3, 1}));
     REQUIRE(current.meshes[0].geometry.meshlets.clusters.size() == 1);
     CHECK_NOTHROW(validate_meshlets(current.meshes[0].geometry, current.meshes[0].geometry.meshlets));
     auto bytes = read_bytes(path);
@@ -400,6 +405,13 @@ TEST_CASE("native v6 meshlets round trip and retain v5 indexed products")
     std::ofstream(path, std::ios::binary | std::ios::trunc)
         .write(broken.data(), static_cast<std::streamsize>(broken.size()));
     CHECK_THROWS_WITH_AS(static_cast<void>(read_model_asset(path)), doctest::Contains("meshlet"), std::runtime_error);
+    const auto invalid_v6 = temp.path() / "invalid-v6.rcmodel";
+    std::ofstream(invalid_v6, std::ios::binary).write(broken.data(), static_cast<std::streamsize>(broken.size()));
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(cache.load(invalid_v6, TextureEncoding::linear)),
+        doctest::Contains("meshlet"),
+        std::runtime_error
+    );
     bytes.resize(bytes.size() - 76);
     bytes[4] = 5;
     std::ofstream(path, std::ios::binary | std::ios::trunc)
@@ -408,6 +420,20 @@ TEST_CASE("native v6 meshlets round trip and retain v5 indexed products")
     CHECK(legacy.meshes[0].geometry.meshlets.clusters.empty());
     CHECK(legacy.meshes[0].geometry.indices == source.meshes[0].geometry.indices);
     CHECK_NOTHROW(validate_meshlets(legacy.meshes[0].geometry, build_meshlets(legacy.meshes[0].geometry)));
+    const auto legacy_owner = cache.load(path, TextureEncoding::linear);
+    CHECK(legacy_owner->meshes.front().cpu_data()->meshlets.clusters.empty());
+    CHECK(legacy_owner->meshes.front().index_count() == 3);
+
+    // V5 fixture: 20-byte file header, 12-byte mesh header and three 64-byte vertices.
+    bytes[20 + 12 + 3 * 64] = 3;
+    const auto invalid_v5 = temp.path() / "invalid-v5.rcmodel";
+    std::ofstream(invalid_v5, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(cache.load(invalid_v5, TextureEncoding::srgb)),
+        doctest::Contains("index is outside"),
+        std::runtime_error
+    );
+    CHECK(owner->meshes.front().index_count() == 3);
 }
 
 TEST_CASE("native normal map validation preserves decoded length and positive Z boundaries")

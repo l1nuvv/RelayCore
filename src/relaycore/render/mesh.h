@@ -66,6 +66,10 @@ namespace RelayCore::render
         }
 
     private:
+        friend class StaticModelCache;
+
+        // The native cache may call this directly only after product-reader validation.
+        void initialize_native_geometry(CpuColorMeshData&& mesh_data);
         void initialize_validated_mesh(std::shared_ptr<const CpuColorMeshData> mesh_data) noexcept;
         void reset() noexcept;
 
