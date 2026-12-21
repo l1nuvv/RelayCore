@@ -44,6 +44,9 @@ namespace RelayCore::render
     void write_model_asset(const std::filesystem::path& path, const ModelAssetData& model);
     [[nodiscard]] auto read_model_asset(const std::filesystem::path& path) -> ModelAssetData;
 
+    // Keeps geometry, albedo and metallic/roughness after validating the complete native product.
+    [[nodiscard]] auto read_lighting_model_asset(const std::filesystem::path& path) -> ModelAssetData;
+
     struct ModelSurface {
         Texture2D base_color;
         Texture2D normal;

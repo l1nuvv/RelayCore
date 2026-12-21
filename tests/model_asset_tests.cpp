@@ -72,6 +72,17 @@ TEST_CASE("native model product is deterministic and preserves geometry/material
     CHECK(model.materials[0].emissive->pixels == source.materials[0].emissive->pixels);
     CHECK(model.materials[0].emissive_factor == source.materials[0].emissive_factor);
     CHECK(model.parts[0].transform[3] == glm::vec4{3, 2, 1, 1});
+
+    const auto lighting = read_lighting_model_asset(path);
+    REQUIRE(lighting.materials[0].metallic_roughness_map);
+    CHECK(lighting.meshes[0].geometry.indices == source.meshes[0].geometry.indices);
+    CHECK(lighting.parts[0].transform == source.parts[0].transform);
+    CHECK(lighting.materials[0].base_color.pixels == source.materials[0].base_color.pixels);
+    CHECK(lighting.materials[0].metallic_roughness == source.materials[0].metallic_roughness);
+    CHECK(lighting.materials[0].metallic_roughness_map->pixels == source.materials[0].metallic_roughness_map->pixels);
+    CHECK_FALSE(lighting.materials[0].normal);
+    CHECK_FALSE(lighting.materials[0].occlusion);
+    CHECK_FALSE(lighting.materials[0].emissive);
     write_model_asset(path, model);
     CHECK(read_bytes(path) == first);
     for (const auto length : {std::size_t{0}, std::size_t{19}, first.size() - 1})
@@ -92,6 +103,53 @@ TEST_CASE("native model product is deterministic and preserves geometry/material
         static_cast<void>(read_model_asset(path)),
         doctest::Contains("unexpected bytes"),
         std::runtime_error
+    );
+}
+
+TEST_CASE("lighting model reader validates normal maps even when throwing their pixels away")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto path = temp.path() / "lighting.rcmodel";
+    auto model = triangle_model();
+    model.meshes[0].has_tangents = true;
+    for (auto& vertex : model.meshes[0].geometry.vertices)
+        vertex.tangent = {1, 0, 0, 1};
+    CpuRgbaTextureData normal{257, 65, std::vector<std::uint8_t>(257 * 65 * 4, 255)};
+    for (std::size_t i = 0; i < normal.pixels.size(); i += 4)
+    {
+        normal.pixels[i] = 128;
+        normal.pixels[i + 1] = 128;
+    }
+    model.materials[0].normal = std::move(normal);
+    write_model_asset(path, model);
+    CHECK_FALSE(read_lighting_model_asset(path).materials[0].normal);
+
+    auto bytes = read_bytes(path);
+    const auto write = [&](const std::size_t length) {
+        std::ofstream(path, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(length));
+    };
+    constexpr std::size_t normal_payload = 20 + 12 + 3 * 64 + 3 * 4 + 8 + 4 + 12;
+    constexpr std::size_t second_chunk_blue = normal_payload + 64 * 1024 + 2;
+    REQUIRE(bytes.size() > second_chunk_blue);
+    bytes[second_chunk_blue] = 127;
+    write(bytes.size());
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(read_lighting_model_asset(path)), doctest::Contains("normal-map texel"), std::runtime_error
+    );
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(read_model_asset(path)), doctest::Contains("normal-map texel"), std::runtime_error
+    );
+
+    bytes[second_chunk_blue] = static_cast<char>(255);
+    write(second_chunk_blue);
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(read_lighting_model_asset(path)), doctest::Contains("truncated"), std::runtime_error
+    );
+
+    bytes[20] = 0; // The material still requires tangents even though its normal pixels were discarded.
+    write(bytes.size());
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(read_lighting_model_asset(path)), doctest::Contains("requires tangents"), std::runtime_error
     );
 }
 

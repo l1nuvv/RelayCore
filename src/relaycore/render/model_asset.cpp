@@ -12,6 +12,7 @@
 #include <glm/matrix.hpp>
 #include <limits>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <type_traits>
 
@@ -34,10 +35,10 @@ namespace RelayCore::render
         }
 
         // A mask match proves all 16 texels valid. Check mixed blocks and the tail individually.
-        auto valid_texels(const CpuRgbaTextureData& image, std::uint32_t sufficient_bits, const auto& valid) -> bool
+        auto valid_texels(std::span<const std::uint8_t> pixels, std::uint32_t sufficient_bits, const auto& valid) -> bool
         {
-            const auto* pixel = image.pixels.data();
-            const auto* end = pixel + image.pixels.size();
+            const auto* pixel = pixels.data();
+            const auto* end = pixel + pixels.size();
 #if defined(_M_X64) || defined(__SSE2__)
             const auto mask = _mm_set1_epi32(std::bit_cast<int>(sufficient_bits));
 #else
@@ -68,6 +69,17 @@ namespace RelayCore::render
                         return false;
             }
             return true;
+        }
+
+        constexpr auto kInvalidNormalTexel = "normal-map texel must encode a nonzero +Z tangent-space normal";
+
+        auto valid_normal_texels(std::span<const std::uint8_t> pixels) -> bool
+        {
+            // B >= 192 implies decoded Z >= 129/255, sufficient for both tests.
+            return valid_texels(pixels, 0x00c00000U, [](const auto* pixel) {
+                const int x = 2 * pixel[0] - 255, y = 2 * pixel[1] - 255, z = 2 * pixel[2] - 255;
+                return z > 0 && 4 * (x * x + y * y + z * z) > 255 * 255;
+            });
         }
 
         auto finite(const glm::vec3 value) -> bool
@@ -125,10 +137,37 @@ namespace RelayCore::render
                 read(values.data(), count * sizeof(T));
             }
 
-            auto texture(std::uint32_t width, std::uint32_t height) -> CpuRgbaTextureData
+            enum class TexturePayload { Keep, Discard, ValidateNormalsAndDiscard };
+
+            auto texture(
+                std::uint32_t width,
+                std::uint32_t height,
+                TexturePayload payload = TexturePayload::Keep
+            ) -> CpuRgbaTextureData
             {
                 CpuRgbaTextureData image{static_cast<int>(width), static_cast<int>(height), {}};
-                read_array(image.pixels, static_cast<std::size_t>(width) * height * 4);
+                auto bytes = static_cast<std::size_t>(width) * height * 4;
+                if (payload == TexturePayload::Keep)
+                {
+                    read_array(image.pixels, bytes);
+                    return image;
+                }
+
+                // Preserve short-read detection and normal-map validation without retaining the pixels.
+                // Keep chunks aligned to both a full RGBA texel and the SIMD block width.
+                check_size(bytes);
+                constexpr std::size_t chunk_bytes = 64 * 1024;
+                if (!discard_buffer_)
+                    discard_buffer_ = std::make_unique_for_overwrite<std::uint8_t[]>(chunk_bytes);
+                auto* chunk = discard_buffer_.get();
+                while (bytes != 0)
+                {
+                    const auto size = std::min(bytes, chunk_bytes);
+                    read(chunk, size);
+                    if (payload == TexturePayload::ValidateNormalsAndDiscard)
+                        require(valid_normal_texels({chunk, size}), kInvalidNormalTexel);
+                    bytes -= size;
+                }
                 return image;
             }
 
@@ -162,11 +201,12 @@ namespace RelayCore::render
             }
 
             std::unique_ptr<std::FILE, decltype(&std::fclose)> file_{nullptr, &std::fclose};
+            std::unique_ptr<std::uint8_t[]> discard_buffer_;
             std::size_t remaining_;
         };
     } // namespace
 
-    void validate_model_asset(const ModelAssetData& model)
+    static void validate_model_asset_impl(const ModelAssetData& model, bool lighting_only)
     {
         require(!model.meshes.empty() && model.meshes.size() <= 4096, "model requires 1..4096 meshes");
         require(!model.materials.empty() && model.materials.size() <= 4096, "model requires 1..4096 materials");
@@ -238,7 +278,7 @@ namespace RelayCore::render
             );
             require(
                 valid_texels(
-                    image,
+                    image.pixels,
                     0xff000000U,
                     [](const auto* pixel) {
                         return pixel[3] == 255;
@@ -269,11 +309,13 @@ namespace RelayCore::render
                         (*map)->width > 0 && (*map)->width <= 4096 && (*map)->height > 0 && (*map)->height <= 4096,
                         "material map dimensions must be 1..4096"
                     );
-                    require(
-                        (*map)->pixels.size() == static_cast<std::size_t>((*map)->width) * (*map)->height * 4,
-                        "material map RGBA byte count differs from dimensions"
-                    );
-                    bytes += (*map)->pixels.size();
+                    const auto map_bytes = static_cast<std::size_t>((*map)->width) * (*map)->height * 4;
+                    if (!lighting_only || map == &material.metallic_roughness_map)
+                        require(
+                            (*map)->pixels.size() == map_bytes,
+                            "material map RGBA byte count differs from dimensions"
+                        );
+                    bytes += map_bytes;
                 }
             if (material.metallic_roughness)
             {
@@ -292,20 +334,16 @@ namespace RelayCore::render
                     normal.width > 0 && normal.width <= 4096 && normal.height > 0 && normal.height <= 4096,
                     "model normal-map dimensions must be 1..4096"
                 );
-                require(
-                    normal.pixels.size() == static_cast<std::size_t>(normal.width) * normal.height * 4,
-                    "model normal-map RGBA byte count differs from dimensions"
-                );
-                // B >= 192 implies decoded Z >= 129/255, sufficient for both tests.
-                const auto valid_normal = [](const auto* pixel) {
-                    const int x = 2 * pixel[0] - 255, y = 2 * pixel[1] - 255, z = 2 * pixel[2] - 255;
-                    return z > 0 && 4 * (x * x + y * y + z * z) > 255 * 255;
-                };
-                require(
-                    valid_texels(normal, 0x00c00000U, valid_normal),
-                    "normal-map texel must encode a nonzero +Z tangent-space normal"
-                );
-                bytes += normal.pixels.size();
+                const auto normal_bytes = static_cast<std::size_t>(normal.width) * normal.height * 4;
+                if (!lighting_only)
+                {
+                    require(
+                        normal.pixels.size() == normal_bytes,
+                        "model normal-map RGBA byte count differs from dimensions"
+                    );
+                    require(valid_normal_texels(normal.pixels), kInvalidNormalTexel);
+                }
+                bytes += normal_bytes;
             }
         }
         require(bytes <= kMaxBytes, "model product exceeds 256 MiB");
@@ -334,6 +372,11 @@ namespace RelayCore::render
                     "model transformed position exceeds finite float range"
                 );
         }
+    }
+
+    void validate_model_asset(const ModelAssetData& model)
+    {
+        validate_model_asset_impl(model, false);
     }
 
     void write_model_asset(const std::filesystem::path& path, const ModelAssetData& model)
@@ -445,12 +488,15 @@ namespace RelayCore::render
         std::filesystem::rename(temporary, path);
     }
 
-    auto read_model_asset(const std::filesystem::path& path) -> ModelAssetData
+    static auto read_model_asset_impl(const std::filesystem::path& path, bool lighting_only) -> ModelAssetData
     {
         try
         {
             RELAYCORE_PROFILE_ZONE_N("Native model load");
             ProductReader reader{path};
+            using Payload = ProductReader::TexturePayload;
+            const auto discarded = lighting_only ? Payload::Discard : Payload::Keep;
+            const auto normal_payload = lighting_only ? Payload::ValidateNormalsAndDiscard : Payload::Keep;
             RELAYCORE_PROFILE_ZONE_N("Native model decode");
             require(reader.integer() == kMagic, "invalid model product magic");
             const auto version = reader.integer();
@@ -526,7 +572,7 @@ namespace RelayCore::render
                         "invalid normal-map dimensions"
                     );
                     if (normal_width)
-                        material.normal = reader.texture(normal_width, normal_height);
+                        material.normal = reader.texture(normal_width, normal_height, normal_payload);
                 }
                 if (version >= 3)
                 {
@@ -548,7 +594,9 @@ namespace RelayCore::render
                             "invalid material-map dimensions"
                         );
                         if (map_width)
-                            *map = reader.texture(map_width, map_height);
+                            *map = reader.texture(
+                                map_width, map_height, map == &material.occlusion ? discarded : Payload::Keep
+                            );
                     }
                     material.occlusion_strength = reader.number();
                 }
@@ -561,7 +609,7 @@ namespace RelayCore::render
                         "invalid emissive-map dimensions"
                     );
                     if (emissive_width)
-                        material.emissive = reader.texture(emissive_width, emissive_height);
+                        material.emissive = reader.texture(emissive_width, emissive_height, discarded);
                     material.emissive_factor = reader.vector();
                 }
                 result.materials.push_back(std::move(material));
@@ -616,11 +664,28 @@ namespace RelayCore::render
                 }
             require(reader.empty(), "unexpected bytes after model product");
             RELAYCORE_PROFILE_ZONE_N("Native model validation");
-            validate_model_asset(result);
+            validate_model_asset_impl(result, lighting_only);
+            if (lighting_only)
+                for (auto& material : result.materials)
+                {
+                    material.normal.reset();
+                    material.occlusion.reset();
+                    material.emissive.reset();
+                }
             return result;
         } catch (const std::exception& error)
         {
             throw std::runtime_error(path.string() + ": " + error.what());
         }
+    }
+
+    auto read_model_asset(const std::filesystem::path& path) -> ModelAssetData
+    {
+        return read_model_asset_impl(path, false);
+    }
+
+    auto read_lighting_model_asset(const std::filesystem::path& path) -> ModelAssetData
+    {
+        return read_model_asset_impl(path, true);
     }
 } // namespace RelayCore::render

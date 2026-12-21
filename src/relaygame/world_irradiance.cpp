@@ -174,7 +174,7 @@ namespace RelayGame
             {
                 if (path.extension() != ".rcmodel")
                     throw std::runtime_error("irradiance bake supports compiled .rcmodel static props only");
-                auto asset = read_model_asset(path);
+                auto asset = read_lighting_model_asset(path);
                 RELAYCORE_PROFILE_ZONE_N("Probe material reflectance");
                 model.reflectance.resize(asset.materials.size());
                 const auto reflectance = [&](const ModelMaterial& material) {
