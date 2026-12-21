@@ -1,0 +1,17 @@
+{
+  "description": "Keep RelayCore delegation at one level for both Codex multi-agent backends.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^Agent$|spawn_agent$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B -c \"import json, sys; nested = bool(json.load(sys.stdin).get('agent_id')); sys.stderr.write('Agent depth limit reached. Only the root may spawn agents.' if nested else ''); sys.exit(2 if nested else 0)\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
