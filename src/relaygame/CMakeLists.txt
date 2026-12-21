@@ -151,6 +151,12 @@ add_custom_command(TARGET relaycore_reflection_bake POST_BUILD
     COMMAND_EXPAND_LISTS VERBATIM)
 include(${PROJECT_SOURCE_DIR}/cmake/RelayCoreReflectionAssets.cmake)
 
+find_package(Threads REQUIRED)
+add_executable(relaycore_asset_compare ${PROJECT_SOURCE_DIR}/tools/asset_compare.cpp)
+target_link_libraries(relaycore_asset_compare PRIVATE Threads::Threads)
+relaycore_apply_standard_target_settings(relaycore_asset_compare)
+set_target_properties(relaycore_asset_compare PROPERTIES FOLDER "tools")
+
 add_custom_target(
         relaycore_demo_assets ALL
         COMMAND
@@ -163,6 +169,7 @@ add_custom_target(
         "-DRELAYCORE_GENERATED_ASSET_MANIFEST=${PROJECT_BINARY_DIR}/generated/runtime-assets.txt"
         "-DRELAYCORE_ASSET_OUTPUT=$<TARGET_FILE_DIR:relaycore_demo>/assets"
         "-DRELAYCORE_ASSET_MANIFEST=${CMAKE_CURRENT_BINARY_DIR}/relaycore_demo_assets.manifest"
+        "-DRELAYCORE_ASSET_COMPARE=$<TARGET_FILE:relaycore_asset_compare>"
         -P "${PROJECT_SOURCE_DIR}/cmake/sync_runtime_assets.cmake"
         COMMENT
         "Synchronizing runtime assets"
@@ -175,6 +182,7 @@ add_dependencies(relaycore_demo_assets relaycore_model_assets)
 add_dependencies(relaycore_demo_assets relaycore_collision_assets)
 add_dependencies(relaycore_demo_assets relaycore_irradiance_assets)
 add_dependencies(relaycore_demo_assets relaycore_reflection_assets)
+add_dependencies(relaycore_demo_assets relaycore_asset_compare)
 add_custom_command(TARGET relaycore_demo_assets POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${RELAYCORE_MESH_SPIRV}
         "$<TARGET_FILE_DIR:relaycore_demo>/assets/shaders/vulkan"
