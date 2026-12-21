@@ -81,14 +81,14 @@ namespace RelayGame
             return;
         if (request != EpisodeRequest::ConfirmedNew)
             refresh_progress();
-        if (save_file_exists_
-            && (request == EpisodeRequest::New || (request == EpisodeRequest::Default && !disk_save_)))
+        if (save_file_exists_ && request == EpisodeRequest::New)
         {
             confirm_new_game_ = true;
             return;
         }
-        const bool continuing = request == EpisodeRequest::Continue
-                                || (request == EpisodeRequest::Default && disk_save_.has_value());
+        // Enter retries an existing slot even when progress could not be read.
+        const bool continuing =
+            request == EpisodeRequest::Continue || (request == EpisodeRequest::Default && save_file_exists_);
         if (continuing && !disk_save_)
             return;
         const auto destination = continuing                ? disk_save_->world.level_path

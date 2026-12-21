@@ -1084,6 +1084,67 @@ namespace
         require(read_file(progress) == completed_save, "Menu or Continue rewrote the completed progress");
     }
 
+    void test_retry_unreadable_save(
+        RelayCore::EngineServices& services,
+        const std::filesystem::path& profile,
+        const RelayGame::SavedGame& backup
+    )
+    {
+        std::filesystem::create_directories(profile);
+        const auto progress = profile / "progress.toml";
+        constexpr std::string_view malformed = "format_version = [";
+        std::ofstream{progress} << malformed;
+        RelayGame::DemoGame game{profile};
+        game.on_startup(services);
+        auto* context = Rml::GetContext("player");
+        auto* menu = context->GetDocument("menu");
+        auto* confirmation = menu->GetElementById("confirmation");
+        const auto draw = [&] {
+            game.on_ui(services);
+            context->Update();
+        };
+        const auto click = [&](const char* id) {
+            menu->GetElementById(id)->DispatchEvent("click", {});
+            game.on_update({}, services);
+            draw();
+        };
+        const auto key = [&](SDL_Scancode scancode, SDL_Keycode keycode) {
+            SDL_Event event{};
+            event.type = SDL_EVENT_KEY_DOWN;
+            event.key.scancode = scancode;
+            event.key.key = keycode;
+            services.renderer().process_event(event);
+            game.on_event(event, services);
+            draw();
+        };
+
+        draw();
+        require(!menu->GetElementById("continue")->HasAttribute("disabled"), "Unreadable slot must allow retry");
+        click("continue");
+        require(menu->GetElementById("progress-error")->IsVisible(), "Retry must retain the save read error");
+        require(menu->Focus(), "Could not focus the menu for its default shortcut");
+        key(SDL_SCANCODE_RETURN, SDLK_RETURN);
+        require(
+            game.has_custom_ui() && !confirmation->IsVisible() && menu->GetElementById("progress-error")->IsVisible()
+                && read_file(progress) == malformed,
+            "Enter did not retry the unreadable save safely"
+        );
+
+        click("new-game");
+        require(
+            confirmation->IsVisible() && read_file(progress) == malformed,
+            "New must confirm replacing unreadable progress"
+        );
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        require(!confirmation->IsVisible(), "Escape did not cancel replacing unreadable progress");
+        RelayGame::write_saved_game(progress, backup);
+        const auto restored = read_file(progress);
+        require(menu->Focus(), "Could not refocus the menu after restoring the save");
+        key(SDL_SCANCODE_KP_ENTER, SDLK_KP_ENTER);
+        require(!game.has_custom_ui() && read_file(progress) == restored, "Enter could not resume the restored save");
+        game.on_shutdown(services);
+    }
+
     auto test_campaign_route() -> int
     {
         if (!SDL_Init(SDL_INIT_VIDEO))
@@ -1252,6 +1313,7 @@ namespace
             );
             test_resume_after_failed_level_exit(services, directory.path() / "failed_exit");
             test_countercurrent_completion_save(services, directory.path() / "countercurrent");
+            test_retry_unreadable_save(services, directory.path() / "unreadable_progress", initial);
             std::cout << "campaign_route=passed (" << maps.size() << " chapters, " << maps.size() - 1
                       << " transitions, disk continue, carried player state, "
                          "final completion)\n";
