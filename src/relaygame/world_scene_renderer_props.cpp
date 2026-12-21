@@ -4,6 +4,7 @@
 #include <cmath>
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
+#include <optional>
 
 namespace RelayGame
 {
@@ -192,11 +193,22 @@ namespace RelayGame
     void WorldSceneRenderer::initialize_prop_meshes(const RelayCore::render::ColorPipelineMode pipeline)
     {
         const auto upload = [this, pipeline](RelayCore::render::StaticColorMesh& mesh, CpuColorMeshData data) {
-            for (auto& vertex : data.vertices)
+            if (pipeline == RelayCore::render::ColorPipelineMode::hardware_srgb)
             {
-                vertex.color = RelayCore::render::visual_rgb_for_pipeline(vertex.color, pipeline);
+                // Procedural patches emit runs of the same authored color.
+                std::optional<glm::vec3> previous;
+                glm::vec3 linear{};
+                for (auto& vertex : data.vertices)
+                {
+                    if (previous != vertex.color)
+                    {
+                        previous = vertex.color;
+                        linear = RelayCore::render::srgb_visual_rgb_to_linear(vertex.color);
+                    }
+                    vertex.color = linear;
+                }
             }
-            mesh.initialize(data);
+            mesh.initialize(std::move(data));
         };
         const auto actuator =
             [&](RelayCore::render::StaticColorMesh& mesh, glm::vec3 color, int lamp, bool pressed = false) {
