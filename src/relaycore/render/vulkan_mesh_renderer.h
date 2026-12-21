@@ -87,7 +87,7 @@ namespace RelayCore::render
             const VulkanDevice& device,
             const std::filesystem::path& shader_directory,
             const RenderAuthoringConfig& authoring,
-            const CpuRgbaTextureData& atlas,
+            CpuRgbaTextureData atlas,
             TextureEncoding encoding,
             const RendererConfig& config,
             ColorPipelineMode pipeline = ColorPipelineMode::legacy_gamma,

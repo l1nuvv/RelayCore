@@ -211,7 +211,7 @@ namespace RelayCore
             *state_->device,
             core::asset_path("shaders/vulkan"),
             authoring_config,
-            atlas,
+            std::move(atlas),
             color_pipeline_mode == render::ColorPipelineMode::hardware_srgb ? render::TextureEncoding::srgb
                                                                             : render::TextureEncoding::linear,
             config,

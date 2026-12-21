@@ -1605,7 +1605,7 @@ namespace RelayCore::render
 
         void initialize(
             const RenderAuthoringConfig& authoring,
-            const CpuRgbaTextureData& atlas,
+            CpuRgbaTextureData&& atlas,
             const TextureEncoding encoding,
             const RendererConfig& config,
             const ColorPipelineMode pipeline,
@@ -1832,7 +1832,7 @@ namespace RelayCore::render
             }
             point_shadows = std::make_unique<ShadowImage>(device, VkExtent2D{512, 512}, 48);
             point_shadows->initialize(depth_formats.shadow, "Shadow point faces depth (eight lights, six faces)");
-            atlas_source.initialize_rgba(atlas.width, atlas.height, atlas.pixels, encoding);
+            atlas_source.initialize_rgba(std::move(atlas), encoding);
             const std::array bindings{
                 VkDescriptorSetLayoutBinding{
                     16,
@@ -5483,14 +5483,14 @@ namespace RelayCore::render
         const VulkanDevice& device,
         const std::filesystem::path& shader_directory,
         const RenderAuthoringConfig& authoring,
-        const CpuRgbaTextureData& atlas,
+        CpuRgbaTextureData atlas,
         const TextureEncoding encoding,
         const RendererConfig& config,
         const ColorPipelineMode pipeline,
         const VulkanDepthFormats depth_formats
     ) : state_(std::make_unique<State>(device))
     {
-        state_->initialize(authoring, atlas, encoding, config, pipeline, depth_formats);
+        state_->initialize(authoring, std::move(atlas), encoding, config, pipeline, depth_formats);
         VkFormatProperties trace_format{};
         vkGetPhysicalDeviceFormatProperties(device.physical_device(), VK_FORMAT_R32_SFLOAT, &trace_format);
         constexpr auto trace_features = VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
