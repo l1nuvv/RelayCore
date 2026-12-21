@@ -64,6 +64,14 @@ if(CMAKE_GENERATOR MATCHES "^Ninja")
             "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/collision_fixture_dependencies_test.cmake")
     set_tests_properties(relaycore.tooling.collision_fixture_dependencies PROPERTIES TIMEOUT 60)
+    add_test(NAME relaycore.tooling.probe_cache_recovery
+        COMMAND "${CMAKE_COMMAND}"
+            "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}" "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
+            "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
+            "-DIRRADIANCE_BAKER=$<TARGET_FILE:relaycore_irradiance_bake>"
+            "-DREFLECTION_BAKER=$<TARGET_FILE:relaycore_reflection_bake>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/probe_cache_recovery_test.cmake")
+    set_tests_properties(relaycore.tooling.probe_cache_recovery PROPERTIES TIMEOUT 60)
     if(WIN32)
         add_test(NAME relaycore.tooling.runtime_dll_staging
             COMMAND "${CMAKE_COMMAND}"
