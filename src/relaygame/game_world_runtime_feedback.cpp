@@ -498,6 +498,8 @@ namespace RelayGame
         if (containment_)
             containment_->reset_threat_after_death();
         player_controller_.initialize(position, view_angles);
+        // Space pressed during the death wait must not jump in the new life.
+        player_controller_.require_fresh_jump_press();
         player_feedback_.reset();
         combat_state_.pellet_traces = {};
         combat_state_.shotgun_cycle_remaining_seconds = 0;

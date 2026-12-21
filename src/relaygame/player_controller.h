@@ -132,6 +132,7 @@ namespace RelayGame
         }
 
         void set_input_ownership(GameplayInputOwnership ownership) noexcept;
+        void require_fresh_jump_press() noexcept { jump_input_.clear_for_keyboard_handoff(); }
         void set_mouse_sensitivity(float radians) noexcept
         {
             config_.mouse_sensitivity_radians = radians;
