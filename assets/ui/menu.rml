@@ -4,7 +4,7 @@
 <div id="menu-title" class="label"></div><div id="description" class="secondary"></div>
 <div id="update-notice"><span id="update-notice-text"></span><button data-action="notice">Понятно</button></div>
 <div id="main-actions"><button id="continue" class="primary" data-action="continue">Продолжить [Enter]</button><div id="save-summary" class="secondary"></div>
-<div id="scenario-row"><label>Маршрут</label><select id="scenario" data-action="scenario" data-event="change">
+<div id="scenario-row"><label>Маршрут новой игры</label><select id="scenario" data-action="scenario" data-event="change">
 <option value="">Кампания — весь комплекс</option><option value="levels/containment_loop.toml">Контур сдерживания — G-019</option><option value="levels/foundation_intake.toml">Два сектора</option><option value="levels/pressure_transfer.toml">Перепуск давления</option><option value="levels/cooling_loop.toml">Контур охлаждения</option><option value="levels/bench_relay.toml">Реле мастерской</option><option value="levels/occult_lab_b17.toml">Лаборатория B-17</option><option value="levels/countercurrent.toml">Встречный ток — полигон</option></select></div>
 <button id="new-game" data-action="new">Начать прохождение</button>
 <div id="confirmation"><p id="confirmation-text"></p><button data-action="confirm">Начать заново</button><button data-action="cancel">Отмена</button></div>

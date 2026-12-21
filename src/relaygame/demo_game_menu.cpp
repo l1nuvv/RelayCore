@@ -12,6 +12,8 @@
 #include <format>
 #include <glm/trigonometric.hpp>
 #include <stdexcept>
+#include <string_view>
+#include <utility>
 
 namespace RelayGame
 {
@@ -23,6 +25,28 @@ namespace RelayGame
             if (window.vsync_enabled() != requested)
                 static_cast<void>(window.toggle_vsync());
             return window.vsync_enabled();
+        }
+
+        [[nodiscard]] auto saved_level_label(std::string_view path) -> std::string_view
+        {
+            const auto separator = path.find_last_of("/\\");
+            const auto filename = separator == std::string_view::npos ? path : path.substr(separator + 1);
+            constexpr std::pair<std::string_view, std::string_view> chapters[]{
+                {"power_restoration.toml", "Восстановление питания"},
+                {"foundation_intake.toml", "Мастерская сектора 01"},
+                {"foundation_pump.toml", "Насосная сектора 02"},
+                {"bench_relay.toml", "Реле мастерской"},
+                {"pressure_transfer.toml", "Перепуск давления"},
+                {"cooling_loop.toml", "Контур охлаждения"},
+                {"occult_lab_b17.toml", "Лаборатория B-17"},
+                {"containment_loop.toml", "Контур сдерживания"},
+                {"countercurrent.toml", "Встречный ток"},
+            };
+            for (const auto& [name, title] : chapters)
+                if (filename == name)
+                    return title;
+            constexpr std::string_view extension = ".toml";
+            return filename.ends_with(extension) ? filename.substr(0, filename.size() - extension.size()) : filename;
         }
     } // namespace
 
@@ -435,19 +459,25 @@ namespace RelayGame
                           : "Сервисная мастерская и насосная галерея. Найдите ключ и откройте путь через оба сектора."
         );
         ui.set_disabled("continue", !save_file_exists_);
-        ui.set_text(
-            "save-summary",
-            disk_save_
-                ? "Сохранено: "
-                      + (development_sandbox_ ? std::string{"полигон"}
-                         : disk_save_->world.mission.completed
-                             ? "задачи уровня выполнены"
-                             : "этап " + std::to_string(disk_save_->world.mission.current_step + 1))
-                      + " · " + std::to_string(int(disk_save_->played_seconds) / 60) + ":"
-                      + (int(disk_save_->played_seconds) % 60 < 10 ? "0" : "")
-                      + std::to_string(int(disk_save_->played_seconds) % 60)
-                : ""
-        );
+        std::string save_summary;
+        if (disk_save_)
+        {
+            const auto& save = *disk_save_;
+            save_summary = "Сохранено: ";
+            if (development_sandbox_)
+                save_summary += "полигон";
+            else
+            {
+                save_summary += save.world.mission.completed
+                                    ? "задачи уровня выполнены"
+                                    : "этап " + std::to_string(save.world.mission.current_step + 1);
+                if (const auto saved_level = saved_level_label(save.world.level_path); !saved_level.empty())
+                    save_summary.append(" · ").append(saved_level);
+            }
+            const auto seconds = static_cast<int>(save.played_seconds);
+            save_summary += std::format(" · {}:{:02}", seconds / 60, seconds % 60);
+        }
+        ui.set_text("save-summary", save_summary);
         ui.set_visible("scenario-row", !development_sandbox_);
         if (!development_sandbox_)
             ui.set_value("scenario", new_game_level_);

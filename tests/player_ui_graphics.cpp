@@ -471,6 +471,12 @@ int main(int argc, char** argv)
         click("to-menu");
         require(renderer.player_ui().captures_input(), "Save and menu lost UI focus");
         (void) draw("");
+        change("scenario", "levels/cooling_loop.toml");
+        (void) draw("");
+        require(
+            control("save-summary")->GetInnerRML().find("Перепуск давления") != std::string::npos,
+            "Continue did not identify the saved map after the New Game route selection changed"
+        );
         click("continue");
         require(window.relative_mouse_mode(), "Continue did not start saved gameplay");
         game.transition_to({.destination = RelayCore::core::asset_path("levels/missing-rmlui-test.toml")}, services);
