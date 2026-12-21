@@ -126,19 +126,19 @@ namespace RelayCore::render
                 cluster.mins == glm::vec4{mins, 0} && cluster.maxs == glm::vec4{maxs, 0},
                 "Invalid meshlet bounds"
             );
-            for (uint32_t i = 0; i < range.w; ++i)
+            const auto* vertices = data.vertices.data() + range.x;
+            const auto* indices = mesh.indices.data() + static_cast<std::size_t>(range.y) * 3;
+            const auto validate_corner = [&](uint32_t local, uint32_t expected) {
+                require_meshlet(local < range.z, "Meshlet triangle references an invalid local vertex");
+                require_meshlet(vertices[local] == expected, "Meshlets changed triangle order/winding");
+            };
+            for (uint32_t i = 0; i < range.w; ++i, indices += 3)
             {
                 const auto triangle = data.triangles[range.y + i];
                 require_meshlet((triangle >> 24) == 0, "Invalid packed meshlet triangle");
-                for (uint32_t corner = 0; corner < 3; ++corner)
-                {
-                    const auto local = (triangle >> (corner * 8)) & 255;
-                    require_meshlet(local < range.z, "Meshlet triangle references an invalid local vertex");
-                    require_meshlet(
-                        data.vertices[range.x + local] == mesh.indices[(range.y + i) * 3 + corner],
-                        "Meshlets changed triangle order/winding"
-                    );
-                }
+                validate_corner(triangle & 255, indices[0]);
+                validate_corner((triangle >> 8) & 255, indices[1]);
+                validate_corner((triangle >> 16) & 255, indices[2]);
             }
             vertex_offset += range.z;
             triangle_offset += range.w;

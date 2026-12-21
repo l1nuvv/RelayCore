@@ -2,6 +2,7 @@
 
 #include <doctest/doctest.h>
 #include <limits>
+#include <stdexcept>
 #include <utility>
 
 using namespace RelayCore::render;
@@ -96,6 +97,33 @@ TEST_CASE("meshlet validation rejects false bounds ranges and remapped topology"
     mesh.vertices[0].position.x = std::numeric_limits<float>::quiet_NaN();
     CHECK_THROWS(static_cast<void>(build_meshlets(mesh)));
 }
+TEST_CASE("meshlet validation keeps the first packed triangle error in corner order")
+{
+    CpuColorMeshData mesh;
+    mesh.vertices.resize(3);
+    mesh.indices = {0, 1, 2};
+    auto data = build_meshlets(mesh);
+    REQUIRE(data.triangles.size() == 1);
+    CHECK(data.triangles[0] == 0x020100u);
+    // Reserved high bits take precedence over local vertex errors.
+    data.triangles[0] = 0xff0201ffu;
+    CHECK_THROWS_WITH_AS(
+        validate_meshlets(mesh, data), doctest::Contains("Invalid packed meshlet triangle"), std::runtime_error
+    );
+    // Corner 0 changes the topology before corner 1's invalid local index.
+    data.triangles[0] = 0x02ff01u;
+    CHECK_THROWS_WITH_AS(
+        validate_meshlets(mesh, data), doctest::Contains("Meshlets changed triangle order/winding"), std::runtime_error
+    );
+    // An invalid corner 0 beats later winding errors.
+    data.triangles[0] = 0x0200ffu;
+    CHECK_THROWS_WITH_AS(
+        validate_meshlets(mesh, data),
+        doctest::Contains("Meshlet triangle references an invalid local vertex"),
+        std::runtime_error
+    );
+}
+
 TEST_CASE("static mesh adopts owned geometry without copying CPU buffers")
 {
     auto geometry = make_color_box_mesh_data();
