@@ -1,2 +1,12 @@
-# Limit tool output retained in history; choose reasoning effort in Codex.
+# RelayCore defaults; explicit client/session choices can override them.
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
+# Limit tool output retained in history.
 tool_output_token_limit = 2000
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 3
+max_depth = 1
+default_subagent_model = "gpt-6.2-sol"
+default_subagent_reasoning_effort = "medium"

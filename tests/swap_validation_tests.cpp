@@ -1,0 +1,400 @@
+#include "relaycore/core/paths.h"
+#include "relaygame/game_world_runtime.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <doctest/doctest.h>
+#include <fstream>
+#include <iterator>
+
+#include "scoped_temp_directory.h"
+#include "scoped_test_logger.h"
+
+namespace
+{
+    using namespace RelayCore::physics;
+    using namespace RelayGame;
+    using RelayCore::SurfaceMaterial;
+    using RelayCore::gameplay::DoorState;
+
+    void aim(SavedGame& save, glm::vec3 point)
+    {
+        const auto delta = point - save.player.position - glm::vec3{0, GroundedPlayerControllerConfig{}.eye_height, 0};
+        save.player.view_angles = {std::atan2(delta.z, delta.x), std::atan2(delta.y, std::hypot(delta.x, delta.z))};
+    }
+
+    struct SwapRoom {
+        RelayCore::test::ScopedTempDirectory temp;
+        RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+        LevelSession session;
+        GameWorldRuntime game;
+
+        SwapRoom()
+        {
+            session.level_path = "swap.toml";
+            session.spawn_position = {};
+            session.world_colliders.push_back({.bounds = {{-25, -1, -25}, {25, 0, 25}}});
+            session.level.entities = {
+                {.classname = "player_spawn"},
+                {.classname = "enemy_rover", .origin = {6, 0, 0}, .properties = {{"attack_style", "lunge"}}},
+            };
+            session.enemies = build_enemies(session.level);
+        }
+
+        void load(glm::vec3 look_at = {6, .5F, 0})
+        {
+            session.runtime_registry.build(session.level, session.doors, {}, {});
+            game.load_level_session({}, session);
+            auto save = game.capture_saved_game(0, false);
+            save.player.grounded = true;
+            aim(save, look_at);
+            game.restore_saved_game(save);
+        }
+    };
+
+    void rejected(const SwapValidation& result, SwapFailure failure)
+    {
+        CHECK(result.failure == failure);
+        CHECK_FALSE(result.available());
+        CHECK_FALSE(result.destinations);
+    }
+} // namespace
+
+TEST_CASE("swap measures the inclusive 16 metre limit between feet in three dimensions")
+{
+    SwapRoom room;
+    for (const float x : {std::nextafter(16.F, 0.F), 16.F, std::nextafter(16.F, 17.F)})
+    {
+        CAPTURE(x);
+        room.session.enemies.front().state.position = {x, 0, 0};
+        room.load({x, .5F, 0});
+        const auto result = room.game.query_swap();
+        if (x > 16)
+        {
+            rejected(result, SwapFailure::OutOfRange);
+            CHECK_FALSE(result.target);
+            continue;
+        }
+        REQUIRE(result.available());
+        CHECK(result.failure == SwapFailure::None);
+        CHECK(result.target == SwapTargetId{1});
+        CHECK(result.destinations->player_feet == glm::vec3{x, 0, 0});
+        CHECK(result.destinations->enemy_feet == glm::vec3{});
+    }
+    room.session.enemies.front().state.position = {15.9F, 3, 0};
+    room.session.world_colliders.push_back({.bounds = {{15, 2.8F, -1}, {17, 3, 1}}});
+    room.load({15.9F, 3.5F, 0});
+    rejected(room.game.query_swap(), SwapFailure::OutOfRange);
+}
+
+TEST_CASE("swap follows the nearest actual hit and breaks shared edges by authored id")
+{
+    SwapRoom room;
+    auto& enemies = room.session.enemies;
+    enemies.push_back({.state = {.entity_index = 2, .position = {9, 0, .18F}}});
+    for (int order = 0; order < 2; ++order)
+    {
+        for (float z : {-.025F, 0.F, .025F})
+        {
+            room.load({6, .7F, z});
+            const auto hit = room.game.query_swap();
+            REQUIRE(hit.available());
+            CHECK(hit.target == SwapTargetId{1});
+        }
+        std::ranges::reverse(enemies);
+    }
+    room.load({6, .7F, -.46F});
+    rejected(room.game.query_swap(), SwapFailure::NoTarget);
+    enemies[0].state.position.z = -enemy_collision.radius;
+    enemies[1].state.position = {6, 0, enemy_collision.radius};
+    for (int order = 0; order < 2; ++order)
+    {
+        room.load();
+        const auto hit = room.game.query_swap();
+        REQUIRE(hit.available());
+        CHECK(hit.target == SwapTargetId{1});
+        std::ranges::reverse(enemies);
+    }
+}
+
+TEST_CASE("swap revalidates the same live target through windup lunge recovery and death")
+{
+    SwapRoom room;
+    room.session.enemies.push_back({.state = {.entity_index = 2, .position = {8, 0, 0}}});
+    room.load();
+    auto save = room.game.capture_saved_game(0, false);
+    auto& first = save.enemies[0];
+    const auto id = room.game.query_swap().target;
+    REQUIRE(id == SwapTargetId{1});
+    for (const auto mode : {EnemyMode::Chasing, EnemyMode::Windup, EnemyMode::Lunging, EnemyMode::Recovery})
+    {
+        first.mode = mode;
+        first.timer = .15F;
+        room.game.restore_saved_game(save);
+        const auto result = room.game.query_swap(id);
+        if (mode == EnemyMode::Lunging)
+        {
+            rejected(result, SwapFailure::Lunging);
+            CHECK_FALSE(result.target);
+        } else
+            CHECK(result.available());
+        CHECK(room.game.enemies()[0].state.mode == mode);
+        CHECK(room.game.enemies()[0].state.timer == .15F);
+    }
+    first.position.x = 5;
+    room.game.restore_saved_game(save);
+    const auto moved = room.game.query_swap(id);
+    REQUIRE(moved.available());
+    CHECK(moved.destinations->player_feet == first.position);
+    first.health = 0;
+    first.mode = EnemyMode::Dead;
+    room.game.restore_saved_game(save);
+    rejected(room.game.query_swap(id), SwapFailure::TargetLost);
+    CHECK(room.game.query_swap().target == SwapTargetId{2});
+    save.enemies[1].health = 0;
+    room.game.restore_saved_game(save);
+    rejected(room.game.query_swap(), SwapFailure::NoTarget);
+    save.world.player_combat.alive = false;
+    save.world.player_combat.health = 0;
+    room.game.restore_saved_game(save);
+    rejected(room.game.query_swap(), SwapFailure::PlayerUnavailable);
+}
+
+TEST_CASE("swap cannot see through walls glass railings or an obstacle flush with the target")
+{
+    SwapRoom room;
+    auto& boxes = room.session.world_colliders;
+    SUBCASE("wall")
+    {
+        boxes.push_back({.bounds = {{2, 0, -1}, {3, 2, 1}}});
+    }
+    SUBCASE("glass")
+    {
+        boxes.push_back({{{3, 0, -1}, {3.04F, 2, 1}}, SurfaceMaterial::Glass});
+    }
+    SUBCASE("rail")
+    {
+        boxes.push_back({{{2.95F, 1, -1}, {3.05F, 1.12F, 1}}, SurfaceMaterial::Metal, {WorldObjectKind::PropCollider}});
+    }
+    SUBCASE("coplanar")
+    {
+        const float front = enemy_bounds(room.session.enemies.front().state).mins.x;
+        boxes.push_back({.bounds = {{front, 0, -1}, {front + .05F, 2, 1}}});
+    }
+    room.load();
+    const auto hit = room.game.query_swap();
+    rejected(hit, SwapFailure::Occluded);
+    CHECK_FALSE(hit.target);
+}
+
+TEST_CASE("swap checks the current door leaf even for walk-through doors and a closing ceiling")
+{
+    SwapRoom room;
+    auto& door = room.session.doors.emplace_back();
+    door.closed_bounds = {{2.9F, 0, -1}, {3.1F, 2, 1}};
+    SUBCASE("closed") {}
+    SUBCASE("nonblocking for walking")
+    {
+        door.blocks_when_closed = false;
+    }
+    SUBCASE("descending over the enemy")
+    {
+        door.closed_bounds = {{5.85F, 0, -.5F}, {6.15F, 2, .5F}};
+    }
+    door.state = DoorState::Open;
+    door.open_fraction = 1;
+    room.load();
+    const auto original = room.game.query_swap();
+    REQUIRE(original.available());
+    auto save = room.game.capture_saved_game(0, false);
+    auto& leaf = save.world.doors.front();
+    const bool ceiling = door.closed_bounds.mins.x > 5;
+    leaf.state = ceiling ? DoorState::Closing : DoorState::Closed;
+    leaf.open_fraction = ceiling ? .6F : 0.F;
+    room.game.restore_saved_game(save);
+    rejected(room.game.query_swap(original.target), ceiling ? SwapFailure::PlayerBlocked : SwapFailure::Occluded);
+    CHECK(room.game.doors().front().open_fraction == leaf.open_fraction);
+}
+
+TEST_CASE("swap reserves both final volumes against equipment and live third bodies")
+{
+    SwapRoom room;
+    auto& session = room.session;
+    SwapFailure failure = SwapFailure::EnemyBlocked;
+    SUBCASE("low ceiling above the shorter rover")
+    {
+        session.world_colliders.push_back({.bounds = {{5.5F, 1.1F, -.5F}, {6.5F, 1.2F, .5F}}});
+        failure = SwapFailure::PlayerBlocked;
+    }
+    SUBCASE("native mesh above the rover")
+    {
+        const std::array triangles{PhysicsTriangle{{5, 1.3F, -1}, {6, 1.3F, 1}, {7, 1.3F, -1}, SurfaceMaterial::Metal}};
+        const std::array meshes{PhysicsMesh{triangles, {WorldObjectKind::CollisionMesh}}};
+        session.physics_fixture = std::make_shared<PhysicsWorld>(session.world_colliders, meshes);
+        failure = SwapFailure::PlayerBlocked;
+    }
+    SUBCASE("the player fits beside a step but the wider rover does not")
+    {
+        session.world_colliders.push_back({.bounds = {{-.5F, 0, .36F}, {.5F, .1875F, .735F}}});
+    }
+    SUBCASE("another enemy overlaps only the future rover")
+    {
+        session.enemies.push_back({.state = {.entity_index = 2, .position = {0, 0, .78F}}});
+    }
+    SUBCASE("mounted turret")
+    {
+        session.combat.turrets.emplace_back().bounds = {{-.2F, 0, .35F}, {.2F, .9F, .7F}};
+    }
+    room.load();
+    const auto result = room.game.query_swap();
+    CHECK(result.target == SwapTargetId{1});
+    rejected(result, failure);
+}
+
+TEST_CASE("swap excludes the guardian and turret as targets but keeps their occlusion")
+{
+    SwapRoom room;
+    auto& session = room.session;
+    session.spawn_position = {0, 0, 20};
+    session.enemies.front().state.position.z = 20;
+    SUBCASE("guardian")
+    {
+        session.containment.emplace().state.position = {3, 0, 20};
+        session.doors.push_back({.name = "containment_exit", .closed_bounds = {{10, 0, 16}, {11, 2, 18}}});
+    }
+    SUBCASE("turret")
+    {
+        session.combat.turrets.emplace_back().bounds = {{2.6F, .6F, 19.6F}, {3.4F, 1.5F, 20.4F}};
+    }
+    room.load({6, .5F, 20});
+    rejected(room.game.query_swap(), SwapFailure::Occluded);
+    session.enemies.clear();
+    room.load({6, .5F, 20});
+    rejected(room.game.query_swap(), SwapFailure::NoTarget);
+}
+
+TEST_CASE("swap rejects a final pair that intersects across a height change")
+{
+    SwapRoom room;
+    room.session.spawn_position = {0, 1.2F, 0};
+    room.session.enemies.front().state.position.x = .65F;
+    room.session.world_colliders.push_back({.bounds = {{-1, 1.1F, -1}, {.2F, 1.2F, 1}}});
+    room.load({.65F, .5F, 0});
+    rejected(room.game.query_swap(), SwapFailure::ParticipantsOverlap);
+}
+
+TEST_CASE("swap requires grounded actors and stable support at both exact destinations")
+{
+    SwapRoom room;
+    auto& floor = room.session.world_colliders.front().bounds;
+    auto& enemy = room.session.enemies.front().state;
+    SwapFailure failure = SwapFailure::EnemyAirborne;
+    SUBCASE("no floor below the enemy")
+    {
+        floor.maxs.x = 5;
+    }
+    SUBCASE("above the ground probe")
+    {
+        enemy.position.y = enemy_collision.ground_probe_distance + .01F;
+    }
+    SUBCASE("falling within probe distance")
+    {
+        enemy.vertical_speed = -1;
+    }
+    SUBCASE("only the wider rover catches the ledge")
+    {
+        floor.maxs.x = 5.65F;
+        failure = SwapFailure::PlayerUnsupported;
+    }
+    SUBCASE("both boxes catch the edge but the centre hangs over the drop")
+    {
+        floor.maxs.x = 5.95F;
+        failure = SwapFailure::PlayerUnsupported;
+    }
+    SUBCASE("the rover would be left over the drop")
+    {
+        floor.mins.x = .1F;
+        failure = SwapFailure::EnemyUnsupported;
+    }
+    SUBCASE("the controller just jumped")
+    {
+        room.load();
+        auto save = room.game.capture_saved_game(0, false);
+        save.player.grounded = false;
+        save.player.velocity.y = 1;
+        room.game.restore_saved_game(save);
+        rejected(room.game.query_swap(), SwapFailure::PlayerAirborne);
+        return;
+    }
+    room.load();
+    rejected(room.game.query_swap(), failure);
+}
+
+TEST_CASE("countercurrent swap queries both gallery enemies and preserves live state")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto session = LevelSessionBuilder{{}}.build(RelayCore::core::asset_path("levels/countercurrent.toml"));
+    REQUIRE(session.physics_fixture);
+    REQUIRE(session.enemies.size() == 2);
+    GameWorldRuntime game;
+    game.load_level_session({}, session);
+    auto save = game.capture_saved_game(0, false);
+    save.player.grounded = true;
+    const auto serialized = [&](const auto& path) {
+        write_saved_game(path, game.capture_saved_game(0, false));
+        std::ifstream in(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), {});
+    };
+    for (auto& enemy : save.enemies)
+    {
+        enemy.mode = EnemyMode::Windup;
+        enemy.timer = .1F;
+        aim(save, enemy.position + glm::vec3{0, .5F, 0});
+        game.restore_saved_game(save);
+        const auto before = serialized(temp.path() / "before.toml");
+        const auto view = game.scientist_pose().forward;
+        const auto eye = game.debug_player_eye_position();
+        const auto trace = session.physics_fixture->raycast(eye, view, 16);
+        const SwapTargetId id{enemy.entity_index};
+        for (int repeat = 0; repeat < 3; ++repeat)
+        {
+            const auto result = repeat == 0 ? game.query_swap() : game.query_swap(id);
+            REQUIRE(result.available());
+            CHECK(result.target == id);
+            CHECK(result.destinations->player_feet == enemy.position);
+            CHECK(result.destinations->enemy_feet == save.player.position);
+        }
+        CHECK(game.scientist_pose().forward == view);
+        CHECK(game.debug_player_eye_position() == eye);
+        CHECK_FALSE(before.empty());
+        CHECK(serialized(temp.path() / "after.toml") == before);
+        const auto after = session.physics_fixture->raycast(eye, view, 16);
+        REQUIRE(trace);
+        REQUIRE(after);
+        CHECK(after->object == trace->object);
+        CHECK(after->distance == trace->distance);
+    }
+    auto& shooter = save.enemies.front();
+    const auto gallery = shooter.position;
+    shooter.position = session.spawn_position;
+    save.player.position = gallery;
+    aim(save, shooter.position + glm::vec3{0, .5F, 0});
+    game.restore_saved_game(save);
+    const auto down = game.query_swap();
+    REQUIRE(down.available());
+    CHECK(down.destinations->player_feet == session.spawn_position);
+    CHECK(down.destinations->enemy_feet == gallery);
+
+    shooter.position = gallery;
+    save.player.position = {-3.16F, .1885F, 2};
+    aim(save, gallery + glm::vec3{0, .5F, 0});
+    game.restore_saved_game(save);
+    rejected(game.query_swap(), SwapFailure::EnemyBlocked);
+
+    save.player.position = {4.25F, .001F, 2.2F};
+    aim(save, save.enemies.back().position + glm::vec3{0, .5F, 0});
+    game.restore_saved_game(save);
+    rejected(game.query_swap(), SwapFailure::Occluded);
+}
