@@ -205,6 +205,8 @@ namespace RelayGame
             settings_.vsync = services.window().vsync_enabled();
         }
         change_screen(paused ? Screen::Paused : paused_screen_, services);
+        if (!paused && screen_ != Screen::Paused)
+            show_settings_ = false;
     }
 
     void DemoGame::apply_ui_actions(RelayCore::EngineServices& services)

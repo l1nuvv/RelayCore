@@ -436,8 +436,23 @@ int main(int argc, char** argv)
         input.type = SDL_EVENT_MOUSE_BUTTON_UP;
         renderer.process_event(input);
         game.on_event(input, services);
+        const auto blocked_settings = user_path / "player_settings.toml.tmp";
+        std::filesystem::create_directory(blocked_settings);
+        click("resume");
+        (void) draw("");
+        require(
+            delegate->frame_rate_limit() == 60 && control("volume")->IsVisible(true)
+                && !control("settings-message")->GetInnerRML().empty(),
+            "Failed settings save did not keep the settings panel open in Pause"
+        );
+        std::filesystem::remove(blocked_settings);
         key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
         (void) draw("");
+        require(
+            delegate->frame_rate_limit() == 60 && !control("volume")->IsVisible(true),
+            "Escape did not close visible settings without resuming gameplay"
+        );
+        click("settings-button");
         click("resume");
         require(delegate->frame_rate_limit() == 0, "Resume retained the pause limit");
         require(
@@ -448,6 +463,11 @@ int main(int argc, char** argv)
         require(renderer.player_diagnostics().shots_fired == initial.shots_fired, "Resume click fired a weapon");
         key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
         (void) draw("");
+        require(
+            delegate->frame_rate_limit() == 60 && renderer.player_ui().captures_input()
+                && !control("volume")->IsVisible(true),
+            "First Escape after resuming with settings open did not open plain Pause"
+        );
         click("to-menu");
         require(renderer.player_ui().captures_input(), "Save and menu lost UI focus");
         (void) draw("");
