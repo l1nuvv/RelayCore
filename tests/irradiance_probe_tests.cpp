@@ -126,10 +126,12 @@ TEST_CASE("irradiance model failures follow authored prop order")
     RelayCore::test::ScopedTempDirectory temp;
     RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
     RelayGame::PreparedWorldSceneData scene;
-    scene.props.resize(3);
+    scene.props.resize(5);
     scene.props[0].model = temp.path() / "first.rcmodel";
     scene.props[1].model = temp.path() / "second.rcmodel";
     scene.props[2].model = scene.props[0].model;
+    scene.props[3].model = temp.path() / "third.rcmodel";
+    scene.props[4].model = temp.path() / "fourth.rcmodel";
     std::ofstream(scene.props[1].model, std::ios::binary) << "invalid";
     const auto authoring = load_default_render_authoring_config();
     CHECK_THROWS_WITH(

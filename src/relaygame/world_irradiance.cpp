@@ -188,10 +188,18 @@ namespace RelayGame
         };
         // One preparation owns this cache; every new load rereads assets and validates their current signature.
         std::unordered_map<std::filesystem::path, BakeModel> models;
+        // Parallel backends may process forward-only hash-map iterators serially.
+        // Hash-map insertions may invalidate iterators, but not pointers to model entries.
+        std::vector<decltype(models)::value_type*> model_jobs;
+        model_jobs.reserve(scene.props.size());
         for (const auto& prop : scene.props)
-            models.try_emplace(prop.model);
-        const auto prepare_model = [&](auto& entry) {
-            auto& [path, model] = entry;
+        {
+            const auto [entry, inserted] = models.try_emplace(prop.model);
+            if (inserted)
+                model_jobs.push_back(&*entry);
+        }
+        const auto prepare_model = [&](auto* entry) {
+            auto& [path, model] = *entry;
             try
             {
                 if (path.extension() != ".rcmodel")
@@ -243,7 +251,18 @@ namespace RelayGame
         };
         {
             RELAYCORE_PROFILE_ZONE_N("Prepare probe models");
-            std::for_each(std::execution::par, models.begin(), models.end(), prepare_model);
+            if (model_jobs.size() < 4)
+            {
+                std::for_each(model_jobs.begin(), model_jobs.end(), prepare_model);
+            } else
+            {
+                // Limit simultaneous model decodes; material payloads can be large.
+                constexpr std::array<std::size_t, 2> lanes{0, 1};
+                std::for_each(std::execution::par, lanes.begin(), lanes.end(), [&](std::size_t lane) {
+                    for (auto i = lane; i < model_jobs.size(); i += lanes.size())
+                        prepare_model(model_jobs[i]);
+                });
+            }
         }
 
         // Report failures and emit triangles in authored order, regardless of worker completion order.
