@@ -112,6 +112,53 @@ TEST_CASE("disk and in-memory sessions reject unsafe solid coordinates before ru
     );
 }
 
+TEST_CASE("disk sessions still validate generated static prop colliders")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto path = temp.path() / "invalid-prop.toml";
+    std::ofstream out{path};
+    REQUIRE(out.is_open());
+    out << "[[entity]]\nclassname = \"prop_static\"\norigin = [0, 0, 0]\n"
+        << "model = \"models/fixture.rcmodel\"\ncollision_mins = [0, 0, 0]\n"
+        << "collision_maxs = [1e20, 1, 1e20]\ncollision_material = \"Wall\"\n";
+    out.close();
+
+    RelayCore::core::GameplayConfig config;
+    config.level_path = path.string();
+    CHECK_THROWS_WITH(
+        static_cast<void>(RelayGame::LevelSessionBuilder{config}.build()),
+        doctest::Contains("prop collider at index 0: ")
+    );
+}
+
+TEST_CASE("session interactions retain authored indices and exclude mission-only aliases")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    RelayCore::BlockoutLevel level;
+    level.entities = {
+        {.classname = "gameplay_entity", .properties = {{"kind", "door"}, {"targetname", "gate"}}},
+        {.classname = "mission_step",
+         .properties = {{"kind", "door"}, {"targetname", "objective_only"}, {"target", "gate"}}},
+        {.classname = "custom_interaction",
+         .properties = {{"kind", "panel"}, {"targetname", "switch"}, {"target", "gate"}}}
+    };
+    const RelayCore::core::GameplayConfig config;
+    const auto session = RelayGame::LevelSessionBuilder{config}.build(level, "mission-alias.toml");
+    REQUIRE(session.mission_definition.steps.size() == 1);
+    CHECK(session.mission_definition.steps[0].kind == RelayGame::MissionStepKind::DoorOpened);
+    CHECK(session.mission_definition.steps[0].target == "gate");
+    CHECK(session.level.entities[1].properties.at("kind") == "door");
+    REQUIRE(session.doors.size() == 1);
+    CHECK(session.doors[0].authored_entity_index == 0);
+    REQUIRE(session.usables.size() == 1);
+    CHECK(session.usables[0].authored_entity_index == 2);
+    const auto* handle = session.runtime_registry.find_usable(0);
+    REQUIRE(handle != nullptr);
+    CHECK(handle->authored_entity_index == 2);
+}
+
 TEST_CASE("session validation rejects non-finite entity properties")
 {
     RelayCore::core::GameplayConfig config{};

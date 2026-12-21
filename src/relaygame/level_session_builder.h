@@ -103,6 +103,14 @@ namespace RelayGame
         ) const -> LevelSession;
 
     private:
+        enum class AuthoredValidation {
+            Full,
+            AlreadyValidated,
+        };
+        [[nodiscard]] auto
+        build(RelayCore::BlockoutLevel level, std::filesystem::path path, AuthoredValidation validation) const
+            -> LevelSession;
+
         const RelayCore::core::GameplayConfig& config_;
     };
 } // namespace RelayGame

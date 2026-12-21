@@ -370,14 +370,10 @@ namespace RelayCore::detail
             throw std::runtime_error("Unsupported mission_step.kind value: " + *kind);
         }
 
-    } // namespace
-
-    void validate_loaded_blockout_level(const BlockoutLevel& level)
-    {
-        constexpr float kMinExtent = 0.0001F;
-        const core::SpatialIndex2D<std::uint32_t> spatial_index;
-
-        const auto validate_solids = [&](const std::vector<BlockoutSolid>& solids, const std::string_view label) {
+        void validate_solid_bounds(const std::vector<BlockoutSolid>& solids, const std::string_view label)
+        {
+            constexpr float kMinExtent = 0.0001F;
+            const core::SpatialIndex2D<std::uint32_t> spatial_index;
             for (std::size_t solid_index = 0; solid_index < solids.size(); ++solid_index)
             {
                 const BlockoutSolid& solid = solids[solid_index];
@@ -395,9 +391,19 @@ namespace RelayCore::detail
                     throw std::runtime_error(identity + ": " + error.what());
                 }
             }
-        };
-        validate_solids(level.solids, "solid");
-        validate_solids(level.prop_colliders, "prop collider");
+        }
+    } // namespace
+
+    void validate_derived_prop_colliders(const BlockoutLevel& level)
+    {
+        validate_solid_bounds(level.prop_colliders, "prop collider");
+    }
+
+    void validate_loaded_blockout_level(const BlockoutLevel& level)
+    {
+        validate_solid_bounds(level.solids, "solid");
+        validate_derived_prop_colliders(level);
+        const core::SpatialIndex2D<std::uint32_t> spatial_index;
 
         std::unordered_map<std::string, std::string> target_name_kinds{};
         std::unordered_map<std::string, std::size_t> pickup_item_ids{};
