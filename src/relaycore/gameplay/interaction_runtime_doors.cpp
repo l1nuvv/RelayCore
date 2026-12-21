@@ -266,11 +266,14 @@ namespace RelayCore::gameplay
                     ++active_doors;
                     break;
 
-                case DoorState::Closing:
+                case DoorState::Closing: {
+                    const float before_close = door.open_fraction;
                     door.open_fraction = glm::clamp(door.open_fraction - (door.move_speed * dt), 0.0F, 1.0F);
                     ++active_doors;
                     if (door_overlaps_actor(door, actor_bounds))
                     {
+                        // Reverse without publishing the obstructed step to the next movement tick.
+                        door.open_fraction = before_close;
                         door.state = DoorState::Opening;
                         break;
                     }
@@ -280,6 +283,7 @@ namespace RelayCore::gameplay
                         door.state = DoorState::Closed;
                     }
                     break;
+                }
             }
         }
 
