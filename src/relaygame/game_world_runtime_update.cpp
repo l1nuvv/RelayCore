@@ -210,7 +210,7 @@ namespace RelayGame
             auto& effect = environment_[index];
             if (environment_sound(effect.kind)[0] == '\0')
                 continue;
-            const auto delta = effect.origin - services.camera().position();
+            const auto delta = environment_sound_origin(effect) - services.camera().position();
             const float distance = glm::length(delta);
             bool blocked = false;
             if (distance > 0.1F)

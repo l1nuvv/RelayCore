@@ -326,7 +326,8 @@ namespace RelayGame
             for (const auto& [key, value] : properties)
             {
                 // Render presentation does not change saved gameplay state.
-                if (key == "panel_style" || key == "pickup_surface_y")
+                if (key == "panel_style" || key == "pickup_surface_y"
+                    || (entity.classname == "world_effect" && key == "audio_forward_offset"))
                     continue;
                 bytes(key);
                 bytes(value);

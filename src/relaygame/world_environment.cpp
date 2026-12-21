@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <glm/trigonometric.hpp>
 #include <stdexcept>
 
 namespace RelayGame
@@ -65,6 +66,15 @@ namespace RelayGame
                     effect.kind = EnvironmentKind::Decal;
                 else
                     throw std::runtime_error("world_effect.kind must be fan, steam, sparks or decal: " + kind);
+                if (entity.properties.contains("audio_forward_offset"))
+                {
+                    effect.audio_forward_offset = number("audio_forward_offset", 0);
+                    if (effect.audio_forward_offset < 0 || environment_sound(effect.kind)[0] == '\0')
+                        throw std::runtime_error("world_effect.audio_forward_offset needs a sound and a nonnegative distance");
+                    const auto position = environment_sound_origin(effect);
+                    if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z))
+                        throw std::runtime_error("world_effect.audio_forward_offset exceeds finite coordinates");
+                }
                 effect.mark = property("mark", "arrow");
                 if (effect.kind == EnvironmentKind::Decal && effect.mark != "arrow" && effect.mark != "warning"
                     && effect.mark != "01" && effect.mark != "02" && effect.mark != "03")
@@ -106,6 +116,18 @@ namespace RelayGame
             } else
                 effect.strength = target;
         }
+    }
+
+    auto environment_sound_origin(const EnvironmentEffect& effect) noexcept -> glm::vec3
+    {
+        if (effect.audio_forward_offset == 0)
+            return effect.origin;
+
+        // Transform local +Z by the same yaw and pitch used by the rendered effect.
+        const float yaw = glm::radians(effect.angles.x), pitch = glm::radians(effect.angles.y);
+        const float horizontal = std::cos(pitch);
+        const glm::vec3 forward{std::sin(yaw) * horizontal, -std::sin(pitch), std::cos(yaw) * horizontal};
+        return effect.origin + forward * effect.audio_forward_offset;
     }
 
     auto environment_sound(EnvironmentKind kind) -> const char*

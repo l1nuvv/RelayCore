@@ -196,7 +196,7 @@ namespace RelayGame
             {
                 const std::string path = environment_sound(effect.kind);
                 loops.push_back(
-                    {path.empty() ? std::filesystem::path{} : RelayCore::core::asset_path(path), effect.origin}
+                    {path.empty() ? std::filesystem::path{} : RelayCore::core::asset_path(path), environment_sound_origin(effect)}
                 );
             }
             if (containment_)
