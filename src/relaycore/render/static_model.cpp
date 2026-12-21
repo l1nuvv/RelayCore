@@ -9,12 +9,26 @@
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <limits>
-#include <sstream>
+#include <istream>
+#include <locale>
+#include <streambuf>
 #include <stdexcept>
 #include <utility>
 
 namespace RelayCore::render
 {
+    namespace
+    {
+        // The OBJ loader owns the current line until the next getline.
+        class ObjLineBuffer final : public std::streambuf {
+        public:
+            void reset(std::string& text) noexcept
+            {
+                setg(text.data(), text.data(), text.data() + text.size());
+            }
+        };
+    } // namespace
+
     auto load_obj_mesh(const std::filesystem::path& path) -> CpuColorMeshData
     {
         std::ifstream input(path);
@@ -39,11 +53,21 @@ namespace RelayCore::render
             return static_cast<std::size_t>(resolved);
         };
         std::string line;
+        ObjLineBuffer line_buffer;
+        std::istream row{&line_buffer};
+        auto locale = row.getloc();
         while (std::getline(input, line))
         {
             ++line_number;
-            line.resize(line.find('#') == std::string::npos ? line.size() : line.find('#'));
-            std::istringstream row(line);
+            if (const auto comment = line.find('#'); comment != std::string::npos)
+                line.resize(comment);
+            if (const std::locale current; current != locale)
+            {
+                locale = current;
+                row.imbue(locale);
+            }
+            line_buffer.reset(line);
+            row.clear();
             std::string kind;
             if (!(row >> kind))
                 continue;

@@ -170,3 +170,36 @@ TEST_CASE("OBJ cache shares unchanged RGBA only within one encoding and invalida
     CHECK(mixed[0]->texture.cpu_data()->pixels.front() == 40);
     CHECK(mixed[1]->texture.cpu_data()->pixels.front() == 70);
 }
+
+TEST_CASE("OBJ lines preserve relative indices after comments and mixed line endings")
+{
+    RelayCore::test::ScopedTempDirectory directory;
+    const auto path = directory.path() / "line-buffer.obj";
+    {
+        std::ofstream input(path, std::ios::binary);
+        input << "# leading comment\r\n"
+                 " v 0 0 0 # origin\r\n"
+                 " \t\r\n"
+                 "v 1e0 0 0\t\r\n"
+                 "v 0 +1.0 0\r\n"
+                 "vt .25 .75\r\n"
+                 "vn 0 0 2\r\n"
+                 "# face data\r\n"
+                 "f -3/1/1 -2/1/1 -1/1/1 # triangle\r\n"
+                 "f 1/1/1 2/1/1 3/1/1";
+    }
+
+    const auto mesh = RelayCore::render::load_obj_mesh(path);
+    REQUIRE(mesh.vertices.size() == 3);
+    CHECK(mesh.indices == std::vector<std::uint32_t>{0, 1, 2, 0, 1, 2});
+    CHECK(mesh.vertices[1].position.x == 1);
+    CHECK(mesh.vertices[0].uv == glm::vec2{0.25F, 0.75F});
+    CHECK(mesh.vertices[0].normal == glm::vec3{0, 0, 1});
+
+    std::ofstream(path, std::ios::binary | std::ios::app) << "\r\nf 1/1/1 2/1/1";
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(RelayCore::render::load_obj_mesh(path)),
+        doctest::Contains("line-buffer.obj:11: faces must contain three v/vt/vn vertices"),
+        std::runtime_error
+    );
+}
