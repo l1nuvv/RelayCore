@@ -56,6 +56,14 @@ if(CMAKE_GENERATOR MATCHES "^Ninja")
             "-DSLANGC_EXECUTABLE=${SLANGC_EXECUTABLE}" "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/shader_dependencies_test.cmake")
     set_tests_properties(relaycore.tooling.shader_dependencies PROPERTIES TIMEOUT 60)
+    add_test(NAME relaycore.tooling.collision_fixture_dependencies
+        COMMAND "${CMAKE_COMMAND}"
+            "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"
+            "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"
+            "-DCOLLISION_COMPILER=$<TARGET_FILE:relaycore_collision_compile>"
+            "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/collision_fixture_dependencies_test.cmake")
+    set_tests_properties(relaycore.tooling.collision_fixture_dependencies PROPERTIES TIMEOUT 60)
 endif()
 add_executable(relaycore_content_validation)
 add_executable(relaycore_physics_tests content_validation_main.cpp physics_world_tests.cpp collision_asset_tests.cpp
