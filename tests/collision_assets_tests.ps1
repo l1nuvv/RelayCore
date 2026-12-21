@@ -21,6 +21,11 @@ function Reject-Build([string]$Expected) {
     $output = (& $CMake --build $build --target staged_assets 2>&1) -join "`n"
     Assert ($LASTEXITCODE -ne 0 -and $output.Contains($Expected)) "Expected '$Expected', got: $output"
 }
+function Reject-Package([string]$Expected) {
+    $failure = ''
+    try { & "$fixture/scripts/package-validation.ps1" | Out-Null } catch { $failure = $_.Exception.Message }
+    Assert ($failure.Contains($Expected)) "Expected package failure '$Expected', got: $failure"
+}
 function Check-Collision([bool]$MustFail = $false, [string]$InspectName = '') {
     $inspectArgs = @()
     if ($InspectName) { $inspectArgs += "-DCOLLISION_INSPECT_NAME=$InspectName" }
@@ -227,11 +232,44 @@ surface = "metal"
     & "$fixture/scripts/package-validation.ps1"
     Assert (-not (Test-Path -LiteralPath "$fixture/build/playtest")) 'Asset validation created a package.'
     [IO.File]::AppendAllText($staged, 'damaged')
-    $failure = ''
-    try { & "$fixture/scripts/package-validation.ps1" | Out-Null } catch { $failure = $_.Exception.Message }
-    Assert ($failure.Contains('Collision assets are stale')) 'Package preflight accepted corrupt collision.'
+    Reject-Package 'Collision assets are stale'
     Build-Collision | Out-Null
-    Write-Output 'Collision determinism, no-op, invalidation, validation, staging and rollback passed.'
+
+    $unpairedModelPath = 'models/bench_workshop.rcmodel'
+    foreach ($model in @("$build/generated/model-assets/$unpairedModelPath", "$runtime/$unpairedModelPath")) {
+        $modelTime = (Get-Item -LiteralPath $model).LastWriteTimeUtc
+        $stream = [IO.File]::Open($model, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite)
+        try {
+            $firstByte = $stream.ReadByte()
+            $stream.Position = 0
+            $stream.WriteByte($firstByte -bxor 1)
+        } finally { $stream.Dispose() }
+        (Get-Item -LiteralPath $model).LastWriteTimeUtc = $modelTime
+        Reject-Package "Compiled model is stale or differs: $unpairedModelPath"
+        $stream = [IO.File]::OpenWrite($model)
+        try { $stream.WriteByte($firstByte) } finally { $stream.Dispose() }
+        (Get-Item -LiteralPath $model).LastWriteTimeUtc = $modelTime
+    }
+
+    $generatedManifest = "$build/generated/runtime-assets.txt"
+    $generatedPaths = [IO.File]::ReadAllText($generatedManifest)
+    foreach ($replacement in @('models/power_pump.rcmodel', 'models/../models/lab_bench.rcmodel')) {
+        [IO.File]::WriteAllText($generatedManifest, $generatedPaths.Replace('models/lab_bench.rcmodel', $replacement))
+        Reject-Package 'Invalid or duplicate generated asset path'
+    }
+    foreach ($replacement in @('models/unverified.rcmodel', 'Models/lab_bench.rcmodel')) {
+        [IO.File]::WriteAllText($generatedManifest, $generatedPaths.Replace('models/lab_bench.rcmodel', $replacement))
+        Reject-Package 'not in the verified model manifest'
+    }
+    # Keep the file count and a valid generated/staged pair, but omit one receipt-verified model.
+    $generatedConfig = "$build/generated/model-assets/config"
+    [IO.Directory]::CreateDirectory($generatedConfig) | Out-Null
+    Copy-Item -LiteralPath "$runtime/config/engine.toml" -Destination "$generatedConfig/engine.toml"
+    [IO.File]::WriteAllText($generatedManifest, $generatedPaths.Replace('models/lab_bench.rcmodel', 'config/engine.toml'))
+    Reject-Package 'missing verified models'
+    [IO.File]::WriteAllText($generatedManifest, $generatedPaths)
+    & "$fixture/scripts/package-validation.ps1"
+    Write-Output 'Collision determinism, no-op, invalidation, staging, rollback and package preflight passed.'
 } finally {
     $resolved = [IO.Path]::GetFullPath($fixture)
     $temporaryRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())

@@ -28,8 +28,10 @@ $authoredAssets = @(Get-ChildItem -LiteralPath $authoredRoot -Recurse -File)
 $shaderRoot = Join-Path $projectRoot "build/$Preset/generated/shaders"
 $runtimeShaders = @(Get-Content -LiteralPath (Join-Path $shaderRoot 'runtime-shaders.txt'))
 $buildRoot = Join-Path $projectRoot "build/$Preset"
+$verifiedModels = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 & (Join-Path $PSScriptRoot 'check-model-assets.ps1') -ProjectRoot $projectRoot `
-    -BuildRoot $buildRoot -RuntimeAssets (Join-Path $source 'assets') | Out-Null
+    -BuildRoot $buildRoot -RuntimeAssets (Join-Path $source 'assets') |
+    ForEach-Object { [void]$verifiedModels.Add($_) }
 & cmake "-DCOLLISION_PROJECT_ROOT=$projectRoot" "-DCOLLISION_BUILD_ROOT=$buildRoot" `
     "-DCOLLISION_COMPILER=$buildRoot/relaycore_collision_compile.exe" "-DCOLLISION_RUNTIME_ASSETS=$source/assets" `
     -P (Join-Path $projectRoot 'cmake/check_collision_assets.cmake')
@@ -39,7 +41,18 @@ $stagedAssets = @(Get-ChildItem -LiteralPath (Join-Path $source 'assets') -Recur
 if ($runtimeShaders.Count -eq 0 -or $authoredAssets.Count + $runtimeShaders.Count + $runtimeGenerated.Count -ne $stagedAssets.Count) {
     throw "Staged assets are stale. Build with: cmake --build --preset $buildPreset"
 }
+$generatedPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($relative in $runtimeGenerated) {
+    if ($relative -cnotmatch '^(?:[A-Za-z0-9_-]+/)+[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$' -or -not $generatedPaths.Add($relative)) {
+        throw "Invalid or duplicate generated asset path: $relative. Build with: cmake --build --preset $buildPreset"
+    }
+    if ($relative -match '^models/') {
+        # The receipt verifier already hashed both copies of this exact model path.
+        if (-not $verifiedModels.Remove($relative)) {
+            throw "Generated model is not in the verified model manifest: $relative. Build with: cmake --build --preset $buildPreset"
+        }
+        continue
+    }
     $compiled = Join-Path $buildRoot "generated/model-assets/$relative"
     $staged = Join-Path $source "assets/$relative"
     if (-not (Test-Path -LiteralPath $compiled -PathType Leaf) -or
@@ -47,6 +60,9 @@ foreach ($relative in $runtimeGenerated) {
         (Get-FileHash -LiteralPath $compiled).Hash -ne (Get-FileHash -LiteralPath $staged).Hash) {
         throw "Staged generated asset differs: $relative. Build with: cmake --build --preset $buildPreset"
     }
+}
+if ($verifiedModels.Count -ne 0) {
+    throw "Generated asset manifest is missing verified models. Build with: cmake --build --preset $buildPreset"
 }
 foreach ($shader in $runtimeShaders) {
     $compiled = Join-Path $shaderRoot $shader
