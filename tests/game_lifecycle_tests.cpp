@@ -1051,9 +1051,16 @@ namespace
             game.on_startup(services);
             game.begin_episode(true, services);
             require(!game.has_custom_ui(), "Campaign completed before the final zone was reached");
+            const auto terminal_save_blocker = progress.string() + ".tmp";
+            std::filesystem::create_directory(terminal_save_blocker);
             game.on_update(frame, services);
             game.on_update(frame, services);
             require(game.has_custom_ui(), "The final Guardian chapter did not finish the campaign");
+            require(
+                !RelayGame::load_saved_game(progress).world.mission.completed,
+                "Failed completion save replaced the preceding checkpoint"
+            );
+            std::filesystem::remove(terminal_save_blocker);
             RelayCore::log::flush();
             const auto completion_log = read_file(RelayCore::log::latest_log_path());
             const auto event = completion_log.find("Campaign completed:");
@@ -1076,6 +1083,10 @@ namespace
             capture_frame(renderer, "campaign-complete.bmp");
             completion->GetElementById("complete-menu")->Click();
             game.on_update(frame, services);
+            require(
+                RelayGame::load_saved_game(progress).world.mission.completed,
+                "Returning to the menu did not retry saving completed progress"
+            );
             renderer.begin_frame();
             require(renderer.begin_ui(frame, audio, game.has_custom_ui()), "Return menu unavailable");
             game.on_ui(services);

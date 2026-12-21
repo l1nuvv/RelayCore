@@ -277,7 +277,7 @@ namespace RelayGame
         }
         if (runtime_.mission_status().completed && !runtime_.has_completion_exit())
         {
-            static_cast<void>(save_progress());
+            static_cast<void>(save_progress(true));
             begin_finale(services);
         } else if (progress_enabled_
                    && (autosave_elapsed_ >= 25 || saved_step_ != runtime_.mission_status().current_step))
@@ -377,8 +377,9 @@ namespace RelayGame
                 RelayCore::log::error("[gameplay] Player settings on shutdown: {}", error.what());
             }
         }
-        if (screen_ == Screen::Playing || screen_ == Screen::Paused)
+        if (screen_ == Screen::Playing || screen_ == Screen::Paused || pending_completion_save_)
             static_cast<void>(save_progress());
+        pending_completion_save_.reset();
         runtime_.shutdown(services);
         editor_.shutdown();
         world_scene_.shutdown();

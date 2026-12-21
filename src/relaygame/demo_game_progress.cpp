@@ -39,7 +39,7 @@ namespace RelayGame
         }
     }
 
-    auto DemoGame::save_progress() noexcept -> bool
+    auto DemoGame::save_progress(bool completing) noexcept -> bool
     {
         if (!progress_enabled_ || editor_return_)
             return true;
@@ -47,11 +47,19 @@ namespace RelayGame
         saved_step_ = runtime_.mission_status().current_step;
         try
         {
-            auto save = runtime_.capture_saved_game(played_seconds_, flashlight_on_);
-            save.visited_levels = visited_levels_;
-            write_saved_game(progress_path_, save);
+            std::optional<SavedGame> current;
+            // Retry the pre-finale state; the cinematic can move authored doors afterwards.
+            auto& save = (completing || pending_completion_save_) ? pending_completion_save_ : current;
+            if (!save)
+            {
+                auto snapshot = runtime_.capture_saved_game(played_seconds_, flashlight_on_);
+                snapshot.visited_levels = visited_levels_;
+                save.emplace(std::move(snapshot));
+            }
+            write_saved_game(progress_path_, *save);
             save_file_exists_ = true;
-            disk_save_ = std::move(save);
+            disk_save_ = std::move(*save);
+            pending_completion_save_.reset();
             progress_message_.clear();
             return true;
         } catch (const std::exception& error)
@@ -151,7 +159,7 @@ namespace RelayGame
 
     void DemoGame::return_to_menu(RelayCore::EngineServices& services)
     {
-        if (screen_ != Screen::Complete && !save_progress())
+        if ((screen_ != Screen::Complete || pending_completion_save_) && !save_progress())
             return;
         if (settings_dirty_)
         {

@@ -93,13 +93,14 @@ namespace RelayGame
         void request_episode(EpisodeRequest request, RelayCore::EngineServices& services);
         void initialize_progress();
         void refresh_progress();
-        auto save_progress() noexcept -> bool;
+        auto save_progress(bool completing = false) noexcept -> bool;
         void begin_finale(RelayCore::EngineServices& services, bool restored = false);
         void update_finale(float dt, RelayCore::EngineServices& services);
         void draw_finale(RelayCore::EngineServices& services);
         std::filesystem::path user_data_directory_;
         std::filesystem::path progress_path_;
         std::optional<SavedGame> disk_save_;
+        std::optional<SavedGame> pending_completion_save_;
         std::string progress_message_;
         Screen screen_ = Screen::MainMenu;
         bool progress_enabled_ = false;
