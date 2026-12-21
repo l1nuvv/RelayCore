@@ -155,6 +155,40 @@ TEST_CASE("prepared route links match live planning after doors guardian endpoin
     compare(fixture, goal, false);
 }
 
+TEST_CASE("shared enemy waypoint sequences retain independent indices when rebuilt")
+{
+    auto level = room();
+    level.solids.push_back({{-.2F, 0, -1}, {.2F, 2, 1}, RelayCore::SurfaceMaterial::Metal});
+    RelayCore::test::WorldQueryFixture fixture{level};
+    std::array<RelayGame::RuntimeEnemy, 3> enemies;
+    enemies[0].route_points = {{-2, .01F, 0}, {-2, .01F, 3}, {2, .01F, 0}};
+    enemies[1].route_points = enemies[0].route_points;
+    enemies[1].state.position = {2, .01F, 3};
+    enemies[1].ranged_attack = true;
+    enemies[2].route_points = {enemies[0].route_points[2], enemies[0].route_points[0], enemies[0].route_points[1]};
+
+    const auto compare_with_independent_builds = [&] {
+        RelayGame::prepare_enemy_navigation(fixture, enemies);
+        for (const auto& enemy : enemies)
+        {
+            auto independently = enemy;
+            RelayGame::prepare_enemy_navigation(fixture, std::span{&independently, 1});
+            CHECK(enemy.route_links_prepared);
+            CHECK(enemy.static_route_known == independently.static_route_known);
+            CHECK(enemy.static_route_links == independently.static_route_links);
+        }
+        CHECK(enemies[0].static_route_links == enemies[1].static_route_links);
+    };
+    compare_with_independent_builds();
+    CHECK(enemies[0].static_route_links != enemies[2].static_route_links);
+    const auto previous = enemies[0].static_route_links;
+    fixture.colliders.push_back(
+        {.bounds = {{-3, 0, 1.4F}, {-1, 2, 1.6F}}, .object = {RelayCore::physics::WorldObjectKind::Solid, 2}}
+    );
+    compare_with_independent_builds();
+    CHECK(enemies[0].static_route_links != previous);
+}
+
 TEST_CASE("prepared route links revalidate ground supplied by a dynamic body")
 {
     auto level = room();

@@ -3,7 +3,9 @@
 #include "relaycore/core/profiling.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <glm/geometric.hpp>
 #include <limits>
 
@@ -18,6 +20,14 @@ namespace RelayGame
             .height = .95F,
             .step_height = .15F
         };
+
+        [[nodiscard]] auto same_waypoint(const glm::vec3& a, const glm::vec3& b) -> bool
+        {
+            const auto same_component = [](float left, float right) {
+                return std::bit_cast<std::uint32_t>(left) == std::bit_cast<std::uint32_t>(right);
+            };
+            return same_component(a.x, b.x) && same_component(a.y, b.y) && same_component(a.z, b.z);
+        }
 
         auto segment_bounds(glm::vec3 from, glm::vec3 to) -> RelayCore::physics::Aabb
         {
@@ -167,8 +177,26 @@ namespace RelayGame
     {
         RELAYCORE_PROFILE_ZONE_N("Enemy navigation prepare links");
         const auto static_world = world.static_only();
-        for (auto& enemy : enemies)
+        for (std::size_t i = 0; i < enemies.size(); ++i)
         {
+            auto& enemy = enemies[i];
+            if (enemy.route_points.size() > 1)
+            {
+                const auto preceding = enemies.first(i);
+                const auto shared = std::ranges::find_if(preceding, [&](const auto& previous) {
+                    return std::ranges::equal(previous.route_points, enemy.route_points, same_waypoint);
+                });
+                if (shared != preceding.end())
+                {
+                    // This call uses one static world and one segment policy for all enemies.
+                    // Share only the directed masks; each enemy still plans against live blockers.
+                    enemy.static_route_links = shared->static_route_links;
+                    enemy.static_route_known = shared->static_route_known;
+                    enemy.route_links_prepared = true;
+                    continue;
+                }
+            }
+
             enemy.static_route_links.fill(0);
             enemy.static_route_known.fill(0);
             enemy.route_links_prepared = false;
