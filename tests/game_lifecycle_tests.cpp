@@ -2140,9 +2140,15 @@ int main(int argc, char** argv)
             RelayGame::DemoGame campaign{campaign_dir};
             campaign.on_startup(services);
             campaign.begin_episode(true, services);
+            require(window.relative_mouse_mode(), "Continuing from the main menu did not use fresh capture");
+            SDL_Event release_capture{};
+            release_capture.type = SDL_EVENT_KEY_DOWN;
+            release_capture.key.scancode = SDL_SCANCODE_F1;
+            campaign.on_event(release_capture, services);
+            require(!window.relative_mouse_mode(), "F1 did not release the cursor before the level exit");
             campaign.on_update(frame, services);
             auto pump = RelayGame::load_saved_game(campaign_path);
-            require(window.relative_mouse_mode(), "Level transition lost mouse capture");
+            require(!window.relative_mouse_mode(), "The authored level exit recaptured the released cursor");
             renderer.begin_frame();
             campaign.on_render(frame, services);
             capture_frame(renderer, "campaign_pump.bmp");
@@ -2423,6 +2429,9 @@ int main(int argc, char** argv)
             }
             SDL_Event reload_key{};
             reload_key.type = SDL_EVENT_KEY_DOWN;
+            reload_key.key.scancode = SDL_SCANCODE_F1;
+            reload_game.on_event(reload_key, reload_services);
+            require(!window.relative_mouse_mode(), "F1 did not release the cursor before F7");
             reload_key.key.scancode = SDL_SCANCODE_F7;
             reload_game.on_event(reload_key, reload_services);
             reload_game.on_update(frame, reload_services);
@@ -2431,6 +2440,7 @@ int main(int argc, char** argv)
                     && renderer.interaction_diagnostics().use_binding_label == "Q",
                 "Reload changed the active map or ignored the new binding"
             );
+            require(!window.relative_mouse_mode(), "F7 recaptured the released cursor");
             require(
                 reload_services.config().input.move_speed == 7.25F
                     && reload_services.config().gameplay.level_path == "levels/foundation_pump.toml"
@@ -2447,6 +2457,7 @@ int main(int argc, char** argv)
                     && renderer.runtime_diagnostics().level_path == intake.string(),
                 "Failed reload changed effective settings or the active map"
             );
+            require(!window.relative_mouse_mode(), "Failed F7 recaptured the released cursor");
 
             reload_game.transition_to({{}, pump, "arrival", false}, reload_services);
             require(
@@ -2461,7 +2472,9 @@ int main(int argc, char** argv)
                 "Editor preview did not use the reloaded gameplay settings"
             );
             reload_game.return_to_menu(reload_services);
+            require(!window.relative_mouse_mode(), "Returning to the menu captured the cursor");
             reload_game.begin_episode(false, reload_services);
+            require(window.relative_mouse_mode(), "New game inherited the outgoing session's released cursor");
             require(
                 renderer.runtime_diagnostics().level_path == pump.string()
                     && renderer.interaction_diagnostics().use_binding_label == "Q",

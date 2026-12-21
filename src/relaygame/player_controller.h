@@ -126,6 +126,10 @@ namespace RelayGame
         );
 
         void set_session_capture(RelayCore::Window& window, bool allow_capture) const;
+        void inherit_mouse_capture_request(const GroundedPlayerController& previous) noexcept
+        {
+            mouse_capture_requested_ = previous.mouse_capture_requested_;
+        }
 
         void set_input_ownership(GameplayInputOwnership ownership) noexcept;
         void set_mouse_sensitivity(float radians) noexcept

@@ -72,7 +72,9 @@ namespace RelayGame
             if (source_path != destination_path)
                 history.push_back(std::move(previous));
             arrival.visited_levels = history;
-            install_level_session(std::move(prepared), services);
+            prepared.runtime.inherit_mouse_capture_request(runtime_);
+            const bool allow_capture = window_focus_.active() && runtime_.allows_gameplay_mouse_capture();
+            install_level_session(std::move(prepared), services, allow_capture);
             transition.succeeded();
         } catch (const std::exception& error)
         {

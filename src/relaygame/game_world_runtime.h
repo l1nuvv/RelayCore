@@ -73,6 +73,14 @@ namespace RelayGame
             const RelayCore::render::PerspectiveCameraConfig* projection = nullptr
         );
         void activate_level_session(RelayCore::EngineServices& services);
+        void inherit_mouse_capture_request(const GameWorldRuntime& previous) noexcept
+        {
+            player_controller_.inherit_mouse_capture_request(previous.player_controller_);
+        }
+        [[nodiscard]] auto allows_gameplay_mouse_capture() const noexcept -> bool
+        {
+            return window_has_focus_ && !window_minimized_ && !paused_;
+        }
         void set_paused(bool paused, RelayCore::EngineServices& services);
         [[nodiscard]] auto paused() const noexcept -> bool
         {

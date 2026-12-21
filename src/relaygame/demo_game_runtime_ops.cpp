@@ -206,7 +206,12 @@ namespace RelayGame::detail
         {
             staged = prepare_level_reload(services, state.runtime.level_path(), pinned_inspector);
             staged.renderer.prepare_resources(staged.session.world_scene.resource_items());
-            staged.session.runtime.prepare_level_session_activation(services, true, &staged.renderer.config.camera);
+            staged.session.runtime.inherit_mouse_capture_request(state.runtime);
+            staged.session.runtime.prepare_level_session_activation(
+                services,
+                state.runtime.allows_gameplay_mouse_capture(),
+                &staged.renderer.config.camera
+            );
 
             services.renderer().commit_live_content_reload(std::move(staged.renderer));
         } catch (const std::exception& error)
