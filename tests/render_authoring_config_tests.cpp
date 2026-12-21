@@ -1,8 +1,10 @@
 #include "relaycore/core/log.h"
+#include "relaycore/render/camera.h"
 #include "relaycore/render/render_authoring_config.h"
 #include "relaycore/world/blockout_level.h"
 #include "relaygame/world_scene_renderer.h"
 
+#include <array>
 #include <doctest/doctest.h>
 #include <filesystem>
 #include <fstream>
@@ -182,4 +184,35 @@ TEST_CASE("render authoring config rejects render light defaults outside configu
         doctest::Contains("default_radius inside [min_radius, max_radius]"),
         std::runtime_error
     );
+}
+
+TEST_CASE("scene preparation can omit unused turret models without retaining stale resources")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    using namespace RelayCore::render;
+    using RelayGame::WorldSceneRenderer;
+    const RelayCore::BlockoutLevel level;
+    const auto data = RelayGame::build_prepared_world_scene_data(
+        level, load_default_render_authoring_config(), ColorPipelineMode::hardware_srgb
+    );
+    StaticModelCache models;
+    WorldSceneRenderer scene;
+
+    scene.initialize(data, models);
+    const auto preloaded = scene.resource_items().size();
+    scene.initialize(data, models, WorldSceneRenderer::TurretAssets::Unneeded);
+    CHECK(scene.resource_items().size() + 3 == preloaded);
+
+    const std::array turrets{RelayCore::gameplay::RuntimeTurret{}};
+    const PerspectiveCamera camera;
+    CHECK_THROWS_WITH_AS(
+        scene.prepare_render_queue(camera, 0, {}, turrets, {}, -1, {}, false),
+        "Turret render items require preloaded turret assets",
+        std::logic_error
+    );
+
+    scene.initialize(data, models, WorldSceneRenderer::TurretAssets::Preload);
+    CHECK(scene.resource_items().size() == preloaded);
+    CHECK_NOTHROW(scene.prepare_render_queue(camera, 0, {}, turrets, {}, -1, {}, false));
 }

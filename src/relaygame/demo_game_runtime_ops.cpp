@@ -137,7 +137,9 @@ namespace RelayGame::detail
             prepared.runtime.restore_saved_game(*save);
         prepared.world_scene.initialize(
             build_prepared_world_scene_data(prepared.runtime.level(), authoring, pipeline),
-            models
+            models,
+            prepared.runtime.turrets().empty() ? WorldSceneRenderer::TurretAssets::Unneeded
+                                               : WorldSceneRenderer::TurretAssets::Preload
         );
         return prepared;
     }

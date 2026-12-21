@@ -527,7 +527,8 @@ namespace RelayGame
 
     void WorldSceneRenderer::initialize(
         const PreparedWorldSceneData& scene_data,
-        RelayCore::render::StaticModelCache& models
+        RelayCore::render::StaticModelCache& models,
+        const TurretAssets turret_assets
     )
     {
         RELAYCORE_PROFILE_FUNCTION();
@@ -586,13 +587,14 @@ namespace RelayGame
                 rover_wheel_models_[i] = std::move(rover[i + 1]);
             destroyed_enemy_model_ = std::move(rover.back());
         }
-        turret_model_ = models.load(
-            RelayCore::core::asset_path("models/security_turret.obj"),
-            RelayCore::core::asset_path("models/security_turret.bmp"),
-            scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
-                ? RelayCore::render::TextureEncoding::srgb
-                : RelayCore::render::TextureEncoding::linear
-        );
+        if (turret_assets == TurretAssets::Preload)
+            turret_model_ = models.load(
+                RelayCore::core::asset_path("models/security_turret.obj"),
+                RelayCore::core::asset_path("models/security_turret.bmp"),
+                scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
+                    ? RelayCore::render::TextureEncoding::srgb
+                    : RelayCore::render::TextureEncoding::linear
+            );
         service_key_model_ = models.load(
             RelayCore::core::asset_path("models/service_key.rcmodel"),
             RelayCore::render::TextureEncoding::srgb
@@ -617,13 +619,14 @@ namespace RelayGame
                 ? RelayCore::render::TextureEncoding::srgb
                 : RelayCore::render::TextureEncoding::linear
         );
-        destroyed_turret_model_ = models.load(
-            RelayCore::core::asset_path("models/security_turret_destroyed.obj"),
-            RelayCore::core::asset_path("models/security_turret_destroyed.bmp"),
-            scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
-                ? RelayCore::render::TextureEncoding::srgb
-                : RelayCore::render::TextureEncoding::linear
-        );
+        if (turret_assets == TurretAssets::Preload)
+            destroyed_turret_model_ = models.load(
+                RelayCore::core::asset_path("models/security_turret_destroyed.obj"),
+                RelayCore::core::asset_path("models/security_turret_destroyed.bmp"),
+                scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
+                    ? RelayCore::render::TextureEncoding::srgb
+                    : RelayCore::render::TextureEncoding::linear
+            );
         shotgun_world_model_ = models.load(
             RelayCore::core::asset_path("models/shotgun_world.rcmodel"),
             RelayCore::render::TextureEncoding::srgb
@@ -977,6 +980,8 @@ namespace RelayGame
     )
     {
         RELAYCORE_PROFILE_ZONE_N("WorldSceneRenderer::render");
+        if (!turrets.empty() && (!turret_model_ || !destroyed_turret_model_))
+            throw std::logic_error("Turret render items require preloaded turret assets");
 
         diagnostics_.visible_solids = 0;
         diagnostics_.visible_chunks = 0;
