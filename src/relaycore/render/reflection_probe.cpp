@@ -174,9 +174,19 @@ namespace RelayCore::render
         p.mips.resize(std::bit_width(s.resolution));
         p.mips[0].resize(6 * s.resolution * s.resolution);
         constexpr std::array faces{0U, 1U, 2U, 3U, 4U, 5U};
-        std::array<std::size_t, 6> backfaces{};
-        const auto capture_face = [&](std::uint32_t face) {
-            for (std::uint32_t y = 0; y < s.resolution; ++y)
+        constexpr std::uint32_t rows_per_band = 8;
+        const auto bands_per_face = (s.resolution + rows_per_band - 1) / rows_per_band;
+        const auto band_count = 6 * bands_per_face;
+        std::vector<std::uint32_t> bands(band_count);
+        std::iota(bands.begin(), bands.end(), 0u);
+        std::vector<std::size_t> backfaces(band_count);
+        // Faces see different geometry. Split them into row bands so no one face holds up the other workers.
+        const auto capture_band = [&](std::uint32_t band) {
+            const auto face = band / bands_per_face;
+            const auto first_row = (band % bands_per_face) * rows_per_band;
+            const auto end_row = std::min(first_row + rows_per_band, s.resolution);
+            std::size_t band_backfaces = 0;
+            for (auto y = first_row; y < end_row; ++y)
                 for (std::uint32_t x = 0; x < s.resolution; ++x)
                 {
                     const auto direction =
@@ -188,7 +198,7 @@ namespace RelayCore::render
                     {
                         const auto normal = glm::normalize(glm::cross(hit->b - hit->a, hit->c - hit->a));
                         if (glm::dot(normal, direction) > 0)
-                            ++backfaces[face];
+                            ++band_backfaces;
                         else
                         {
                             radiance = hit->diffuse * ambient;
@@ -213,9 +223,10 @@ namespace RelayCore::render
                     }
                     p.mips[0][face * s.resolution * s.resolution + y * s.resolution + x] = {radiance, 1};
                 }
+            backfaces[band] = band_backfaces;
         };
         // Finish all six faces before filtering, since edge taps read neighbouring faces.
-        std::for_each(std::execution::par, faces.begin(), faces.end(), capture_face);
+        std::for_each(std::execution::par, bands.begin(), bands.end(), capture_band);
         require(
             std::accumulate(backfaces.begin(), backfaces.end(), std::size_t{}) < p.mips[0].size() / 2,
             "reflection probe is inside geometry; move its position"

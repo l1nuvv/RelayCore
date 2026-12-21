@@ -5,6 +5,7 @@
 #include <doctest/doctest.h>
 #include <fstream>
 #include <glm/geometric.hpp>
+#include <utility>
 
 #include "scoped_temp_directory.h"
 
@@ -45,6 +46,14 @@ TEST_CASE("reflection cube captures room faces and filters roughness reproducibl
     CHECK(loaded.mips == p.mips);
     const auto repeat = bake_reflection_probe(scene, settings, glm::vec3{2});
     CHECK(repeat.mips == p.mips);
+    auto closed_solid = scene;
+    for (auto& triangle : closed_solid.triangles)
+        std::swap(triangle.b, triangle.c);
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(bake_reflection_probe(closed_solid, settings, glm::vec3{2})),
+        doctest::Contains("reflection probe is inside geometry"),
+        std::runtime_error
+    );
     settings.position.x = .1F;
     CHECK(reflection_source_signature(scene, settings, glm::vec3{2}) != p.source_signature);
     settings.position.x = 0;

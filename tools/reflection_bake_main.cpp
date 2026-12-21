@@ -37,9 +37,9 @@ int main(int argc, char** argv)
         if (argc == 5)
             RelayCore::tools::write_bake_depfile(argv[4], argv[3], prepared);
         const auto ambient = glm::vec3{authoring.lighting.ambient_floor};
-        const auto signature = RelayCore::render::reflection_source_signature(inputs, source->settings, ambient);
         if (std::filesystem::exists(argv[3]))
         {
+            const auto signature = RelayCore::render::reflection_source_signature(inputs, source->settings, ambient);
             const auto existing = RelayCore::render::read_reflection_probe(argv[3]);
             if (existing.settings == source->settings && existing.source_signature == signature)
             {
@@ -55,7 +55,7 @@ int main(int argc, char** argv)
         RelayCore::render::write_reflection_probe(temporary, probe);
         std::filesystem::rename(temporary, argv[3]);
         std::cout << "baked reflection cube " << probe.settings.resolution << ", " << probe.mips.size() << " GGX mips, "
-                  << inputs.triangles.size() << " static triangles; signature=" << signature << '\n';
+                  << inputs.triangles.size() << " static triangles; signature=" << probe.source_signature << '\n';
     } catch (const std::exception& error)
     {
         std::cerr << "reflection bake: " << error.what() << '\n';
