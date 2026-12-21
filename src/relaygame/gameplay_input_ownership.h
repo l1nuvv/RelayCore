@@ -22,4 +22,13 @@ namespace RelayGame
             .mouse_blocked = window_unavailable || (!relative_mouse_mode && imgui_wants_mouse),
         };
     }
+
+    [[nodiscard]] constexpr auto should_clear_pending_gameplay_mouse_input(
+        const bool relative_mouse_mode,
+        const GameplayInputOwnership previous,
+        const GameplayInputOwnership current
+    ) noexcept -> bool
+    {
+        return !relative_mouse_mode || (!previous.mouse_blocked && current.mouse_blocked);
+    }
 } // namespace RelayGame

@@ -282,10 +282,11 @@ namespace RelayGame
 
     void GameWorldRuntime::sync_imgui_capture(RelayCore::EngineServices& services) noexcept
     {
+        const bool relative_mouse_mode = services.window().relative_mouse_mode();
         const GameplayInputOwnership ownership = resolve_gameplay_input_ownership(
             window_has_focus_ && !paused_,
             window_minimized_,
-            services.window().relative_mouse_mode(),
+            relative_mouse_mode,
             services.renderer().wants_keyboard_capture(),
             services.renderer().wants_mouse_capture(),
             services.renderer().wants_text_input()
@@ -297,7 +298,7 @@ namespace RelayGame
             frame_actions_.weapon_selection.reset();
             interaction_state_.use_pressed = false;
         }
-        if (!input_ownership_.mouse_blocked && ownership.mouse_blocked)
+        if (should_clear_pending_gameplay_mouse_input(relative_mouse_mode, input_ownership_, ownership))
         {
             frame_actions_.fire_pressed = false;
             combat_state_.fire_pressed = false;
