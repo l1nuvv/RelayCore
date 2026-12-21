@@ -7,6 +7,7 @@
 #include "relaycore/render/renderer.h"
 #include "relaygame/demo_game.h"
 #include "relaygame/demo_game_debug_commands_internal.h"
+#include "relaygame/fixed_simulation_loop.h"
 #include "relaygame/player_controller_config.h"
 #include "relaygame/usable_interaction.h"
 
@@ -45,6 +46,77 @@ namespace
     {
         if (!condition)
             throw std::runtime_error(message);
+    }
+
+    void test_short_jump_input(RelayCore::EngineServices& services)
+    {
+        SDL_ResetKeyboard();
+        const RelayCore::physics::WorldCollider floor[]{
+            {.bounds = {.mins = {-5.0F, -1.0F, -5.0F}, .maxs = {5.0F, 0.0F, 5.0F}}}
+        };
+        RelayGame::GroundedPlayerController player;
+        player.set_static_collision_world(floor);
+        const auto reset_player = [&] {
+            player.restore_state({.grounded = true});
+        };
+        const auto key = [&](Uint32 type, SDL_Scancode scancode) {
+            SDL_Event event{};
+            event.type = type;
+            event.key.scancode = scancode;
+            player.on_event(event, services.window(), services);
+        };
+        const auto tap_jump = [&] {
+            key(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_SPACE);
+            key(SDL_EVENT_KEY_UP, SDL_SCANCODE_SPACE);
+        };
+        constexpr double step = 1.0 / 120.0;
+        RelayGame::FixedSimulationLoop simulation{step, 8};
+        const auto advance = [&](double dt) {
+            return simulation.advance({.delta_seconds = dt}, [&](const auto& frame) {
+                player.update(frame);
+            });
+        };
+
+        // SDL has delivered both edges when the next fixed simulation step reads the keyboard.
+        reset_player();
+        tap_jump();
+        require(!SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_SPACE], "Jump regression requires a released key");
+        require(advance(step / 4) == 0 && player.grounded(), "Jump ran without a simulation step");
+        require(advance(step * .75) == 1, "Jump regression did not reach the simulation step");
+        require(!player.grounded() && player.velocity().y > 0.0F, "Quick Space tap was lost before the fixed step");
+        for (int i = 0; i < 180; ++i)
+        {
+            const bool rising = player.velocity().y > 0.0F;
+            advance(step);
+            require(rising || player.velocity().y <= 0.0F, "A single tap kept jumping after landing");
+        }
+
+        for (const bool focus_loss : {false, true})
+        {
+            reset_player();
+            tap_jump();
+            if (focus_loss)
+            {
+                SDL_Event event{};
+                event.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+                player.on_event(event, services.window(), services);
+            } else
+            {
+                player.set_input_ownership({.keyboard_blocked = true});
+                player.set_input_ownership({});
+            }
+            advance(step);
+            require(player.velocity().y <= 0.0F, "Jump survived focus loss or keyboard capture");
+        }
+
+        reset_player();
+        tap_jump();
+        key(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_F3);
+        advance(step);
+        require(player.position().y == 0.0F, "An old jump tap moved the noclip camera");
+        key(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_F3);
+        advance(step);
+        require(player.velocity().y <= 0.0F, "An old jump tap survived toggling noclip");
     }
 
     auto read_file(const std::filesystem::path& path) -> std::string
@@ -903,6 +975,7 @@ int main(int argc, char** argv)
         RelayCore::AudioSystem audio{config.audio};
         bool running = true;
         RelayCore::EngineServices services{config, window, renderer, audio, running};
+        test_short_jump_input(services);
         RelayGame::DemoGame game{directory.path() / "player"};
         const auto progress_path = directory.path() / "player/progress.toml";
         const RelayCore::FrameInfo frame{.delta_seconds = 1.0 / 60.0};

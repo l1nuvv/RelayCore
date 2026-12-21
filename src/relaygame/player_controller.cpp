@@ -68,6 +68,7 @@ namespace RelayGame
         fire_pressed_ = false;
         weapon_selection_.reset();
         use_pressed_ = false;
+        jump_pressed_ = false;
         inspector_pin_pressed_ = false;
         reload_level_pressed_ = false;
         open_inspector_source_pressed_ = false;
@@ -172,6 +173,13 @@ namespace RelayGame
                     break;
                 }
 
+                if (gameplay_keyboard_input_enabled() && movement_mode_ != MovementMode::Noclip
+                    && event.key.scancode != SDL_SCANCODE_UNKNOWN
+                    && binding_matches(config_.bindings.jump, event.key.scancode))
+                {
+                    jump_pressed_ = true;
+                }
+
                 if (binding_matches(config_.bindings.quit, event.key.scancode))
                 {
                     services.request_quit();
@@ -240,6 +248,7 @@ namespace RelayGame
     void GroundedPlayerController::clear_keyboard_transient_input() noexcept
     {
         use_pressed_ = false;
+        jump_pressed_ = false;
         weapon_selection_.reset();
     }
 
