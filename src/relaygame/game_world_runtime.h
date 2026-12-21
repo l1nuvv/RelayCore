@@ -131,8 +131,15 @@ namespace RelayGame
         [[nodiscard]] auto consume_iteration_command_requests() noexcept -> IterationCommandRequests;
 
         struct InspectorRestoreState {
+            struct NamedObject {
+                RuntimeObjectKind kind = RuntimeObjectKind::None;
+                std::string name;
+                bool was_unique = false;
+            };
+
             RelayGame::RuntimeObjectId runtime_object_id = 0;
             std::string primary_source_reference{};
+            std::optional<NamedObject> named_object{};
         };
 
         [[nodiscard]] auto capture_pinned_inspector_restore_state() const -> std::optional<InspectorRestoreState>;

@@ -44,6 +44,36 @@ namespace RelayGame
             RELAYCORE_PROFILE_FUNCTION();
             return level_name.starts_with("stress_room_");
         }
+
+        [[nodiscard]] auto has_authored_inspector_name(
+            const RelayCore::BlockoutLevel& level,
+            const RuntimeObjectHandle& object
+        ) -> bool
+        {
+            if (object.authored_entity_index < 0
+                || static_cast<std::size_t>(object.authored_entity_index) >= level.entities.size())
+                return false;
+            const auto& properties = level.entities[static_cast<std::size_t>(object.authored_entity_index)].properties;
+            const auto name = properties.find("targetname");
+            return name != properties.end() && !name->second.empty() && name->second == object.name;
+        }
+
+        [[nodiscard]] auto find_unique_inspector_name(
+            const RuntimeObjectRegistry& registry,
+            RuntimeObjectKind kind,
+            std::string_view name
+        ) -> const RuntimeObjectHandle*
+        {
+            const RuntimeObjectHandle* match = nullptr;
+            for (const auto& object : registry.objects())
+                if (object.kind == kind && object.name == name)
+                {
+                    if (match)
+                        return nullptr;
+                    match = &object;
+                }
+            return match;
+        }
     } // namespace
 
     void GameWorldRuntime::load_level_session(const RelayCore::core::EngineConfig& config, LevelSession session)
@@ -441,16 +471,38 @@ namespace RelayGame
             return std::nullopt;
         }
 
-        return InspectorRestoreState{
+        InspectorRestoreState state{
             .runtime_object_id = inspector_state_.pinned_diagnostics.runtime_id,
             .primary_source_reference = primary_source_reference,
         };
+        const auto* object = runtime_registry_.find(state.runtime_object_id);
+        if (object && has_authored_inspector_name(level_, *object))
+            state.named_object = InspectorRestoreState::NamedObject{
+                .kind = object->kind,
+                .name = object->name,
+                .was_unique = find_unique_inspector_name(runtime_registry_, object->kind, object->name) != nullptr,
+            };
+        return state;
     }
 
     void GameWorldRuntime::restore_pinned_inspector(const InspectorRestoreState& state)
     {
         RELAYCORE_PROFILE_FUNCTION();
-        if (state.runtime_object_id != 0)
+        auto runtime_object_id = state.runtime_object_id;
+        if (state.named_object)
+        {
+            // Runtime IDs include the authored line. Old lines may now belong to entirely different objects.
+            const auto& name = *state.named_object;
+            const auto* object =
+                name.was_unique ? find_unique_inspector_name(runtime_registry_, name.kind, name.name) : nullptr;
+            if (!object || !has_authored_inspector_name(level_, *object))
+            {
+                inspector_state_ = {};
+                return;
+            }
+            runtime_object_id = object->id;
+        }
+        if (runtime_object_id != 0)
         {
             RelayCore::render::InspectorDiagnostics restored =
                 RelayGame::find_world_inspector_diagnostics_by_runtime_id(
@@ -459,7 +511,7 @@ namespace RelayGame
                     triggers_,
                     usables_,
                     runtime_registry_,
-                    state.runtime_object_id,
+                    runtime_object_id,
                     player_controller_.eye_position_world()
                 );
             if (restored.has_pick)
@@ -471,7 +523,7 @@ namespace RelayGame
             }
         }
 
-        if (state.primary_source_reference.empty())
+        if (state.named_object || state.primary_source_reference.empty())
         {
             inspector_state_ = {};
             return;

@@ -3,6 +3,7 @@
 #include "relaycore/audio/audio_system.h"
 #include "relaycore/core/log.h"
 #include "relaycore/core/paths.h"
+#include "relaycore/debug/inspector_source_reference.h"
 #include "relaycore/platform/window.h"
 #include "relaycore/render/renderer.h"
 #include "relaygame/demo_game.h"
@@ -2614,6 +2615,81 @@ int main(int argc, char** argv)
                 "Live reload did not recover after restoring the authored return entry"
             );
             reload_game.on_shutdown(reload_services);
+        }
+        {
+            auto pin_config = config;
+            pin_config.source_path = directory.path() / "inspector-reload.toml";
+            std::ofstream{pin_config.source_path} << "[game]\nlevel_path = \"levels/foundation_intake.toml\"\n";
+            RelayCore::EngineServices pin_services{pin_config, window, renderer, audio, running};
+            const auto map = directory.path() / "inspector-intake.toml";
+            const auto authored = read_file(RelayCore::core::asset_path("levels/foundation_intake.toml"));
+            std::ofstream{map, std::ios::binary} << authored;
+            auto level = RelayGame::LevelSessionBuilder{pin_config.gameplay}.build(map);
+            level.spawn_position = {0, .01F, 1.7F};
+            RelayGame::GameWorldRuntime runtime;
+            RelayGame::WorldSceneRenderer scene;
+            RelayCore::render::IterationDiagnostics iteration;
+            std::optional<RelayGame::EncounterSnapshot> snapshot;
+            float played = 0, scene_time = 0;
+            bool flashlight = false;
+            const RelayGame::detail::DemoGameRuntimeState state{
+                runtime, scene, iteration, snapshot, played, scene_time, flashlight
+            };
+            auto prepared = RelayGame::detail::prepare_level_session(
+                pin_config,
+                std::move(level),
+                renderer.authoring_config(),
+                renderer.color_pipeline_mode(),
+                renderer.static_models()
+            );
+            prepared.runtime.prepare_level_session_activation(pin_services, true);
+            RelayGame::detail::replace_level_session(state, std::move(prepared), pin_services);
+            const bool visualize = renderer.inspector_visualization_enabled();
+            if (!visualize)
+                renderer.toggle_inspector_visualization_enabled();
+            const auto key = [&](SDL_Scancode scancode) {
+                SDL_Event event{};
+                event.type = SDL_EVENT_KEY_DOWN;
+                event.key.scancode = scancode;
+                runtime.on_event(event, pin_services);
+                runtime.update({}, pin_services);
+                runtime.publish_diagnostics(renderer);
+                return runtime.consume_iteration_command_requests();
+            };
+            const auto reload = [&] {
+                require(key(SDL_SCANCODE_F7).reload_level, "F7 did not request a live reload");
+                return RelayGame::detail::reload_live_content(state, pin_services);
+            };
+            const auto source = [&] {
+                return RelayCore::debug::build_primary_inspector_source_location(renderer.inspector_diagnostics());
+            };
+            static_cast<void>(key(SDL_SCANCODE_F5));
+            require(
+                renderer.inspector_diagnostics().pinned && renderer.inspector_diagnostics().name == "intake_door",
+                "F5 did not pin the authored intake door"
+            );
+            const auto before = source();
+            require(before.valid(), "Pinned door has no source location");
+            require(
+                reload() && renderer.inspector_diagnostics().pinned && source().line == before.line,
+                "Unchanged F7 lost the original inspector pin"
+            );
+            std::ofstream{map, std::ios::binary} << "# Move source locations without moving the door.\n" << authored;
+            require(
+                reload() && renderer.inspector_diagnostics().pinned
+                    && renderer.inspector_diagnostics().name == "intake_door" && source().file_path == before.file_path
+                    && source().line == before.line + 1,
+                "F7 did not update the source line for the still-pinned door"
+            );
+            std::ofstream{map, std::ios::binary} << "broken = [\n";
+            require(
+                !reload() && renderer.inspector_diagnostics().pinned && source().line == before.line + 1,
+                "Failed F7 changed the active inspector pin"
+            );
+            if (!visualize)
+                renderer.toggle_inspector_visualization_enabled();
+            runtime.shutdown(pin_services);
+            scene.shutdown();
         }
         for (const bool native_collision : {false, true})
         {
