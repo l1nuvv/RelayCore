@@ -469,8 +469,9 @@ namespace RelayGame
             if (!selection_->entity && selection_->index == i)
                 continue;
             const auto& solid = level_.solids[i];
-            if (center.x >= solid.mins.x && center.x <= solid.maxs.x && center.z >= solid.mins.z
-                && center.z <= solid.maxs.z && solid.maxs.y <= center.y && (!floor || solid.maxs.y > *floor))
+            const bool supports = box.mins.x < solid.maxs.x && box.maxs.x > solid.mins.x
+                                  && box.mins.z < solid.maxs.z && box.maxs.z > solid.mins.z;
+            if (supports && solid.maxs.y <= center.y && (!floor || solid.maxs.y > *floor))
                 floor = solid.maxs.y;
         }
         if (!floor)

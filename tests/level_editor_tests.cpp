@@ -427,6 +427,32 @@ TEST_CASE("editor floor placement uses the selected object's bottom and undo res
     CHECK(document.level().entities[0].origin.y == doctest::Approx(0));
 }
 
+TEST_CASE("editor drops an overhanging crate onto the first supporting platform")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/stress_room_01.toml")));
+    // The upper platform ends at x=2.2 (top 1.8); the wider tier below tops out at 1.1.
+    document.add_solid({2.5F, 4, 0}, {1, 1, 1}, RelayCore::SurfaceMaterial::Crate);
+    const auto selected = *document.selection();
+    document.drop_to_floor();
+    CHECK(document.bounds(selected).mins.y == doctest::Approx(1.8F));
+    const auto saved = temp.path() / "stacked.toml";
+    document.save(saved);
+    const auto loaded = RelayCore::load_blockout_level(saved);
+    CHECK(loaded.solids.at(selected.index).mins.y == doctest::Approx(1.8F));
+    document.undo();
+    CHECK(document.bounds(selected).mins.y == doctest::Approx(3.5F));
+    document.redo();
+    CHECK(document.bounds(selected).mins.y == doctest::Approx(1.8F));
+
+    // Merely touching the upper platform's side does not support the object.
+    document.transform({2.7F, 4, 0}, {1, 1, 1});
+    document.drop_to_floor();
+    CHECK(document.bounds(selected).mins.y == doctest::Approx(1.1F));
+}
+
 TEST_CASE("editor preview refuses blocked starts but keeps draft saves and undo")
 {
     RelayCore::test::ScopedTempDirectory temp;
