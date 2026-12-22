@@ -105,6 +105,43 @@ TEST_CASE("editor save roundtrip preserves entity properties and supports replac
     CHECK(RelayCore::load_blockout_level(path).solids.size() == 2);
 }
 
+TEST_CASE("editor only asks to discard edits outside the saved history state")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto path = temp.path() / "history.toml";
+    RelayGame::LevelEditorDocument document;
+    document.add_solid({0, -0.1F, 0}, {10, 0.2F, 10}, RelayCore::SurfaceMaterial::Floor);
+    document.place_spawn({0, 0.01F, 0});
+    document.save(path);
+
+    document.add_light({0, 2, 0});
+    CHECK(document.dirty());
+    const auto edited_revision = document.revision();
+    document.undo();
+    CHECK_FALSE(document.dirty());
+    CHECK(document.revision() > edited_revision);
+    REQUIRE(document.level().entities.size() == 1);
+
+    document.redo();
+    CHECK(document.dirty());
+    document.save(path);
+    REQUIRE(RelayCore::load_blockout_level(path).entities.size() == 2);
+    document.undo();
+    CHECK(document.dirty());
+    document.redo();
+    CHECK_FALSE(document.dirty());
+
+    document.undo();
+    document.add_effect({1, 1, 1}, "steam"); // New branch at the same undo depth as the saved light.
+    CHECK(document.dirty());
+    CHECK_THROWS(document.save(path / "invalid.toml"));
+    CHECK(document.dirty());
+    document.redo();
+    CHECK(document.dirty());
+    CHECK(document.level().entities.back().classname == "world_effect");
+}
+
 TEST_CASE("editor protects the spawn and linked doors and gives duplicates unique names")
 {
     RelayGame::LevelEditorDocument document;

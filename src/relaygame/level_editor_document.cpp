@@ -84,7 +84,7 @@ namespace RelayGame
         undo_.clear();
         redo_.clear();
         changed();
-        dirty_ = false;
+        saved_state_id_ = state_id_;
     }
 
     void LevelEditorDocument::select(std::optional<EditorSelection> selection)
@@ -172,18 +172,18 @@ namespace RelayGame
     {
         if (undo_.size() == 64)
             undo_.erase(undo_.begin());
-        undo_.push_back({level_, selection_});
+        undo_.push_back({level_, selection_, state_id_});
         redo_.clear();
     }
 
-    void LevelEditorDocument::changed()
+    void LevelEditorDocument::changed(std::optional<std::size_t> restored_state)
     {
         entity_bounds_.clear();
         level_.prop_colliders.clear();
         level_.solid_sources.clear();
         level_.entity_sources.clear();
         ++revision_;
-        dirty_ = true;
+        state_id_ = restored_state.value_or(revision_);
     }
 
     void LevelEditorDocument::transform(glm::vec3 center, glm::vec3 size, bool remember)
@@ -553,24 +553,24 @@ namespace RelayGame
     {
         if (undo_.empty())
             return;
-        redo_.push_back({level_, selection_});
+        redo_.push_back({level_, selection_, state_id_});
         auto state = std::move(undo_.back());
         undo_.pop_back();
         level_ = std::move(state.level);
         selection_ = state.selection;
-        changed();
+        changed(state.state_id);
     }
 
     void LevelEditorDocument::redo()
     {
         if (redo_.empty())
             return;
-        undo_.push_back({level_, selection_});
+        undo_.push_back({level_, selection_, state_id_});
         auto state = std::move(redo_.back());
         redo_.pop_back();
         level_ = std::move(state.level);
         selection_ = state.selection;
-        changed();
+        changed(state.state_id);
     }
 
     void LevelEditorDocument::save(const std::filesystem::path& path)
@@ -608,6 +608,6 @@ namespace RelayGame
         }
         static_cast<void>(RelayCore::load_blockout_level(temporary));
         std::filesystem::rename(temporary, path);
-        dirty_ = false;
+        saved_state_id_ = state_id_;
     }
 } // namespace RelayGame
