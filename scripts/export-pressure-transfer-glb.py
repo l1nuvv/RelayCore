@@ -8,6 +8,7 @@ from math import sin, cos, pi
 from random import Random
 from tempfile import TemporaryDirectory
 import sys
+import filecmp
 import json
 import struct
 
@@ -408,7 +409,9 @@ def export(name):
             raise RuntimeError(f"{product}: Blender did not complete the GLB export ({result})")
         if tangents:
             repair_exported_tangents(pending)
-        pending.replace(product)
+        # Leave the importer's build input untouched when regeneration produces identical bytes.
+        if not product.is_file() or not filecmp.cmp(pending, product, shallow=False):
+            pending.replace(product)
 
 
 def manifold(m):

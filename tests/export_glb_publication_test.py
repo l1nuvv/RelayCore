@@ -1,6 +1,7 @@
 """Run in Blender with --background --factory-startup --disable-autoexec --python-exit-code 1 --python."""
 
 import importlib.util
+import os
 import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -23,11 +24,11 @@ def run():
         exporter.OUT.mkdir(parents=True)
         product = exporter.OUT / "fixture.glb"
 
-        def make_scene(uv_metres=2.0):
+        def make_scene(uv_metres=2.0, height=1.0):
             bpy.ops.wm.read_factory_settings(use_empty=True)
             material = exporter.material("fixture", (0.3, 0.5, 0.7), 0.7)
             exporter.surface_normal(material, uv_metres, 0.1)
-            exporter.mesh_object("fixture surface", [(0, 0, 0), (0, 1, 0), (0, 0, 1)], [(0, 1, 2)], material)
+            exporter.mesh_object("fixture surface", [(0, 0, 0), (0, 1, 0), (0, 0, height)], [(0, 1, 2)], material)
 
         def reject(expected_exception, expected_message):
             try:
@@ -44,6 +45,8 @@ def run():
         exporter.export("fixture")
         good_bytes = product.read_bytes()
         assert good_bytes.startswith(b"glTF")
+        # Use a fixed old timestamp so the check also works on coarse filesystems.
+        os.utime(product, (1600000000, 1600000000))
         good_mtime = product.stat().st_mtime_ns
 
         # Actual Blender: collapse UV precision on a vertical face to provoke tangent repair failure.
@@ -74,6 +77,12 @@ def run():
         exporter.export("fixture")
         assert product.read_bytes() == good_bytes, "Successful repeat changed GLB bytes"
         assert sorted(path.name for path in exporter.OUT.iterdir()) == ["fixture.blend", "fixture.glb"]
+        assert product.stat().st_mtime_ns == good_mtime, "Unchanged export dirtied the model build input"
+
+        make_scene(height=2.0)
+        exporter.export("fixture")
+        assert product.read_bytes() != good_bytes, "Changed geometry was not published"
+        assert product.stat().st_mtime_ns != good_mtime
         print("export_glb_publication_test: passed")
 
 
