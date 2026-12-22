@@ -9,6 +9,7 @@
 #include "relaygame/game_world_runtime.h"
 #include "relaygame/level_session_builder.h"
 #include "relaygame/player_controller_config.h"
+#include "relaygame/static_props.h"
 #include "relaygame/usable_interaction.h"
 
 #include <algorithm>
@@ -2117,6 +2118,47 @@ TEST_CASE("shipped test_room reader panel focus works from authored approach")
     CHECK(result.distance < 1.6F);
 
     RelayCore::log::shutdown();
+}
+
+TEST_CASE("native_lab storage switch takes priority over an off-center power terminal")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto path = std::filesystem::path(__FILE__).parent_path().parent_path() / "assets/levels/native_lab.toml";
+    auto level = RelayCore::load_blockout_level(path);
+    for (const auto& prop : RelayGame::build_static_props(level))
+        if (prop.collider)
+            level.prop_colliders.push_back(*prop.collider);
+    std::vector<RuntimeDoor> doors;
+    std::vector<RuntimeTrigger> triggers;
+    std::vector<RuntimeUsable> usables;
+    RelayCore::gameplay::build_runtime_interactions(level, doors, triggers, usables);
+    const RelayCore::test::WorldQueryFixture world{level, doors};
+    const auto light = std::ranges::find(usables, "native_power_control", &RuntimeUsable::name);
+    const auto storage = std::ranges::find(usables, "storage_control", &RuntimeUsable::name);
+    REQUIRE(light != usables.end());
+    REQUIRE(storage != usables.end());
+
+    // Stand left of the cabinet and point at the centre of the lower switch's visible face.
+    const glm::vec3 eye{1.0F, 1.64F, 2.85F};
+    auto face = (storage->focus_bounds.mins + storage->focus_bounds.maxs) * 0.5F;
+    face.z = storage->focus_bounds.mins.z;
+    const auto direction = glm::normalize(face - eye);
+    REQUIRE(RelayCore::physics::ray_intersection_distance(eye, direction, storage->focus_bounds, storage->use_radius));
+    REQUIRE_FALSE(RelayCore::physics::ray_intersection_distance(eye, direction, light->focus_bounds, light->use_radius));
+    const auto focus = RelayCore::gameplay::find_focused_usable(
+        eye, direction, usables, 2.25F, 0.75F, world
+    );
+    REQUIRE(focus.usable_index >= 0);
+    std::vector<std::string> inventory, activated, signaled;
+    const auto event = RelayGame::apply_usable_interaction(
+        usables[static_cast<std::size_t>(focus.usable_index)], doors, usables, inventory, activated, signaled
+    );
+    CHECK(event.target == "storage_gate");
+    const auto gate = std::ranges::find(doors, "storage_gate", &RuntimeDoor::name);
+    REQUIRE(gate != doors.end());
+    CHECK(gate->state == DoorState::Opening);
+    CHECK_FALSE(light->consumed);
 }
 
 TEST_CASE("HUD hides the focused reader while awaiting respawn without losing the keycard")
