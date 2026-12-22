@@ -1,3 +1,10 @@
+float soft_noise(float2 uv, float scale) { return hash12(floor(uv / scale)); }
+float soft_panel_volume(float2 uv, float scale)
+{
+    float2 cell = abs(frac(uv / max(scale, 0.001) + 0.5) - 0.5);
+    return 1 - smoothstep(0.28, 0.92, max(cell.x, cell.y) * 2);
+}
+
 float3 apply_material_surface(float3 base_color, float2 uv, float3 normal, float3 world_position, int material_id, out float3 emissive)
 {
     emissive = float3(0.0);

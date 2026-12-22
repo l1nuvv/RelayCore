@@ -54,6 +54,9 @@ add_test(NAME relaycore.tooling.runtime_asset_list_changes
         -P "${CMAKE_CURRENT_SOURCE_DIR}/runtime_asset_list_changes_test.cmake")
 add_dependencies(relaycore_tests relaycore_asset_compare)
 if(CMAKE_GENERATOR MATCHES "^Ninja")
+    add_test(NAME relaycore.tooling.scene_material_dependencies
+        COMMAND "${CMAKE_COMMAND}" "-DSHADER_PRODUCTS=${RELAYCORE_SPIRV_DIRECTORY}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/scene_material_dependencies_test.cmake")
     add_test(NAME relaycore.tooling.shader_dependencies
         COMMAND "${CMAKE_COMMAND}"
             "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"

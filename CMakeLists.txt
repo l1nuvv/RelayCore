@@ -82,15 +82,17 @@ relaycore_compile_vulkan_shader("${RELAYCORE_SPIRV_DIRECTORY}/toolchain_check.ve
 set(RELAYCORE_MESH_SPIRV)
 foreach(stage IN ITEMS vert frag)
     if(stage STREQUAL "vert")
+        set(source scene_mesh_common)
         set(entry vertex_main)
         set(shader_stage vertex)
     else()
+        set(source mesh)
         set(entry fragment_main)
         set(shader_stage fragment)
     endif()
     set(output "${RELAYCORE_SPIRV_DIRECTORY}/mesh.${stage}.spv")
     relaycore_compile_vulkan_shader("${output}"
-        "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/mesh.slang"
+        "${PROJECT_SOURCE_DIR}/assets/shaders/vulkan/${source}.slang"
         -entry ${entry} -stage ${shader_stage} -target spirv -profile spirv_1_5
         -matrix-layout-column-major -fvk-use-entrypoint-name)
     list(APPEND RELAYCORE_MESH_SPIRV "${output}")
@@ -135,7 +137,7 @@ foreach(entry IN ITEMS input_vertex input_fragment debug_vertex debug_fragment a
         set(shader_stage fragment)
     endif()
     if(entry MATCHES "^ao_")
-        set(input_source mesh)
+        set(input_source scene_mesh_common)
         set(input_defines -DSCREEN_EFFECTS=1)
     else()
         set(input_source pass_inputs)
@@ -238,6 +240,7 @@ foreach(variant IN ITEMS mesh mesh_effects mesh_volume pass_inputs mesh_vertex p
         set(stage input_fragment)
     endif()
     if(variant STREQUAL "mesh_vertex" OR variant STREQUAL "pass_inputs_vertex")
+        set(source scene_mesh_common)
         set(shader_stage vertex)
         set(stage vert)
         set(entry vertex_main)
