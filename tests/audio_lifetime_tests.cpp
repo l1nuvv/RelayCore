@@ -127,13 +127,13 @@ int main()
                 audio.play_loop(ambient, 0.5F, 0.1F);
                 require(audio.has_active_loop(), "Could not start ambient loop");
                 const auto door_close = RelayCore::core::asset_path("audio/door_close.wav");
-                audio.play_exclusive_one_shot(0, effect);
-                audio.play_exclusive_one_shot(1, effect);
-                audio.play_exclusive_one_shot(0, door_close);
-                audio.play_exclusive_one_shot(0, effect);
+                audio.play_exclusive_one_shot(0, effect, glm::vec3{3, 1, 0});
+                audio.play_exclusive_one_shot(1, effect, glm::vec3{-3, 1, 0});
+                audio.play_exclusive_one_shot(0, door_close, glm::vec3{4, 1, 0});
+                audio.play_exclusive_one_shot(0, effect, glm::vec3{3, 1, 0});
                 audio.stop_one_shots();
                 audio.play_one_shot(effect);
-                audio.play_exclusive_one_shot(0, effect);
+                audio.play_exclusive_one_shot(0, effect, glm::vec3{3, 1, 0});
                 require(audio.current_loop_path() == ambient, "Door channel lifecycle changed the ambient loop");
                 const auto missing = temp.path() / "missing.wav";
                 audio.preload_one_shots(std::span{&missing, 1});

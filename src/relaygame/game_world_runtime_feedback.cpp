@@ -355,7 +355,8 @@ namespace RelayGame
                 audio_state_.last_one_shot_path = *cue;
                 ++audio_state_.one_shot_count;
             }
-            services.audio_system().play_exclusive_one_shot(i, *cue);
+            const auto bounds = RelayCore::gameplay::current_door_bounds(doors_[i]);
+            services.audio_system().play_exclusive_one_shot(i, *cue, 0.5F * (bounds.mins + bounds.maxs));
         }
     }
 

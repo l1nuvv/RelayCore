@@ -28,6 +28,18 @@ namespace RelayCore
 
     namespace
     {
+        void set_one_shot_position(ma_sound* sound, const std::optional<glm::vec3> position)
+        {
+            ma_sound_set_spatialization_enabled(sound, position.has_value());
+            if (position)
+            {
+                ma_sound_set_position(sound, position->x, position->y, position->z);
+                ma_sound_set_attenuation_model(sound, ma_attenuation_model_linear);
+                ma_sound_set_min_distance(sound, 1.0F);
+                ma_sound_set_max_distance(sound, 24.0F);
+            }
+        }
+
         [[nodiscard]] auto create_loop_sound(ma_engine& engine, const std::filesystem::path& file_path)
             -> InitializedSound
         {
@@ -161,20 +173,15 @@ namespace RelayCore
 
         if (auto* sound = find_or_load_one_shot(file_path))
         {
-            ma_sound_set_spatialization_enabled(sound, position.has_value());
-            if (position)
-            {
-                ma_sound_set_position(sound, position->x, position->y, position->z);
-                ma_sound_set_attenuation_model(sound, ma_attenuation_model_linear);
-                ma_sound_set_min_distance(sound, 1.0F);
-                ma_sound_set_max_distance(sound, 24.0F);
-            }
+            set_one_shot_position(sound, position);
             ma_sound_seek_to_pcm_frame(sound, 0);
             ma_sound_start(sound);
         }
     }
 
-    void AudioSystem::play_exclusive_one_shot(const std::size_t channel, const std::filesystem::path& file_path)
+    void AudioSystem::play_exclusive_one_shot(
+        const std::size_t channel, const std::filesystem::path& file_path, const std::optional<glm::vec3> position
+    )
     {
         RELAYCORE_PROFILE_FUNCTION();
         if (!engine_)
@@ -193,6 +200,7 @@ namespace RelayCore
         {
             // A quick reversal can return to a cue whose previous stop is still scheduled.
             ma_sound_reset_stop_time_and_fade(next);
+            set_one_shot_position(next, position);
             ma_sound_seek_to_pcm_frame(next, 0);
             ma_sound_start(next);
         }

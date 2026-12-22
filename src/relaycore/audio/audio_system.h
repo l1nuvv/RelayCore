@@ -89,7 +89,9 @@ namespace RelayCore
 
         // Replace a cue on one source without interrupting the same file on other or ungrouped sources.
         // An empty path stops this channel's previous cue without starting a replacement.
-        void play_exclusive_one_shot(std::size_t channel, const std::filesystem::path& file_path);
+        void play_exclusive_one_shot(
+            std::size_t channel, const std::filesystem::path& file_path, std::optional<glm::vec3> position = std::nullopt
+        );
 
         void stop_one_shots() noexcept;
         void preload_one_shots(std::span<const std::filesystem::path> paths);
