@@ -199,13 +199,32 @@ namespace RelayGame
                     break;
                 }
                 case EnvironmentKind::Lamp:
+                case EnvironmentKind::StatusStrip:
                     if (effect.fixture_width > 0)
                     {
                         model = glm::translate(glm::mat4{1}, effect.origin + glm::vec3{0, effect.fixture_offset, 0});
                         model = glm::rotate(model, glm::radians(effect.angles.x), {0, 1, 0});
                         model = glm::rotate(model, 1.5707963F, {1, 0, 0});
                         model = glm::scale(model, glm::vec3{effect.fixture_width, effect.fixture_depth, 1});
-                        draw(lamp_meshes_[static_cast<std::size_t>(effect.strength * 15)], model);
+                        if (effect.kind == EnvironmentKind::Lamp)
+                            draw(lamp_meshes_[static_cast<std::size_t>(effect.strength * 15)], model);
+                        else
+                        {
+                            const auto strip = [&](float left, float width, float height, float z, glm::vec3 emission) {
+                                if (width <= 0)
+                                    return;
+                                auto bar = glm::translate(model, glm::vec3{left + width / 2, -.28F, z});
+                                draw(lamp_meshes_[0], glm::scale(bar, glm::vec3{width, height, 1}));
+                                auto& item = render_queue_.items().back();
+                                item.emissive_factor = emission;
+                                item.casts_shadow = item.casts_directional_shadow = false;
+                            };
+                            // Black bezel and two non-overlapping segments on the underside of the diffuser.
+                            strip(-.46F, .92F, .35F, .003F, glm::vec3{0});
+                            const auto green = .88F * effect.strength;
+                            strip(-.44F, green, .24F, .005F, status_green);
+                            strip(-.44F + green, (.88F - green) * effect.phase, .24F, .005F, status_amber);
+                        }
                     }
                     break;
                 case EnvironmentKind::Steam:

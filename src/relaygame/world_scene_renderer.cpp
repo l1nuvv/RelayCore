@@ -459,6 +459,13 @@ namespace RelayGame
             add_mesh(mesh);
         for (const auto& mesh : lamp_meshes_)
             add_mesh(mesh);
+        if (lamp_meshes_[0].cpu_data()
+            && std::ranges::find(environment_, EnvironmentKind::StatusStrip, &EnvironmentEffect::kind) != environment_.end())
+            for (const auto emission : {status_amber, status_green})
+            {
+                resources.push(lamp_meshes_[0], glm::mat4{1});
+                resources.items().back().emissive_factor = emission;
+            }
         for (const auto& mesh : rover_signal_meshes_)
             add_mesh(mesh);
         for (const auto& chunk : render_chunks_)

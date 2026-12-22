@@ -80,6 +80,19 @@ namespace RelayGame
                     && effect.mark != "01" && effect.mark != "02" && effect.mark != "03")
                     throw std::runtime_error("world_effect.mark must be arrow, warning, 01, 02 or 03");
             }
+            if (entity.classname == "render_light" && entity.properties.contains("status_target"))
+            {
+                const auto target = property("status_target");
+                if (target.empty() || effect.fixture_width <= 0)
+                    throw std::runtime_error("render_light.status_target needs a target and a visible fixture");
+                result.push_back(effect);
+                // The indicator has its own power supply, not a second local light or a gameplay trigger.
+                effect.kind = EnvironmentKind::StatusStrip;
+                effect.light_index = -1;
+                effect.required_target = target;
+                effect.stop_target.clear();
+                effect.delay = 0;
+            }
             result.push_back(std::move(effect));
         }
         update_world_environment(result, {}, 0);
@@ -107,6 +120,11 @@ namespace RelayGame
                 if (effect.damaged && std::fmod(effect.age, 2.7F) < 0.20F)
                     target *= 0.08F;
                 effect.strength = target;
+            } else if (effect.kind == EnvironmentKind::StatusStrip)
+            {
+                // A slow breathing length rather than blinking the room illumination.
+                effect.phase = .50F - .25F * std::cos(effect.age * 2.0943951F);
+                effect.strength = std::clamp(effect.strength + (active ? dt : -dt), 0.F, 1.F);
             } else if (effect.kind == EnvironmentKind::Fan || effect.kind == EnvironmentKind::Steam)
             {
                 // Exponential response keeps startup and coast-down independent of frame rate.

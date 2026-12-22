@@ -13,7 +13,6 @@ classname = "prop_static"
 model = "models/ventilation_unit.rcmodel"
 origin = [-1.5,2.6,9.55]
 angles = [180,0,0]
-
 [[solid_group]]
 boxes = [
   { origin = [0,-0.125,3], size = [6,0.25,14], material = "Concrete" },
@@ -44,6 +43,7 @@ item_id = "service_key"
 [[entity]]
 classname = "render_light"
 origin = [0,2.9,1]
+status_target = "pump_running"
 fixture_width = 1.09
 fixture_depth = 0.26
 fixture_offset = 0.0265

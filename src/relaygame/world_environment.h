@@ -11,7 +11,8 @@ namespace RelayGame
         Steam,
         Sparks,
         Decal,
-        Lamp
+        Lamp,
+        StatusStrip
     };
 
     struct EnvironmentEffect {

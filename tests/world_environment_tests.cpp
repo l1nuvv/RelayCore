@@ -164,3 +164,44 @@ TEST_CASE("World effect audio offset leaves its visual origin and saved revision
     properties["kind"] = "decal";
     CHECK_THROWS((void) RelayGame::build_world_environment(level));
 }
+
+TEST_CASE("Foundation Pump ceiling strip breathes in standby and fills when the pump starts")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    auto level = RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/foundation_pump.toml"));
+    auto effects = RelayGame::build_world_environment(level);
+    using Kind = RelayGame::EnvironmentKind;
+    const auto strip = std::ranges::find(effects, Kind::StatusStrip, &RelayGame::EnvironmentEffect::kind);
+    REQUIRE(strip != effects.end());
+    CHECK(strip->required_target == "pump_running");
+    CHECK(strip->origin == glm::vec3{0, 2.9F, 1});
+    CHECK(strip->light_index == -1);
+    CHECK(strip->strength == 0);
+    CHECK(strip->phase == doctest::Approx(.25F));
+    const std::vector<std::string> unrelated{"pump_button"}, running{"pump_running"};
+    RelayGame::update_world_environment(effects, unrelated, 1.5F);
+    CHECK(strip->phase == doctest::Approx(.75F));
+    CHECK(strip->strength == 0);
+    RelayGame::update_world_environment(effects, running, .5F);
+    CHECK(strip->strength == doctest::Approx(.5F));
+    RelayGame::update_world_environment(effects, running, .5F);
+    CHECK(strip->strength == 1);
+    RelayGame::settle_restored_world_environment(effects, {});
+    CHECK(strip->strength == 0);
+    RelayGame::settle_restored_world_environment(effects, running);
+    CHECK(strip->strength == 1);
+
+    const auto previous = RelayGame::fingerprint_level(level);
+    const auto fixture = std::ranges::find_if(level.entities, [](const auto& e) {
+        return e.classname == "render_light" && e.properties.contains("status_target");
+    });
+    REQUIRE(fixture != level.entities.end());
+    fixture->properties["fixture_width"] = "0";
+    CHECK_THROWS((void) RelayGame::build_world_environment(level));
+    fixture->properties["fixture_width"] = "1.09";
+    fixture->properties.erase("status_target");
+    CHECK(RelayGame::matches_level_fingerprint(level, previous));
+    CHECK(std::ranges::none_of(RelayGame::build_world_environment(level),
+                               [](const auto& e) { return e.kind == Kind::StatusStrip; }));
+}

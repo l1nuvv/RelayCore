@@ -329,6 +329,7 @@ namespace RelayGame
                 // Presentation does not change saved gameplay state.
                 if (key == "panel_style" || key == "pickup_surface_y"
                     || (entity.classname == "world_effect" && key == "audio_forward_offset")
+                    || (entity.classname == "render_light" && key == "status_target")
                     || (omit_audio_zone_stops && entity.classname == "audio_zone" && key == "stop_target"))
                     continue;
                 bytes(key);

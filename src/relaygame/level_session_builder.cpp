@@ -378,8 +378,10 @@ namespace RelayGame
             {
                 continue;
             }
-            for (const char* key : {"required_target", "stop_target"})
+            for (const char* key : {"required_target", "stop_target", "status_target"})
             {
+                if (std::string_view{key} == "status_target" && entity.classname != "render_light")
+                    continue;
                 const auto required = entity.properties.find(key);
                 if (required == entity.properties.end())
                 {
