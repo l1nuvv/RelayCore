@@ -106,6 +106,8 @@ entries = [
   { origin = [0,4.2,-4.7], color = [0.67,0.72,0.75], radius = 7, intensity = 1.05 },
   { origin = [-4.05,3.85,0.3], color = [0.96,0.73,0.39], radius = 5, intensity = 1.2 },
   { origin = [1.45,2.25,1.85], color = [0.92,0.70,0.41], radius = 3.3, intensity = 1.1 },
+  # One steady local spill for all three red lenses under the top rung. No extra light along the shaft.
+  { origin = [1.50,2.83,2.84], color = [1.0,0.035,0.018], radius = 0.72, intensity = 0.42 },
   { origin = [-1.25,5.35,5.65], color = [1,0.81,0.47], radius = 4.7, intensity = 1.4 },
   { origin = [3.82,2.24,5.85], color = [0.48,0.82,0.91], radius = 4.3, intensity = 1.45 },
   { origin = [3.82,1.99,6.45], color = [0.30,0.91,0.52], radius = 1.2, intensity = 1.2, required_target = "shaft_report_archived" },
