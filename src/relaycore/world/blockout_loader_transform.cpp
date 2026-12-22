@@ -271,7 +271,8 @@ namespace RelayCore::detail
     auto should_rotate_entity_size(const EntitySpawnData& entity) -> bool
     {
         const std::string_view kind = property_kind_or_empty(entity);
-        return kind == "door" || kind == "trigger" || kind == "pickup" || kind == "zone";
+        return kind == "door" || kind == "trigger" || kind == "pickup" || kind == "zone"
+               || entity.classname == "level_exit";
     }
 
     auto property_or_empty(const EntitySpawnData& entity, std::string_view key) -> std::string_view

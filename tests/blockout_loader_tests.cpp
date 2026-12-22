@@ -441,6 +441,40 @@ TEST_CASE("blockout loader supports solid template instances")
     RelayCore::log::shutdown();
 }
 
+TEST_CASE("module rotation keeps the campaign exit aligned with its completion zone")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto path = temp.path() / "intake_exit.toml";
+    for (const int rotation : {0, 90, 180, 270})
+    {
+        CAPTURE(rotation);
+        {
+            std::ofstream out{path};
+            REQUIRE(out.is_open());
+            out << R"([[module_template]]
+name = "intake_exit"
+entities = [
+  { classname = "mission_step", kind = "zone", origin = [0,0,4.5], size = [2,2,1], title = "Exit" },
+  { classname = "level_exit", origin = [0,0,4.5], size = [2,2,1], next_map = "levels/foundation_pump.toml", next_entry = "arrival" },
+]
+[[module_instance]]
+template = "intake_exit"
+offset = [12,0,9]
+rotation_y = )" << rotation;
+        }
+        const auto level = RelayCore::load_blockout_level(path);
+        REQUIRE(level.entities.size() == 2);
+        const auto& zone = level.entities[0];
+        const auto& exit = level.entities[1];
+        CHECK(exit.origin == zone.origin);
+        CHECK(exit.properties.at("size") == zone.properties.at("size"));
+        CHECK(exit.properties.at("size") == ((rotation % 180 == 0) ? "2 2 1" : "1 2 2"));
+        CHECK(exit.properties.at("next_map") == "levels/foundation_pump.toml");
+        CHECK(exit.properties.at("next_entry") == "arrival");
+    }
+}
+
 TEST_CASE("blockout loader supports module template instances")
 {
     RelayCore::test::ScopedTempDirectory temp;
