@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <fstream>
 #include <iostream>
 #include <limits>
 #include <optional>
@@ -126,6 +127,8 @@ int main(int argc, char** argv)
             SDL_setenv_unsafe(profile_variable, user_path.string().c_str(), 1) == 0,
             "Cannot isolate playtest profile"
         );
+        std::filesystem::create_directories(user_path);
+        std::ofstream{user_path / "player_settings.toml"} << "camera_motion = 0.555\n";
         auto delegate = RelayGame::make_demo_game();
         delegate->on_startup(services);
         if (previous_profile)
@@ -359,6 +362,7 @@ int main(int argc, char** argv)
             );
             click("save-settings");
             const auto saved = RelayGame::load_player_settings(user_path / "player_settings.toml", {});
+            require(saved.camera_motion == .555F, "Displaying the slider rounded an untouched profile setting");
             require(
                 static_cast<int>(RelayGame::graphics_preset(saved)) == std::stoi(value) && saved.fov == 82
                     && std::abs(saved.volume - .35F) < .001F,

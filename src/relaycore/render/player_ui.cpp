@@ -204,7 +204,10 @@ namespace RelayCore::render
         if (control->GetValue() != value)
         {
             state_->menu_draws_valid = false;
+            // RmlUi can emit synchronous change events and snap sliders while reflecting the model.
+            const auto pending = state_->actions.size();
             control->SetValue(value);
+            state_->actions.resize(pending);
         }
     }
     auto PlayerUi::consume_actions() -> std::vector<PlayerUiAction>
