@@ -38,7 +38,15 @@ namespace RelayCore::render
         std::vector<glm::vec3> positions, normals;
         std::vector<glm::vec2> uvs;
         CpuColorMeshData result;
-        std::unordered_map<std::string, std::uint32_t> vertices;
+        using Corner = std::array<std::size_t, 3>;
+        struct CornerHash {
+            auto operator()(const Corner& corner) const noexcept -> std::size_t
+            {
+                constexpr std::size_t prime = 16777619;
+                return ((corner[0] * prime) ^ corner[1]) * prime ^ corner[2];
+            }
+        };
+        std::unordered_map<Corner, std::uint32_t, CornerHash> vertices;
         std::size_t line_number = 0;
         const auto fail = [&](const std::string& reason) {
             throw std::runtime_error(path.string() + ":" + std::to_string(line_number) + ": " + reason);
@@ -111,7 +119,7 @@ namespace RelayCore::render
                     const auto p = index(std::string_view(token).substr(0, first), positions.size());
                     const auto t = index(std::string_view(token).substr(first + 1, last - first - 1), uvs.size());
                     const auto n = index(std::string_view(token).substr(last + 1), normals.size());
-                    const std::string key = std::to_string(p) + '/' + std::to_string(t) + '/' + std::to_string(n);
+                    const Corner key{p, t, n};
                     const auto [found, inserted] =
                         vertices.try_emplace(key, static_cast<std::uint32_t>(result.vertices.size()));
                     if (inserted)

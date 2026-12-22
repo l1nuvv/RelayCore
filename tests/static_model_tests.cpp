@@ -47,6 +47,20 @@ TEST_CASE("OBJ preserves separate UV/normal indices and rejects malformed geomet
     );
 }
 
+TEST_CASE("OBJ corner identity includes UV and normal after resolving relative indices")
+{
+    RelayCore::test::ScopedTempDirectory directory;
+    const auto path = directory.path() / "corner-seams.obj";
+    std::ofstream(path) << "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 1\nvn 0 0 1\nvn 0 1 0\n"
+                           "f 1/1/1 2/1/1 3/1/1\n"
+                           "f 1/2/1 2/1/2 -1/-2/-2\n";
+    const auto mesh = RelayCore::render::load_obj_mesh(path);
+    REQUIRE(mesh.vertices.size() == 5);
+    CHECK(mesh.indices == std::vector<std::uint32_t>{0, 1, 2, 3, 4, 2});
+    CHECK(mesh.vertices[3].uv == glm::vec2{1, 1});
+    CHECK(mesh.vertices[4].normal == glm::vec3{0, 1, 0});
+}
+
 TEST_CASE("shotgun body and pump preserve a shared metre scale and material UVs")
 {
     glm::vec3 mins{100}, maxs{-100};
