@@ -17,6 +17,8 @@ namespace RelayGame
 {
     namespace
     {
+        constexpr float enemy_recovery_seconds = .95F;
+
         auto blocked(const RelayCore::physics::WorldQuery world, glm::vec3 origin, glm::vec3 target) -> bool
         {
             const auto delta = target - origin;
@@ -116,7 +118,19 @@ namespace RelayGame
                             );
                         enemy.route_points.push_back(point.origin);
                     }
-                if (enemy.route_points.empty() || enemy.route_points.size() > 16)
+                if (const auto extra = entity.properties.find("swap_route"); extra != entity.properties.end())
+                {
+                    for (const auto& point : level.entities)
+                        if (point.classname == "enemy_route_point" && point.properties.contains("route")
+                            && point.properties.at("route") == extra->second)
+                        {
+                            enemy.route_points.push_back(point.origin);
+                            ++enemy.swap_point_count;
+                        }
+                    if (!enemy.swap_point_count)
+                        throw std::runtime_error(entity.classname + " " + std::to_string(i) + ": missing swap route");
+                }
+                if (enemy.route_points.size() == enemy.swap_point_count || enemy.route_points.size() > 16)
                     throw std::runtime_error(
                         entity.classname + " " + std::to_string(i) + ": route needs 1 to 16 points"
                     );
@@ -126,6 +140,25 @@ namespace RelayGame
             result.push_back(enemy);
         }
         return result;
+    }
+
+    void land_enemy_after_swap(RuntimeEnemy& enemy, glm::vec3 feet) noexcept
+    {
+        auto& state = enemy.state;
+        // The exchange reveals the landing point once. Further tracking requires normal sight.
+        state.last_seen = state.position;
+        state.position = feet;
+        state.vertical_speed = 0;
+        enemy.displaced = true;
+        enemy.route_count = enemy.route_cursor = 0;
+        enemy.route_replan_seconds = 0;
+        enemy.seeking_last_seen = false;
+        if (state.mode == EnemyMode::Windup)
+        {
+            state.mode = EnemyMode::Recovery;
+            state.timer = enemy_recovery_seconds;
+        } else if (state.mode != EnemyMode::Recovery)
+            state.mode = EnemyMode::Chasing;
     }
 
     auto update_enemies(
@@ -216,7 +249,7 @@ namespace RelayGame
                         ++result.shots;
                     }
                     state.mode = EnemyMode::Recovery;
-                    state.timer = .95F;
+                    state.timer = enemy_recovery_seconds;
                 } else if (enemy.lunge_attack)
                 {
                     state.mode = EnemyMode::Lunging;
@@ -230,7 +263,7 @@ namespace RelayGame
                             RelayCore::gameplay::apply_player_damage(player, 14, "Охранный робот", enemy.state.position)
                         );
                     state.mode = EnemyMode::Recovery;
-                    state.timer = .95F;
+                    state.timer = enemy_recovery_seconds;
                 }
             } else if (state.mode != EnemyMode::Windup && state.mode != EnemyMode::Recovery
                        && state.mode != EnemyMode::Lunging)
@@ -285,7 +318,7 @@ namespace RelayGame
                             RelayCore::gameplay::apply_player_damage(player, 14, "Охранный робот", enemy.state.position)
                         );
                     state.mode = EnemyMode::Recovery;
-                    state.timer = .95F;
+                    state.timer = enemy_recovery_seconds;
                 } else
                 {
                     auto delta = state.last_seen - state.position;
@@ -298,8 +331,22 @@ namespace RelayGame
             state.vertical_speed = std::max(-20.0F, state.vertical_speed - 18.0F * dt);
             velocity.y = state.vertical_speed;
             const auto collision = world.with_actors(blockers);
-            auto moved =
-                RelayCore::physics::move_and_collide(collision, state.position, velocity, dt, enemy_collision, true);
+            auto moved = RelayCore::physics::move_and_collide(
+                collision,
+                state.position,
+                velocity,
+                dt,
+                enemy.displaced ? stair_collision : enemy_collision,
+                true
+            );
+            if (enemy.displaced && !moved.grounded && velocity.y <= 0)
+            {
+                // A successful step already landed on its tread before vertical integration.
+                if (moved.used_step && !moved.hit_y)
+                    moved.position.y -= velocity.y * dt;
+                moved.position = RelayCore::physics::snap_to_ground(collision, moved.position, stair_collision);
+                moved.grounded = RelayCore::physics::probe_ground(collision, moved.position, stair_collision);
+            }
             // A gravity step can end inside the floor tolerance without a hit, alternating grounded and airborne.
             if (stabilize_swap_support && !moved.grounded && moved.position.y < state.position.y)
             {

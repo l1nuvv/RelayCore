@@ -125,6 +125,7 @@ health = 140
 speed = 2
 detection_range = 9.04
 route = "gallery"
+swap_route = "transfer"
 
 [[entity]]
 classname = "enemy_rover"
@@ -135,6 +136,7 @@ speed = 2.6
 detection_range = 7.8
 attack_style = "lunge"
 route = "gallery"
+swap_route = "transfer"
 
 [[entity_group]]
 classname = "enemy_route_point"
@@ -149,6 +151,20 @@ entries = [
   { origin = [2.94,3.01,-5.34] },
   { origin = [4.3,3.01,-3.56] },
   { origin = [5.1,3.01,-5.1] },
+]
+
+# Extra approaches and the stair landing for displaced enemies.
+[[entity_group]]
+classname = "enemy_route_point"
+route = "transfer"
+entries = [
+  { origin = [-1.1,0.01,4.4] },
+  { origin = [-1.1,0.01,2] },
+  { origin = [-2.4,0.01,2] },
+  { origin = [-5.65,0.76,2] },
+  { origin = [2.1,0.01,2.55] },
+  { origin = [2.1,0.01,-1] },
+  { origin = [5.5,0.01,2.6] },
 ]
 
 [[entity]]

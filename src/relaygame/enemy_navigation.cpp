@@ -47,16 +47,36 @@ namespace RelayGame
             RelayCore::physics::WorldQuery world,
             glm::vec3 from,
             glm::vec3 to,
-            std::vector<RelayCore::physics::WorldCollider>* candidates
+            std::vector<RelayCore::physics::WorldCollider>* candidates,
+            bool allow_stairs
         ) -> SegmentReachability
         {
-            // These authored routes are flat. Check the entire footprint and floor, not just eye LOS.
-            if (std::abs(from.y - to.y) > .08F || glm::distance(from, to) > 32)
+            const bool stairs = std::abs(from.y - to.y) > .08F;
+            if ((stairs && !allow_stairs) || glm::distance(from, to) > 32)
                 return {};
             SegmentReachability result;
             const auto local_world =
                 candidates ? world.local_static(segment_bounds(from, to), *candidates, &result.reusable) : world;
             auto position = from;
+            if (stairs)
+            {
+                // Follow the treads horizontally. Interpolating height would permit climbing through ledges.
+                const auto count = static_cast<int>(std::ceil(glm::distance(from, to) / .15F));
+                auto step = (to - from) / static_cast<float>(count);
+                step.y = 0;
+                for (int i = 0; i < count; ++i)
+                {
+                    const auto move =
+                        RelayCore::physics::move_and_collide(local_world, position, step, 1, stair_collision, true);
+                    if (move.hit_x || move.hit_z)
+                        return result;
+                    position = RelayCore::physics::snap_to_ground(local_world, move.position, stair_collision);
+                    if (!RelayCore::physics::probe_ground(local_world, position, stair_collision))
+                        return result;
+                }
+                result.clear = glm::distance(position, to) < route_reach_tolerance;
+                return result;
+            }
             const auto count = std::max(1, static_cast<int>(std::ceil(glm::distance(from, to) / .35F)));
             for (int i = 1; i <= count; ++i)
             {
@@ -91,8 +111,9 @@ namespace RelayGame
             enemy.route_replan_seconds = .5F;
             std::array<glm::vec3, 18> points{};
             points[0] = enemy.state.position;
-            std::copy(enemy.route_points.begin(), enemy.route_points.end(), points.begin() + 1);
-            const auto end = enemy.route_points.size() + 1;
+            const auto active = enemy.route_points.size() - (enemy.displaced ? 0 : enemy.swap_point_count);
+            std::copy_n(enemy.route_points.begin(), active, points.begin() + 1);
+            const auto end = active + 1;
             points[end] = goal;
             const auto count = end + 1;
             std::array<float, 18> distance;
@@ -128,7 +149,8 @@ namespace RelayGame
                                                     world,
                                                     points[current],
                                                     points[next],
-                                                    enemy.route_links_prepared ? &enemy.route_colliders : nullptr
+                                                    enemy.route_links_prepared ? &enemy.route_colliders : nullptr,
+                                                    enemy.displaced
                                                 )
                                                     .clear;
                     if (clear)
@@ -183,7 +205,8 @@ namespace RelayGame
             {
                 const auto preceding = enemies.first(i);
                 const auto shared = std::ranges::find_if(preceding, [&](const auto& previous) {
-                    return std::ranges::equal(previous.route_points, enemy.route_points, same_waypoint);
+                    return previous.swap_point_count == enemy.swap_point_count
+                           && std::ranges::equal(previous.route_points, enemy.route_points, same_waypoint);
                 });
                 if (shared != preceding.end())
                 {
@@ -207,7 +230,8 @@ namespace RelayGame
                             static_world,
                             enemy.route_points[from],
                             enemy.route_points[to],
-                            &enemy.route_colliders
+                            &enemy.route_colliders,
+                            enemy.swap_point_count != 0
                         );
                         if (segment.reusable)
                         {

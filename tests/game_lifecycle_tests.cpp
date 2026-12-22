@@ -50,7 +50,7 @@ namespace
             throw std::runtime_error(message);
     }
 
-    void test_swap_input(RelayCore::EngineServices& services)
+    void test_swap_input(RelayCore::EngineServices& services, bool block_return)
     {
         RelayGame::LevelSession session;
         session.level_path = "countercurrent.toml";
@@ -58,8 +58,11 @@ namespace
         session.spawn_view_angles = glm::vec2{0, -.18F};
         session.world_colliders.push_back({.bounds = {{-2, -1, -2}, {15, 0, 2}}});
         for (int i = 1; i <= 2; ++i)
-            session.enemies.push_back({.state = {.entity_index = i, .position = {6.F * i, 0, 0}}, .detection_range = 0}
-            );
+            session.enemies.push_back({
+                .state = {.entity_index = i, .position = {6.F * i, 0, 0}},
+                .detection_range = 0,
+                .move_speed = block_return ? 1.6F : 1.F,
+            });
 
         RelayGame::GameWorldRuntime runtime;
         auto config = services.config();
@@ -99,7 +102,14 @@ namespace
         button.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
         runtime.on_event(button, services);
         runtime.update(frame, services);
-        require(runtime.debug_player_position().x == 12, "Fresh press failed after recharge");
+        // The first enemy can reach the second landing volume during recharge.
+        if (block_return)
+        {
+            require(runtime.debug_player_position().x == 6, "Swap ignored a returning enemy");
+            require(runtime.query_swap().failure == RelayGame::SwapFailure::EnemyBlocked, "Expected occupied landing");
+            require(!runtime.enemies()[1].displaced, "Rejected swap changed the second enemy");
+        } else
+            require(runtime.debug_player_position().x == 12, "Fresh press failed after recharge");
         services.window().set_relative_mouse_mode(capture);
     }
 
@@ -1442,7 +1452,8 @@ int main(int argc, char** argv)
         bool running = true;
         RelayCore::EngineServices services{config, window, renderer, audio, running};
         test_short_jump_input(services);
-        test_swap_input(services);
+        test_swap_input(services, false);
+        test_swap_input(services, true);
         test_locked_mission_panel_feedback(services);
         test_dead_inputs_do_not_fire_after_checkpoint(services);
         RelayGame::DemoGame game{directory.path() / "player"};

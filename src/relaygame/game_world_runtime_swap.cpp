@@ -57,13 +57,12 @@ namespace RelayGame
             return false;
 
         // Validation guarantees the live entity is still present. Only non-failing writes follow.
-        auto& enemy = std::ranges::find_if(enemies_, [id](const RuntimeEnemy& candidate) {
-                          return candidate.state.entity_index == id.entity_index;
-                      })->state;
+        auto& enemy = *std::ranges::find_if(enemies_, [id](const RuntimeEnemy& candidate) {
+            return candidate.state.entity_index == id.entity_index;
+        });
         player_controller_.land_after_swap(result.destinations->player_feet);
         player_feedback_.reset();
-        enemy.position = result.destinations->enemy_feet;
-        enemy.vertical_speed = 0;
+        land_enemy_after_swap(enemy, result.destinations->enemy_feet);
         swap_cooldown_ = 4.0;
         return true;
     }

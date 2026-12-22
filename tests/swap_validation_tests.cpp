@@ -53,6 +53,26 @@ namespace
         }
     };
 
+    struct Fight {
+        RelayCore::gameplay::PlayerCombatState player;
+        std::vector<WorldCollider> blockers;
+
+        auto step(WorldQuery world, RuntimeEnemy& enemy, glm::vec3 feet) -> EnemyThreatResult
+        {
+            return update_enemies(
+                world,
+                make_player_aabb(feet, .3F, 1.8F),
+                feet + glm::vec3{0, 1.62F, 0},
+                player,
+                std::span{&enemy, 1},
+                1.F / 120,
+                blockers,
+                {},
+                true
+            );
+        }
+    };
+
     void rejected(const SwapValidation& result, SwapFailure failure)
     {
         CHECK(result.failure == failure);
@@ -111,10 +131,131 @@ TEST_CASE("swap requires a new charge after four seconds of simulation")
     for (int tick = 0; tick < 479; ++tick)
         room.game.debug_tick_combat(1.F / 120);
     CHECK_FALSE(room.game.try_swap({2}));
+    CHECK_FALSE(room.game.enemies()[1].displaced);
+    CHECK(room.game.enemies()[1].state.mode == EnemyMode::Idle);
     CHECK(room.game.debug_player_position().x == 6);
     room.game.debug_tick_combat(1.F / 120);
     CHECK(room.game.try_swap({2}));
     CHECK(room.game.debug_player_position().x == 12);
+    CHECK(room.game.enemies()[0].state.last_seen.x == 6);
+    CHECK(room.game.enemies()[1].state.last_seen.x == 12);
+}
+
+TEST_CASE("swap cancels windup once and restarts combat from the landing point")
+{
+    SwapRoom room;
+    auto& source = room.session.enemies.front();
+    SUBCASE("rover") {}
+    SUBCASE("shooter")
+    {
+        source.ranged_attack = true;
+        source.lunge_attack = false;
+    }
+    source.move_speed = 2.6F;
+    source.state.mode = EnemyMode::Windup;
+    source.state.timer = .001F;
+    source.state.last_seen = {-4, 0, 0};
+    source.route_points = {{3, 0, 0}};
+    room.load();
+    CHECK_FALSE(room.game.try_swap({2}));
+    CHECK(room.game.enemies().front().state.mode == EnemyMode::Windup);
+    CHECK(room.game.enemies().front().state.timer == .001F);
+    REQUIRE(room.game.try_swap({1}));
+    auto enemy = room.game.enemies().front();
+    REQUIRE(enemy.state.mode == EnemyMode::Recovery);
+    CHECK(enemy.state.timer == doctest::Approx(.95F));
+    Fight fight;
+    const WorldQuery world{room.session.world_colliders};
+    const auto target = room.game.debug_player_position();
+    unsigned warnings = 0, shots = 0, strikes = 0;
+    for (int tick = 0; tick < 480 && !shots && !strikes; ++tick)
+    {
+        const auto events = fight.step(world, enemy, target);
+        warnings += events.windups;
+        strikes += events.strikes;
+        shots += events.shots;
+        if (tick == 110)
+        {
+            CHECK(glm::length(enemy.state.position) < .002F);
+            CHECK(enemy.state.mode == EnemyMode::Recovery);
+            CHECK(warnings + shots + strikes == 0);
+        }
+    }
+    CHECK(warnings == 1);
+    CHECK(shots == unsigned(source.ranged_attack));
+    CHECK(strikes == unsigned(source.lunge_attack));
+    CHECK(fight.player.health == (source.ranged_attack ? 88 : 86));
+    if (source.ranged_attack)
+        CHECK(glm::distance(enemy.shot_trace.start, glm::vec3{0, .75F, 0}) < .002F);
+    else
+        CHECK(enemy.state.position.x > 4);
+    const auto trace = enemy.shot_trace;
+    const auto health = fight.player.health;
+    const auto origin = enemy.state.position;
+    for (int i = 0; i < 3; ++i)
+        fight.step(world, enemy, target);
+    const auto timer = enemy.state.timer;
+    enemy.route_count = 2;
+    enemy.route_cursor = 1;
+    enemy.route_replan_seconds = .4F;
+    enemy.seeking_last_seen = true;
+    land_enemy_after_swap(enemy, target);
+    CHECK(enemy.route_count == 0);
+    CHECK(enemy.route_cursor == 0);
+    CHECK(enemy.route_replan_seconds == 0);
+    CHECK_FALSE(enemy.seeking_last_seen);
+    CHECK(enemy.state.timer == timer);
+    CHECK(enemy.state.mode == EnemyMode::Recovery);
+    CHECK(enemy.shot_trace.start == trace.start);
+    CHECK(enemy.shot_trace.end == trace.end);
+    if (source.ranged_attack)
+        CHECK(enemy.shot_trace.remaining_seconds > 0);
+    for (int i = 0; i < 100; ++i)
+    {
+        const auto events = fight.step(world, enemy, origin);
+        REQUIRE(events.windups + events.shots + events.strikes == 0);
+    }
+    CHECK(fight.player.health == health);
+}
+
+TEST_CASE("swap shooter checks new sight and the actual firing ray")
+{
+    SwapRoom room;
+    auto& enemy = room.session.enemies.front();
+    enemy.ranged_attack = true;
+    enemy.lunge_attack = false;
+    enemy.state.mode = EnemyMode::Windup;
+    land_enemy_after_swap(enemy, {});
+    const glm::vec3 target{6, 0, 0};
+    auto& walls = room.session.world_colliders;
+    walls.push_back({.bounds = {{2, 0, -1}, {3, 3, 1}}});
+    Fight fight;
+    for (int i = 0; i < 150; ++i)
+        REQUIRE(fight.step(WorldQuery{walls}, enemy, target).windups == 0);
+    walls.pop_back();
+    REQUIRE(fight.step(WorldQuery{walls}, enemy, target).windups == 1);
+    walls.push_back({.bounds = {{2, 0, -1}, {3, 3, 1}}});
+    unsigned shots = 0;
+    for (int i = 0; i < 90; ++i)
+        shots += fight.step(WorldQuery{walls}, enemy, target).shots;
+    REQUIRE(shots == 1);
+    CHECK(enemy.shot_trace.end.x == doctest::Approx(2));
+    CHECK(fight.player.health == 100);
+}
+
+TEST_CASE("swap preserves fixed hazard contacts at world coordinates")
+{
+    SwapRoom room;
+    room.session.combat.hazards.push_back({.bounds = {{5, 0, -1}, {7, 2, 1}}, .damage_per_second = 20});
+    room.load();
+    REQUIRE(room.game.try_swap({1}));
+    const auto contacts = room.game.debug_apply_combat_threats(
+        make_player_aabb(room.game.debug_player_position(), .3F, 1.8F),
+        room.game.debug_player_eye_position(),
+        .1F
+    );
+    CHECK(contacts.hazard_contacts == 1);
+    CHECK(room.game.player_combat_state().health == 98);
 }
 
 TEST_CASE("swap execution is unavailable outside the exact countercurrent map")
@@ -448,6 +589,58 @@ TEST_CASE("swap requires grounded actors and stable support at both exact destin
     }
     room.load();
     rejected(room.game.query_swap(), failure);
+}
+
+TEST_CASE("countercurrent swap rebuilds a route across the stairs and resumes attacks")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto session = LevelSessionBuilder{{}}.build(RelayCore::core::asset_path("levels/countercurrent.toml"));
+    REQUIRE(session.physics_fixture);
+    const WorldQuery world{*session.physics_fixture};
+    for (const bool down : {false, true})
+        for (const auto& original : session.enemies)
+        {
+            CAPTURE(down);
+            CAPTURE(original.ranged_attack);
+            GameWorldRuntime game;
+            game.load_level_session({}, session);
+            auto save = game.capture_saved_game(0, false);
+            save.player.grounded = true;
+            auto& target = original.ranged_attack ? save.enemies.front() : save.enemies.back();
+            if (down)
+            {
+                save.enemies.front().mode = EnemyMode::Dead;
+                target.mode = EnemyMode::Idle;
+                save.player.position = save.enemies.front().position;
+                target.position = session.spawn_position;
+            }
+            aim(save, target.position + glm::vec3{0, .5F, 0});
+            game.restore_saved_game(save);
+            REQUIRE(game.try_swap({target.entity_index}));
+            auto enemy = original.ranged_attack ? game.enemies().front() : game.enemies().back();
+            Fight fight;
+            unsigned warnings = 0;
+            for (int tick = 0; tick < 1440 && fight.player.health == 100; ++tick)
+            {
+                const auto events = fight.step(world, enemy, target.position);
+                warnings += events.windups;
+                if (tick == 0 && !original.ranged_attack)
+                {
+                    CHECK(enemy.route_goal == target.position);
+                    CHECK(enemy.route_count > 1);
+                }
+            }
+            CAPTURE(enemy.state.position.x);
+            CAPTURE(enemy.state.position.y);
+            CAPTURE(enemy.state.position.z);
+            CAPTURE(enemy.route_count);
+            CAPTURE(enemy.route_cursor);
+            CHECK(warnings > 0);
+            CHECK(fight.player.health < 100);
+            if (!original.ranged_attack)
+                CHECK(std::abs(enemy.state.position.y - target.position.y) < .1F);
+        }
 }
 
 TEST_CASE("countercurrent swap queries both gallery enemies and preserves live state")

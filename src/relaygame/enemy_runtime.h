@@ -14,6 +14,12 @@ namespace RelayGame
         .step_height = .15F
     };
 
+    inline constexpr auto stair_collision = [] {
+        auto config = enemy_collision;
+        config.step_height = config.max_ground_snap_distance = .2F;
+        return config;
+    }();
+
     enum class EnemyMode : std::uint8_t {
         Idle,
         Chasing,
@@ -51,6 +57,8 @@ namespace RelayGame
         bool lunge_attack = false;
         bool ranged_attack = false;
         std::vector<glm::vec3> route_points;
+        std::size_t swap_point_count = 0;
+        bool displaced = false;
         std::array<std::uint16_t, 16> static_route_links{};
         std::array<std::uint16_t, 16> static_route_known{};
         bool route_links_prepared = false;
@@ -65,6 +73,7 @@ namespace RelayGame
         RelayCore::gameplay::CombatHitFeedback hit_feedback{};
     };
 
+    void land_enemy_after_swap(RuntimeEnemy& enemy, glm::vec3 feet) noexcept;
     void update_enemy_presentation(RuntimeEnemy& enemy, const glm::vec3& displacement, float dt);
 
     [[nodiscard]] auto build_enemies(const RelayCore::BlockoutLevel& level) -> std::vector<RuntimeEnemy>;

@@ -1041,6 +1041,7 @@ namespace RelayGame
             enemies_[i].route_count = enemies_[i].route_cursor = 0;
             enemies_[i].route_replan_seconds = 0;
             enemies_[i].seeking_last_seen = false;
+            enemies_[i].displaced = false;
             enemies_[i].shot_trace = {};
         }
         player_controller_.restore_state(save.player);
