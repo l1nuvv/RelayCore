@@ -88,9 +88,9 @@ namespace RelayGame
 
     void DemoGame::request_episode(EpisodeRequest request, RelayCore::EngineServices& services)
     {
-        if (screen_ != Screen::MainMenu)
-            return;
         const bool explicit_practice = request == EpisodeRequest::PracticeRoute;
+        if (screen_ != Screen::MainMenu && !(explicit_practice && practice_results_visible()))
+            return;
         const bool practice_only = practice_only_route_selected();
         if (practice_only && (request == EpisodeRequest::New || request == EpisodeRequest::ConfirmedNew))
             return;
@@ -160,6 +160,7 @@ namespace RelayGame
         scene_time_ = played_seconds_;
         autosave_elapsed_ = 0;
         saved_step_ = runtime_.mission_status().current_step;
+        practice_attempt_ = practice;
         progress_enabled_ = !practice;
         progress_message_.clear();
         show_settings_ = false;
@@ -208,6 +209,7 @@ namespace RelayGame
         services.renderer().set_iteration_diagnostics({});
         services.renderer().set_world_diagnostics({});
         runtime_.publish_diagnostics(services.renderer());
+        practice_attempt_ = false;
         progress_enabled_ = false;
         played_seconds_ = 0;
         scene_time_ = 0;
@@ -231,6 +233,12 @@ namespace RelayGame
                 played_seconds_
             );
             campaign_completion_logged_ = true;
+        }
+        if (practice_attempt_ && !editor_return_)
+        {
+            auto [best, inserted] = practice_bests_.try_emplace(new_game_level_, played_seconds_);
+            if (!inserted)
+                best->second = std::min(best->second, played_seconds_);
         }
         change_screen(runtime_.ending() ? Screen::Finale : Screen::Complete, services);
         finale_time_ = 0;

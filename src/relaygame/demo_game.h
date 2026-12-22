@@ -12,6 +12,7 @@
 #include "relaygame/world_scene_renderer.h"
 
 #include <future>
+#include <map>
 #include <memory>
 #include <optional>
 
@@ -107,6 +108,13 @@ namespace RelayGame
         std::string progress_message_;
         Screen screen_ = Screen::MainMenu;
         bool progress_enabled_ = false;
+        // The route picker is immutable outside the main menu, including across chapter transitions.
+        bool practice_attempt_ = false;
+        std::map<std::string, float> practice_bests_;
+        [[nodiscard]] auto practice_results_visible() const noexcept -> bool
+        {
+            return screen_ == Screen::Complete && practice_attempt_ && !editor_return_;
+        }
         bool menu_bindings_dirty_ = true;
         bool show_settings_ = false;
         bool show_mission_history_ = false;

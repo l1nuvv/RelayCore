@@ -122,6 +122,8 @@ namespace RelayGame
     {
         RELAYCORE_PROFILE_ZONE_N("DemoGame::on_startup");
         logged_settings_.reset();
+        practice_attempt_ = false;
+        practice_bests_.clear();
         campaign_completion_logged_ = false;
         RelayCore::log::info(
             "[gameplay] Session build: version={} compiled={} {} configuration={} "

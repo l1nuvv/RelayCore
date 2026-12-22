@@ -634,7 +634,55 @@ int main(int argc, char** argv)
                 && control("to-menu")->GetInnerRML() == "В главное меню",
             "Practice did not reach the next chapter or incorrectly offered to save it"
         );
-        click("to-menu");
+        // A zone at an isolated fixture entry finishes the run through the normal simulation update.
+        // The selected start is Intake, not the last chapter or this fixture.
+        const auto finish_map = directory.path() / "practice-finish.toml";
+        std::ofstream{finish_map} << R"(
+[[solid]]
+origin = [0,-0.1,0]
+size = [4,0.2,4]
+material = "concrete"
+[[entity]]
+classname = "player_spawn"
+origin = [0,0.02,0]
+[[entity]]
+classname = "level_entry"
+targetname = "arrival"
+origin = [0,0.02,0]
+[[entity]]
+classname = "mission_step"
+kind = "zone"
+origin = [0,1,0]
+size = [3,3,3]
+title = "Finish"
+)";
+        const auto finish_practice = [&] {
+            game.transition_to({.destination = finish_map, .entry = "arrival"}, services);
+            game.on_update(frame, services);
+            (void) draw("");
+            require(control("practice-replay")->IsVisible(true), "A finished practice did not offer replay");
+            return control("practice-best")->GetInnerRML();
+        };
+        click("resume");
+        const auto first_best = finish_practice();
+        require(first_best.starts_with("Лучшее за этот запуск: "), "Practice did not report its session best");
+        click("practice-replay");
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        require(
+            control("menu-title")->GetInnerRML() == "Мастерская сектора 01"
+                && control("pause-objective-title")->GetInnerRML().find("Задача 1/") != std::string::npos,
+            "Replay did not return to fresh progress on the originally selected route"
+        );
+        click("resume");
+        for (int tick = 0; tick != 30; ++tick)
+            game.on_update(frame, services);
+        require(finish_practice() == first_best, "A slower practice replaced the previous best");
+        require(
+            control("played-time")->GetInnerRML() == "Время попытки: 0:00,52",
+            "The replay timer continued the previous attempt"
+        );
+        click("complete-menu");
         (void) draw("");
         require(
             !before_trial.empty() && progress_bytes() == before_trial

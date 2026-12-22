@@ -27,6 +27,12 @@ namespace RelayGame
             return window.vsync_enabled();
         }
 
+        [[nodiscard]] auto practice_time(float seconds) -> std::string
+        {
+            const auto centiseconds = std::llround(static_cast<double>(seconds) * 100);
+            return std::format("{}:{:02},{:02}", centiseconds / 6000, centiseconds / 100 % 60, centiseconds % 100);
+        }
+
         [[nodiscard]] auto level_label(std::string_view path) -> std::string_view
         {
             const auto separator = path.find_last_of("/\\");
@@ -253,6 +259,8 @@ namespace RelayGame
             else if (name == "new" && screen_ == Screen::MainMenu)
                 request_episode(EpisodeRequest::New, services);
             else if (name == "practice-route" && screen_ == Screen::MainMenu)
+                request_episode(EpisodeRequest::PracticeRoute, services);
+            else if (name == "practice-replay" && practice_results_visible())
                 request_episode(EpisodeRequest::PracticeRoute, services);
             else if (name == "confirm" && screen_ == Screen::MainMenu && confirm_new_game_)
                 request_episode(EpisodeRequest::ConfirmedNew, services);
@@ -592,6 +600,9 @@ namespace RelayGame
             editor_return_ && !editor_.active() && services.renderer().developer_ui_available()
         );
         ui.set_visible("complete-editor", editor_return_.has_value() && services.renderer().developer_ui_available());
+        const bool practice_result = practice_results_visible();
+        ui.set_visible("practice-replay", practice_result);
+        ui.set_visible("practice-best", practice_result);
         if (complete)
         {
             const auto mission = runtime_.mission_status();
@@ -599,9 +610,14 @@ namespace RelayGame
             ui.set_text("complete-detail", mission.detail);
             ui.set_text(
                 "played-time",
-                "Время прохождения: " + std::to_string(int(played_seconds_) / 60) + ":"
-                    + (int(played_seconds_) % 60 < 10 ? "0" : "") + std::to_string(int(played_seconds_) % 60)
+                practice_result
+                    ? "Время попытки: " + practice_time(played_seconds_)
+                    : std::format("Время прохождения: {}:{:02}", int(played_seconds_) / 60, int(played_seconds_) % 60)
             );
+            if (practice_result)
+                ui.set_text(
+                    "practice-best", "Лучшее за этот запуск: " + practice_time(practice_bests_.at(new_game_level_))
+                );
         }
         ui.set_text("progress-error", progress_message_);
         ui.set_visible("progress-error", !progress_message_.empty());
