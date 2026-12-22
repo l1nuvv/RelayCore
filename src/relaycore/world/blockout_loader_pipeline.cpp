@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <toml++/toml.hpp>
 #include <unordered_map>
 #include <utility>
@@ -159,6 +160,24 @@ namespace RelayCore::detail
             }
         }
 
+        const toml::array* optional_level_section(const toml::table& data, std::string_view name)
+        {
+            const toml::node* node = data.get(name);
+            if (node == nullptr)
+            {
+                return nullptr;
+            }
+            if (const auto* entries = node->as_array())
+            {
+                return entries;
+            }
+            const auto position = node->source().begin;
+            throw std::runtime_error(
+                "Expected an array of tables for '[[" + std::string{name} + "]]' at line "
+                + std::to_string(position.line) + ", column " + std::to_string(position.column)
+            );
+        }
+
         void build_level_from_document(
             const toml::table& data,
             BlockoutLevel& level,
@@ -167,16 +186,16 @@ namespace RelayCore::detail
             std::unordered_map<std::string, ModuleTemplateData>& module_templates
         )
         {
-            if (const toml::array* templates = data["solid_template"].as_array(); templates != nullptr)
+            if (const toml::array* templates = optional_level_section(data, "solid_template"); templates != nullptr)
             {
                 build_solid_templates(*templates, solid_templates);
             }
-            if (const toml::array* templates = data["module_template"].as_array(); templates != nullptr)
+            if (const toml::array* templates = optional_level_section(data, "module_template"); templates != nullptr)
             {
                 build_module_templates(*templates, module_templates);
             }
 
-            if (const toml::array* entries = data["module_instance"].as_array(); entries != nullptr)
+            if (const toml::array* entries = optional_level_section(data, "module_instance"); entries != nullptr)
             {
                 append_module_instances(
                     *entries,
@@ -189,27 +208,27 @@ namespace RelayCore::detail
                 );
             }
 
-            if (const toml::array* entries = data["solid_instance"].as_array(); entries != nullptr)
+            if (const toml::array* entries = optional_level_section(data, "solid_instance"); entries != nullptr)
             {
                 append_solid_instances(*entries, solid_templates, anchors, level.solids, level.solid_sources);
             }
 
-            if (const toml::array* entries = data["solid"].as_array(); entries != nullptr)
+            if (const toml::array* entries = optional_level_section(data, "solid"); entries != nullptr)
             {
                 append_solid_entries(*entries, anchors, level.solids, level.solid_sources);
             }
 
-            if (const toml::array* entries = data["solid_group"].as_array(); entries != nullptr)
+            if (const toml::array* entries = optional_level_section(data, "solid_group"); entries != nullptr)
             {
                 append_solid_group_entries(*entries, anchors, level.solids, level.solid_sources);
             }
 
-            if (const toml::array* entries = data["entity"].as_array(); entries != nullptr)
+            if (const toml::array* entries = optional_level_section(data, "entity"); entries != nullptr)
             {
                 append_entity_entries(*entries, anchors, level.entities, level.entity_sources);
             }
 
-            if (const toml::array* entries = data["entity_group"].as_array(); entries != nullptr)
+            if (const toml::array* entries = optional_level_section(data, "entity_group"); entries != nullptr)
             {
                 append_entity_group_entries(*entries, anchors, level.entities, level.entity_sources);
             }

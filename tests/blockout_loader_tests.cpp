@@ -28,6 +28,27 @@ TEST_CASE("blockout loader preserves integer properties instead of converting th
     CHECK(level.entities.front().properties.at("enabled") == "false");
 }
 
+TEST_CASE("blockout loader rejects a single TOML table where a level section requires an array")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto path = temp.path() / "wrong_section.toml";
+    for (const char* section : {
+             "solid_template", "module_template", "module_instance", "solid_instance",
+             "solid", "solid_group", "entity", "entity_group"
+         })
+    {
+        CAPTURE(section);
+        {
+            std::ofstream out{path};
+            REQUIRE(out.is_open());
+            out << "# Map section with a missing bracket pair\n[" << section << "]\n";
+        }
+        const auto expected = "[[" + std::string{section} + "]]' at line 2, column 1";
+        CHECK_THROWS_WITH(static_cast<void>(RelayCore::load_blockout_level(path)), doctest::Contains(expected));
+    }
+}
+
 TEST_CASE("blockout loader rejects non-finite and unrepresentable geometry values")
 {
     RelayCore::test::ScopedTempDirectory temp;
