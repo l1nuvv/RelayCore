@@ -132,6 +132,7 @@ namespace RelayGame
                 number(table, "pitch", -1.55334306F, 1.55334306F)
             };
             save.player.grounded = required<bool>(table, "grounded");
+            save.player.crouched = table.contains("crouched") && required<bool>(table, "crouched");
             auto& world = save.world;
             world.level_path = required<std::string>(table, "level_path");
             world.registry_signature = identifier(table, "registry_signature");
@@ -468,6 +469,7 @@ namespace RelayGame
             {"yaw", player.view_angles.x},
             {"pitch", player.view_angles.y},
             {"grounded", player.grounded},
+            {"crouched", player.crouched},
             {"inventory", pack_strings(world.inventory_item_ids)},
             {"activated", pack_strings(world.activated_target_ids)},
             {"signaled", pack_strings(world.signaled_target_ids)},

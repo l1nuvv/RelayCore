@@ -42,6 +42,7 @@ namespace RelayGame
         KeyBinding jump{SDL_SCANCODE_SPACE, SDL_SCANCODE_UNKNOWN};
         KeyBinding sprint{SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT};
         KeyBinding slow{SDL_SCANCODE_LALT, SDL_SCANCODE_RALT};
+        KeyBinding crouch{SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL};
         KeyBinding noclip_down{SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL};
         std::uint8_t primary_attack_button = SDL_BUTTON_LEFT;
         std::string primary_attack_label{"Mouse1"};
@@ -107,6 +108,7 @@ namespace RelayGame
             glm::vec3 velocity{};
             glm::vec2 view_angles{};
             bool grounded = false;
+            bool crouched = false;
         };
 
         [[nodiscard]] auto capture_state() const noexcept -> State;
@@ -187,6 +189,9 @@ namespace RelayGame
         [[nodiscard]] auto collision_query_diagnostics() const noexcept -> const CollisionQueryDiagnostics&;
 
     private:
+        static constexpr float kCrouchedHeightRatio = 0.60F;
+        [[nodiscard]] auto stance_scale() const noexcept -> float { return crouched_ ? kCrouchedHeightRatio : 1.0F; }
+
         static constexpr float kStaticCollisionCellSize = 4.0F;
 
         void toggle_noclip() noexcept;
@@ -228,6 +233,7 @@ namespace RelayGame
         float pending_pitch_delta_ = 0.0F;
         float eye_offset_ = 0.0F;
         bool grounded_ = false;
+        bool crouched_ = false;
         MovementMode movement_mode_ = MovementMode::Air;
         float noclip_speed_ = 8.0F;
         float noclip_fast_multiplier_ = 3.0F;

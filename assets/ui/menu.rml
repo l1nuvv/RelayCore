@@ -43,7 +43,7 @@
 <button id="save-settings" class="primary" data-action="save-settings">Сохранить настройки</button>
 <button id="revert-settings" data-action="revert-settings">Отменить несохранённые изменения</button><div id="settings-message" class="error"></div>
 </div>
-<div id="controls" class="secondary">WASD — движение · Shift — бег · Alt — медленный шаг<br />Space — прыжок · E — взаимодействие · F — фонарик</div>
+<div id="controls" class="secondary">WASD — движение · Shift — бег · Alt — медленный шаг · Ctrl — присесть<br />Space — прыжок · E — взаимодействие · F — фонарик</div>
 <div id="update-section"><button id="check-update" data-action="check-update">Проверить обновления</button><div id="update-message" class="secondary"></div><div id="update-available"><p id="update-size"></p><div id="update-notes"></div><p class="secondary">Игра закроется на время обновления. Сохранения останутся.</p><button data-action="install-update">Обновить и перезапустить</button></div></div>
 <button id="quit" data-action="quit">Выйти из игры</button>
 </div></body></rml>

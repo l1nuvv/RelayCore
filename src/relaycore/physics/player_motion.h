@@ -30,6 +30,7 @@ namespace RelayCore::physics
         bool jump_pressed = false;
         bool sprint = false;
         bool slow = false;
+        bool crouch = false;
     };
 
     struct PlayerMotionState {

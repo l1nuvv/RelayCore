@@ -39,6 +39,18 @@ namespace RelayCore::physics
         return result;
     }
 
+    auto WorldQuery::overlaps_volume(const Aabb& bounds) const -> bool
+    {
+        if (dynamic_overlap(bounds))
+            return true;
+        if (physics_)
+            return physics_->overlap_box((bounds.maxs + bounds.mins) * 0.5F, (bounds.maxs - bounds.mins) * 0.5F)
+                .has_value();
+        return std::ranges::any_of(colliders_[0], [&](const auto& collider) {
+            return overlaps(bounds, collider.bounds, 0);
+        });
+    }
+
     auto WorldQuery::dynamic_overlap(const Aabb& bounds) const -> bool
     {
         RELAYCORE_PROFILE_FUNCTION();
