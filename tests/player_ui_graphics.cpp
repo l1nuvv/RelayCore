@@ -495,12 +495,17 @@ int main(int argc, char** argv)
             "Failed settings save did not keep the settings panel open in Pause"
         );
         std::filesystem::remove(blocked_settings);
+        auto* volume = dynamic_cast<Rml::ElementFormControl*>(control("volume"));
+        require(volume && volume->Focus(), "Cannot focus the volume slider");
+        const auto volume_before_close = volume->GetValue();
         key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
         (void) draw("");
         require(
             delegate->frame_rate_limit() == 60 && !control("volume")->IsVisible(true),
             "Escape did not close visible settings without resuming gameplay"
         );
+        key(SDL_SCANCODE_RIGHT, SDLK_RIGHT);
+        require(volume->GetValue() == volume_before_close, "A hidden volume slider still accepted arrow keys");
         click("settings-button");
         click("resume");
         require(delegate->frame_rate_limit() == 0, "Resume retained the pause limit");
@@ -519,6 +524,15 @@ int main(int argc, char** argv)
         );
         click("to-menu");
         require(renderer.player_ui().captures_input(), "Save and menu lost UI focus");
+        (void) draw("");
+        key(SDL_SCANCODE_RETURN, SDLK_RETURN);
+        require(
+            window.relative_mouse_mode() && !renderer.player_ui().captures_input(),
+            "Enter after Save and Menu activated the hidden pause button instead of Continue"
+        );
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        click("to-menu");
         (void) draw("");
         change("scenario", "levels/cooling_loop.toml");
         (void) draw("");

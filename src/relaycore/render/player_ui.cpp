@@ -174,6 +174,9 @@ namespace RelayCore::render
         const auto display = visible ? "block" : "none";
         if (element->GetProperty<Rml::String>("display") != display)
         {
+            // RmlUi keeps keyboard focus when display:none hides a control or its parent.
+            if (!visible && captures_input() && element->Contains(state_->context->GetFocusElement()))
+                state_->menu->Focus();
             state_->menu_draws_valid = false;
             element->SetProperty("display", display);
         }
