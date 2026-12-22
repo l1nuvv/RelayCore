@@ -88,22 +88,31 @@ def gauge():
     needle("Measured pressure hand", 104,.173,.010,.044,.069,black)
     disc("Needle spindle washer",cx,cy,.069,.075,.020,iron,20)
     disc("Capped spindle",cx,cy,.074,.081,.013,brass,16)
-    # Our own simple engraved Cyrillic line alphabet; no installed font needed for the nameplate.
-    glyphs = {
-        "Ш": [[(0,1),(0,0),(1,0),(1,1)],[(.5,1),(.5,0)]],
-        "Л": [[(0,0),(.20,.12),(.31,1),(1,1),(1,0)]],
-        "Ю": [[(0,0),(0,1)],[(0,.50),(.37,.50)],[(.37,.15),(.37,.84),(.52,1),(.85,1),(1,.85),(1,.15),(.85,0),(.52,0),(.37,.15)]],
-        "З": [[(0,.84),(.22,1),(.81,1),(1,.81),(.94,.64),(.65,.50),(.29,.50)],[(.65,.50),(.95,.36),(1,.18),(.80,0),(.19,0),(0,.14)]],
-    }
-    def lettering(word,x,y,height,z,mat):
-        w = height*.66
-        for i,c in enumerate(word):
-            for path in glyphs[c]:
-                line("Engraved "+c,[(x+i*w*1.48+u*w,y+v*height) for u,v in path],z,.0036,mat)
-
     box = workshop.bay_box
     box("Metering certificate",(.255,.170,.016),(.222,.091,.014),brass,.004)
-    lettering("ШЛЮЗ",.180,.159,.039,.024,black)
+
+    # Typeset the legend in RelayCore's bundled Cyrillic face. Fit the actual ink
+    # bounds, not the font line box, so the four stamped letters sit on the plate centre.
+    caption = bpy.data.curves.new("ШЛЮЗ", "FONT")
+    caption.font = bpy.data.fonts.load(str(ROOT / "assets/fonts/RobotoMono-Regular.ttf"))
+    caption.body = "ШЛЮЗ"
+    caption.resolution_u = 6
+    caption.materials.append(black)
+    stamp = bpy.data.objects.new("Engraved sluice legend", caption)
+    bpy.context.collection.objects.link(stamp)
+    bpy.ops.object.select_all(action="DESELECT")
+    stamp.select_set(True)
+    bpy.context.view_layer.objects.active = stamp
+    bpy.ops.object.convert(target="MESH")
+    corners = [v.co for v in stamp.data.vertices]
+    xmin, xmax = min(v.x for v in corners), max(v.x for v in corners)
+    ymin, ymax = min(v.y for v in corners), max(v.y for v in corners)
+    scale = min(.172 / (xmax-xmin), .047 / (ymax-ymin))
+    for v in corners:
+        v.x = (v.x - (xmin+xmax)/2) * scale
+        v.y = (v.y - (ymin+ymax)/2) * scale
+    stamp.rotation_euler.x = radians(90)
+    stamp.location = xyz((.255,.170,.024))
     box("Recessed takeoff diagram",(.258,-.036,.016),(.210,.251,.014),iron,.009)
     # Two clearly traced sample lines feed a differential element. These are inspection markings,
     # not pushbuttons or a second set of mission lamps.
