@@ -4,6 +4,8 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
+#include <span>
+#include <vector>
 
 namespace RelayCore::render
 {
@@ -17,6 +19,16 @@ namespace RelayCore::render
         float normal_length;
     };
     using ShadowFrustum = std::array<ShadowFrustumPlane, 6>;
+
+    struct ShadowCasterBounds {
+        const RenderItem* item;
+        glm::vec4 sphere;
+    };
+    void select_point_shadow_candidates(
+        std::span<const ShadowCasterBounds> casters,
+        const LocalLight& light,
+        std::vector<ShadowCasterBounds>& candidates
+    );
 
     [[nodiscard]] auto safe_shadow_direction(const glm::vec3& direction) -> glm::vec3;
     [[nodiscard]] auto choose_shadow_up(const glm::vec3& direction) -> glm::vec3;

@@ -1379,11 +1379,7 @@ namespace RelayCore::render
         std::array<std::unique_ptr<ShadowImage>, 3> shadow_maps;
         std::unique_ptr<ShadowImage> point_shadows;
         std::array<VkPipeline, 3> shadow_pipelines{};
-        struct PreparedShadowCaster {
-            const RenderItem* item;
-            glm::vec4 sphere;
-        };
-        std::vector<PreparedShadowCaster> shadow_bounds;
+        std::vector<ShadowCasterBounds> shadow_bounds, point_shadow_bounds;
         std::vector<const RenderItem*> shadow_caster_items;
         std::vector<ShadowCaster> shadow_caster_keys;
         Texture2D atlas_source;
@@ -3471,29 +3467,21 @@ namespace RelayCore::render
             const uint32_t layer,
             const glm::mat4& view_projection,
             const int kind,
+            const std::span<const ShadowCasterBounds> candidates,
             const LocalLight* light = nullptr
         )
         {
             const auto planes = shadow_frustum_planes(view_projection);
-            const auto visible = [&](const PreparedShadowCaster& caster) {
+            const auto visible = [&](const ShadowCasterBounds& caster) {
                 const auto& item = *caster.item;
                 if (kind == 0 && !item.casts_directional_shadow)
                     return false;
                 const auto sphere = caster.sphere;
-                if (!sphere_intersects_shadow_frustum(planes, glm::vec3(sphere), sphere.w))
-                    return false;
-                if (light)
-                {
-                    const auto delta = glm::vec3(sphere) - light->position;
-                    const auto range = light->radius + sphere.w;
-                    if (glm::dot(delta, delta) > range * range)
-                        return false;
-                }
-                return true;
+                return sphere_intersects_shadow_frustum(planes, glm::vec3(sphere), sphere.w);
             };
             shadow_caster_keys.clear();
             shadow_caster_items.clear();
-            for (const auto& caster : shadow_bounds)
+            for (const auto& caster : candidates)
                 if (visible(caster))
                 {
                     const auto& item = *caster.item;
@@ -3662,7 +3650,7 @@ namespace RelayCore::render
             {
                 auto& map = *shadow_maps[i];
                 if (i == 2 ? spot.enabled : shadow_parameters.flags.x != 0)
-                    draw_shadow(items, map, 0, shadow_parameters.view_projection[i], i == 2 ? 1 : 0);
+                    draw_shadow(items, map, 0, shadow_parameters.view_projection[i], i == 2 ? 1 : 0, shadow_bounds);
                 else
                     clear_shadow_layer(map, 0);
             }
@@ -3680,6 +3668,7 @@ namespace RelayCore::render
                         || !sphere_intersects_shadow_frustum(planes, light.position, light.radius))
                         continue;
                     shadow_parameters.flags.w |= 1 << i;
+                    select_point_shadow_candidates(shadow_bounds, light, point_shadow_bounds);
                     for (int face = 0; face < 6; ++face)
                         draw_shadow(
                             items,
@@ -3687,6 +3676,7 @@ namespace RelayCore::render
                             uint32_t(i * 6 + face),
                             point_shadow_view_projection(light, face),
                             2,
+                            point_shadow_bounds,
                             &light
                         );
                 }

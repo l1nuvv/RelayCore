@@ -44,6 +44,24 @@ namespace RelayCore::render
         return true;
     }
 
+    void select_point_shadow_candidates(
+        const std::span<const ShadowCasterBounds> casters,
+        const LocalLight& light,
+        std::vector<ShadowCasterBounds>& candidates
+    )
+    {
+        // The six cube faces share this range, but still have separate frusta and ordered cache keys.
+        candidates.clear();
+        for (const auto& caster : casters)
+        {
+            const auto delta = glm::vec3(caster.sphere) - light.position;
+            const auto range = light.radius + caster.sphere.w;
+            if (glm::dot(delta, delta) > range * range)
+                continue;
+            candidates.push_back(caster);
+        }
+    }
+
     auto choose_shadow_up(const glm::vec3& light_direction) -> glm::vec3
     {
         const glm::vec3 world_up{0.0F, 1.0F, 0.0F};
