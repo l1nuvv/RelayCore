@@ -70,6 +70,12 @@ if(CMAKE_GENERATOR MATCHES "^Ninja")
             "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/collision_fixture_dependencies_test.cmake")
     set_tests_properties(relaycore.tooling.collision_fixture_dependencies PROPERTIES TIMEOUT 60)
+    add_test(NAME relaycore.tooling.collision_tool_link
+        COMMAND "${CMAKE_COMMAND}" "-DBUILD_ROOT=${PROJECT_BINARY_DIR}"
+            "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}" "-DCONFIG=$<CONFIG>"
+            "-DCOMPILER=$<TARGET_FILE:relaycore_collision_compile>" "-DENGINE=$<TARGET_FILE:relaycore_engine>"
+            "-DCOLLISION_IO=$<TARGET_FILE:relaycore_collision_io>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/collision_tool_link_test.cmake")
     add_test(NAME relaycore.tooling.collision_source_fields
         COMMAND "${CMAKE_COMMAND}"
             "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"

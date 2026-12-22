@@ -323,18 +323,12 @@ if (CLANG_FORMAT_EXE AND Git_FOUND)
 endif()
 
 include(RelayCoreModelTools)
+include(RelayCoreCollisionTools)
 add_subdirectory(src/relaycore)
 relaycore_add_model_importer("${PROJECT_SOURCE_DIR}/tools/model_import.cpp"
     "${PROJECT_SOURCE_DIR}/tools/model_import_main.cpp" fastgltf::fastgltf windowscodecs ole32)
 include(cmake/RelayCoreModelAssets.cmake)
-add_executable(relaycore_collision_compile tools/collision_compile.cpp)
-target_link_libraries(relaycore_collision_compile PRIVATE RelayCore::engine RelayCore::toml_headers)
-relaycore_apply_standard_target_settings(relaycore_collision_compile)
-set_target_properties(relaycore_collision_compile PROPERTIES FOLDER "tools" UNITY_BUILD OFF)
-add_custom_command(TARGET relaycore_collision_compile POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy -t "$<TARGET_FILE_DIR:relaycore_collision_compile>"
-        $<TARGET_RUNTIME_DLLS:relaycore_collision_compile>
-    COMMAND_EXPAND_LISTS VERBATIM)
+relaycore_add_collision_compiler()
 include(cmake/RelayCoreCollisionAssets.cmake)
 add_subdirectory(src/relaygame)
 

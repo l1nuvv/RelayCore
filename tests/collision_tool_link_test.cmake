@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 4.0)
+
+# Inspect the actual configured tool, not a reconstruction of its link line. A new
+# dependency can pull the engine in transitively even if the top-level link looks clean.
+foreach(required IN ITEMS BUILD_ROOT NINJA_EXECUTABLE COMPILER ENGINE COLLISION_IO)
+    if(NOT DEFINED ${required} OR "${${required}}" STREQUAL "")
+        message(FATAL_ERROR "${required} is required")
+    endif()
+endforeach()
+if(EXISTS "${BUILD_ROOT}/build-${CONFIG}.ninja")
+    set(config_args -f "build-${CONFIG}.ninja")
+endif()
+file(RELATIVE_PATH executable "${BUILD_ROOT}" "${COMPILER}")
+execute_process(COMMAND "${NINJA_EXECUTABLE}" -C "${BUILD_ROOT}" ${config_args} -t inputs "${executable}"
+    RESULT_VARIABLE status OUTPUT_VARIABLE inputs ERROR_VARIABLE diagnostic)
+if(NOT status STREQUAL "0")
+    message(FATAL_ERROR "Cannot inspect collision compiler dependencies: ${diagnostic}")
+endif()
+string(REPLACE "\\" "/" inputs "${inputs}")
+foreach(library IN ITEMS ENGINE COLLISION_IO)
+    file(RELATIVE_PATH path "${BUILD_ROOT}" "${${library}}")
+    string(FIND "${inputs}" "${path}" found)
+    if((library STREQUAL "ENGINE" AND NOT found EQUAL -1) OR (library STREQUAL "COLLISION_IO" AND found EQUAL -1))
+        message(FATAL_ERROR "Unexpected ${library} dependency for the offline collision compiler: ${path}")
+    endif()
+endforeach()

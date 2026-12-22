@@ -1,6 +1,7 @@
 #pragma once
 
 #include "relaycore/world/blockout_loader_detail_types.h"
+#include "relaycore/world/toml_values.h"
 
 #include <optional>
 #include <string>
@@ -18,11 +19,6 @@ namespace RelayCore::detail
         std::string_view template_name,
         std::string_view instance_name = {}
     ) -> AuthoredSourceLocation;
-
-    [[nodiscard]] const toml::node&
-    get_required_node(const toml::table& table, std::string_view key, std::string_view table_name);
-
-    [[nodiscard]] glm::vec3 parse_vec3(const toml::node& node, std::string_view field_name);
 
     [[nodiscard]] auto
     parse_optional_float_field(const toml::table& table, std::string_view key, std::string_view field_name)

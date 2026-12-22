@@ -1,6 +1,6 @@
 #include "relaycore/physics/collision_asset.h"
-#include "relaycore/world/blockout_loader_parse.h"
 #include "relaycore/world/surface_material_utils.h"
+#include "relaycore/world/toml_values.h"
 
 #include <algorithm>
 #include <array>
