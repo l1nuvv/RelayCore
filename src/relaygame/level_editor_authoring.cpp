@@ -7,7 +7,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <queue>
 #include <sstream>
 #include <stdexcept>
@@ -41,19 +40,8 @@ namespace RelayGame
             return;
         if (std::filesystem::path{path}.extension() == ".rcmodel")
         {
-            const auto model = RelayCore::render::read_model_asset(RelayCore::core::asset_path(path));
-            RelayCore::physics::Aabb box{
-                glm::vec3{std::numeric_limits<float>::max()},
-                glm::vec3{-std::numeric_limits<float>::max()}
-            };
-            for (const auto& part : model.parts)
-                for (const auto& vertex : model.meshes[part.mesh].geometry.vertices)
-                {
-                    const auto position = glm::vec3{part.transform * glm::vec4{vertex.position, 1}};
-                    box.mins = glm::min(box.mins, position);
-                    box.maxs = glm::max(box.maxs, position);
-                }
-            model_bounds_.emplace(path, box);
+            const auto bounds = RelayCore::render::read_model_bounds(RelayCore::core::asset_path(path));
+            model_bounds_.emplace(path, RelayCore::physics::Aabb{bounds.mins, bounds.maxs});
             return;
         }
         const auto mesh = RelayCore::render::load_obj_mesh(RelayCore::core::asset_path(path));

@@ -44,6 +44,12 @@ namespace RelayCore::render
     void write_model_asset(const std::filesystem::path& path, const ModelAssetData& model);
     [[nodiscard]] auto read_model_asset(const std::filesystem::path& path) -> ModelAssetData;
 
+    struct ModelBounds {
+        glm::vec3 mins{}, maxs{};
+    };
+    // Validates the complete product, streaming its textures instead of retaining them.
+    [[nodiscard]] auto read_model_bounds(const std::filesystem::path& path) -> ModelBounds;
+
     // Keeps geometry, albedo and metallic/roughness after validating the complete native product.
     [[nodiscard]] auto read_lighting_model_asset(const std::filesystem::path& path) -> ModelAssetData;
 

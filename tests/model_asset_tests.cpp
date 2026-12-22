@@ -172,6 +172,9 @@ TEST_CASE("lighting model reader validates normal maps even when throwing their 
     CHECK_THROWS_WITH_AS(
         static_cast<void>(read_model_asset(path)), doctest::Contains("normal-map texel"), std::runtime_error
     );
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(read_model_bounds(path)), doctest::Contains("normal-map texel"), std::runtime_error
+    );
 
     bytes[second_chunk_blue] = static_cast<char>(255);
     write(second_chunk_blue);
@@ -179,11 +182,37 @@ TEST_CASE("lighting model reader validates normal maps even when throwing their 
         static_cast<void>(read_lighting_model_asset(path)), doctest::Contains("truncated"), std::runtime_error
     );
 
+    CHECK_THROWS_WITH_AS(static_cast<void>(read_model_bounds(path)), doctest::Contains("truncated"), std::runtime_error);
+
     bytes[20] = 0; // The material still requires tangents even though its normal pixels were discarded.
     write(bytes.size());
     CHECK_THROWS_WITH_AS(
         static_cast<void>(read_lighting_model_asset(path)), doctest::Contains("requires tangents"), std::runtime_error
     );
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(read_model_bounds(path)), doctest::Contains("requires tangents"), std::runtime_error
+    );
+}
+
+TEST_CASE("editor model bounds include all transformed parts and validate streamed base color")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto path = temp.path() / "bounds.rcmodel";
+    auto model = triangle_model();
+    model.parts.push_back({0, 0, glm::translate(glm::mat4{1}, {-4, 8, 2})});
+    auto& texture = model.materials[0].base_color;
+    texture = {257, 65, std::vector<std::uint8_t>(257 * 65 * 4, 255)};
+    write_model_asset(path, model);
+    const auto bounds = read_model_bounds(path);
+    CHECK((bounds.mins == glm::vec3{-4, 2, 1}));
+    CHECK((bounds.maxs == glm::vec3{4, 9, 2}));
+
+    // The last texel is in the tail after the first 64 KiB read.
+    constexpr std::size_t base_offset = 20 + 12 + 3 * 64 + 3 * 4 + 8;
+    auto bytes = read_bytes(path);
+    bytes.at(base_offset + texture.pixels.size() - 1) = 0;
+    std::ofstream(path, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    CHECK_THROWS_WITH_AS(static_cast<void>(read_model_bounds(path)), doctest::Contains("opaque"), std::runtime_error);
 }
 
 TEST_CASE("native model reader rejects truncated arrays and invalid decoded data")
@@ -529,6 +558,7 @@ TEST_CASE("native v6 meshlets round trip and retain v5 indexed products")
     std::ofstream(path, std::ios::binary | std::ios::trunc)
         .write(broken.data(), static_cast<std::streamsize>(broken.size()));
     CHECK_THROWS_WITH_AS(static_cast<void>(read_model_asset(path)), doctest::Contains("meshlet"), std::runtime_error);
+    CHECK_THROWS_WITH_AS(static_cast<void>(read_model_bounds(path)), doctest::Contains("meshlet"), std::runtime_error);
     const auto invalid_v6 = temp.path() / "invalid-v6.rcmodel";
     std::ofstream(invalid_v6, std::ios::binary).write(broken.data(), static_cast<std::streamsize>(broken.size()));
     CHECK_THROWS_WITH_AS(
