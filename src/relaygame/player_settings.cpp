@@ -7,39 +7,36 @@
 
 namespace RelayGame
 {
-    namespace
+    void validate_player_settings(const PlayerSettings& settings)
     {
-        void validate(const PlayerSettings& settings)
-        {
-            const auto range = [](const char* key, float value, float low, float high) {
-                if (!std::isfinite(value) || value < low || value > high)
-                    throw std::runtime_error(std::string{"player_settings."} + key + " is out of range");
-            };
-            if ((settings.bloom_enabled || settings.ssr_enabled) && !settings.hdr_enabled)
-                throw std::runtime_error("player_settings: bloom and SSR require HDR enabled");
-            if (settings.ssgi_quality < 0 || settings.ssgi_quality > 2)
-                throw std::runtime_error("player_settings.ssgi_quality must be 0, 1 or 2");
-            if (settings.reflection_quality < 0 || settings.reflection_quality > 2)
-                throw std::runtime_error("player_settings.reflection_quality must be 0, 1 or 2");
-            if (settings.dof_quality < 0 || settings.dof_quality > 2)
-                throw std::runtime_error("player_settings.dof_quality must be 0, 1 or 2");
-            if (settings.motion_blur_quality < 0 || settings.motion_blur_quality > 2)
-                throw std::runtime_error("player_settings.motion_blur_quality must be 0, 1 or 2");
-            if ((settings.ssgi_quality || settings.dof_quality || settings.motion_blur_quality)
-                && !settings.hdr_enabled)
-                throw std::runtime_error("player_settings: SSGI and lens effects require HDR enabled");
-            if (settings.reflection_quality && !settings.ssr_enabled)
-                throw std::runtime_error("player_settings: improved reflections require SSR enabled");
-            range("render_scale", settings.render_scale, .5F, 1);
-            if ((settings.taa_enabled || settings.render_scale != 1 || settings.dynamic_resolution_enabled)
-                && !settings.hdr_enabled)
-                throw std::runtime_error("player_settings: TAA and scaling require HDR enabled");
-            range("volume", settings.volume, 0, 1);
-            range("sensitivity", settings.sensitivity, 0.0003F, 0.008F);
-            range("fov", settings.fov, 50, 100);
-            range("camera_motion", settings.camera_motion, 0, 1);
-        }
-    } // namespace
+        const auto range = [](const char* key, float value, float low, float high) {
+            if (!std::isfinite(value) || value < low || value > high)
+                throw std::runtime_error(std::string{"player_settings."} + key + " is out of range");
+        };
+        if ((settings.bloom_enabled || settings.ssr_enabled) && !settings.hdr_enabled)
+            throw std::runtime_error("player_settings: bloom and SSR require HDR enabled");
+        if (settings.ssgi_quality < 0 || settings.ssgi_quality > 2)
+            throw std::runtime_error("player_settings.ssgi_quality must be 0, 1 or 2");
+        if (settings.reflection_quality < 0 || settings.reflection_quality > 2)
+            throw std::runtime_error("player_settings.reflection_quality must be 0, 1 or 2");
+        if (settings.dof_quality < 0 || settings.dof_quality > 2)
+            throw std::runtime_error("player_settings.dof_quality must be 0, 1 or 2");
+        if (settings.motion_blur_quality < 0 || settings.motion_blur_quality > 2)
+            throw std::runtime_error("player_settings.motion_blur_quality must be 0, 1 or 2");
+        if ((settings.ssgi_quality || settings.dof_quality || settings.motion_blur_quality)
+            && !settings.hdr_enabled)
+            throw std::runtime_error("player_settings: SSGI and lens effects require HDR enabled");
+        if (settings.reflection_quality && !settings.ssr_enabled)
+            throw std::runtime_error("player_settings: improved reflections require SSR enabled");
+        range("render_scale", settings.render_scale, .5F, 1);
+        if ((settings.taa_enabled || settings.render_scale != 1 || settings.dynamic_resolution_enabled)
+            && !settings.hdr_enabled)
+            throw std::runtime_error("player_settings: TAA and scaling require HDR enabled");
+        range("volume", settings.volume, 0, 1);
+        range("sensitivity", settings.sensitivity, 0.0003F, 0.008F);
+        range("fov", settings.fov, 50, 100);
+        range("camera_motion", settings.camera_motion, 0, 1);
+    }
 
     void apply_graphics_preset(PlayerSettings& settings, GraphicsPreset preset)
     {
@@ -182,13 +179,13 @@ namespace RelayGame
                 throw std::runtime_error("player_settings.dynamic_resolution_enabled must be a boolean");
             defaults.dynamic_resolution_enabled = *value;
         }
-        validate(defaults);
+        validate_player_settings(defaults);
         return defaults;
     }
 
     void save_player_settings(const std::filesystem::path& path, const PlayerSettings& settings)
     {
-        validate(settings);
+        validate_player_settings(settings);
         const toml::table table{
             {"volume", settings.volume},
             {"sensitivity", settings.sensitivity},

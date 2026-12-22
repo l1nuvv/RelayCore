@@ -510,6 +510,21 @@ int main(int argc, char** argv)
                 && !control("settings-message")->GetInnerRML().empty(),
             "Failed settings save did not keep the settings panel open in Pause"
         );
+        change("volume", "0.12");
+        change("fov", "91");
+        change("vsync", settings.vsync ? "0" : "1");
+        click("revert-settings");
+        (void) draw("");
+        require(
+            control("revert-settings")->HasAttribute("disabled") && control("settings-message")->GetInnerRML().empty()
+                && renderer.config().hdr_enabled == settings.hdr_enabled
+                && renderer.config().render_scale == settings.render_scale
+                && window.vsync_enabled() == settings.vsync
+                && control("volume-label")->GetInnerRML() == "35 %" && control("fov-label")->GetInnerRML() == "82°"
+                && RelayGame::load_player_settings(user_path / "player_settings.toml", {}) == settings,
+            "Revert did not restore the last saved custom profile with the settings write path blocked"
+        );
+        change("hdr", "0");
         std::filesystem::remove(blocked_settings);
         auto* volume = dynamic_cast<Rml::ElementFormControl*>(control("volume"));
         require(volume && volume->Focus(), "Cannot focus the volume slider");
@@ -576,8 +591,13 @@ int main(int argc, char** argv)
                        == RelayCore::core::asset_path("levels/pressure_transfer.toml").string(),
             "Changing the route allowed a stale confirmation to replace the saved game"
         );
+        click("settings-button");
+        change("fov", "91");
+        std::filesystem::create_directory(blocked_settings);
+        click("revert-settings");
         click("continue");
-        require(window.relative_mouse_mode(), "Continue did not start saved gameplay");
+        require(window.relative_mouse_mode(), "Continue after Revert tried to save discarded settings");
+        std::filesystem::remove(blocked_settings);
         game.transition_to({.destination = RelayCore::core::asset_path("levels/missing-rmlui-test.toml")}, services);
         (void) draw("transition-error");
         require(

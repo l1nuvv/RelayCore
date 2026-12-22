@@ -281,6 +281,24 @@ namespace RelayGame
                 {
                     settings_message_ = error.what();
                 }
+            } else if (name == "revert-settings" && show_settings_ && settings_dirty_)
+            {
+                const auto edited = settings_;
+                try
+                {
+                    // Startup defaults may not have come from a validated profile on disk.
+                    validate_player_settings(settings_baseline_);
+                    settings_ = settings_baseline_;
+                    apply_player_settings(services);
+                    settings_.vsync = apply_window_vsync(services.window(), settings_.vsync);
+                    settings_dirty_ = settings_ != settings_baseline_;
+                    settings_message_.clear();
+                } catch (const std::exception& error)
+                {
+                    // A failed renderer preparation leaves the live configuration in place.
+                    settings_ = edited;
+                    settings_message_ = error.what();
+                }
             } else if (name == "volume" || name == "sensitivity" || name == "fov" || name == "camera-motion"
                        || name == "vsync" || name == "hdr" || name == "bloom" || name == "ssao" || name == "ssr"
                        || name == "volumetrics" || name == "taa" || name == "render-scale"
@@ -550,6 +568,7 @@ namespace RelayGame
             "render-scale-label",
             std::to_string(static_cast<int>(std::lround(settings_.render_scale * 100))) + "%"
         );
+        ui.set_disabled("revert-settings", !settings_dirty_);
         ui.set_text("settings-message", settings_message_);
         ui.set_visible("controls", !complete);
         ui.set_visible("update-notice", main && update_notification_);

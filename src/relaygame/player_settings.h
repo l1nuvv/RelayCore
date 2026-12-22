@@ -32,6 +32,7 @@ namespace RelayGame
         bool dynamic_resolution_enabled = false;
     };
 
+    void validate_player_settings(const PlayerSettings& settings);
     void apply_graphics_preset(PlayerSettings& settings, GraphicsPreset preset);
     [[nodiscard]] auto graphics_preset(const PlayerSettings& settings) -> GraphicsPreset;
 

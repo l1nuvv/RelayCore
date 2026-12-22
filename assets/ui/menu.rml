@@ -34,7 +34,8 @@
 <label>Сглаживание TAA <select id="taa" data-action="taa" data-event="change"><option value="0">Выкл.</option><option value="1">Вкл.</option></select></label>
 <label>Разрешение сцены · <span id="render-scale-label"></span><input id="render-scale" type="range" min="0.5" max="1" step="0.01" data-action="render-scale" data-event="change" /></label>
 <label>Динамическое разрешение <select id="dynamic-resolution" data-action="dynamic-resolution" data-event="change"><option value="0">Выкл.</option><option value="1">Вкл.</option></select></label>
-<button id="save-settings" class="primary" data-action="save-settings">Сохранить настройки</button><div id="settings-message" class="error"></div>
+<button id="save-settings" class="primary" data-action="save-settings">Сохранить настройки</button>
+<button id="revert-settings" data-action="revert-settings">Отменить несохранённые изменения</button><div id="settings-message" class="error"></div>
 </div>
 <div id="controls" class="secondary">WASD — движение · Shift — бег · Space — прыжок<br />E — взаимодействие · F — фонарик</div>
 <div id="update-section"><button id="check-update" data-action="check-update">Проверить обновления</button><div id="update-message" class="secondary"></div><div id="update-available"><p id="update-size"></p><div id="update-notes"></div><p class="secondary">Игра закроется на время обновления. Сохранения останутся.</p><button data-action="install-update">Обновить и перезапустить</button></div></div>
