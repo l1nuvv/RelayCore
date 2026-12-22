@@ -3,6 +3,7 @@
 #include "relaycore/physics/physics_world.h"
 #include "relaycore/render/camera.h"
 #include "relaygame/level_editor_document.h"
+#include "relaygame/level_editor_object_list.h"
 #include "relaygame/world_scene_renderer.h"
 
 #include <SDL3/SDL_events.h>
@@ -105,6 +106,7 @@ namespace RelayGame
         void refresh_catalogs();
         void draw_selection(RelayCore::EngineServices& services);
         LevelEditorDocument document_;
+        LevelEditorObjectList object_list_;
         WorldSceneRenderer scene_;
         struct CollisionMeshOverlay {
             std::vector<RelayCore::physics::PhysicsTriangle> triangles;

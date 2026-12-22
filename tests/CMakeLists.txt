@@ -184,6 +184,7 @@ target_sources(
         enemy_runtime_tests.cpp
         save_game_tests.cpp
         level_editor_tests.cpp
+        level_editor_object_list_tests.cpp
         camera_tests.cpp
         diagnostics_publication_policy_tests.cpp
         audio_system_tests.cpp
@@ -244,6 +245,7 @@ target_link_libraries(
     PRIVATE
         RelayGame::runtime
         RelayCore::engine
+        ${RELAYCORE_IMGUI_TARGET}
         RelayCore::project_options
         RelayCore::warnings
         RelayCore::doctest_headers

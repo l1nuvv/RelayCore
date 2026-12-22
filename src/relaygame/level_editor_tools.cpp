@@ -176,6 +176,7 @@ namespace RelayGame
         staged.reset(RelayCore::load_blockout_level(absolute));
         rebuild_scene(staged.level(), absolute, services);
         document_ = std::move(staged);
+        object_list_.clear_search();
         const auto asset_relative = absolute.lexically_relative(RelayCore::core::asset_path("levels"));
         owns_save_path_ = asset_relative.empty() || *asset_relative.begin() == "..";
         if (!owns_save_path_)
@@ -217,6 +218,7 @@ namespace RelayGame
         }
         rebuild_scene(staged.level(), path, services);
         document_ = std::move(staged);
+        object_list_.clear_search();
         save_path_ = path;
         owns_save_path_ = false;
         std::snprintf(map_name_, sizeof(map_name_), "%s", path.stem().string().c_str());
