@@ -120,9 +120,14 @@ namespace RelayGame
         remember_interaction_event(event);
         const RelayCore::gameplay::UseInteractionOutcome outcome = event.kind;
 
+        // A cabinet beeps in the room; collecting an item is feedback for the player.
+        const auto panel_position = usable.visual_kind == RelayCore::gameplay::UsableVisualKind::Panel
+                                        ? std::optional{usable.origin}
+                                        : std::nullopt;
+
         if (outcome == RelayCore::gameplay::UseInteractionOutcome::Locked)
         {
-            play_gameplay_audio(services, audio_cues_.access_denied);
+            play_gameplay_audio(services, audio_cues_.access_denied, panel_position);
             push_usable_feedback(usable, RelayCore::gameplay::UsableFeedbackStyle::Warning, 0.44F);
             push_transient_hud_event(
                 usable.locked_message.empty() ? std::string{"Заблокировано"} : usable.locked_message,
@@ -156,7 +161,7 @@ namespace RelayGame
                 play_gameplay_audio(
                     services,
                     audio_cues_.panel_press,
-                    containment_ ? std::optional{usable.origin} : std::nullopt
+                    containment_ ? std::optional{usable.origin} : panel_position
                 );
             push_usable_feedback(usable, RelayCore::gameplay::UsableFeedbackStyle::Success, 0.34F);
             if (!usable.success_message.empty())
@@ -168,7 +173,7 @@ namespace RelayGame
 
         if (outcome == RelayCore::gameplay::UseInteractionOutcome::SignaledTarget)
         {
-            play_gameplay_audio(services, audio_cues_.panel_press);
+            play_gameplay_audio(services, audio_cues_.panel_press, panel_position);
             push_usable_feedback(usable, RelayCore::gameplay::UsableFeedbackStyle::Success, 0.34F);
             if (!usable.success_message.empty())
             {
@@ -179,7 +184,7 @@ namespace RelayGame
 
         if (outcome == RelayCore::gameplay::UseInteractionOutcome::MissingRequiredItem)
         {
-            play_gameplay_audio(services, audio_cues_.access_denied);
+            play_gameplay_audio(services, audio_cues_.access_denied, panel_position);
             push_usable_feedback(usable, RelayCore::gameplay::UsableFeedbackStyle::Warning, 0.44F);
             const std::string requirement =
                 usable.required_item_name.empty() ? usable.required_item : usable.required_item_name;
