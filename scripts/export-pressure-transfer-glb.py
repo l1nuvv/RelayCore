@@ -35,13 +35,14 @@ def material(name, color, roughness, metallic=0, sheet=None, cell=0, texture=Non
     if sheet or texture:
         source = bpy.data.images.load(str(ROOT / (sheet or texture)), check_existing=True)
         w, h = source.size
-        pixels = np.asarray(source.pixels[:], dtype=np.float32).reshape(h, w, 4)
+        pixels = np.empty((h, w, 4), dtype=np.float32)
+        source.pixels.foreach_get(pixels.ravel())
         if sheet:
             edge = w // 4
             tile = pixels[(1 - cell // 4) * edge:(2 - cell // 4) * edge,
-                          (cell % 4) * edge:(cell % 4 + 1) * edge].copy()
+                          (cell % 4) * edge:(cell % 4 + 1) * edge]
         else:
-            tile = pixels.copy()
+            tile = pixels
         # Retain the source's restrained surface variation, with one coherent palette.
         luminance = tile[:, :, :3].mean(axis=2)
         modulation = np.clip(luminance / max(float(luminance.mean()), .001), .80, 1.18)
