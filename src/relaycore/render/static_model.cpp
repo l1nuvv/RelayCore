@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 #include <array>
 #include <bit>
+#include <cfenv>
 #include <charconv>
 #include <cmath>
 #include <cstring>
@@ -26,6 +27,32 @@ namespace RelayCore::render
             void reset(std::string& text) noexcept
             {
                 setg(text.data(), text.data(), text.data() + text.size());
+            }
+
+            // Only fast-path complete, ordinary decimal fields. Leave the stream untouched
+            // on a mismatch so its locale, range errors and OBJ diagnostics stay authoritative.
+            template<glm::length_t N>
+            bool try_read_coordinates(glm::vec<N, float>& value)
+            {
+                const char* p = gptr();
+                const char* const end = egptr();
+                for (int i = 0; i < N; ++i)
+                {
+                    if (p == end || (*p != ' ' && *p != '\t'))
+                        return false;
+                    do {
+                        ++p;
+                    } while (p != end && (*p == ' ' || *p == '\t'));
+                    const auto [next, ec] = std::from_chars(p, end, value[i], std::chars_format::fixed);
+                    if (ec != std::errc{} || !std::isfinite(value[i]))
+                        return false;
+                    p = next;
+                }
+                // getline removes LF; exported files may still end in CR on non-Windows hosts.
+                if (p != end && !(end - p == 1 && *p == '\r'))
+                    return false;
+                setg(eback(), egptr(), egptr());
+                return true;
             }
         };
     } // namespace
@@ -65,6 +92,8 @@ namespace RelayCore::render
         ObjLineBuffer line_buffer;
         std::istream row{&line_buffer};
         auto locale = row.getloc();
+        const bool round_nearest = std::fegetround() == FE_TONEAREST;
+        bool plain_decimal = round_nearest && locale == std::locale::classic();
         while (std::getline(input, line))
         {
             ++line_number;
@@ -74,6 +103,7 @@ namespace RelayCore::render
             {
                 locale = current;
                 row.imbue(locale);
+                plain_decimal = round_nearest && locale == std::locale::classic();
             }
             line_buffer.reset(line);
             row.clear();
@@ -83,8 +113,9 @@ namespace RelayCore::render
             if (kind == "v" || kind == "vn")
             {
                 glm::vec3 value;
-                if (!(row >> value.x >> value.y >> value.z) || !std::isfinite(value.x) || !std::isfinite(value.y)
-                    || !std::isfinite(value.z))
+                const bool parsed = plain_decimal && line_buffer.try_read_coordinates(value);
+                if ((!parsed && !(row >> value.x >> value.y >> value.z))
+                    || !std::isfinite(value.x) || !std::isfinite(value.y) || !std::isfinite(value.z))
                     fail("expected finite xyz");
                 if (kind == "vn")
                 {
@@ -99,7 +130,9 @@ namespace RelayCore::render
             } else if (kind == "vt")
             {
                 glm::vec2 value;
-                if (!(row >> value.x >> value.y) || !std::isfinite(value.x) || !std::isfinite(value.y))
+                const bool parsed = plain_decimal && line_buffer.try_read_coordinates(value);
+                if ((!parsed && !(row >> value.x >> value.y))
+                    || !std::isfinite(value.x) || !std::isfinite(value.y))
                     fail("expected finite UV");
                 uvs.push_back(value);
                 std::string extra;
