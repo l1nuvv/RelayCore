@@ -1,9 +1,12 @@
 #include "relaygame/world_environment.h"
 
+#include "relaycore/gameplay/interaction_descriptors.h"
+
 #include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <glm/trigonometric.hpp>
+#include <optional>
 #include <stdexcept>
 
 namespace RelayGame
@@ -12,6 +15,7 @@ namespace RelayGame
     {
         std::vector<EnvironmentEffect> result;
         int light_index = 0;
+        std::optional<std::vector<RelayCore::gameplay::DoorDesc>> doors;
         for (const auto& entity : level.entities)
         {
             if (entity.classname != "world_effect" && entity.classname != "render_light")
@@ -66,8 +70,20 @@ namespace RelayGame
                     effect.kind = EnvironmentKind::Decal;
                 else if (kind == "line_repeater")
                     effect.kind = EnvironmentKind::LineRepeater;
-                else
-                    throw std::runtime_error("world_effect.kind must be fan, steam, sparks, decal or line_repeater: " + kind);
+                else if (kind == "door_louvers")
+                {
+                    if (!doors)
+                        doors = RelayCore::gameplay::InteractionDescriptorBuilder{level}.build().doors;
+                    const auto name = property("door");
+                    const auto linked = std::ranges::find(*doors, name, &RelayCore::gameplay::DoorDesc::name);
+                    if (name.empty() || linked == doors->end())
+                        throw std::runtime_error("world_effect.door_louvers needs an existing door: " + name);
+                    effect.kind = EnvironmentKind::DoorLouvers;
+                    effect.door_entity = linked->authored_entity_index;
+                } else
+                    throw std::runtime_error(
+                        "world_effect.kind must be fan, steam, sparks, decal, line_repeater or door_louvers: " + kind
+                    );
                 if (entity.properties.contains("audio_forward_offset"))
                 {
                     effect.audio_forward_offset = number("audio_forward_offset", 0);

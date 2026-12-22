@@ -197,7 +197,8 @@ namespace RelayGame
         void initialize_environment_meshes(RelayCore::render::ColorPipelineMode pipeline);
         void render_environment(
             const RelayCore::render::PerspectiveCamera& camera,
-            std::span<const EnvironmentEffect> effects
+            std::span<const EnvironmentEffect> effects,
+            std::span<const RelayCore::gameplay::RuntimeDoor> doors
         );
 
         void render_scientist(const ScientistPose& pose);
@@ -321,6 +322,7 @@ namespace RelayGame
         std::vector<EnvironmentEffect> environment_{};
         RelayCore::render::StaticColorMesh fan_frame_mesh_, fan_rotor_mesh_, steam_mesh_;
         RelayCore::render::StaticColorMesh line_repeater_plate_, line_repeater_arm_;
+        RelayCore::render::StaticColorMesh louver_housing_, louver_blade_;
         std::array<RelayCore::render::StaticColorMesh, 3> containment_meshes_;
         std::array<RelayCore::render::StaticColorMesh, 5> decal_meshes_;
         std::array<RelayCore::render::StaticColorMesh, 16> lamp_meshes_;

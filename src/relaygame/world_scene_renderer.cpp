@@ -449,6 +449,8 @@ namespace RelayGame
               &fan_rotor_mesh_,
               &line_repeater_plate_,
               &line_repeater_arm_,
+              &louver_housing_,
+              &louver_blade_,
               &steam_mesh_,
               &dust_mesh_,
               &casing_mesh_})
@@ -958,6 +960,8 @@ namespace RelayGame
         fan_rotor_mesh_ = {};
         line_repeater_plate_ = {};
         line_repeater_arm_ = {};
+        louver_housing_ = {};
+        louver_blade_ = {};
         steam_mesh_ = {};
         for (auto& mesh : containment_meshes_)
             mesh = {};
@@ -1252,7 +1256,8 @@ namespace RelayGame
         render_interactive_usables(camera, scene_time_seconds, usables, focused_usable_index, true);
         render_environment(
             camera,
-            environment.empty() ? std::span<const EnvironmentEffect>{environment_} : environment
+            environment.empty() ? std::span<const EnvironmentEffect>{environment_} : environment,
+            doors
         );
         if (inspector_visible)
         {

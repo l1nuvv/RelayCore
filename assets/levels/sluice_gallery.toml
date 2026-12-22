@@ -136,3 +136,11 @@ entries = [
   { kind = "activate_target", target = "pressure_logged", title = "Осмотреть дальний пост", detail = "Под жёлтой балкой можно пройти в полный рост. Снимите показания у манометра на дальней стене." },
   { kind = "zone", origin = [0,0,-4.65], size = [3.4,2.2,2.1], title = "Вернуться в приёмную", detail = "Вернитесь в шлюз, на синем пульте запустите обратный цикл и пройдите к исходной площадке." },
 ]
+
+# Air registers are wall-mounted above their controls; their shutters follow the door itself.
+[[entity_group]]
+classname = "world_effect"
+entries = [
+  { kind = "door_louvers", door = "inner_hatch", origin = [-1.996,2.38,1.15], angles = [90,0,0] },
+  { kind = "door_louvers", door = "outer_hatch", origin = [1.996,2.38,1.15], angles = [-90,0,0] },
+]

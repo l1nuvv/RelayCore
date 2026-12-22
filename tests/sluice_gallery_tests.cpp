@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <doctest/doctest.h>
 #include <glm/geometric.hpp>
+#include <stdexcept>
 
 TEST_CASE("Sluice Gallery: inspect the instrument, reverse the lock and walk back to reception")
 {
@@ -126,4 +127,37 @@ TEST_CASE("Sluice Gallery: inspect the instrument, reverse the lock and walk bac
     CHECK(mission.completed());
     CHECK(mission.status().total_steps == 4);
     CHECK(inventory.empty());
+}
+
+TEST_CASE("Sluice Gallery: each wall register follows the hatch on its console and stays above the walking volume")
+{
+    using namespace RelayCore;
+    test::ScopedTempDirectory temp;
+    test::ScopedTestLogger logger{temp.path() / "logs"};
+    auto session = RelayGame::LevelSessionBuilder{{}}.build(core::asset_path("levels/sluice_gallery.toml"));
+    for (const auto& console : session.usables)
+    {
+        if (console.name != "to_gallery" && console.name != "to_dock")
+            continue;
+        const auto door = std::ranges::find(session.doors, console.target, &gameplay::RuntimeDoor::name);
+        REQUIRE(door != session.doors.end());
+        const auto vent = std::ranges::find(session.environment, door->authored_entity_index,
+                                             &RelayGame::EnvironmentEffect::door_entity);
+        REQUIRE(vent != session.environment.end());
+        CHECK(vent->kind == RelayGame::EnvironmentKind::DoorLouvers);
+        CHECK(vent->origin.y - .39F * vent->scale > 1.8F);
+        CHECK(vent->origin.x * console.origin.x > 0);
+        const auto eye = glm::vec3{console.origin.x * .50F, 1.65F, console.origin.z};
+        const auto ray = vent->origin - eye;
+        const physics::WorldQuery world{session.world_colliders};
+        CHECK_FALSE(world.raycast(eye, glm::normalize(ray), glm::length(ray)).has_value());
+    }
+    REQUIRE(std::ranges::count(session.environment, RelayGame::EnvironmentKind::DoorLouvers,
+                               &RelayGame::EnvironmentEffect::kind) == 2);
+    auto wrong = std::ranges::find_if(session.level.entities, [](const auto& entity) {
+        return entity.classname == "world_effect" && entity.properties.contains("door");
+    });
+    REQUIRE(wrong != session.level.entities.end());
+    wrong->properties["door"] = "gallery_meter";
+    CHECK_THROWS_AS((void)RelayGame::build_world_environment(session.level), std::runtime_error);
 }

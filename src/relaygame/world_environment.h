@@ -13,7 +13,8 @@ namespace RelayGame
         Decal,
         Lamp,
         StatusStrip,
-        LineRepeater
+        LineRepeater,
+        DoorLouvers
     };
 
     struct EnvironmentEffect {
@@ -37,6 +38,7 @@ namespace RelayGame
         float audible_gain = 0;
         bool active = false;
         float audio_forward_offset = 0; // Metres along the effect direction, audio only.
+        int door_entity = -1; // DoorLouvers read the linked door's actual travel, not the command to move.
     };
 
     [[nodiscard]] auto build_world_environment(const RelayCore::BlockoutLevel& level) -> std::vector<EnvironmentEffect>;
