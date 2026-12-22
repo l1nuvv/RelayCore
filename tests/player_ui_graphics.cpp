@@ -11,6 +11,7 @@
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/ElementUtilities.h>
 #include <RmlUi/Core/Elements/ElementFormControl.h>
+#include <RmlUi/Core/Elements/ElementFormControlSelect.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -303,6 +304,23 @@ int main(int argc, char** argv)
         require(control("continue")->IsPseudoClassSet("disabled"), "Disabled action lost its visual state");
         key(SDL_SCANCODE_TAB, SDLK_TAB);
         require(renderer.player_ui().has_focused_control(), "Tab did not focus a menu control");
+        const auto dismiss_list = [&](const char* id, bool open_with_mouse) {
+            auto* select = dynamic_cast<Rml::ElementFormControlSelect*>(control(id));
+            require(select != nullptr, "Missing menu select");
+            if (open_with_mouse)
+                click(id);
+            else
+            {
+                require(select->Focus(), "Cannot focus menu select");
+                key(SDL_SCANCODE_RETURN, SDLK_RETURN);
+            }
+            require(select->IsSelectBoxVisible(), "The menu list did not open");
+            const auto selected = select->GetValue();
+            key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+            require(!select->IsSelectBoxVisible() && select->GetValue() == selected, "Esc did not dismiss the list");
+            require(Rml::GetContext("player")->GetFocusElement() == select, "Dismissing a list lost keyboard focus");
+        };
+        dismiss_list("scenario", true);
         change("scenario", "levels/pressure_transfer.toml");
         click("new-game");
         require(
@@ -340,6 +358,8 @@ int main(int argc, char** argv)
         require(!settings_visible(), "Holding Space reopened settings");
         key(SDL_SCANCODE_SPACE, SDLK_SPACE);
         require(settings_visible(), "A second Space press did not reopen settings");
+        dismiss_list("vsync", false);
+        require(settings_visible() && delegate->frame_rate_limit() == 60, "Dismissing a list left pause settings");
         change("volume", "0.35");
         change("fov", "82");
         change("sensitivity", "2.5");

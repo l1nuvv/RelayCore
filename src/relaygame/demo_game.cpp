@@ -178,6 +178,8 @@ namespace RelayGame
         {
             if (services.renderer().ui_available())
             {
+                if (services.renderer().player_ui().dismiss_open_select())
+                    return;
                 menu_bindings_dirty_ = true;
                 if (screen_ == Screen::MainMenu && confirm_new_game_)
                     confirm_new_game_ = false;

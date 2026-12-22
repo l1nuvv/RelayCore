@@ -9,6 +9,7 @@
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/ElementUtilities.h>
 #include <RmlUi/Core/Elements/ElementFormControl.h>
+#include <RmlUi/Core/Elements/ElementFormControlSelect.h>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -226,6 +227,25 @@ namespace RelayCore::render
     {
         const auto* focus = state_->context->GetFocusElement();
         return captures_input() && focus && focus != state_->menu;
+    }
+    auto PlayerUi::dismiss_open_select() -> bool
+    {
+        if (!captures_input())
+            return false;
+        // A pointer click can focus an internal selectarrow or selectvalue instead of the control.
+        for (auto* element = state_->context->GetFocusElement(); element; element = element->GetParentNode())
+        {
+            auto* select = dynamic_cast<Rml::ElementFormControlSelect*>(element);
+            if (select && select->IsSelectBoxVisible())
+            {
+                // Choices apply live; closing the list must not apply another value.
+                select->HideSelectBox();
+                select->Focus();
+                state_->menu_draws_valid = false;
+                return true;
+            }
+        }
+        return false;
     }
     auto PlayerUi::wants_text_input() const noexcept -> bool
     {
