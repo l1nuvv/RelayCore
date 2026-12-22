@@ -48,6 +48,10 @@ int main()
                     !cues.mission_complete.empty() && cues.mission_complete != cues.door_open,
                     "Shipped mission completion must be distinguishable from a moving door"
                 );
+                require(
+                    !cues.pickup.empty() && cues.pickup != cues.panel_press && cues.pickup != cues.mission_complete,
+                    "Shipped inventory feedback must be distinct from panels and mission completion"
+                );
                 audio.set_master_volume(0);
                 const auto require_gain = [&](float expected, const char* message) {
                     require(std::abs(audio.current_loop_volume() - expected) < 0.0001F, message);
@@ -88,6 +92,7 @@ int main()
                 require_gain(0.30F, "Returning before the loop faded out restarted it from silence");
                 audio.stop_loop();
                 for (const auto& cue : std::array{
+                         cues.pickup,
                          cues.mission_complete,
                          cues.weapon_fire,
                          std::string{"audio/combat/shotgun_fire.wav"},

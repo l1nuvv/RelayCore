@@ -1,4 +1,4 @@
-"""Original synthesized cues for the flashlight switch and mission completion.
+"""Original synthesized cues for the flashlight switch, inventory pickup and mission completion.
 
 Footsteps and landings are built from real recordings by build-player-footsteps.py.
 Outputs mono PCM16 / 44100 Hz. No synthesis or sample allocation happens in-game.
@@ -27,6 +27,26 @@ def write(name, samples):
         output.writeframes(pcm)
 
 
+def inventory_pickup():
+    # A short fabric slide into a pouch and a pair of dry clasp contacts; no recorded samples.
+    rng = random.Random(3319)
+    samples = []
+    filtered = 0.0
+    for i in range(round(0.23 * RATE)):
+        t = i / RATE
+        filtered += 0.22 * (rng.uniform(-1, 1) - filtered)
+        slide = min(1.0, t / 0.026) * max(0.0, 1.0 - t / 0.12)
+        value = 0.37 * filtered * slide
+        for start, pitch, strength in ((0.074, 1630, 0.31), (0.117, 970, 0.39)):
+            age = t - start
+            if age > 0:
+                phase = math.tau * pitch * age
+                contact = math.sin(phase) + 0.22 * math.sin(phase * 2.71)
+                value += strength * min(1.0, age / 0.0015) * math.exp(-age * 92) * contact
+        samples.append(value)
+    return samples
+
+
 def mission_complete():
     # A quiet ascending fifth, not another mechanism moving in the room.
     samples = [0.0] * round(RATE * 0.36)
@@ -53,5 +73,6 @@ if __name__ == '__main__':
             value += (rng.uniform(-1, 1) * 0.18 + math.sin(s * 2 * math.pi * 850) * 0.07) * math.exp(-s * 210)
         click.append(value)
     write('flashlight_switch.wav', click)
+    write('inventory_pickup.wav', inventory_pickup())
     write('mission_complete.wav', mission_complete())
-    print('Generated flashlight switch and mission completion cues in', ROOT)
+    print('Generated flashlight, inventory pickup and mission completion cues in', ROOT)

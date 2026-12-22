@@ -98,7 +98,7 @@ quit = "Escape"
 [game.audio]
 ambient_loop = ""
 panel_press = "audio/panel_press.wav"
-pickup = "audio/panel_press.wav"
+pickup = "audio/player/inventory_pickup.wav"
 door_open = "audio/door_open.wav"
 door_close = "audio/door_close.wav"
 access_denied = "audio/access_denied.wav"
