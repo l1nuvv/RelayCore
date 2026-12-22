@@ -573,14 +573,23 @@ namespace RelayGame
     {
         RELAYCORE_PROFILE_FUNCTION();
         std::string summary{};
-        for (const RelayCore::gameplay::RuntimeUsable& usable : usables_)
+        for (const std::string& id : inventory_item_ids_)
         {
-            if (usable.action_kind != RelayCore::gameplay::UsableActionKind::PickupItem || !usable.consumed)
+            // A receiving level may require a carried item without containing its pickup.
+            std::string_view label;
+            for (const RelayCore::gameplay::RuntimeUsable& usable : usables_)
             {
-                continue;
+                if (usable.action_kind == RelayCore::gameplay::UsableActionKind::PickupItem && usable.item_id == id)
+                {
+                    label = usable.item_name.empty() ? id : usable.item_name;
+                    break;
+                }
+                if ((label.empty() || label == id) && usable.required_item == id)
+                {
+                    label = usable.required_item_name.empty() ? id : usable.required_item_name;
+                }
             }
 
-            const std::string& label = usable.item_name.empty() ? usable.item_id : usable.item_name;
             if (label.empty())
             {
                 continue;

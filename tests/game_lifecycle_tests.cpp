@@ -2179,6 +2179,17 @@ int main(int argc, char** argv)
             renderer.begin_frame();
             campaign.on_render(frame, services);
             capture_frame(renderer, "campaign_pump.bmp");
+            const auto require_service_key_in_hud = [&] {
+                campaign.on_ui(services);
+                auto* context = Rml::GetContext("player");
+                context->Update();
+                const auto* inventory = context->GetDocument("hud")->GetElementById("inventory");
+                require(
+                    inventory && inventory->IsVisible(true) && inventory->GetInnerRML() == "Сервисный ключ",
+                    "Pump HUD did not show the carried service key"
+                );
+            };
+            require_service_key_in_hud();
             auto pump_session = RelayGame::LevelSessionBuilder{config.gameplay}.build(b);
             auto carried_inventory = pump.world.inventory_item_ids;
             std::vector<std::string> activated, signaled;
@@ -2241,6 +2252,7 @@ int main(int argc, char** argv)
             campaign.on_startup(services);
             campaign.begin_episode(true, services);
             require(!campaign.has_custom_ui(), "Campaign continue failed");
+            require_service_key_in_hud();
             const RelayGame::LevelExit back{{}, a, "return", false};
             campaign.transition_to(back, services);
             auto returned = RelayGame::load_saved_game(campaign_path);
