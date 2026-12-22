@@ -10,6 +10,7 @@
 #include <cmath>
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
+#include <utility>
 
 namespace RelayGame
 {
@@ -66,6 +67,7 @@ namespace RelayGame
         }
         grounded_ = false;
         movement_mode_ = MovementMode::Air;
+        swap_pressed_ = false;
         fire_pressed_ = false;
         weapon_selection_.reset();
         use_pressed_ = false;
@@ -160,10 +162,12 @@ namespace RelayGame
 
             case SDL_EVENT_MOUSE_BUTTON_DOWN:
             {
-                if (gameplay_mouse_input_enabled() && window.relative_mouse_mode()
-                    && event.button.button == config_.bindings.primary_attack_button)
+                if (gameplay_mouse_input_enabled() && window.relative_mouse_mode())
                 {
-                    fire_pressed_ = true;
+                    if (event.button.button == SDL_BUTTON_RIGHT)
+                        swap_pressed_ = true;
+                    if (event.button.button == config_.bindings.primary_attack_button)
+                        fire_pressed_ = true;
                 }
                 break;
             }
@@ -257,6 +261,7 @@ namespace RelayGame
 
     void GroundedPlayerController::clear_mouse_transient_input() noexcept
     {
+        swap_pressed_ = false;
         fire_pressed_ = false;
         pending_yaw_delta_ = 0.0F;
         pending_pitch_delta_ = 0.0F;
@@ -418,6 +423,21 @@ namespace RelayGame
         const bool pressed = use_pressed_;
         use_pressed_ = false;
         return pressed;
+    }
+
+    void GroundedPlayerController::land_after_swap(const glm::vec3 feet) noexcept
+    {
+        position_ = feet;
+        velocity_ = {};
+        grounded_ = true;
+        movement_mode_ = MovementMode::Grounded;
+        motion_state_ = {position_, velocity_, grounded_};
+        eye_offset_ = 0;
+    }
+
+    auto GroundedPlayerController::consume_swap_pressed() noexcept -> bool
+    {
+        return std::exchange(swap_pressed_, false);
     }
 
     auto GroundedPlayerController::consume_fire_pressed() noexcept -> bool

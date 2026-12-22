@@ -30,6 +30,8 @@ namespace RelayGame
     {
         RelayCore::gameplay::tick_combat_state(dt, combat_state_.player, combat_state_.turrets);
         const float step = std::max(dt, 0.0F);
+        if (swap_cooldown_)
+            *swap_cooldown_ = std::max(0.0, *swap_cooldown_ - step);
         combat_state_.shotgun_cycle_remaining_seconds =
             std::max(0.0F, combat_state_.shotgun_cycle_remaining_seconds - step);
         combat_state_.pistol_cycle_remaining_seconds =
@@ -112,12 +114,13 @@ namespace RelayGame
     }
 
     void GameWorldRuntime::update_mission_feedback(
-        const RelayCore::physics::Aabb& player_bounds, RelayCore::EngineServices& services
+        const RelayCore::physics::Aabb& player_bounds,
+        RelayCore::EngineServices& services
     )
     {
-        const auto milestone = mission_runtime_.update(
-            player_bounds, doors_, inventory_item_ids_, activated_target_ids_, signaled_target_ids_
-        );
+        const auto milestone =
+            mission_runtime_
+                .update(player_bounds, doors_, inventory_item_ids_, activated_target_ids_, signaled_target_ids_);
         if (milestone == MissionMilestone::Completed)
             audio_state_.mission_completion_pending = !audio_cues_.mission_complete.empty();
         else if (milestone == MissionMilestone::RetryPoint)
@@ -430,8 +433,8 @@ namespace RelayGame
         }
 
         // The selected source is stable even while the backend is disabled or retrying playback.
-        const bool ambient_source_changed = next_zone_index != audio_state_.active_zone_index
-                                            || desired_source_kind != audio_state_.active_source_kind;
+        const bool ambient_source_changed =
+            next_zone_index != audio_state_.active_zone_index || desired_source_kind != audio_state_.active_source_kind;
 
         if (desired_loop_path.empty())
         {

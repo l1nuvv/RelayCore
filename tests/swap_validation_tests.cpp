@@ -32,7 +32,7 @@ namespace
 
         SwapRoom()
         {
-            session.level_path = "swap.toml";
+            session.level_path = "countercurrent.toml";
             session.spawn_position = {};
             session.world_colliders.push_back({.bounds = {{-25, -1, -25}, {25, 0, 25}}});
             session.level.entities = {
@@ -60,6 +60,73 @@ namespace
         CHECK_FALSE(result.destinations);
     }
 } // namespace
+
+TEST_CASE("swap uses fresh feet, clears motion and preserves the weapon cycle")
+{
+    SwapRoom room;
+    room.load();
+    const auto selected = room.game.query_swap();
+    REQUIRE(selected.available());
+    auto save = room.game.capture_saved_game(0, false);
+    save.player.velocity = {2, 0, -1};
+    save.enemies.front().position.x = 5;
+    save.world.inventory_item_ids.push_back("weapon_shotgun");
+    room.game.restore_saved_game(save);
+    SUBCASE("shotgun")
+    {
+        REQUIRE(room.game.select_weapon(PlayerWeapon::Shotgun));
+    }
+    SUBCASE("pistol") {}
+    const auto eye = room.game.debug_player_eye_position();
+    const auto forward = room.game.scientist_pose().forward;
+    REQUIRE(room.game.debug_apply_player_fire(eye, {0, 0, 1}).fired);
+    room.game.debug_tick_combat(.04F);
+    const auto cooldown = room.game.player_combat_state().weapon_cooldown_remaining_seconds;
+    const auto pump = room.game.shotgun_cycle_remaining_seconds();
+    const auto pistol = room.game.pistol_cycle_remaining_seconds();
+    REQUIRE(cooldown > 0);
+    REQUIRE(pump + pistol > 0);
+    REQUIRE(room.game.try_swap(*selected.target));
+    const auto after = room.game.capture_saved_game(0, false);
+    CHECK(after.player.position == save.enemies.front().position);
+    CHECK(after.enemies.front().position == save.player.position);
+    CHECK(after.player.velocity == glm::vec3{});
+    CHECK(after.player.grounded);
+    CHECK(after.enemies.front().vertical_speed == 0);
+    CHECK(room.game.scientist_pose().forward == forward);
+    CHECK(room.game.debug_player_eye_position() == eye + after.player.position);
+    CHECK(room.game.player_combat_state().weapon_cooldown_remaining_seconds == cooldown);
+    CHECK(room.game.shotgun_cycle_remaining_seconds() == pump);
+    CHECK(room.game.pistol_cycle_remaining_seconds() == pistol);
+    CHECK_FALSE(room.game.debug_apply_player_fire(eye, {0, 0, 1}).fired);
+}
+
+TEST_CASE("swap requires a new charge after four seconds of simulation")
+{
+    SwapRoom room;
+    room.session.enemies.push_back({.state = {.entity_index = 2, .position = {12, 0, 0}}});
+    room.load();
+    REQUIRE(room.game.try_swap({1}));
+    REQUIRE(room.game.query_swap(SwapTargetId{2}).available());
+    for (int tick = 0; tick < 479; ++tick)
+        room.game.debug_tick_combat(1.F / 120);
+    CHECK_FALSE(room.game.try_swap({2}));
+    CHECK(room.game.debug_player_position().x == 6);
+    room.game.debug_tick_combat(1.F / 120);
+    CHECK(room.game.try_swap({2}));
+    CHECK(room.game.debug_player_position().x == 12);
+}
+
+TEST_CASE("swap execution is unavailable outside the exact countercurrent map")
+{
+    SwapRoom room;
+    room.session.level_path = "other_countercurrent.toml";
+    room.load();
+    REQUIRE(room.game.query_swap().available());
+    CHECK_FALSE(room.game.try_swap({1}));
+    CHECK(room.game.debug_player_position() == glm::vec3{});
+    CHECK(room.game.enemies().front().state.position.x == 6);
+}
 
 TEST_CASE("swap measures the inclusive 16 metre limit between feet in three dimensions")
 {
@@ -151,6 +218,9 @@ TEST_CASE("swap revalidates the same live target through windup lunge recovery a
     first.mode = EnemyMode::Dead;
     room.game.restore_saved_game(save);
     rejected(room.game.query_swap(id), SwapFailure::TargetLost);
+    CHECK_FALSE(room.game.try_swap(*id));
+    CHECK(room.game.debug_player_position() == save.player.position);
+    CHECK(room.game.enemies()[1].state.position == save.enemies[1].position);
     CHECK(room.game.query_swap().target == SwapTargetId{2});
     save.enemies[1].health = 0;
     room.game.restore_saved_game(save);
@@ -226,6 +296,13 @@ TEST_CASE("swap checks the current door leaf even for walk-through doors and a c
     room.game.restore_saved_game(save);
     rejected(room.game.query_swap(original.target), ceiling ? SwapFailure::PlayerBlocked : SwapFailure::Occluded);
     CHECK(room.game.doors().front().open_fraction == leaf.open_fraction);
+    CHECK_FALSE(room.game.try_swap(*original.target));
+    CHECK(room.game.debug_player_position() == save.player.position);
+    CHECK(room.game.enemies().front().state.position == save.enemies.front().position);
+    leaf.state = DoorState::Open;
+    leaf.open_fraction = 1;
+    room.game.restore_saved_game(save);
+    CHECK(room.game.try_swap(*original.target));
 }
 
 TEST_CASE("swap accepts a solid closed leaf as support only while stationary")
@@ -428,6 +505,12 @@ TEST_CASE("countercurrent swap queries both gallery enemies and preserves live s
     REQUIRE(down.available());
     CHECK(down.destinations->player_feet == session.spawn_position);
     CHECK(down.destinations->enemy_feet == gallery);
+    const auto forward = game.scientist_pose().forward;
+    REQUIRE(game.try_swap(*down.target));
+    CHECK(game.debug_player_position() == session.spawn_position);
+    CHECK(game.enemies().front().state.position == gallery);
+    CHECK(game.scientist_pose().forward == forward);
+    CHECK(game.scientist_pose().grounded);
 
     shooter.position = gallery;
     save.player.position = {-3.16F, .1885F, 2};

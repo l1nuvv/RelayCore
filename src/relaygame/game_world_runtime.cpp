@@ -45,10 +45,8 @@ namespace RelayGame
             return level_name.starts_with("stress_room_");
         }
 
-        [[nodiscard]] auto has_authored_inspector_name(
-            const RelayCore::BlockoutLevel& level,
-            const RuntimeObjectHandle& object
-        ) -> bool
+        [[nodiscard]] auto
+        has_authored_inspector_name(const RelayCore::BlockoutLevel& level, const RuntimeObjectHandle& object) -> bool
         {
             if (object.authored_entity_index < 0
                 || static_cast<std::size_t>(object.authored_entity_index) >= level.entities.size())
@@ -58,11 +56,9 @@ namespace RelayGame
             return name != properties.end() && !name->second.empty() && name->second == object.name;
         }
 
-        [[nodiscard]] auto find_unique_inspector_name(
-            const RuntimeObjectRegistry& registry,
-            RuntimeObjectKind kind,
-            std::string_view name
-        ) -> const RuntimeObjectHandle*
+        [[nodiscard]] auto
+        find_unique_inspector_name(const RuntimeObjectRegistry& registry, RuntimeObjectKind kind, std::string_view name)
+            -> const RuntimeObjectHandle*
         {
             const RuntimeObjectHandle* match = nullptr;
             for (const auto& object : registry.objects())
@@ -98,6 +94,7 @@ namespace RelayGame
         deferred_level_exits_.clear();
         runtime_state_ = {};
         runtime_state_.level_path = session.level_path.string();
+        swap_cooldown_ = session.level_path.filename() == "countercurrent.toml" ? std::optional{0.0} : std::nullopt;
         runtime_state_.level_entry = std::move(session.level_entry);
         runtime_state_.level_name = level_name_from_path(runtime_state_.level_path);
         runtime_state_.stress_level = is_stress_level_name(runtime_state_.level_name);
@@ -136,9 +133,14 @@ namespace RelayGame
         selected_weapon_ = PlayerWeapon::Precise;
         combat_state_.spawn_position = spawn_position;
         combat_state_.spawn_view_angles = spawn_view_angles;
-        combat_state_.fire_binding_label = config.gameplay.controls.primary_attack.empty()
-                                               ? std::string{"Mouse1"}
-                                               : config.gameplay.controls.primary_attack;
+        auto controller_config = build_player_controller_config(config);
+        auto& bindings = controller_config.bindings;
+        if (swap_cooldown_ && bindings.primary_attack_button == SDL_BUTTON_RIGHT)
+        {
+            bindings.primary_attack_button = SDL_BUTTON_LEFT;
+            bindings.primary_attack_label = "Mouse1";
+        }
+        combat_state_.fire_binding_label = bindings.primary_attack_label;
         combat_state_.turrets = loaded_level_turrets_;
         combat_state_.hazards = loaded_level_hazards_;
         RelayCore::gameplay::reset_player_combat_state(combat_state_.player);
@@ -153,7 +155,7 @@ namespace RelayGame
         configure_audio_cues(config.gameplay.audio);
         audio_state_ = {};
         sync_door_audio_state();
-        player_controller_.set_config(build_player_controller_config(config));
+        player_controller_.set_config(controller_config);
         player_controller_.initialize(spawn_position, spawn_view_angles);
         player_feedback_.reset();
         paused_ = false;
@@ -227,7 +229,8 @@ namespace RelayGame
             {
                 const std::string path = environment_sound(effect.kind);
                 loops.push_back(
-                    {path.empty() ? std::filesystem::path{} : RelayCore::core::asset_path(path), environment_sound_origin(effect)}
+                    {path.empty() ? std::filesystem::path{} : RelayCore::core::asset_path(path),
+                     environment_sound_origin(effect)}
                 );
             }
             if (containment_)
@@ -294,7 +297,8 @@ namespace RelayGame
     }
 
     void GameWorldRuntime::retire_level_session(
-        RelayCore::EngineServices& services, const bool fade_outgoing_ambient
+        RelayCore::EngineServices& services,
+        const bool fade_outgoing_ambient
     ) noexcept
     {
         spatial_audio_ready_ = false;
@@ -362,6 +366,7 @@ namespace RelayGame
         }
         if (should_clear_pending_gameplay_mouse_input(relative_mouse_mode, input_ownership_, ownership))
         {
+            frame_actions_.swap_target.reset();
             frame_actions_.fire_pressed = false;
             combat_state_.fire_pressed = false;
         }
@@ -372,6 +377,7 @@ namespace RelayGame
 
     void GameWorldRuntime::clear_pending_gameplay_actions() noexcept
     {
+        frame_actions_.swap_target.reset();
         frame_actions_.use_pressed = false;
         frame_actions_.fire_pressed = false;
         frame_actions_.inspector_pin_pressed = false;
@@ -995,7 +1001,7 @@ namespace RelayGame
     auto GameWorldRuntime::take_pending_mission_completion_cue() -> std::filesystem::path
     {
         return std::exchange(audio_state_.mission_completion_pending, false) ? audio_cues_.mission_complete
-                                                                           : std::filesystem::path{};
+                                                                             : std::filesystem::path{};
     }
 
     void GameWorldRuntime::defer_level_exit_until_left(const LevelExit& failed_exit)
@@ -1140,6 +1146,7 @@ namespace RelayGame
 
         if (!combat_state_.player.alive)
         {
+            actions.swap_target.reset();
             actions.use_pressed = false;
             actions.fire_pressed = false;
             actions.weapon_selection.reset();
@@ -1154,6 +1161,13 @@ namespace RelayGame
                 );
             }
             return;
+        }
+
+        if (actions.swap_target)
+        {
+            if (try_swap(*actions.swap_target))
+                services.renderer().reset_render_history();
+            actions.swap_target.reset();
         }
 
         RelayCore::gameplay::collect_blocking_doors(doors_, player_controller_.player_bounds(), dynamic_blockers_);
@@ -1184,9 +1198,9 @@ namespace RelayGame
         player_controller_.set_eye_offset(player_feedback_.eye_offset(camera_motion_));
         if (feedback.step || feedback.landed > 0)
         {
-            const auto native_support = physics_fixture_
-                                            ? native_footstep_surface(*physics_fixture_, player_controller_.player_bounds())
-                                            : std::nullopt;
+            const auto native_support =
+                physics_fixture_ ? native_footstep_surface(*physics_fixture_, player_controller_.player_bounds())
+                                 : std::nullopt;
             const auto surface = static_cast<std::size_t>(
                 native_support ? *native_support : footstep_surface(level_, player_controller_.position())
             );
@@ -1268,7 +1282,8 @@ namespace RelayGame
             sim_delta_seconds,
             enemy_blockers_,
             containment_ ? std::span<const RelayCore::physics::WorldCollider>{guardian_collider_}
-                         : std::span<const RelayCore::physics::WorldCollider>{}
+                         : std::span<const RelayCore::physics::WorldCollider>{},
+            swap_cooldown_.has_value()
         );
         if (enemy_threats.strikes > 0)
             play_gameplay_audio(services, audio_cues_.rover_attack, enemy_threats.strike_position);

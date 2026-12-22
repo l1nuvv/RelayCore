@@ -164,6 +164,9 @@ namespace RelayGame
             std::span<const RelayCore::physics::WorldCollider> dynamic_blockers = {}
         );
 
+        void land_after_swap(glm::vec3 feet) noexcept;
+        [[nodiscard]] auto consume_swap_pressed() noexcept -> bool;
+
         void apply_camera(RelayCore::render::PerspectiveCamera& camera) const;
 
         [[nodiscard]] auto position() const noexcept -> const glm::vec3&;
@@ -251,6 +254,7 @@ namespace RelayGame
         float noclip_fast_multiplier_ = 3.0F;
         float noclip_slow_multiplier_ = 0.35F;
         bool mouse_capture_requested_ = true;
+        bool swap_pressed_ = false;
         bool fire_pressed_ = false;
         std::optional<PlayerWeapon> weapon_selection_;
         bool use_pressed_ = false;

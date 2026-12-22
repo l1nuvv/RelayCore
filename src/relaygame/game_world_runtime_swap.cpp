@@ -47,6 +47,27 @@ namespace RelayGame
         }
     } // namespace
 
+    auto GameWorldRuntime::try_swap(const SwapTargetId id) -> bool
+    {
+        if (paused_ || swap_cooldown_ != 0.0)
+            return false;
+
+        const auto result = query_swap(id);
+        if (!result.available())
+            return false;
+
+        // Validation guarantees the live entity is still present. Only non-failing writes follow.
+        auto& enemy = std::ranges::find_if(enemies_, [id](const RuntimeEnemy& candidate) {
+                          return candidate.state.entity_index == id.entity_index;
+                      })->state;
+        player_controller_.land_after_swap(result.destinations->player_feet);
+        player_feedback_.reset();
+        enemy.position = result.destinations->enemy_feet;
+        enemy.vertical_speed = 0;
+        swap_cooldown_ = 4.0;
+        return true;
+    }
+
     auto GameWorldRuntime::query_swap(const std::optional<SwapTargetId> expected) const -> SwapValidation
     {
         if (!combat_state_.player.alive || player_controller_.movement_mode() == MovementMode::Noclip)

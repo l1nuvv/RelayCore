@@ -50,6 +50,59 @@ namespace
             throw std::runtime_error(message);
     }
 
+    void test_swap_input(RelayCore::EngineServices& services)
+    {
+        RelayGame::LevelSession session;
+        session.level_path = "countercurrent.toml";
+        session.spawn_position = {};
+        session.spawn_view_angles = glm::vec2{0, -.18F};
+        session.world_colliders.push_back({.bounds = {{-2, -1, -2}, {15, 0, 2}}});
+        for (int i = 1; i <= 2; ++i)
+            session.enemies.push_back({.state = {.entity_index = i, .position = {6.F * i, 0, 0}}, .detection_range = 0}
+            );
+
+        RelayGame::GameWorldRuntime runtime;
+        auto config = services.config();
+        config.gameplay.controls.primary_attack = "Mouse2";
+        runtime.load_level_session(config, std::move(session));
+        const bool capture = services.window().relative_mouse_mode();
+        services.window().set_relative_mouse_mode(true);
+        const RelayCore::FrameInfo frame{.delta_seconds = 1.0 / 60};
+        for (int tick = 0; tick < 12; ++tick)
+        {
+            runtime.update({.delta_seconds = 1.0 / 120}, services);
+            require(runtime.query_swap().available(), "Stationary swap target lost floor support");
+        }
+        SDL_Event button{};
+        button.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+        button.button.button = SDL_BUTTON_RIGHT;
+        runtime.on_event(button, services);
+        runtime.update({}, services);
+        runtime.update(frame, services);
+        require(runtime.debug_player_position().x == 6, "Swap press lost before fixed step");
+        require(runtime.player_combat_state().weapon_cooldown_remaining_seconds == 0, "Swap fired the weapon");
+        require(runtime.query_swap().available(), "Second target must remain under the crosshair");
+        runtime.set_paused(true, services);
+        for (int i = 0; i < 250; ++i)
+            runtime.update(frame, services);
+        runtime.set_paused(false, services);
+        require(!runtime.try_swap({2}), "Pause restored relay charge");
+        button.type = SDL_EVENT_MOUSE_BUTTON_UP;
+        runtime.on_event(button, services);
+        button.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+        runtime.on_event(button, services);
+        for (int i = 0; i < 250; ++i)
+            runtime.update(frame, services);
+        require(runtime.debug_player_position().x == 6, "Held button repeated the swap");
+        button.type = SDL_EVENT_MOUSE_BUTTON_UP;
+        runtime.on_event(button, services);
+        button.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+        runtime.on_event(button, services);
+        runtime.update(frame, services);
+        require(runtime.debug_player_position().x == 12, "Fresh press failed after recharge");
+        services.window().set_relative_mouse_mode(capture);
+    }
+
     void test_short_jump_input(RelayCore::EngineServices& services)
     {
         SDL_ResetKeyboard();
@@ -127,9 +180,7 @@ namespace
         auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(
             RelayCore::core::asset_path("levels/foundation_pump.toml")
         );
-        const auto panel = std::ranges::find(
-            session.usables, "pump_button", &RelayCore::gameplay::RuntimeUsable::name
-        );
+        const auto panel = std::ranges::find(session.usables, "pump_button", &RelayCore::gameplay::RuntimeUsable::name);
         require(panel != session.usables.end() && !panel->locked_message.empty(), "Authored exit panel not found");
         const auto expected_detail = panel->locked_message;
         session.spawn_position = {-1.45F, session.spawn_position.y, 4.9F};
@@ -177,14 +228,13 @@ namespace
     void test_dead_inputs_do_not_fire_after_checkpoint(RelayCore::EngineServices& services)
     {
         const auto& config = services.config();
-        auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(
-            RelayCore::core::asset_path("levels/cooling_loop.toml")
-        );
+        auto session =
+            RelayGame::LevelSessionBuilder{config.gameplay}.build(RelayCore::core::asset_path("levels/cooling_loop.toml"
+            ));
         require(session.retry_spawns.size() == 1, "Cooling checkpoint fixture not found");
         const auto retry_position = session.retry_spawns.front().position;
-        const auto isolator = std::ranges::find(
-            session.usables, "cooling_isolator", &RelayCore::gameplay::RuntimeUsable::name
-        );
+        const auto isolator =
+            std::ranges::find(session.usables, "cooling_isolator", &RelayCore::gameplay::RuntimeUsable::name);
         require(isolator != session.usables.end(), "Authored isolation control not found");
         session.spawn_position = {-5.3F, session.spawn_position.y, 18.5F};
         const auto eye_height = RelayGame::build_player_controller_config(config).eye_height;
@@ -962,7 +1012,10 @@ namespace
         const auto& config = services.config();
         auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(map);
         const auto back = std::ranges::find(session.exits, "return", &RelayGame::LevelExit::entry);
-        require(back != session.exits.end() && back->destination == missing, "The isolated exit points to the wrong map");
+        require(
+            back != session.exits.end() && back->destination == missing,
+            "The isolated exit points to the wrong map"
+        );
         auto feet = (back->bounds.mins + back->bounds.maxs) * .5F;
         feet.y = back->bounds.mins.y + .01F;
         RelayGame::GameWorldRuntime seed;
@@ -1002,10 +1055,7 @@ namespace
         );
     }
 
-    void test_countercurrent_completion_save(
-        RelayCore::EngineServices& services,
-        const std::filesystem::path& profile
-    )
+    void test_countercurrent_completion_save(RelayCore::EngineServices& services, const std::filesystem::path& profile)
     {
         const auto& config = services.config();
         const auto path = RelayCore::core::asset_path("levels/countercurrent.toml");
@@ -1074,11 +1124,13 @@ namespace
             "Continue must return to the real Countercurrent completion screen"
         );
         require(
-            menu()->GetElementById("complete-menu")->Focus(), "Countercurrent completion button did not receive focus"
+            menu()->GetElementById("complete-menu")->Focus(),
+            "Countercurrent completion button did not receive focus"
         );
         keypad_enter(true);
         require(
-            menu()->GetElementById("complete-actions")->IsVisible(), "Repeated keypad Enter clicked the focused button"
+            menu()->GetElementById("complete-actions")->IsVisible(),
+            "Repeated keypad Enter clicked the focused button"
         );
         keypad_enter();
         require(menu()->GetElementById("main-actions")->IsVisible(), "Keypad Enter did not click the focused button");
@@ -1390,6 +1442,7 @@ int main(int argc, char** argv)
         bool running = true;
         RelayCore::EngineServices services{config, window, renderer, audio, running};
         test_short_jump_input(services);
+        test_swap_input(services);
         test_locked_mission_panel_feedback(services);
         test_dead_inputs_do_not_fire_after_checkpoint(services);
         RelayGame::DemoGame game{directory.path() / "player"};
@@ -2324,7 +2377,10 @@ int main(int argc, char** argv)
             campaign.on_event(escape, services);
             campaign.on_ui(services);
             context->Update();
-            require(!history_list->IsVisible(true) && campaign.has_custom_ui(), "Esc left Pause before closing journal");
+            require(
+                !history_list->IsVisible(true) && campaign.has_custom_ui(),
+                "Esc left Pause before closing journal"
+            );
             campaign.on_event(escape, services);
             const auto camera_before_failed_transition = services.camera().position();
             campaign.transition_to({{}, directory.path() / "absent-map.toml", "arrival", true}, services);
@@ -2689,8 +2745,7 @@ int main(int argc, char** argv)
                 !renderer.iteration_diagnostics().last_reload_succeeded
                     && renderer.iteration_diagnostics().last_reload_error.find("missing level_entry 'return'")
                            != std::string::npos
-                    && reload_services.camera().position() == entry_position
-                    && !reload_game.has_custom_ui(),
+                    && reload_services.camera().position() == entry_position && !reload_game.has_custom_ui(),
                 "F7 with a missing return entry changed the live session or hid the error"
             );
             require(read_file(progress_path) == checkpoint_bytes, "Failed F7 rewrote the campaign checkpoint");
@@ -2719,9 +2774,8 @@ int main(int argc, char** argv)
             std::optional<RelayGame::EncounterSnapshot> snapshot;
             float played = 0, scene_time = 0;
             bool flashlight = false;
-            const RelayGame::detail::DemoGameRuntimeState state{
-                runtime, scene, iteration, snapshot, played, scene_time, flashlight
-            };
+            const RelayGame::detail::DemoGameRuntimeState
+                state{runtime, scene, iteration, snapshot, played, scene_time, flashlight};
             auto prepared = RelayGame::detail::prepare_level_session(
                 pin_config,
                 std::move(level),

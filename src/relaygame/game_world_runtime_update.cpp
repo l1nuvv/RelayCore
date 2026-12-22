@@ -55,6 +55,12 @@ namespace RelayGame
         combat_state_.turret_shots_last_frame = 0;
         player_controller_.flush_pending_look();
         const FrameGameplayActions captured_actions = capture_frame_gameplay_actions();
+        if (player_controller_.consume_swap_pressed() && swap_cooldown_ == 0.0)
+        {
+            const auto selection = query_swap();
+            if (selection.available())
+                frame_actions_.swap_target = selection.target;
+        }
         // Latch discrete sim actions until a fixed step consumes them.
         frame_actions_.use_pressed = frame_actions_.use_pressed || captured_actions.use_pressed;
         frame_actions_.fire_pressed = frame_actions_.fire_pressed || captured_actions.fire_pressed;
@@ -236,21 +242,25 @@ namespace RelayGame
                                          && occludes({solid.mins, solid.maxs});
                               }
                           )
-                          || std::ranges::any_of(doors_, [&](const auto& door) {
-                                 return RelayCore::gameplay::is_door_blocking(door)
-                                        && occludes(RelayCore::gameplay::current_door_bounds(door));
-                             })
+                          || std::ranges::any_of(
+                              doors_,
+                              [&](const auto& door) {
+                                  return RelayCore::gameplay::is_door_blocking(door)
+                                         && occludes(RelayCore::gameplay::current_door_bounds(door));
+                              }
+                          )
                           || (physics_fixture_
                               && physics_fixture_->ray_hits_mesh_excluding(
-                                  listener, direction * range, RelayCore::SurfaceMaterial::Glass
+                                  listener,
+                                  direction * range,
+                                  RelayCore::SurfaceMaterial::Glass
                               ));
             }
             const float target_gain = effect.strength * (blocked ? 0.08F : 0.32F);
             effect.audible_gain += (target_gain - effect.audible_gain) * (1.0F - std::exp(-delta_seconds * 8));
             if (effect.kind == EnvironmentKind::Fan)
-                services.audio_system().update_spatial_loop(
-                    index, sound_origin, effect.audible_gain, fan_motor_pitch(effect)
-                );
+                services.audio_system()
+                    .update_spatial_loop(index, sound_origin, effect.audible_gain, fan_motor_pitch(effect));
             else
                 services.audio_system().set_spatial_loop_volume(index, effect.audible_gain);
         }

@@ -136,7 +136,8 @@ namespace RelayGame
         std::span<RuntimeEnemy> enemies,
         float dt,
         std::vector<RelayCore::physics::WorldCollider>& blockers,
-        std::span<const RelayCore::physics::WorldCollider> additional_blockers
+        std::span<const RelayCore::physics::WorldCollider> additional_blockers,
+        const bool stabilize_swap_support
     ) -> EnemyThreatResult
     {
         EnemyThreatResult result{};
@@ -296,14 +297,22 @@ namespace RelayGame
             }
             state.vertical_speed = std::max(-20.0F, state.vertical_speed - 18.0F * dt);
             velocity.y = state.vertical_speed;
-            const auto moved = RelayCore::physics::move_and_collide(
-                world.with_actors(blockers),
-                state.position,
-                velocity,
-                dt,
-                enemy_collision,
-                true
-            );
+            const auto collision = world.with_actors(blockers);
+            auto moved =
+                RelayCore::physics::move_and_collide(collision, state.position, velocity, dt, enemy_collision, true);
+            // A gravity step can end inside the floor tolerance without a hit, alternating grounded and airborne.
+            if (stabilize_swap_support && !moved.grounded && moved.position.y < state.position.y)
+            {
+                const glm::vec3 feet{moved.position.x, state.position.y, moved.position.z};
+                const auto support =
+                    collision.move_axis(feet, enemy_collision, 1, -enemy_collision.ground_probe_distance);
+                if (support.hit && support.position_axis >= moved.position.y
+                    && support.position_axis <= feet.y + enemy_collision.epsilon)
+                {
+                    moved.position.y = support.position_axis;
+                    moved.grounded = true;
+                }
+            }
             const auto displacement = moved.position - state.position;
             state.position = moved.position;
             update_enemy_presentation(enemy, displacement, dt);

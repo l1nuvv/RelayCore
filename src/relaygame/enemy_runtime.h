@@ -86,7 +86,8 @@ namespace RelayGame
         std::span<RuntimeEnemy> enemies,
         float dt,
         std::vector<RelayCore::physics::WorldCollider>& blockers,
-        std::span<const RelayCore::physics::WorldCollider> additional_blockers = {}
+        std::span<const RelayCore::physics::WorldCollider> additional_blockers = {},
+        bool stabilize_swap_support = false
     ) -> EnemyThreatResult;
 
     struct PlayerAttackResult {

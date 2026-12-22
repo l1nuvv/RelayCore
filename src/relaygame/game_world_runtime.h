@@ -219,6 +219,7 @@ namespace RelayGame
 
         // A snapshot only. Pass the selected id again before acting to reject a different target.
         [[nodiscard]] auto query_swap(std::optional<SwapTargetId> expected = {}) const -> SwapValidation;
+        [[nodiscard]] auto try_swap(SwapTargetId id) -> bool;
 
         [[nodiscard]] auto player_pellet_traces() const noexcept
             -> std::span<const RelayCore::gameplay::CombatShotTrace>
@@ -380,6 +381,7 @@ namespace RelayGame
         };
 
         struct FrameGameplayActions {
+            std::optional<SwapTargetId> swap_target;
             bool use_pressed = false;
             bool fire_pressed = false;
             bool inspector_pin_pressed = false;
@@ -510,6 +512,7 @@ namespace RelayGame
         std::vector<RelayCore::physics::WorldCollider> query_doors_;
         float camera_motion_ = 0.6F;
         bool paused_ = false;
+        std::optional<double> swap_cooldown_; // Only Countercurrent equips the relay.
         std::array<std::filesystem::path, 16> player_sounds_{};
         std::size_t step_variant_ = 0;
         RelayCore::BlockoutLevel level_{};
