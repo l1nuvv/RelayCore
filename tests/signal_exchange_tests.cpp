@@ -1,6 +1,9 @@
 #include "relaycore/core/paths.h"
 #include "relaycore/physics/collision.h"
+#include "relaycore/render/model_asset.h"
+#include "relaycore/world/blockout_loader.h"
 #include "relaygame/level_session_builder.h"
+#include "relaygame/static_props.h"
 #include "relaygame/usable_interaction.h"
 
 #include "scoped_temp_directory.h"
@@ -117,4 +120,21 @@ TEST_CASE("Signal Exchange: trace a working line across the two bays and collect
     REQUIRE(use("receipt_printer") == Result::ActivatedTarget);
     CHECK(mission.completed());
     CHECK(mission.status().total_steps == 4);
+}
+
+TEST_CASE("Signal Exchange: the receiving bay has a staged, noninteractive paper recorder")
+{
+    using namespace RelayCore;
+    test::ScopedTempDirectory temp;
+    test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto level = load_blockout_level(core::asset_path("levels/signal_exchange.toml"));
+    const auto props = RelayGame::build_static_props(level);
+    const auto wanted = core::asset_path("models/relay_trace_recorder.rcmodel");
+    const auto prop = std::ranges::find(props, wanted, &RelayGame::StaticProp::model);
+    REQUIRE(prop != props.end());
+    CHECK_FALSE(prop->collider.has_value());
+    CHECK(prop->collision_product.empty());
+    const auto model = render::read_model_asset(prop->model);
+    CHECK_FALSE(model.meshes.empty());
+    CHECK_FALSE(model.parts.empty());
 }

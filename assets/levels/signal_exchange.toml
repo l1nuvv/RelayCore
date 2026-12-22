@@ -152,3 +152,10 @@ entries = [
   { kind = "door_open", target = "message_gate", title = "Передать тестовый импульс", detail = "В охристой секции две линии. Выберите ту, на которой приёмник обнаружил диспетчерскую." },
   { kind = "activate_target", target = "receipt_received", title = "Получить подтверждение", detail = "Пройдите в открывшуюся кабину. Получите квитанцию на пульте у задней стены." },
 ]
+
+# Archived three-channel trace on the receiving bay's west wall. It has no interaction or collision.
+[[entity]]
+classname = "prop_static"
+model = "models/relay_trace_recorder.rcmodel"
+origin = [-4.90,1.58,4.0]
+angles = [90,0,0]
