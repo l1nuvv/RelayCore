@@ -44,6 +44,11 @@ namespace RelayGame
         bool step = false;
         bool jumped = false;
         float landed = 0.0F;
+
+        [[nodiscard]] auto contact_volume() const noexcept -> float
+        {
+            return landed > 0.0F ? landed : 1.0F;
+        }
     };
 
     class PlayerFeedback {

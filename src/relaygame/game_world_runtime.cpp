@@ -1192,7 +1192,7 @@ namespace RelayGame
                 native_support ? *native_support : footstep_surface(level_, player_controller_.position())
             );
             const auto sound = feedback.landed > 0 ? 12 + surface : surface * 4 + ((step_variant_++ * 3) % 4);
-            services.audio_system().play_one_shot(player_sounds_[sound]);
+            services.audio_system().play_one_shot(player_sounds_[sound], std::nullopt, feedback.contact_volume());
         }
         refresh_runtime_usables_and_focus();
 

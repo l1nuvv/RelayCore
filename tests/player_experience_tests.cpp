@@ -1,5 +1,7 @@
 #include "relaycore/core/paths.h"
 #include "relaycore/gameplay/interaction_runtime.h"
+#include "relaycore/physics/physics_world.h"
+#include "relaycore/physics/player_motion.h"
 #include "relaycore/world/blockout_loader.h"
 #include "relaygame/level_session_builder.h"
 #include "relaygame/player_feedback.h"
@@ -41,6 +43,45 @@ TEST_CASE("footsteps follow traveled ground distance, not airborne or blocked mo
     for (int i = 0; i < 120; ++i)
         steps += feedback.update(1.0F / 120, {10.5F / 120, 0, 0}, 0, true, true, false).step;
     CHECK(steps == 3);
+}
+
+TEST_CASE("walking off the reactor cover sounds lighter than jumping off the corridor block")
+{
+    namespace physics = RelayCore::physics;
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto level = RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/stress_room_01.toml"));
+    const auto colliders = RelayCore::build_static_world_colliders(level);
+    const physics::PhysicsWorld world{colliders};
+    physics::PlayerMotionConfig config;
+    config.max_speed = 3.5F;
+    const auto land = [&](glm::vec3 start, int jump_tick) {
+        physics::PlayerMotionState player{.position = start, .grounded = true};
+        RelayGame::PlayerFeedback feedback;
+        constexpr float dt = 1.0F / 120.0F;
+        for (int tick = 0; tick < 240; ++tick)
+        {
+            const auto previous = player;
+            const physics::MoveInput movement{.forward_axis = 1, .jump_pressed = tick == jump_tick};
+            physics::update_grounded(player, movement, 0, dt, world, config);
+            const auto event = feedback.update(
+                dt, player.position - previous.position, previous.velocity.y, previous.grounded, player.grounded, false
+            );
+            if (event.landed > 0)
+            {
+                CHECK(RelayGame::footstep_surface(level, player.position) == RelayGame::FootstepSurface::Tile);
+                return event.contact_volume();
+            }
+        }
+        FAIL("Did not reach the tiled floor");
+        return 0.0F;
+    };
+    const float soft = land({5.1F, .801F, 0}, -1);
+    const float hard = land({-7.2F, 2.001F, 18}, 14);
+    CHECK(soft > 0);
+    CHECK(soft < hard);
+    CHECK(hard == 1.0F);
+    CHECK(RelayGame::LocomotionFeedback{.step = true}.contact_volume() == 1.0F);
 }
 
 TEST_CASE("body travel direction follows ground displacement and survives stopping")

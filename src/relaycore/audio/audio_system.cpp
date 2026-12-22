@@ -163,7 +163,9 @@ namespace RelayCore
         engine_.reset();
     }
 
-    void AudioSystem::play_one_shot(const std::filesystem::path& file_path, const std::optional<glm::vec3> position)
+    void AudioSystem::play_one_shot(
+        const std::filesystem::path& file_path, const std::optional<glm::vec3> position, const float volume
+    )
     {
         RELAYCORE_PROFILE_FUNCTION();
         if (!engine_ || file_path.empty())
@@ -174,6 +176,7 @@ namespace RelayCore
         if (auto* sound = find_or_load_one_shot(file_path))
         {
             set_one_shot_position(sound, position);
+            ma_sound_set_volume(sound, std::clamp(volume, 0.0F, 1.0F));
             ma_sound_seek_to_pcm_frame(sound, 0);
             ma_sound_start(sound);
         }
