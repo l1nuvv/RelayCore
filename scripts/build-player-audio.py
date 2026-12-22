@@ -1,4 +1,4 @@
-"""Offline synthesis of a mechanical flashlight switch.
+"""Original synthesized cues for the flashlight switch and mission completion.
 
 Footsteps and landings are built from real recordings by build-player-footsteps.py.
 Outputs mono PCM16 / 44100 Hz. No synthesis or sample allocation happens in-game.
@@ -27,6 +27,18 @@ def write(name, samples):
         output.writeframes(pcm)
 
 
+def mission_complete():
+    # A quiet ascending fifth, not another mechanism moving in the room.
+    samples = [0.0] * round(RATE * 0.36)
+    for start, duration, frequency in ((0.0, 0.13, 440.0), (0.14, 0.22, 660.0)):
+        length = round(duration * RATE)
+        offset = round(start * RATE)
+        for i in range(length):
+            t = i / RATE
+            edge = min(1.0, t / 0.008, (length - 1 - i) / (RATE * 0.025))
+            phase = math.tau * frequency * t
+            samples[offset + i] = 0.24 * edge * math.exp(-7 * t) * (math.sin(phase) + 0.12 * math.sin(2 * phase))
+    return samples
 
 
 if __name__ == '__main__':
@@ -41,4 +53,5 @@ if __name__ == '__main__':
             value += (rng.uniform(-1, 1) * 0.18 + math.sin(s * 2 * math.pi * 850) * 0.07) * math.exp(-s * 210)
         click.append(value)
     write('flashlight_switch.wav', click)
-    print('Generated flashlight switch in', ROOT)
+    write('mission_complete.wav', mission_complete())
+    print('Generated flashlight switch and mission completion cues in', ROOT)

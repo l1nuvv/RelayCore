@@ -44,6 +44,10 @@ int main()
                 const auto ambient = RelayCore::core::asset_path("audio/ambient_airlock_hum.wav");
                 const auto effect = RelayCore::core::asset_path("audio/door_open.wav");
                 const auto cues = RelayCore::core::load_default_engine_config().gameplay.audio;
+                require(
+                    !cues.mission_complete.empty() && cues.mission_complete != cues.door_open,
+                    "Shipped mission completion must be distinguishable from a moving door"
+                );
                 audio.set_master_volume(0);
                 const auto require_gain = [&](float expected, const char* message) {
                     require(std::abs(audio.current_loop_volume() - expected) < 0.0001F, message);
@@ -84,6 +88,7 @@ int main()
                 require_gain(0.30F, "Returning before the loop faded out restarted it from silence");
                 audio.stop_loop();
                 for (const auto& cue : std::array{
+                         cues.mission_complete,
                          cues.weapon_fire,
                          std::string{"audio/combat/shotgun_fire.wav"},
                          std::string{"audio/combat/rover_motor.wav"},
