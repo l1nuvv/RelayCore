@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <doctest/doctest.h>
+#include <fstream>
 #include <string_view>
 
 #include "scoped_temp_directory.h"
@@ -169,6 +170,44 @@ TEST_CASE("editor save roundtrip preserves entity properties and supports replac
     document.add_solid({4, 1, 0}, {1, 2, 1}, RelayCore::SurfaceMaterial::Crate);
     document.save(path);
     CHECK(RelayCore::load_blockout_level(path).solids.size() == 2);
+}
+
+TEST_CASE("editor saves world positions without reapplying authored placement offsets")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto source = temp.path() / "placed.toml";
+    {
+        std::ofstream out{source};
+        REQUIRE(out.is_open());
+        out << R"([[entity]]
+classname = "gameplay_entity"
+kind = "door"
+targetname = "intake_door"
+origin = [0,0,1]
+offset = [0,0,2]
+move_offset = [2.2,0,0]
+[[entity_group]]
+classname = "render_light"
+offset = [2,0,1]
+entries = [{ origin = [1,2,0], offset = [-1,0,2], fixture_offset = 0.3065 }]
+)";
+    }
+
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(source));
+    const auto copy = temp.path() / "user_copy.toml";
+    for (int save = 0; save < 2; ++save)
+    {
+        document.save(copy);
+        const auto level = RelayCore::load_blockout_level(copy);
+        REQUIRE(level.entities.size() == 2);
+        CHECK(level.entities[0].origin == (glm::vec3{0, 0, 3}));
+        CHECK(level.entities[0].properties.at("move_offset") == "2.2 0 0");
+        CHECK(level.entities[1].origin == (glm::vec3{2, 2, 3}));
+        CHECK(level.entities[1].properties.at("fixture_offset") == "0.3065");
+        document.reset(level);
+    }
 }
 
 TEST_CASE("editor only asks to discard edits outside the saved history state")

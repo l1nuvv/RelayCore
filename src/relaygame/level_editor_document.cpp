@@ -544,8 +544,10 @@ namespace RelayGame
             toml::table entry{{"classname", entity.classname}, {"origin", array(entity.origin)}};
             if (entity.has_angles)
                 entry.insert("angles", array(entity.angles));
+            // The flat copy already stores the resolved world origin; offset is TOML placement, not entity state.
             for (const auto& [key, value] : entity.properties)
-                entry.insert(key, value);
+                if (key != "offset")
+                    entry.insert(key, value);
             entities.push_back(std::move(entry));
         }
         root.insert("entity", std::move(entities));
