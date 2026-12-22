@@ -184,6 +184,30 @@ TEST_CASE("noclip ignores solids")
     CHECK(state.position.z < -2.0F);
 }
 
+TEST_CASE("precision walking blends out of a sprint and releases back to normal speed")
+{
+    auto config = make_config();
+    config.sprint_multiplier = 1.5F;
+    const auto floor = make_floor_world();
+    const WorldQueryFixture world{floor};
+    PlayerMotionState player{.grounded = true};
+    auto move = [&](bool precision, bool sprint, int ticks) {
+        for (int i = 0; i < ticks; ++i)
+            RelayCore::physics::update_grounded(
+                player, {.forward_axis = 1.F, .sprint = sprint, .slow = precision}, 0, 1.F / 120, world, config
+            );
+    };
+    move(false, true, 60);
+    REQUIRE(player.velocity.x == doctest::Approx(6.F));
+    move(true, true, 1);
+    CHECK(player.velocity.x < 6.F);
+    CHECK(player.velocity.x > 1.6F); // Existing momentum is not abruptly discarded.
+    move(true, true, 60);
+    CHECK(player.velocity.x == doctest::Approx(1.6F));
+    move(false, false, 60);
+    CHECK(player.velocity.x == doctest::Approx(4.F));
+}
+
 TEST_CASE("step-up climbs small obstacle")
 {
     const PlayerMotionConfig config = make_config();

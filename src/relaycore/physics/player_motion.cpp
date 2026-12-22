@@ -12,6 +12,8 @@ namespace RelayCore::physics
 {
     namespace
     {
+        constexpr float kPrecisionWalkMultiplier = 0.4F;
+
         [[nodiscard]] auto make_forward_flat(const float yaw_radians) -> glm::vec3
         {
             RELAYCORE_PROFILE_FUNCTION();
@@ -154,7 +156,10 @@ namespace RelayCore::physics
         {
             wishdir = wishvel / wishspeed;
             wishspeed = config.max_speed * std::min(wishspeed, 1.0F);
-            if (input.sprint)
+            if (state.grounded && input.slow)
+            {
+                wishspeed *= kPrecisionWalkMultiplier;
+            } else if (input.sprint)
             {
                 wishspeed *= config.sprint_multiplier;
             }
