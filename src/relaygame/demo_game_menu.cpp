@@ -250,6 +250,8 @@ namespace RelayGame
                 request_episode(EpisodeRequest::Continue, services);
             else if (name == "new" && screen_ == Screen::MainMenu)
                 request_episode(EpisodeRequest::New, services);
+            else if (name == "practice-route" && screen_ == Screen::MainMenu)
+                request_episode(EpisodeRequest::PracticeRoute, services);
             else if (name == "confirm" && screen_ == Screen::MainMenu && confirm_new_game_)
                 request_episode(EpisodeRequest::ConfirmedNew, services);
             else if (name == "cancel")
@@ -457,6 +459,7 @@ namespace RelayGame
                    countercurrent = level.ends_with("countercurrent.toml");
         ui.set_text("version", RELAYCORE_GAME_VERSION);
         const bool paused_game = screen_ == Screen::Paused && paused_screen_ == Screen::Playing && !editor_return_;
+        const bool paused_practice = paused_game && !progress_enabled_;
         const auto pause_title = paused_game ? level_label(level) : std::string_view{};
         ui.set_text(
             "menu-title",
@@ -486,7 +489,8 @@ namespace RelayGame
         ui.set_visible("description", !complete);
         ui.set_text(
             "description",
-            !main ? (editor_.active() ? "Редактор приостановлен" : "Игра приостановлена")
+            paused_practice ? "Пробный маршрут без сохранения прогресса."
+            : !main ? (editor_.active() ? "Редактор приостановлен" : "Игра приостановлена")
             : development_sandbox_
                 ? "Движение, устройства, стрельбище и арена. F7 — сброс карты; F9/F10 — повтор встречи."
             : countercurrent          ? "Доберитесь до верхней двери."
@@ -524,6 +528,7 @@ namespace RelayGame
         }
         ui.set_text("save-summary", save_summary);
         ui.set_visible("scenario-row", !development_sandbox_);
+        ui.set_visible("practice-route", main && !development_sandbox_ && !new_game_level_.empty());
         if (!development_sandbox_)
             ui.set_value("scenario", new_game_level_);
         ui.set_text("new-game", development_sandbox_ ? "Начать испытания" : "Начать прохождение");
@@ -534,7 +539,7 @@ namespace RelayGame
                                  : "Начать заново? Предыдущее сохранение будет заменено."
         );
         ui.set_visible("editor-button", services.renderer().developer_ui_available());
-        ui.set_text("to-menu", editor_.active() ? "В главное меню" : "Сохранить и в меню");
+        ui.set_text("to-menu", paused_practice || editor_.active() ? "В главное меню" : "Сохранить и в меню");
         ui.set_visible("return-game", editor_return_.has_value());
         ui.set_visible(
             "return-editor",

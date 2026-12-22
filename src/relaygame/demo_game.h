@@ -89,7 +89,8 @@ namespace RelayGame
             Default,
             Continue,
             New,
-            ConfirmedNew
+            ConfirmedNew,
+            PracticeRoute
         };
         void request_episode(EpisodeRequest request, RelayCore::EngineServices& services);
         void initialize_progress();

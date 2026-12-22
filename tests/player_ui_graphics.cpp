@@ -17,6 +17,7 @@
 #include <cmath>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -300,6 +301,7 @@ int main(int argc, char** argv)
         renderer.on_resize(1280, 720);
         SDL_PumpEvents();
         (void) draw("");
+        require(!control("practice-route")->IsVisible(true), "Practice needs a selected standalone route");
         require(control("continue")->HasAttribute("disabled"), "Continue without a save must be disabled");
         require(control("continue")->IsPseudoClassSet("disabled"), "Disabled action lost its visual state");
         key(SDL_SCANCODE_TAB, SDLK_TAB);
@@ -582,6 +584,36 @@ int main(int argc, char** argv)
         (void) draw("");
         click("to-menu");
         (void) draw("");
+        // Trying a different route must not destroy the live campaign, even on a chapter transition.
+        const auto progress_file = user_path / "progress.toml";
+        const auto progress_bytes = [&] {
+            std::ifstream input{progress_file, std::ios::binary};
+            return std::string{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+        };
+        const auto before_trial = progress_bytes();
+        const auto write_time = std::filesystem::last_write_time(progress_file);
+        change("scenario", "levels/foundation_intake.toml");
+        (void) draw("");
+        click("practice-route");
+        require(window.relative_mouse_mode(), "Starting a practice route required replacing the campaign");
+        game.transition_to(
+            {.destination = RelayCore::core::asset_path("levels/foundation_pump.toml"), .entry = "arrival"}, services
+        );
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        require(
+            control("menu-title")->GetInnerRML().find("Насосная") != std::string::npos
+                && control("to-menu")->GetInnerRML() == "В главное меню",
+            "Practice did not reach the next chapter or incorrectly offered to save it"
+        );
+        click("to-menu");
+        (void) draw("");
+        require(
+            !before_trial.empty() && progress_bytes() == before_trial
+                && std::filesystem::last_write_time(progress_file) == write_time
+                && control("save-summary")->GetInnerRML().find("Перепуск давления") != std::string::npos,
+            "Practice or its inter-map transition replaced or rewrote the existing campaign slot"
+        );
         change("scenario", "levels/cooling_loop.toml");
         (void) draw("");
         require(
