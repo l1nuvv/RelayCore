@@ -475,6 +475,50 @@ rotation_y = )" << rotation;
     }
 }
 
+TEST_CASE("prefixed pump controls signal their own module without stealing an external receiver")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto path = temp.path() / "pump_controls.toml";
+    {
+        std::ofstream out{path};
+        REQUIRE(out.is_open());
+        out << R"([[module_template]]
+name = "pump"
+entities = [
+  { classname = "gameplay_entity", kind = "door", targetname = "pump_door", origin = [0,0,6] },
+  { classname = "gameplay_entity", kind = "panel", targetname = "pump_button", target = "pump_door", locked = true, signal_action = "unlock" },
+  { classname = "gameplay_entity", kind = "terminal", target = "pump_running", action = "activate_target", chain_target = "pump_button" },
+  { classname = "gameplay_entity", kind = "terminal", target = "aux_running", action = "activate_target", on_activate_target = "pump_button" },
+  { classname = "gameplay_entity", kind = "pickup", item_id = "shared_gate" },
+  { classname = "gameplay_entity", kind = "terminal", target = "dispatch", action = "activate_target", chain_target = "shared_gate" },
+]
+[[module_instance]]
+template = "pump"
+name_prefix = "A/"
+[[module_instance]]
+template = "pump"
+name_prefix = "B/"
+offset = [12,0,0]
+[[entity]]
+classname = "gameplay_entity"
+kind = "door"
+targetname = "shared_gate"
+origin = [30,0,6]
+)";
+    }
+    const auto level = RelayCore::load_blockout_level(path);
+    REQUIRE(level.entities.size() == 13);
+    for (const std::size_t base : {0U, 6U})
+    {
+        const auto& button = level.entities[base + 1].properties.at("targetname");
+        CHECK(button == (base == 0 ? "A/pump_button" : "B/pump_button"));
+        CHECK(level.entities[base + 2].properties.at("chain_target") == button);
+        CHECK(level.entities[base + 3].properties.at("on_activate_target") == button);
+        CHECK(level.entities[base + 5].properties.at("chain_target") == "shared_gate");
+    }
+}
+
 TEST_CASE("blockout loader supports module template instances")
 {
     RelayCore::test::ScopedTempDirectory temp;

@@ -7,6 +7,7 @@
 #include <string_view>
 #include <toml++/toml.hpp>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace RelayCore::detail
 {
@@ -58,20 +59,14 @@ namespace RelayCore::detail
     rotate_anchor_placement(const ModuleTemplateData::Anchor& anchor, QuarterTurn rotation, const glm::vec3& offset)
         -> AnchorPlacement;
 
-    [[nodiscard]] auto build_module_name_remap(const ModuleTemplateData& module_template, const std::string& prefix)
-        -> std::unordered_map<std::string, std::string>;
+    struct ModuleLocalNames {
+        std::unordered_set<std::string> targetnames;
+        std::unordered_set<std::string> item_ids;
+    };
 
-    void remap_property_value(
-        EntitySpawnData& entity,
-        std::string_view key,
-        const std::unordered_map<std::string, std::string>& remap,
-        bool create_mapping_if_missing = false,
-        const std::string& prefix = {}
-    );
+    [[nodiscard]] auto collect_module_names(const ModuleTemplateData& module_template) -> ModuleLocalNames;
 
     [[nodiscard]] auto apply_module_name_prefix(
-        const EntitySpawnData& entity,
-        const std::string& prefix,
-        const std::unordered_map<std::string, std::string>& remap
+        const EntitySpawnData& entity, const std::string& prefix, const ModuleLocalNames& names
     ) -> EntitySpawnData;
 } // namespace RelayCore::detail
