@@ -211,7 +211,8 @@ namespace RelayGame
             if (environment_sound(effect.kind)[0] == '\0')
                 continue;
             const auto listener = services.camera().position();
-            const auto delta = environment_sound_origin(effect) - listener;
+            const auto sound_origin = environment_sound_origin(effect);
+            const auto delta = sound_origin - listener;
             const float distance = glm::length(delta);
             bool blocked = false;
             if (distance > 0.1F)
@@ -246,7 +247,12 @@ namespace RelayGame
             }
             const float target_gain = effect.strength * (blocked ? 0.08F : 0.32F);
             effect.audible_gain += (target_gain - effect.audible_gain) * (1.0F - std::exp(-delta_seconds * 8));
-            services.audio_system().set_spatial_loop_volume(index, effect.audible_gain);
+            if (effect.kind == EnvironmentKind::Fan)
+                services.audio_system().update_spatial_loop(
+                    index, sound_origin, effect.audible_gain, fan_motor_pitch(effect)
+                );
+            else
+                services.audio_system().set_spatial_loop_volume(index, effect.audible_gain);
         }
     }
 } // namespace RelayGame

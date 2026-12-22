@@ -24,16 +24,22 @@ TEST_CASE("environment reacts to power and cooling with delayed lamps and a coas
     auto effects = RelayGame::build_world_environment(level);
     RelayGame::update_world_environment(effects, {}, 2);
     CHECK(effects[0].strength == 0);
+    const float stopped_pitch = RelayGame::fan_motor_pitch(effects[0]);
     CHECK(effects[1].strength > 0.95F);
     CHECK(effects[2].strength == 0);
     const std::vector<std::string> targets{"power", "cooling"};
     RelayGame::update_world_environment(effects, targets, 0.1F);
     CHECK(effects[0].strength > 0);
     CHECK(effects[0].strength < 0.1F);
+    const float starting_pitch = RelayGame::fan_motor_pitch(effects[0]);
+    CHECK(starting_pitch > stopped_pitch);
+    CHECK(starting_pitch < 1.0F);
     CHECK(effects[2].strength == 0);
     for (int i = 0; i < 120; ++i)
         RelayGame::update_world_environment(effects, targets, 0.05F);
     CHECK(effects[0].strength > 0.98F);
+    const float running_pitch = RelayGame::fan_motor_pitch(effects[0]);
+    CHECK(running_pitch == doctest::Approx(1.0F).epsilon(.01F));
     CHECK(effects[1].strength < 0.001F);
     CHECK(effects[2].strength == 1);
     const auto phase = effects[0].phase;
@@ -41,6 +47,7 @@ TEST_CASE("environment reacts to power and cooling with delayed lamps and a coas
     CHECK(effects[0].phase == phase);
     RelayGame::update_world_environment(effects, {}, 0.1F);
     CHECK(effects[0].strength > 0.8F);
+    CHECK(RelayGame::fan_motor_pitch(effects[0]) < running_pitch);
     CHECK(effects[2].strength == 0);
 }
 

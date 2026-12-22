@@ -129,6 +129,13 @@ namespace RelayGame
                 effect.age = 0;
     }
 
+    auto fan_motor_pitch(const EnvironmentEffect& fan) noexcept -> float
+    {
+        // Start one octave below the recorded motor; the turning blades and the sound
+        // reach running speed together. Strength still controls when the fan is audible.
+        return std::lerp(0.5F, 1.0F, fan.strength);
+    }
+
     auto environment_sound_origin(const EnvironmentEffect& effect) noexcept -> glm::vec3
     {
         if (effect.audio_forward_offset == 0)

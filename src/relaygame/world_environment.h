@@ -46,6 +46,7 @@ namespace RelayGame
     void settle_restored_world_environment(
         std::span<EnvironmentEffect> effects, std::span<const std::string> activated_targets
     );
+    [[nodiscard]] auto fan_motor_pitch(const EnvironmentEffect& fan) noexcept -> float;
     [[nodiscard]] auto environment_sound(EnvironmentKind kind) -> const char*;
     [[nodiscard]] auto environment_sound_origin(const EnvironmentEffect& effect) noexcept -> glm::vec3;
 } // namespace RelayGame
