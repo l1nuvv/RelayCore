@@ -185,6 +185,8 @@ namespace RelayGame
                 menu_bindings_dirty_ = true;
                 if (screen_ == Screen::MainMenu && confirm_new_game_)
                     confirm_new_game_ = false;
+                else if (confirm_practice_restart_)
+                    confirm_practice_restart_ = false;
                 else if (show_settings_)
                     show_settings_ = false;
                 else if (show_mission_history_)
@@ -361,7 +363,12 @@ namespace RelayGame
         else if (screen_ != Screen::Playing)
             draw_pause_menu(services);
         else
-            services.renderer().player_ui().set_hud(runtime_.build_hud_presentation(&services.camera()));
+        {
+            auto hud = runtime_.build_hud_presentation(&services.camera());
+            if (practice_attempt_ && !editor_return_)
+                hud.practice_clock = practice_clock_text();
+            services.renderer().player_ui().set_hud(hud);
+        }
     }
 
     void DemoGame::on_shutdown(RelayCore::EngineServices& services) noexcept

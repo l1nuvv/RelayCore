@@ -11,6 +11,7 @@ button, input, select { tab-index: auto; }
 #objective-title { margin-bottom: 3dp; }
 #objective-detail { font-size: 13dp; }
 #right-status { position: absolute; right: 24dp; top: 24dp; width: 256dp; text-align: right; }
+#practice-clock { display: none; white-space: pre; letter-spacing: 0; }
 #inventory { margin-bottom: 10dp; letter-spacing: 0; }
 #event-card { text-align: left; font-size: 14dp; }
 #event-card.success { border-color: #879d72; }

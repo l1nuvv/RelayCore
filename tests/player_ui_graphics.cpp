@@ -377,11 +377,14 @@ int main(int argc, char** argv)
         game.on_update(frame, services);
         require(delegate->frame_rate_limit() == 0, "Gameplay inherited the pause limit");
         (void) draw("gameplay");
+        auto* practice_clock = Rml::GetContext("player")->GetDocument("hud")->GetElementById("practice-clock");
+        require(practice_clock && !practice_clock->IsVisible(true), "Campaign showed the trial clock");
         const auto initial = renderer.player_diagnostics();
         key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
         require(!window.relative_mouse_mode() && renderer.player_ui().captures_input(), "Pause did not block gameplay");
         require(delegate->frame_rate_limit() == 60, "Pause must limit presentation to 60 FPS");
         (void) draw("pause");
+        require(!control("practice-restart")->IsVisible(true), "Campaign offered a practice restart");
         require(control("settings-button")->Focus(), "Menu button cannot receive keyboard focus");
         key(SDL_SCANCODE_RETURN, SDLK_RETURN);
         require(delegate->frame_rate_limit() == 60, "Pause settings lost the frame limit");
@@ -636,6 +639,11 @@ int main(int argc, char** argv)
         (void) draw("");
         click("practice-route");
         require(window.relative_mouse_mode(), "Starting a practice route required replacing the campaign");
+        (void) draw("");
+        require(
+            practice_clock->IsVisible(true) && practice_clock->GetInnerRML() == "Попытка 0:00,0",
+            "The first trial did not start its live clock at zero"
+        );
         game.transition_to(
             {.destination = RelayCore::core::asset_path("levels/foundation_pump.toml"), .entry = "arrival"}, services
         );
@@ -687,6 +695,31 @@ title = "Finish"
             "Replay did not return to fresh progress on the originally selected route"
         );
         click("resume");
+        for (int tick = 0; tick != 30; ++tick)
+            game.on_update(frame, services);
+        (void) draw("");
+        require(practice_clock->GetInnerRML().find("Сверх рекорда +") != std::string::npos, "Missing overrun");
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        click("practice-restart");
+        const auto frozen = control("description")->GetInnerRML();
+        for (int tick = 0; tick != 60; ++tick)
+            game.on_update(frame, services);
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        require(
+            control("resume")->IsVisible(true) && !control("practice-restart-prompt")->IsVisible(true)
+                && control("description")->GetInnerRML() == frozen,
+            "Dismissing the restart advanced, resumed or reset the attempt"
+        );
+        click("practice-restart");
+        click("practice-restart-confirm");
+        (void) draw("");
+        require(
+            window.relative_mouse_mode() && practice_clock->GetInnerRML().starts_with("Попытка 0:00,0")
+                && practice_clock->GetInnerRML().find("До рекорда") != std::string::npos,
+            "Restart did not reset the clock and preserve the route target"
+        );
         for (int tick = 0; tick != 30; ++tick)
             game.on_update(frame, services);
         require(finish_practice() == first_best, "A slower practice replaced the previous best");

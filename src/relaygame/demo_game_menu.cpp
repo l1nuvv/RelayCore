@@ -263,6 +263,12 @@ namespace RelayGame
                 request_episode(EpisodeRequest::PracticeRoute, services);
             else if (name == "practice-replay" && practice_results_visible())
                 request_episode(EpisodeRequest::PracticeRoute, services);
+            else if (name == "practice-restart" && practice_restart_available())
+                confirm_practice_restart_ = true;
+            else if (name == "practice-restart-cancel")
+                confirm_practice_restart_ = false;
+            else if (name == "practice-restart-confirm" && practice_restart_available() && confirm_practice_restart_)
+                request_episode(EpisodeRequest::PracticeRoute, services);
             else if (name == "confirm" && screen_ == Screen::MainMenu && confirm_new_game_)
                 request_episode(EpisodeRequest::ConfirmedNew, services);
             else if (name == "cancel")
@@ -288,6 +294,7 @@ namespace RelayGame
             {
                 show_settings_ = !show_settings_;
                 show_mission_history_ = false;
+                confirm_practice_restart_ = false;
             } else if (name == "save-settings")
             {
                 try
@@ -460,6 +467,22 @@ namespace RelayGame
             }
         }
     }
+    auto DemoGame::practice_clock_text() const -> std::string
+    {
+        const auto tenths = [](float seconds) {
+            const auto time = std::llround(static_cast<double>(seconds) * 10);
+            return std::format("{}:{:02},{}", time / 600, time / 10 % 60, time % 10);
+        };
+        auto clock = "Попытка " + tenths(played_seconds_);
+        if (const auto best = practice_bests_.find(new_game_level_); best != practice_bests_.end())
+        {
+            // A finish time is not a split: show time remaining to beat it, not a fictional pace.
+            const float remaining = best->second - played_seconds_;
+            clock += remaining >= 0 ? "\nДо рекорда " + tenths(remaining) : "\nСверх рекорда +" + tenths(-remaining);
+        }
+        return clock;
+    }
+
     auto DemoGame::mission_history_available() const noexcept -> bool
     {
         return !show_settings_ && !editor_return_
@@ -503,6 +526,8 @@ namespace RelayGame
         );
         ui.set_visible("main-actions", main);
         ui.set_visible("pause-actions", !main && !complete);
+        ui.set_visible("practice-restart", practice_restart_available());
+        ui.set_visible("practice-restart-prompt", practice_restart_available() && confirm_practice_restart_);
         const auto pause_mission = paused_game && !show_settings_ ? runtime_.mission_status() : MissionStatus{};
         ui.set_visible("pause-objective", pause_mission.active);
         if (pause_mission.active)
@@ -542,7 +567,7 @@ namespace RelayGame
         ui.set_visible("description", !complete);
         ui.set_text(
             "description",
-            paused_practice ? "Пробный маршрут без сохранения прогресса."
+            paused_practice ? "Попытка на паузе: " + practice_time(played_seconds_) + ". Прогресс кампании не меняется."
             : !main ? (editor_.active() ? "Редактор приостановлен" : "Игра приостановлена")
             : development_sandbox_
                 ? "Движение, устройства, стрельбище и арена. F7 — сброс карты; F9/F10 — повтор встречи."

@@ -12,7 +12,9 @@
 <button id="editor-button" data-action="editor">Редактор карты</button></div>
 <div id="pause-actions">
 <div id="pause-objective"><div id="pause-objective-title"></div><p id="pause-objective-detail" class="secondary"></p></div>
-<button id="resume" class="primary" data-action="resume">Продолжить [Esc]</button><button id="to-menu" data-action="menu">Сохранить и в меню</button><button id="return-game" data-action="return-game">Вернуться в игру</button><button id="return-editor" data-action="editor">Вернуться в редактор</button></div>
+<button id="resume" class="primary" data-action="resume">Продолжить [Esc]</button><button id="practice-restart" data-action="practice-restart">Начать маршрут заново</button>
+<div id="practice-restart-prompt"><p>Сбросить текущую попытку и вернуться на старт? Лучшее время сохранится.</p><button id="practice-restart-cancel" data-action="practice-restart-cancel">Отмена</button><button id="practice-restart-confirm" data-action="practice-restart-confirm">Да, на старт</button></div>
+<button id="to-menu" data-action="menu">Сохранить и в меню</button><button id="return-game" data-action="return-game">Вернуться в игру</button><button id="return-editor" data-action="editor">Вернуться в редактор</button></div>
 <div id="complete-actions"><div id="complete-title"></div><div id="complete-detail" class="secondary"></div><p id="played-time"></p><p id="practice-best" class="secondary"></p><button id="practice-replay" data-action="practice-replay">Повторить маршрут</button><button id="complete-menu" class="primary" data-action="menu">В главное меню [Enter]</button><button id="complete-editor" data-action="editor">Вернуться в редактор [F11]</button></div>
 <button id="mission-history-button" data-action="mission-history">Выполненные задачи</button>
 <div id="mission-history-list" class="secondary"></div>

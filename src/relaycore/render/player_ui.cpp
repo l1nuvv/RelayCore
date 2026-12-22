@@ -456,6 +456,8 @@ namespace RelayCore::render
         set_text("objective-header", data.objective_header);
         set_text("objective-title", data.objective_title);
         set_text("objective-detail", data.objective_detail);
+        set_visible("practice-clock", data.visible && !data.practice_clock.empty());
+        set_text("practice-clock", data.practice_clock);
         set_visible("inventory", !data.inventory.empty());
         set_text("inventory", data.inventory);
         set_visible("prompt-card", !data.prompt.empty());

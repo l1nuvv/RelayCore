@@ -89,7 +89,8 @@ namespace RelayGame
     void DemoGame::request_episode(EpisodeRequest request, RelayCore::EngineServices& services)
     {
         const bool explicit_practice = request == EpisodeRequest::PracticeRoute;
-        if (screen_ != Screen::MainMenu && !(explicit_practice && practice_results_visible()))
+        const bool restart = explicit_practice && practice_restart_available() && confirm_practice_restart_;
+        if (screen_ != Screen::MainMenu && !restart && !(explicit_practice && practice_results_visible()))
             return;
         const bool practice_only = practice_only_route_selected();
         if (practice_only && (request == EpisodeRequest::New || request == EpisodeRequest::ConfirmedNew))
@@ -160,6 +161,7 @@ namespace RelayGame
         scene_time_ = played_seconds_;
         autosave_elapsed_ = 0;
         saved_step_ = runtime_.mission_status().current_step;
+        confirm_practice_restart_ = false;
         practice_attempt_ = practice;
         progress_enabled_ = !practice;
         progress_message_.clear();

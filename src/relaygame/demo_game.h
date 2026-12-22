@@ -110,11 +110,18 @@ namespace RelayGame
         bool progress_enabled_ = false;
         // The route picker is immutable outside the main menu, including across chapter transitions.
         bool practice_attempt_ = false;
+        bool confirm_practice_restart_ = false;
         std::map<std::string, float> practice_bests_;
         [[nodiscard]] auto practice_results_visible() const noexcept -> bool
         {
             return screen_ == Screen::Complete && practice_attempt_ && !editor_return_;
         }
+        [[nodiscard]] auto practice_restart_available() const noexcept -> bool
+        {
+            return screen_ == Screen::Paused && paused_screen_ == Screen::Playing && practice_attempt_
+                   && !editor_return_ && !show_settings_;
+        }
+        [[nodiscard]] auto practice_clock_text() const -> std::string;
         bool menu_bindings_dirty_ = true;
         bool show_settings_ = false;
         bool show_mission_history_ = false;
