@@ -447,6 +447,8 @@ namespace RelayGame
               &turret_warning_mesh_,
               &fan_frame_mesh_,
               &fan_rotor_mesh_,
+              &line_repeater_plate_,
+              &line_repeater_arm_,
               &steam_mesh_,
               &dust_mesh_,
               &casing_mesh_})
@@ -845,8 +847,8 @@ namespace RelayGame
             containment_meshes_[i].initialize(mesh);
         }
         initialize_prop_meshes(scene_data.color_pipeline_mode);
-        initialize_environment_meshes(scene_data.color_pipeline_mode);
         environment_ = scene_data.environment;
+        initialize_environment_meshes(scene_data.color_pipeline_mode);
         environment_puffs_.reserve(environment_.size() * 12);
 
         render_chunks_.clear();
@@ -954,6 +956,8 @@ namespace RelayGame
         environment_puffs_.clear();
         fan_frame_mesh_ = {};
         fan_rotor_mesh_ = {};
+        line_repeater_plate_ = {};
+        line_repeater_arm_ = {};
         steam_mesh_ = {};
         for (auto& mesh : containment_meshes_)
             mesh = {};

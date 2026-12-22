@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <doctest/doctest.h>
 #include <glm/geometric.hpp>
+#include <ranges>
 
 TEST_CASE("Signal Exchange: trace a working line across the two bays and collect its acknowledgement")
 {
@@ -38,10 +39,31 @@ TEST_CASE("Signal Exchange: trace a working line across the two bays and collect
         return {session.world_colliders, doors};
     };
     constexpr float dt = 1.F / 120;
+    auto repeaters = std::views::filter(session.environment, [](const auto& effect) {
+        return effect.kind == RelayGame::EnvironmentKind::LineRepeater;
+    });
+    REQUIRE(std::ranges::distance(repeaters) == 2);
+    const auto repeater_strength = [&](float expected) {
+        for (const auto& effect : repeaters)
+        {
+            CHECK(effect.mark == "02");
+            CHECK(effect.strength == doctest::Approx(expected));
+        }
+    };
+    const auto check_local_indicator_visible = [&] {
+        const auto indicator = std::ranges::find_if(repeaters, [&](const auto& effect) {
+            return (effect.origin.x > 0) == (position.x > 0);
+        });
+        REQUIRE(indicator != repeaters.end());
+        const auto eye = position + glm::vec3{0, 1.65F, 0};
+        const auto sight = indicator->origin - eye;
+        CHECK_FALSE(world().raycast(eye, glm::normalize(sight), glm::length(sight)).has_value());
+    };
     const auto tick = [&] {
         const auto actor = physics::make_player_aabb(position, .3F, 1.8F);
         static_cast<void>(gameplay::update_doors(dt, actor, session.doors));
         mission.update(actor, session.doors, inventory, activated, signaled);
+        RelayGame::update_world_environment(session.environment, activated, dt);
     };
     const auto approach = [&](glm::vec2 destination, int budget = 600) {
         for (int i = 0; i < budget; ++i)
@@ -77,6 +99,8 @@ TEST_CASE("Signal Exchange: trace a working line across the two bays and collect
     CHECK(position.z < 5.5F);
     REQUIRE(approach({3.7F, 4.F}));
     CHECK(use("dispatch_selector") == Result::Locked);
+    check_local_indicator_visible();
+    repeater_strength(0);
 
     // Return through the central junction; the partition separates the two bays.
     REQUIRE(approach({2.5F, -.7F}));
@@ -91,7 +115,12 @@ TEST_CASE("Signal Exchange: trace a working line across the two bays and collect
     SUBCASE("trace the line first and try an unpowered transmitter") {}
 
     REQUIRE(approach({-1.1F, 4.2F}));
+    check_local_indicator_visible();
+    repeater_strength(0);
     REQUIRE(use("receiver") == Result::ActivatedTarget);
+    for (int i = 0; i < 39; ++i)
+        tick();
+    repeater_strength(.5F); // Both needles are in motion before walking to the transmitting bay.
     const auto cross = [&](float from, float to) {
         REQUIRE(approach({from, -.7F}));
         REQUIRE(approach({to, -.7F}));
@@ -108,6 +137,7 @@ TEST_CASE("Signal Exchange: trace a working line across the two bays and collect
     cross(-2.2F, 2.5F);
     REQUIRE(approach({3.7F, 1.85F}));
     CHECK(use("loop_selector") == Result::ActivatedTarget);
+    repeater_strength(1); // The local loop cannot erase the received reading.
     CHECK(gameplay::is_door_blocking(session.doors.front()));
     CHECK_FALSE(mission.completed());
     REQUIRE(approach({3.7F, 4.F}));

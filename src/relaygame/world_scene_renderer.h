@@ -320,6 +320,7 @@ namespace RelayGame
         std::shared_ptr<const RelayCore::render::ReflectionProbe> reflection_;
         std::vector<EnvironmentEffect> environment_{};
         RelayCore::render::StaticColorMesh fan_frame_mesh_, fan_rotor_mesh_, steam_mesh_;
+        RelayCore::render::StaticColorMesh line_repeater_plate_, line_repeater_arm_;
         std::array<RelayCore::render::StaticColorMesh, 3> containment_meshes_;
         std::array<RelayCore::render::StaticColorMesh, 5> decal_meshes_;
         std::array<RelayCore::render::StaticColorMesh, 16> lamp_meshes_;

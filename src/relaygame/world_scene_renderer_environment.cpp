@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <glm/gtc/matrix_transform.hpp>
 
 namespace RelayGame
@@ -22,21 +23,23 @@ namespace RelayGame
                 mesh.vertices.push_back({p, color, normal, material});
             mesh.indices.insert(mesh.indices.end(), {first, first + 1, first + 2, first + 2, first + 1, first});
         }
-        void rect(CpuColorMeshData& mesh, float x, float y, float w, float h, glm::vec3 color, float material = 22)
+        void rect(
+            CpuColorMeshData& mesh, float x, float y, float w, float h, glm::vec3 color, float material = 22, float z = 0
+        )
         {
             face(
                 mesh,
-                {x - w / 2, y - h / 2, 0},
-                {x + w / 2, y - h / 2, 0},
-                {x + w / 2, y + h / 2, 0},
+                {x - w / 2, y - h / 2, z},
+                {x + w / 2, y - h / 2, z},
+                {x + w / 2, y + h / 2, z},
                 color,
                 material
             );
             face(
                 mesh,
-                {x - w / 2, y - h / 2, 0},
-                {x + w / 2, y + h / 2, 0},
-                {x - w / 2, y + h / 2, 0},
+                {x - w / 2, y - h / 2, z},
+                {x + w / 2, y + h / 2, z},
+                {x - w / 2, y + h / 2, z},
                 color,
                 material
             );
@@ -110,6 +113,36 @@ namespace RelayGame
             }
         fan_frame_mesh_.initialize(frame);
         fan_rotor_mesh_.initialize(rotor);
+        if (std::ranges::find(environment_, EnvironmentKind::LineRepeater, &EnvironmentEffect::kind) != environment_.end())
+        {
+            // Enamel fascia: two engraved line numbers and a horizontal rest mark below the pivot.
+            auto plate = RelayCore::render::make_color_box_mesh_data();
+            const auto ink = color({.88F, .84F, .65F});
+            for (auto& vertex : plate.vertices)
+            {
+                vertex.position *= glm::vec3{1.38F, .96F, .060F};
+                vertex.color = color({.15F, .22F, .23F});
+                vertex.material_kind = static_cast<float>(RelayCore::SurfaceMaterial::Metal);
+            }
+            for (const float x : {-.55F, .51F, .59F})
+                rect(plate, x, 0, .036F, .22F, ink, 22, .033F);
+            rect(plate, 0, -.435F, .15F, .032F, ink, 22, .033F);
+            for (const float x : {-.62F, .62F})
+                for (const float y : {-.40F, .40F})
+                    rect(plate, x, y, .039F, .039F, metal, 1, .035F);
+            line_repeater_plate_.initialize(std::move(plate));
+
+            CpuColorMeshData arm;
+            const auto ochre = color({.95F, .63F, .20F});
+            rect(arm, .10F, 0, .37F, .088F, ochre, 22, .054F);
+            face(arm, {.28F, -.095F, .054F}, {.42F, 0, .054F}, {.28F, .095F, .054F}, ink, 22);
+            rect(arm, 0, 0, .080F, .080F, metal, 1, .062F);
+            line_repeater_arm_.initialize(std::move(arm));
+        } else
+        {
+            line_repeater_plate_ = {};
+            line_repeater_arm_ = {};
+        }
         CpuColorMeshData steam;
         const float steam_material = static_cast<float>(RelayCore::surface_material_count() + 1);
         const float emissive_material = steam_material + 1;
@@ -189,6 +222,14 @@ namespace RelayGame
                     draw(fan_frame_mesh_, model);
                     draw(fan_rotor_mesh_, glm::rotate(model, effect.phase, {0, 0, 1}));
                     break;
+                case EnvironmentKind::LineRepeater:
+                {
+                    draw(line_repeater_plate_, model);
+                    const float t = glm::smoothstep(0.F, 1.F, effect.strength);
+                    const float degrees = -90.F + (effect.mark == "02" ? 90.F : -90.F) * t;
+                    draw(line_repeater_arm_, glm::rotate(model, glm::radians(degrees), {0, 0, 1}));
+                    break;
+                }
                 case EnvironmentKind::Decal:
                 {
                     const std::size_t index = effect.mark == "arrow" ? 0

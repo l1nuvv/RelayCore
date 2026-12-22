@@ -64,8 +64,10 @@ namespace RelayGame
                     effect.kind = EnvironmentKind::Sparks;
                 else if (kind == "decal")
                     effect.kind = EnvironmentKind::Decal;
+                else if (kind == "line_repeater")
+                    effect.kind = EnvironmentKind::LineRepeater;
                 else
-                    throw std::runtime_error("world_effect.kind must be fan, steam, sparks or decal: " + kind);
+                    throw std::runtime_error("world_effect.kind must be fan, steam, sparks, decal or line_repeater: " + kind);
                 if (entity.properties.contains("audio_forward_offset"))
                 {
                     effect.audio_forward_offset = number("audio_forward_offset", 0);
@@ -76,6 +78,9 @@ namespace RelayGame
                         throw std::runtime_error("world_effect.audio_forward_offset exceeds finite coordinates");
                 }
                 effect.mark = property("mark", "arrow");
+                if (effect.kind == EnvironmentKind::LineRepeater
+                    && (effect.required_target.empty() || (effect.mark != "01" && effect.mark != "02")))
+                    throw std::runtime_error("world_effect.line_repeater needs required_target and mark 01 or 02");
                 if (effect.kind == EnvironmentKind::Decal && effect.mark != "arrow" && effect.mark != "warning"
                     && effect.mark != "01" && effect.mark != "02" && effect.mark != "03")
                     throw std::runtime_error("world_effect.mark must be arrow, warning, 01, 02 or 03");
@@ -125,6 +130,9 @@ namespace RelayGame
                 // A slow breathing length rather than blinking the room illumination.
                 effect.phase = .50F - .25F * std::cos(effect.age * 2.0943951F);
                 effect.strength = std::clamp(effect.strength + (active ? dt : -dt), 0.F, 1.F);
+            } else if (effect.kind == EnvironmentKind::LineRepeater)
+            {
+                effect.strength = std::clamp(effect.strength + (target > 0 ? dt : -dt) * 1.5F, 0.F, 1.F);
             } else if (effect.kind == EnvironmentKind::Fan || effect.kind == EnvironmentKind::Steam)
             {
                 // Exponential response keeps startup and coast-down independent of frame rate.

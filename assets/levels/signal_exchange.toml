@@ -159,3 +159,12 @@ classname = "prop_static"
 model = "models/relay_trace_recorder.rcmodel"
 origin = [-4.90,1.58,4.0]
 angles = [90,0,0]
+
+# The receiver and the transmitter wall repeat the same contact. At rest both arms hang down;
+# the east-wall arm swings toward the actual line II control, not just a colored status light.
+[[entity_group]]
+classname = "world_effect"
+entries = [
+  { kind = "line_repeater", origin = [-1.10,2.38,5.37], angles = [180,0,0], scale = 0.80, required_target = "line_identified", mark = "02" },
+  { kind = "line_repeater", origin = [4.87,1.67,2.92], angles = [-90,0,0], required_target = "line_identified", mark = "02" },
+]
