@@ -10,6 +10,51 @@ from types import SimpleNamespace
 import bpy
 
 
+def check_transform_batches(exporter):
+    # The stock room exporters have many independent, transformed mesh parts.
+    # Apply them together without moving world vertices; keep parented parts on
+    # Blender's original one-at-a-time path.
+    for parented in (False, True):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        mat = exporter.material("metal", (.4, .4, .4), .5)
+        root = bpy.data.objects.new("origin", None)
+        bpy.context.collection.objects.link(root)
+        root.location = (4, 2, -1)
+        for i in range(3):
+            bpy.ops.mesh.primitive_cube_add(size=1, location=(3*i, 1, -2))
+            obj = bpy.context.object
+            obj.data.materials.append(mat)
+            obj.scale = (.5, 2, 1)
+            obj.rotation_euler.z = .12 * (1+i)
+            if parented:
+                obj.parent = root
+        bpy.context.view_layer.update()
+
+        def world_vertices():
+            return sorted(tuple(round(v, 4) for v in obj.matrix_world @ vertex.co)
+                          for obj in bpy.context.scene.objects if obj.type == "MESH"
+                          for vertex in obj.data.vertices)
+
+        original = world_vertices()
+        calls = []
+
+        def apply(**options):
+            calls.append(len(bpy.context.selected_objects))
+            return bpy.ops.object.transform_apply(**options)
+
+        exporter.bpy = SimpleNamespace(
+            context=bpy.context, ops=SimpleNamespace(
+                wm=bpy.ops.wm, export_scene=bpy.ops.export_scene,
+                object=SimpleNamespace(select_all=bpy.ops.object.select_all,
+                                       join=bpy.ops.object.join, transform_apply=apply)))
+        try:
+            exporter.export("transformed")
+        finally:
+            exporter.bpy = bpy
+        assert world_vertices() == original
+        assert calls == ([1, 1, 1] if parented else [3]), calls
+
+
 def run():
     repository = Path(__file__).resolve().parents[1]
     with TemporaryDirectory(prefix="relaycore-glb-publication-") as directory:
@@ -83,6 +128,7 @@ def run():
         exporter.export("fixture")
         assert product.read_bytes() != good_bytes, "Changed geometry was not published"
         assert product.stat().st_mtime_ns != good_mtime
+        check_transform_batches(exporter)
         print("export_glb_publication_test: passed")
 
 

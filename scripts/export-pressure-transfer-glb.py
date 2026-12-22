@@ -353,14 +353,20 @@ def repair_exported_tangents(path):
 
 def export(name):
     # UV0 is explicit world-scale projection; all graph inputs are native-supported.
-    groups = {}
-    for obj in list(bpy.context.scene.objects):
-        if obj.type != "MESH":
-            continue
-        bpy.context.view_layer.objects.active = obj
+    meshes = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
+    # Independent parts can bake their transforms in one Blender scene update.
+    # Preserve the individual operations when transforms or mesh data are shared.
+    independent = meshes and all(obj.parent is None and obj.data.users == 1 for obj in meshes)
+    batches = (meshes,) if independent else ((obj,) for obj in meshes)
+    for batch in batches:
         bpy.ops.object.select_all(action="DESELECT")
-        obj.select_set(True)
+        for obj in batch:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = batch[0]
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+
+    groups = {}
+    for obj in meshes:
         groups.setdefault(obj.data.materials[0], []).append(obj)
     for mat, objects in groups.items():
         bpy.ops.object.select_all(action="DESELECT")
