@@ -1,5 +1,6 @@
 #include "relaycore/core/paths.h"
 #include "relaycore/gameplay/interaction_runtime.h"
+#include "relaycore/world/blockout_loader.h"
 #include "relaygame/level_session_builder.h"
 #include "relaygame/player_feedback.h"
 #include "relaygame/player_settings.h"
@@ -66,6 +67,16 @@ TEST_CASE("footstep material comes from the support directly below the feet")
     CHECK(RelayGame::footstep_surface(level, {1, 0.1F, 1}) == RelayGame::FootstepSurface::Metal);
     CHECK(RelayGame::footstep_surface(level, {-1, 0.1F, -1}) == RelayGame::FootstepSurface::Tile);
     CHECK(RelayGame::footstep_surface(level, {3, 0, 3}) == RelayGame::FootstepSurface::Concrete);
+}
+
+TEST_CASE("pressure transfer footsteps distinguish service grating from the maintenance floor")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto level = RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/pressure_transfer.toml"));
+    CHECK(RelayGame::footstep_surface(level, {4, .02F, 2}) == RelayGame::FootstepSurface::Metal);
+    CHECK(RelayGame::footstep_surface(level, {18, .001F, 22}) == RelayGame::FootstepSurface::Concrete);
+    CHECK(RelayGame::footstep_surface(level, {28, .001F, 49}) == RelayGame::FootstepSurface::Metal);
 }
 
 TEST_CASE("native bench footsteps follow current support, including a supported edge")

@@ -59,6 +59,7 @@ namespace RelayGame
             switch (material)
             {
                 case M::Metal:
+                case M::ServiceFloor:
                 case M::Corridor:
                 case M::Platform:
                 case M::PlatformTop:
