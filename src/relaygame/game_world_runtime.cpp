@@ -1039,8 +1039,7 @@ namespace RelayGame
         player_controller_.restore_state(save.player);
         player_feedback_.reset();
         simulation_loop_.reset(save.world.simulation_tick);
-        update_world_environment(environment_, activated_target_ids_, 0);
-        update_world_environment(environment_, activated_target_ids_, 30);
+        settle_restored_world_environment(environment_, activated_target_ids_);
         refresh_runtime_usables_and_focus();
     }
 

@@ -1,7 +1,13 @@
+#include "relaycore/core/paths.h"
+#include "relaycore/world/blockout_loader.h"
 #include "relaygame/save_game.h"
 #include "relaygame/world_environment.h"
 
+#include <algorithm>
 #include <doctest/doctest.h>
+
+#include "scoped_temp_directory.h"
+#include "scoped_test_logger.h"
 
 TEST_CASE("environment reacts to power and cooling with delayed lamps and a coasting fan")
 {
@@ -36,6 +42,34 @@ TEST_CASE("environment reacts to power and cooling with delayed lamps and a coas
     RelayGame::update_world_environment(effects, {}, 0.1F);
     CHECK(effects[0].strength > 0.8F);
     CHECK(effects[2].strength == 0);
+}
+
+TEST_CASE("Continue settles Power Restoration machinery but restarts sparks with their audio")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto level = RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/power_restoration.toml"));
+    auto effects = RelayGame::build_world_environment(level);
+    const std::vector<std::string> saved_targets{"facility_power", "cooling_running"};
+    RelayGame::settle_restored_world_environment(effects, saved_targets);
+
+    const auto live = std::ranges::find(effects, "bus_reconnected", &RelayGame::EnvironmentEffect::stop_target);
+    const auto repaired = std::ranges::find_if(effects, [](const auto& effect) {
+        return effect.kind == RelayGame::EnvironmentKind::Sparks && effect.stop_target == "facility_power";
+    });
+    const auto fan = std::ranges::find_if(effects, [](const auto& effect) {
+        return effect.kind == RelayGame::EnvironmentKind::Fan && effect.delay > 0;
+    });
+    REQUIRE(live != effects.end());
+    REQUIRE(live->kind == RelayGame::EnvironmentKind::Sparks);
+    REQUIRE(repaired != effects.end());
+    REQUIRE(fan != effects.end());
+    CHECK(live->strength == 1);
+    CHECK(live->age == 0);
+    CHECK(repaired->strength == 0);
+    CHECK(fan->strength > .99F);
+    RelayGame::update_world_environment(effects, saved_targets, .05F);
+    CHECK(live->age == doctest::Approx(.05F));
 }
 
 TEST_CASE("environment rejects invalid authored effects")

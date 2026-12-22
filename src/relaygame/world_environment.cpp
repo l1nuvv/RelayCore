@@ -118,6 +118,17 @@ namespace RelayGame
         }
     }
 
+    void settle_restored_world_environment(std::span<EnvironmentEffect> effects, std::span<const std::string> targets)
+    {
+        update_world_environment(effects, targets, 0);
+        update_world_environment(effects, targets, 30);
+        // The new spatial voices have not started yet. Keep spark flashes on the electrical WAV's
+        // first burst, not on the artificial 30-second warmup used for machinery and delayed targets.
+        for (auto& effect : effects)
+            if (effect.kind == EnvironmentKind::Sparks)
+                effect.age = 0;
+    }
+
     auto environment_sound_origin(const EnvironmentEffect& effect) noexcept -> glm::vec3
     {
         if (effect.audio_forward_offset == 0)
