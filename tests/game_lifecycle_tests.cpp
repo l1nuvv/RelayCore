@@ -2253,6 +2253,25 @@ int main(int argc, char** argv)
             campaign.begin_episode(true, services);
             require(!campaign.has_custom_ui(), "Campaign continue failed");
             require_service_key_in_hud();
+            SDL_Event escape{};
+            escape.type = SDL_EVENT_KEY_DOWN;
+            escape.key.scancode = SDL_SCANCODE_ESCAPE;
+            campaign.on_event(escape, services);
+            campaign.on_ui(services);
+            auto* context = Rml::GetContext("player");
+            context->Update();
+            auto* menu = context->GetDocument("menu");
+            const auto& first_pump_step = pump_session.mission_definition.steps.front();
+            require(
+                menu->GetElementById("menu-title")->GetInnerRML() == "Насосная сектора 02"
+                    && menu->GetElementById("pause-objective")->IsVisible(true)
+                    && menu->GetElementById("pause-objective-title")->GetInnerRML()
+                           == "Задача 1/3: " + first_pump_step.title
+                    && menu->GetElementById("pause-objective-detail")->GetInnerRML() == first_pump_step.detail,
+                "Pause did not identify the current campaign chapter and its live objective"
+            );
+            campaign.on_event(escape, services);
+            require(!campaign.has_custom_ui(), "Checking the objective did not return to gameplay");
             const RelayGame::LevelExit back{{}, a, "return", false};
             campaign.transition_to(back, services);
             auto returned = RelayGame::load_saved_game(campaign_path);

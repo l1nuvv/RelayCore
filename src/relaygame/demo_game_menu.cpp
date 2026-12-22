@@ -27,7 +27,7 @@ namespace RelayGame
             return window.vsync_enabled();
         }
 
-        [[nodiscard]] auto saved_level_label(std::string_view path) -> std::string_view
+        [[nodiscard]] auto level_label(std::string_view path) -> std::string_view
         {
             const auto separator = path.find_last_of("/\\");
             const auto filename = separator == std::string_view::npos ? path : path.substr(separator + 1);
@@ -456,9 +456,12 @@ namespace RelayGame
                    containment = level.ends_with("containment_loop.toml"),
                    countercurrent = level.ends_with("countercurrent.toml");
         ui.set_text("version", RELAYCORE_GAME_VERSION);
+        const bool paused_game = screen_ == Screen::Paused && paused_screen_ == Screen::Playing && !editor_return_;
+        const auto pause_title = paused_game ? level_label(level) : std::string_view{};
         ui.set_text(
             "menu-title",
             development_sandbox_ ? "ИСПЫТАТЕЛЬНЫЙ ПОЛИГОН"
+            : !pause_title.empty() ? std::string{pause_title}
             : pressure           ? "ПЕРЕПУСК ДАВЛЕНИЯ"
             : cooling            ? "КОНТУР ОХЛАЖДЕНИЯ"
             : bench              ? "РЕЛЕ МАСТЕРСКОЙ"
@@ -469,6 +472,16 @@ namespace RelayGame
         );
         ui.set_visible("main-actions", main);
         ui.set_visible("pause-actions", !main && !complete);
+        const auto pause_mission = paused_game && !show_settings_ ? runtime_.mission_status() : MissionStatus{};
+        ui.set_visible("pause-objective", pause_mission.active);
+        if (pause_mission.active)
+        {
+            const auto prefix = pause_mission.completed
+                                    ? "Выполнено: "
+                                    : std::format("Задача {}/{}: ", pause_mission.current_step, pause_mission.total_steps);
+            ui.set_text("pause-objective-title", prefix + pause_mission.title);
+            ui.set_text("pause-objective-detail", pause_mission.detail);
+        }
         ui.set_visible("complete-actions", complete);
         ui.set_visible("description", !complete);
         ui.set_text(
@@ -503,7 +516,7 @@ namespace RelayGame
                 save_summary += save.world.mission.completed
                                     ? "задачи уровня выполнены"
                                     : "этап " + std::to_string(save.world.mission.current_step + 1);
-                if (const auto saved_level = saved_level_label(save.world.level_path); !saved_level.empty())
+                if (const auto saved_level = level_label(save.world.level_path); !saved_level.empty())
                     save_summary.append(" · ").append(saved_level);
             }
             const auto seconds = static_cast<int>(save.played_seconds);

@@ -9,7 +9,9 @@
 <button id="new-game" data-action="new">Начать прохождение</button>
 <div id="confirmation"><p id="confirmation-text"></p><button data-action="confirm">Начать заново</button><button data-action="cancel">Отмена</button></div>
 <button id="editor-button" data-action="editor">Редактор карты</button></div>
-<div id="pause-actions"><button id="resume" class="primary" data-action="resume">Продолжить [Esc]</button><button id="to-menu" data-action="menu">Сохранить и в меню</button><button id="return-game" data-action="return-game">Вернуться в игру</button><button id="return-editor" data-action="editor">Вернуться в редактор</button></div>
+<div id="pause-actions">
+<div id="pause-objective"><div id="pause-objective-title"></div><p id="pause-objective-detail" class="secondary"></p></div>
+<button id="resume" class="primary" data-action="resume">Продолжить [Esc]</button><button id="to-menu" data-action="menu">Сохранить и в меню</button><button id="return-game" data-action="return-game">Вернуться в игру</button><button id="return-editor" data-action="editor">Вернуться в редактор</button></div>
 <div id="complete-actions"><div id="complete-title"></div><div id="complete-detail" class="secondary"></div><p id="played-time"></p><button id="complete-menu" class="primary" data-action="menu">В главное меню [Enter]</button><button id="complete-editor" data-action="editor">Вернуться в редактор [F11]</button></div>
 <div id="progress-error" class="error"></div>
 <div id="settings-navigation-error" class="error"></div>
