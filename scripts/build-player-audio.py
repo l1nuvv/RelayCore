@@ -1,4 +1,4 @@
-"""Original synthesized cues for the flashlight switch, inventory pickup and mission completion.
+"""Original synthesized cues for the flashlight, inventory, retry points and mission completion.
 
 Footsteps and landings are built from real recordings by build-player-footsteps.py.
 Outputs mono PCM16 / 44100 Hz. No synthesis or sample allocation happens in-game.
@@ -47,6 +47,20 @@ def inventory_pickup():
     return samples
 
 
+def retry_point():
+    # A two-stroke stamp in a pocket log: low return spring, then a short metallic seal.
+    # Leave space for the panel's click before the stamp lands.
+    samples = [0.0] * round(RATE * 0.39)
+    for start, pitch, strength in ((0.09, 286, 0.54), (0.23, 572, 0.42)):
+        for i in range(round(0.15 * RATE)):
+            t = i / RATE
+            phase = math.tau * pitch * t
+            body = math.exp(-t * 29) * (math.sin(phase) + 0.25 * math.sin(phase * 2.64))
+            strike = 0.38 * math.exp(-t * 135) * math.sin(phase * 5.2)
+            samples[round(start * RATE) + i] += strength * min(t / 0.002, 1.0) * (body + strike)
+    return samples
+
+
 def mission_complete():
     # A quiet ascending fifth, not another mechanism moving in the room.
     samples = [0.0] * round(RATE * 0.36)
@@ -74,5 +88,6 @@ if __name__ == '__main__':
         click.append(value)
     write('flashlight_switch.wav', click)
     write('inventory_pickup.wav', inventory_pickup())
+    write('retry_point.wav', retry_point())
     write('mission_complete.wav', mission_complete())
-    print('Generated flashlight, inventory pickup and mission completion cues in', ROOT)
+    print('Generated flashlight, inventory, retry and mission completion cues in', ROOT)

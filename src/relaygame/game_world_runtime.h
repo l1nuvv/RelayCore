@@ -246,6 +246,7 @@ namespace RelayGame
             std::filesystem::path door_close{};
             std::filesystem::path access_denied{};
             std::filesystem::path mission_complete{};
+            std::filesystem::path retry_point{};
             std::filesystem::path weapon_fire{};
             std::filesystem::path shotgun_fire{};
             std::filesystem::path weapon_hit{};
@@ -432,6 +433,10 @@ namespace RelayGame
         void clear_loaded_level_state() noexcept;
 
         void begin_frame_update(float delta_seconds);
+
+        void update_mission_feedback(
+            const RelayCore::physics::Aabb& player_bounds, RelayCore::EngineServices& services
+        );
 
         void sync_imgui_capture(RelayCore::EngineServices& services) noexcept;
 

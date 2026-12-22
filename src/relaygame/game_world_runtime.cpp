@@ -1155,7 +1155,6 @@ namespace RelayGame
             return;
         }
 
-        const bool mission_was_complete = mission_runtime_.snapshot().completed;
         RelayCore::gameplay::collect_blocking_doors(doors_, player_controller_.player_bounds(), dynamic_blockers_);
         for (const auto& enemy : enemies_)
             if (enemy.state.mode != EnemyMode::Dead)
@@ -1320,15 +1319,7 @@ namespace RelayGame
             );
             return;
         }
-        mission_runtime_.update(
-            player_controller_.player_bounds(),
-            doors_,
-            inventory_item_ids_,
-            activated_target_ids_,
-            signaled_target_ids_
-        );
-        if (!mission_was_complete && mission_runtime_.snapshot().completed)
-            audio_state_.mission_completion_pending = !audio_cues_.mission_complete.empty();
+        update_mission_feedback(player_controller_.player_bounds(), services);
     }
 
     void GameWorldRuntime::refresh_runtime_usables_and_focus()

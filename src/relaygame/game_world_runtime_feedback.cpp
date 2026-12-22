@@ -61,6 +61,9 @@ namespace RelayGame
         audio_cues_.mission_complete = gameplay_audio.mission_complete.empty()
                                            ? audio_cues_.door_open
                                            : RelayCore::core::asset_path(gameplay_audio.mission_complete);
+        audio_cues_.retry_point = gameplay_audio.retry_point.empty()
+                                      ? std::filesystem::path{}
+                                      : RelayCore::core::asset_path(gameplay_audio.retry_point);
         audio_cues_.weapon_fire = gameplay_audio.weapon_fire.empty()
                                       ? audio_cues_.panel_press
                                       : RelayCore::core::asset_path(gameplay_audio.weapon_fire);
@@ -103,6 +106,19 @@ namespace RelayGame
         audio_cues_.player_respawn = gameplay_audio.player_respawn.empty()
                                          ? audio_cues_.door_close
                                          : RelayCore::core::asset_path(gameplay_audio.player_respawn);
+    }
+
+    void GameWorldRuntime::update_mission_feedback(
+        const RelayCore::physics::Aabb& player_bounds, RelayCore::EngineServices& services
+    )
+    {
+        const auto milestone = mission_runtime_.update(
+            player_bounds, doors_, inventory_item_ids_, activated_target_ids_, signaled_target_ids_
+        );
+        if (milestone == MissionMilestone::Completed)
+            audio_state_.mission_completion_pending = !audio_cues_.mission_complete.empty();
+        else if (milestone == MissionMilestone::RetryPoint)
+            play_gameplay_audio(services, audio_cues_.retry_point);
     }
 
     void GameWorldRuntime::process_use_input(const bool use_pressed_this_step, RelayCore::EngineServices& services)

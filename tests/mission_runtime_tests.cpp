@@ -429,3 +429,34 @@ TEST_CASE("shipped test_room preserves the authored bulkhead to terminal mission
 
     RelayCore::log::shutdown();
 }
+
+TEST_CASE("named retry points announce the crossing once; mission completion takes precedence")
+{
+    using RelayGame::MissionMilestone;
+    const auto target = [](const char* id, const char* retry = "") {
+        return MissionStep{.kind = MissionStepKind::ActivateTarget, .target = id, .retry_entry = retry};
+    };
+    MissionDefinition definition{.steps = {target("start"), target("isolate", "corridor"), target("finish")}};
+    MissionRuntime mission;
+    mission.reset(definition);
+    std::vector<std::string> active{};
+    const auto advance = [&] { return mission.update({}, {}, {}, active, {}); };
+    CHECK(advance() == MissionMilestone::None);
+    active.emplace_back("start");
+    CHECK(advance() == MissionMilestone::None);
+    active.emplace_back("isolate");
+    CHECK(advance() == MissionMilestone::RetryPoint);
+    CHECK(advance() == MissionMilestone::None);
+    auto saved = mission.snapshot();
+    mission.reset(definition);
+    std::string error;
+    REQUIRE(mission.restore(saved, error));
+    CHECK(advance() == MissionMilestone::None);
+    active.emplace_back("finish");
+    CHECK(advance() == MissionMilestone::Completed);
+    CHECK(advance() == MissionMilestone::None);
+    mission.reset(definition);
+    CHECK(advance() == MissionMilestone::Completed);
+    mission.reset({});
+    CHECK(advance() == MissionMilestone::None);
+}

@@ -396,6 +396,7 @@ namespace RelayCore::core
             RELAYCORE_ASSIGN_GAME_AUDIO("door_close", door_close);
             RELAYCORE_ASSIGN_GAME_AUDIO("access_denied", access_denied);
             RELAYCORE_ASSIGN_GAME_AUDIO("mission_complete", mission_complete);
+            RELAYCORE_ASSIGN_GAME_AUDIO("retry_point", retry_point);
             RELAYCORE_ASSIGN_GAME_AUDIO("weapon_fire", weapon_fire);
             RELAYCORE_ASSIGN_GAME_AUDIO("weapon_hit", weapon_hit);
             RELAYCORE_ASSIGN_GAME_AUDIO("threat_windup", threat_windup);
