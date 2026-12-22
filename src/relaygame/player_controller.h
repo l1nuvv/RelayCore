@@ -81,6 +81,7 @@ namespace RelayGame
         float ground_probe_distance = 0.08F;
         float max_ground_snap_distance = 0.10F;
         float collision_epsilon = 0.001F;
+        bool invert_mouse_y = false;
         bool capture_mouse_on_start = true;
         GroundedPlayerBindingsConfig bindings{};
     };
@@ -133,9 +134,10 @@ namespace RelayGame
 
         void set_input_ownership(GameplayInputOwnership ownership) noexcept;
         void require_fresh_jump_press() noexcept { jump_input_.clear_for_keyboard_handoff(); }
-        void set_mouse_sensitivity(float radians) noexcept
+        void set_mouse_look(float sensitivity_radians, bool invert_y) noexcept
         {
-            config_.mouse_sensitivity_radians = radians;
+            config_.mouse_sensitivity_radians = sensitivity_radians;
+            config_.invert_mouse_y = invert_y;
         }
         void set_eye_offset(float offset) noexcept
         {

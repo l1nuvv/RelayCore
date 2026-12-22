@@ -87,7 +87,7 @@ namespace RelayGame
         {
             return paused_;
         }
-        void apply_player_settings(float sensitivity, float camera_motion) noexcept;
+        void apply_player_settings(float sensitivity, bool invert_mouse_y, float camera_motion) noexcept;
 
         void shutdown(RelayCore::EngineServices& services) noexcept;
         void retire_level_session(RelayCore::EngineServices& services, bool fade_outgoing_ambient = false) noexcept;

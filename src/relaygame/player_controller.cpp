@@ -150,7 +150,8 @@ namespace RelayGame
                 if (gameplay_mouse_input_enabled() && window.relative_mouse_mode())
                 {
                     pending_yaw_delta_ += event.motion.xrel * config_.mouse_sensitivity_radians;
-                    pending_pitch_delta_ -= event.motion.yrel * config_.mouse_sensitivity_radians;
+                    const float vertical_delta = event.motion.yrel * config_.mouse_sensitivity_radians;
+                    pending_pitch_delta_ += config_.invert_mouse_y ? vertical_delta : -vertical_delta;
                 }
                 break;
             }

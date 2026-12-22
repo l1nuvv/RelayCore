@@ -363,6 +363,7 @@ int main(int argc, char** argv)
         change("volume", "0.35");
         change("fov", "82");
         change("sensitivity", "2.5");
+        change("invert-mouse-y", "1");
         const auto camera_position = renderer.camera().position();
         for (const char* value : {"3", "1", "2", "3"})
         {
@@ -396,6 +397,7 @@ int main(int argc, char** argv)
             );
             click("save-settings");
             const auto saved = RelayGame::load_player_settings(user_path / "player_settings.toml", {});
+            require(saved.invert_mouse_y, "Changing the graphics preset discarded inverted mouse look");
             require(saved.camera_motion == .555F, "Displaying the slider rounded an untouched profile setting");
             require(
                 static_cast<int>(RelayGame::graphics_preset(saved)) == std::stoi(value) && saved.fov == 82
@@ -513,6 +515,7 @@ int main(int argc, char** argv)
         change("volume", "0.12");
         change("fov", "91");
         change("vsync", settings.vsync ? "0" : "1");
+        change("invert-mouse-y", "0");
         click("revert-settings");
         (void) draw("");
         require(
@@ -560,6 +563,20 @@ int main(int argc, char** argv)
         require(
             window.relative_mouse_mode() && !renderer.player_ui().captures_input(),
             "Enter after Save and Menu activated the hidden pause button instead of Continue"
+        );
+        // The freshly installed session must use the restored profile on its first mouse event.
+        const auto initial_yaw = services.camera().yaw_radians(), initial_pitch = services.camera().pitch_radians();
+        SDL_Event look{};
+        look.type = SDL_EVENT_MOUSE_MOTION;
+        look.motion.xrel = 12;
+        look.motion.yrel = 8;
+        renderer.process_event(look);
+        game.on_event(look, services);
+        game.on_update({}, services);
+        require(
+            std::abs(services.camera().yaw_radians() - initial_yaw - 12 * settings.sensitivity) < .0001F
+                && std::abs(services.camera().pitch_radians() - initial_pitch - 8 * settings.sensitivity) < .0001F,
+            "Continue did not keep inverted vertical look with unchanged horizontal sensitivity"
         );
         key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
         (void) draw("");

@@ -16,6 +16,7 @@ namespace RelayGame
         float volume = 1.0F;
         float sensitivity = 0.0022F;
         float fov = 70.0F;
+        bool invert_mouse_y = false;
         float camera_motion = 0.6F;
         bool vsync = true;
         bool hdr_enabled = false;

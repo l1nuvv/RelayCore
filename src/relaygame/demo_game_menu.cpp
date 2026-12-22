@@ -202,7 +202,7 @@ namespace RelayGame
                 editor_return_->session.world_scene = std::move(*return_scene);
             services.commit_live_reload_config(std::move(config));
         }
-        runtime_.apply_player_settings(settings_.sensitivity, settings_.camera_motion);
+        runtime_.apply_player_settings(settings_.sensitivity, settings_.invert_mouse_y, settings_.camera_motion);
         services.audio_system().set_master_volume(settings_.volume);
         services.renderer().set_field_of_view(settings_.fov);
     }
@@ -299,8 +299,9 @@ namespace RelayGame
                     settings_ = edited;
                     settings_message_ = error.what();
                 }
-            } else if (name == "volume" || name == "sensitivity" || name == "fov" || name == "camera-motion"
-                       || name == "vsync" || name == "hdr" || name == "bloom" || name == "ssao" || name == "ssr"
+            } else if (name == "volume" || name == "sensitivity" || name == "invert-mouse-y" || name == "fov"
+                       || name == "camera-motion" || name == "vsync" || name == "hdr" || name == "bloom"
+                       || name == "ssao" || name == "ssr"
                        || name == "volumetrics" || name == "taa" || name == "render-scale"
                        || name == "dynamic-resolution" || name == "ssgi-quality" || name == "reflection-quality"
                        || name == "dof-quality" || name == "motion-blur-quality" || name == "graphics-preset")
@@ -312,6 +313,8 @@ namespace RelayGame
                     settings_.volume = std::stof(action.value);
                 if (name == "sensitivity")
                     settings_.sensitivity = std::stof(action.value) / 1000.0F;
+                if (name == "invert-mouse-y")
+                    settings_.invert_mouse_y = action.value == "1";
                 if (name == "fov")
                     settings_.fov = std::stof(action.value);
                 if (name == "camera-motion")
@@ -548,6 +551,7 @@ namespace RelayGame
         ui.set_text("camera-motion-label", std::format("{:.0f} %", settings_.camera_motion * 100));
         ui.set_value("volume", std::to_string(settings_.volume));
         ui.set_value("sensitivity", std::to_string(settings_.sensitivity * 1000));
+        ui.set_value("invert-mouse-y", settings_.invert_mouse_y ? "1" : "0");
         ui.set_value("fov", std::to_string(settings_.fov));
         ui.set_value("camera-motion", std::to_string(settings_.camera_motion));
         ui.set_value("vsync", settings_.vsync ? "1" : "0");

@@ -149,6 +149,7 @@ TEST_CASE("player settings persist edits atomically and reject invalid authored 
     settings.fov = 85;
     settings.camera_motion = 0;
     settings.volume = 0.25F;
+    settings.invert_mouse_y = true;
     settings.vsync = false;
     settings.hdr_enabled = true;
     settings.ssgi_quality = settings.reflection_quality = settings.dof_quality = settings.motion_blur_quality = 2;
@@ -160,6 +161,7 @@ TEST_CASE("player settings persist edits atomically and reject invalid authored 
     auto loaded = RelayGame::load_player_settings(path, {});
     CHECK(loaded.fov == 85);
     CHECK(loaded.camera_motion == 0);
+    CHECK(loaded.invert_mouse_y);
     CHECK(loaded.volume == 0.25F);
     CHECK_FALSE(loaded.vsync);
     CHECK(loaded.hdr_enabled);
@@ -208,8 +210,17 @@ TEST_CASE("player settings persist edits atomically and reject invalid authored 
     );
     {
         std::ofstream output{path};
+        output << "invert_mouse_y = 1\n";
+    }
+    CHECK_THROWS_WITH(
+        static_cast<void>(RelayGame::load_player_settings(path, {})),
+        "player_settings.invert_mouse_y must be a boolean"
+    );
+    {
+        std::ofstream output{path};
         output << "vsync = true\n";
     }
+    CHECK_FALSE(RelayGame::load_player_settings(path, {}).invert_mouse_y); // Profile saved before the option existed.
     settings.hdr_enabled = true;
     settings.volume = 0.25F;
     CHECK(RelayGame::load_player_settings(path, settings).hdr_enabled);

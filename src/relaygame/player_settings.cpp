@@ -123,6 +123,13 @@ namespace RelayGame
             defaults.motion_blur_quality = *value;
         }
 
+        if (table.contains("invert_mouse_y"))
+        {
+            const auto value = table["invert_mouse_y"].value_exact<bool>();
+            if (!value)
+                throw std::runtime_error("player_settings.invert_mouse_y must be a boolean");
+            defaults.invert_mouse_y = *value;
+        }
         if (table.contains("vsync"))
         {
             const auto value = table["vsync"].value<bool>();
@@ -189,6 +196,7 @@ namespace RelayGame
         const toml::table table{
             {"volume", settings.volume},
             {"sensitivity", settings.sensitivity},
+            {"invert_mouse_y", settings.invert_mouse_y},
             {"fov", settings.fov},
             {"camera_motion", settings.camera_motion},
             {"vsync", settings.vsync},

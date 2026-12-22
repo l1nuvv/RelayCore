@@ -285,7 +285,7 @@ namespace RelayGame
                        || saved_step_ != runtime_.mission_status().current_step))
             static_cast<void>(save_progress());
         runtime_.publish_diagnostics(services.renderer());
-        runtime_.apply_player_settings(settings_.sensitivity, settings_.camera_motion);
+        runtime_.apply_player_settings(settings_.sensitivity, settings_.invert_mouse_y, settings_.camera_motion);
         services.renderer().set_field_of_view(settings_.fov);
     }
 

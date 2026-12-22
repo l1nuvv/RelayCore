@@ -267,9 +267,9 @@ namespace RelayGame
         audio_state_.active_loop_volume = services.audio_system().current_loop_volume();
     }
 
-    void GameWorldRuntime::apply_player_settings(float sensitivity, float camera_motion) noexcept
+    void GameWorldRuntime::apply_player_settings(float sensitivity, bool invert_mouse_y, float camera_motion) noexcept
     {
-        player_controller_.set_mouse_sensitivity(sensitivity);
+        player_controller_.set_mouse_look(sensitivity, invert_mouse_y);
         camera_motion_ = camera_motion;
         player_controller_.set_eye_offset(player_feedback_.eye_offset(camera_motion_));
     }
