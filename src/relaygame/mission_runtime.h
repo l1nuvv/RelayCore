@@ -86,6 +86,11 @@ namespace RelayGame
 
         [[nodiscard]] auto status() const -> MissionStatus;
 
+        [[nodiscard]] auto completed_steps() const noexcept -> std::span<const MissionStep>
+        {
+            return std::span{definition_.steps}.first(current_step_index_);
+        }
+
         [[nodiscard]] auto completed() const noexcept -> bool;
 
         [[nodiscard]] auto snapshot() const -> MissionRuntimeSnapshot;

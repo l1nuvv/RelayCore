@@ -172,6 +172,7 @@ TEST_CASE("mission runtime advances through door and zone objectives")
     CHECK(status.current_step == 1);
     CHECK(status.total_steps == 2);
     CHECK(status.title == "Cycle outer bulkhead");
+    CHECK(runtime.completed_steps().empty());
 
     std::vector<std::string> activated_targets;
 
@@ -198,6 +199,8 @@ TEST_CASE("mission runtime advances through door and zone objectives")
     CHECK_FALSE(status.completed);
     CHECK(status.current_step == 2);
     CHECK(status.title == "Enter the airlock");
+    REQUIRE(runtime.completed_steps().size() == 1);
+    CHECK(runtime.completed_steps().front().title == definition.steps[0].title);
 
     runtime.update(
         make_mission_bounds({0.0F, 1.2F, 6.5F}, {0.3F, 0.9F, 0.3F}),
@@ -208,6 +211,9 @@ TEST_CASE("mission runtime advances through door and zone objectives")
     );
 
     status = runtime.status();
+    REQUIRE(runtime.completed_steps().size() == 2);
+    CHECK(runtime.completed_steps()[0].title == definition.steps[0].title);
+    CHECK(runtime.completed_steps()[1].title == definition.steps[1].title);
     CHECK(status.completed);
     CHECK(status.current_step == 2);
     CHECK(status.title == "Observation lab secured");

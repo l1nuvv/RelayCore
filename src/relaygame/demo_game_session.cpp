@@ -15,6 +15,8 @@ namespace RelayGame
             screen = Screen::Paused;
         }
         runtime_.set_paused(screen != Screen::Playing || !window_focus_.active(), services);
+        if (screen_ != screen)
+            show_mission_history_ = false;
         screen_ = screen;
         menu_bindings_dirty_ = true;
         update_frame_context(services);

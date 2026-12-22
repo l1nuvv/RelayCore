@@ -109,6 +109,8 @@ namespace RelayGame
         bool progress_enabled_ = false;
         bool menu_bindings_dirty_ = true;
         bool show_settings_ = false;
+        bool show_mission_history_ = false;
+        [[nodiscard]] auto mission_history_available() const noexcept -> bool;
         bool confirm_new_game_ = false;
         bool save_file_exists_ = false;
         GameplayWindowFocus window_focus_;

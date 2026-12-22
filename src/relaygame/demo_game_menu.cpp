@@ -271,9 +271,13 @@ namespace RelayGame
                 enter_editor(services);
             else if (name == "return-game" && editor_return_)
                 return_from_editor(services);
+            else if (name == "mission-history" && mission_history_available())
+                show_mission_history_ = !show_mission_history_;
             else if (name == "settings")
+            {
                 show_settings_ = !show_settings_;
-            else if (name == "save-settings")
+                show_mission_history_ = false;
+            } else if (name == "save-settings")
             {
                 try
                 {
@@ -445,6 +449,13 @@ namespace RelayGame
             }
         }
     }
+    auto DemoGame::mission_history_available() const noexcept -> bool
+    {
+        return !show_settings_ && !editor_return_
+               && ((screen_ == Screen::Paused && paused_screen_ == Screen::Playing) || screen_ == Screen::Complete)
+               && !runtime_.completed_mission_steps().empty();
+    }
+
     void DemoGame::draw_pause_menu(RelayCore::EngineServices& services)
     {
         if (!menu_bindings_dirty_)
@@ -484,6 +495,31 @@ namespace RelayGame
                                     : std::format("Задача {}/{}: ", pause_mission.current_step, pause_mission.total_steps);
             ui.set_text("pause-objective-title", prefix + pause_mission.title);
             ui.set_text("pause-objective-detail", pause_mission.detail);
+        }
+        const bool has_history = mission_history_available();
+        ui.set_visible("mission-history-button", has_history);
+        ui.set_visible("mission-history-list", has_history && show_mission_history_);
+        if (has_history)
+        {
+            const auto steps = runtime_.completed_mission_steps();
+            const auto total = complete ? runtime_.mission_status().total_steps : pause_mission.total_steps;
+            ui.set_text(
+                "mission-history-button",
+                std::format(
+                    "{} · {}/{}", show_mission_history_ ? "Скрыть журнал" : "Выполненные задачи", steps.size(), total
+                )
+            );
+            if (show_mission_history_)
+            {
+                std::string entries;
+                for (std::size_t i = 0; i < steps.size(); ++i)
+                {
+                    if (i != 0)
+                        entries += '\n';
+                    entries += std::format("{}. {}", i + 1, steps[i].title);
+                }
+                ui.set_text("mission-history-list", entries);
+            }
         }
         ui.set_visible("complete-actions", complete);
         ui.set_visible("description", !complete);

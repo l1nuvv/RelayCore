@@ -2264,6 +2264,7 @@ int main(int argc, char** argv)
             const auto& first_pump_step = pump_session.mission_definition.steps.front();
             require(
                 menu->GetElementById("menu-title")->GetInnerRML() == "Насосная сектора 02"
+                    && !menu->GetElementById("mission-history-button")->IsVisible(true)
                     && menu->GetElementById("pause-objective")->IsVisible(true)
                     && menu->GetElementById("pause-objective-title")->GetInnerRML()
                            == "Задача 1/3: " + first_pump_step.title
@@ -2296,6 +2297,35 @@ int main(int argc, char** argv)
                 returned.player.position.z == 3.5F && returned.world.player_combat.health == 73,
                 "Return entry or health is incorrect"
             );
+            campaign.on_event(escape, services);
+            campaign.on_ui(services);
+            context->Update();
+            auto* history_button = menu->GetElementById("mission-history-button");
+            auto* history_list = menu->GetElementById("mission-history-list");
+            require(
+                history_button->IsVisible(true) && history_button->GetInnerRML().find("3/3") != std::string::npos
+                    && !history_list->IsVisible(true),
+                "Returning to Intake did not restore its completed journal"
+            );
+            const auto before_reading = read_file(campaign_path);
+            const auto write_time = std::filesystem::last_write_time(campaign_path);
+            history_button->Click();
+            campaign.on_update({}, services);
+            campaign.on_ui(services);
+            context->Update();
+            require(
+                history_list->IsVisible(true)
+                    && history_list->GetInnerRML().find("1. Получить ключ насосной") != std::string::npos
+                    && history_list->GetInnerRML().find("3. Перейти к насосам") != std::string::npos
+                    && read_file(campaign_path) == before_reading
+                    && std::filesystem::last_write_time(campaign_path) == write_time,
+                "The journal omitted a completed step or changed the save while reading"
+            );
+            campaign.on_event(escape, services);
+            campaign.on_ui(services);
+            context->Update();
+            require(!history_list->IsVisible(true) && campaign.has_custom_ui(), "Esc left Pause before closing journal");
+            campaign.on_event(escape, services);
             const auto camera_before_failed_transition = services.camera().position();
             campaign.transition_to({{}, directory.path() / "absent-map.toml", "arrival", true}, services);
             require(campaign.has_custom_ui(), "Failed transition must pause with its error");

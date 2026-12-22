@@ -185,6 +185,8 @@ namespace RelayGame
                     confirm_new_game_ = false;
                 else if (show_settings_)
                     show_settings_ = false;
+                else if (show_mission_history_)
+                    show_mission_history_ = false;
                 else if (screen_ == Screen::Playing || screen_ == Screen::Editor || screen_ == Screen::Paused)
                     set_pause(screen_ != Screen::Paused, services);
                 else if (screen_ == Screen::Finale)

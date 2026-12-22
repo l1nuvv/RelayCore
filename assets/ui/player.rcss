@@ -78,6 +78,7 @@ input { display: block; width: 100%; height: 20dp; margin-top: 5dp; }
 input slidertrack { height: 4dp; background-color: #59614a; margin-top: 8dp; }
 input sliderbar { width: 12dp; height: 20dp; background-color: #c4b477; }
 input:focus sliderbar { background-color: #dfd09e; }
+#mission-history-list { white-space: pre-line; word-break: break-word; line-height: 1.4; margin-bottom: 10dp; }
 #settings { margin-top: 10dp; border-top: 1dp #69634c; padding-top: 12dp; }
 #controls { padding: 10dp 0; font-size: 12dp; color: #929d89; }
 #update-section { border-top: 1dp #424b3c; padding-top: 5dp; margin-top: 4dp; }

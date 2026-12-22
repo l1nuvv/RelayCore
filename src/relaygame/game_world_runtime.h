@@ -171,6 +171,10 @@ namespace RelayGame
             -> const std::vector<RelayCore::render::AuthoringWarningDiagnostics>&;
 
         [[nodiscard]] auto mission_status() const -> RelayGame::MissionStatus;
+        [[nodiscard]] auto completed_mission_steps() const noexcept -> std::span<const MissionStep>
+        {
+            return mission_runtime_.completed_steps();
+        }
 
         [[nodiscard]] auto player_combat_state() const noexcept -> const RelayCore::gameplay::PlayerCombatState&;
         [[nodiscard]] auto player_pellet_traces() const noexcept
