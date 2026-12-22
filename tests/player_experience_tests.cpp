@@ -45,6 +45,31 @@ TEST_CASE("footsteps follow traveled ground distance, not airborne or blocked mo
     CHECK(steps == 3);
 }
 
+TEST_CASE("stock sprint and stop-start walking keep a grounded footfall cadence")
+{
+    constexpr float dt = 1.0F / 120.0F;
+    RelayGame::PlayerFeedback feedback;
+    const auto move = [&](int ticks, float speed) {
+        int steps = 0;
+        for (int i = 0; i < ticks; ++i)
+            steps += feedback.update(dt, {speed * dt, 0, 0}, 0, true, true, false).step;
+        return steps;
+    };
+    CHECK(move(120, 3.5F * 1.5F) == 3); // Shift with the shipped movement settings.
+    feedback.reset();
+    int steps = 0;
+    for (int burst = 0; burst < 8; ++burst)
+    {
+        steps += move(15, 3.5F);
+        CHECK(move(60, 0) == 0);
+    }
+    CHECK(steps == 2); // Same 3.5 metres as one uninterrupted second of walking.
+    feedback.reset();
+    CHECK(move(54, 3.5F) == 0);
+    feedback.reset(); // Fresh session/respawn must not inherit the partial step.
+    CHECK(move(8, 3.5F) == 0);
+}
+
 TEST_CASE("walking off the reactor cover sounds lighter than jumping off the corridor block")
 {
     namespace physics = RelayCore::physics;

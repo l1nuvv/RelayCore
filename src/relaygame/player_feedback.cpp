@@ -150,7 +150,7 @@ namespace RelayGame
             {
                 result.landed = std::clamp((-previous_vertical_speed - 2.0F) / 8.0F, 0.15F, 1.0F);
                 landing_ = result.landed;
-                step_timer_ = 0;
+                step_progress_ = 0;
             }
             airborne_time_ = 0;
         }
@@ -171,16 +171,17 @@ namespace RelayGame
             travel_direction_ = glm::vec3{displacement.x, 0, displacement.z} / distance;
             const float step_length = 0.85F + std::min(speed, 10.0F) * 0.055F;
             phase_ = std::fmod(phase_ + distance * 3.14159265F / step_length, 6.2831853F);
-            const float sprint_amount = std::clamp((speed - 3.5F) / 7.0F, 0.0F, 1.0F);
-            const float step_interval = 0.48F + (0.32F - 0.48F) * sprint_amount;
-            step_timer_ += dt;
-            if (step_timer_ >= step_interval)
+            // The stock walk covers 1.68 m per cue (3.5 m/s for 0.48 s).
+            // Preserve partial ground travel through stops, but cap the cadence for faster profiles.
+            constexpr float metres_per_step = 1.68F;
+            constexpr float minimum_step_interval = 0.32F;
+            step_progress_ += std::min(distance / metres_per_step, dt / minimum_step_interval);
+            if (step_progress_ >= 1.0F)
             {
-                step_timer_ = std::fmod(step_timer_, step_interval);
+                step_progress_ = std::fmod(step_progress_, 1.0F);
                 result.step = result.landed == 0.0F;
             }
-        } else if (grounded)
-            step_timer_ = 0.0F;
+        }
         return result;
     }
 
