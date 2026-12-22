@@ -200,6 +200,7 @@ target_sources(
         level_session_builder_tests.cpp
         local_light_order_tests.cpp
         light_tiles_tests.cpp
+        shadow_math_tests.cpp
         log_tests.cpp
         mission_runtime_tests.cpp
         player_motion_tests.cpp

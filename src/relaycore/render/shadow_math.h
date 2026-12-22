@@ -12,12 +12,18 @@ namespace RelayCore::render
     struct LocalLight;
     struct SpotLight;
     struct RenderItem;
+    struct ShadowFrustumPlane {
+        glm::vec4 equation;
+        float normal_length;
+    };
+    using ShadowFrustum = std::array<ShadowFrustumPlane, 6>;
+
     [[nodiscard]] auto safe_shadow_direction(const glm::vec3& direction) -> glm::vec3;
     [[nodiscard]] auto choose_shadow_up(const glm::vec3& direction) -> glm::vec3;
     [[nodiscard]] auto round_to_shadow_texel(float value, float texel_world_size) -> float;
-    [[nodiscard]] auto shadow_frustum_planes(const glm::mat4& view_projection) -> std::array<glm::vec4, 6>;
+    [[nodiscard]] auto shadow_frustum_planes(const glm::mat4& view_projection) -> ShadowFrustum;
     [[nodiscard]] auto
-    sphere_intersects_shadow_frustum(const std::array<glm::vec4, 6>& planes, const glm::vec3& center, float radius)
+    sphere_intersects_shadow_frustum(const ShadowFrustum& planes, const glm::vec3& center, float radius)
         -> bool;
     [[nodiscard]] auto shadow_light_view_projection(
         const PerspectiveCamera& camera,
