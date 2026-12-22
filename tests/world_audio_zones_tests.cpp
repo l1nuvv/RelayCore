@@ -1,7 +1,12 @@
-#include "relaycore/core/profiling.h"
+#include "relaycore/core/paths.h"
+#include "relaycore/world/blockout_loader.h"
+#include "relaygame/save_game.h"
 #include "relaygame/world_audio_zones.h"
 
 #include <doctest/doctest.h>
+
+#include "scoped_temp_directory.h"
+#include "scoped_test_logger.h"
 
 namespace
 {
@@ -73,4 +78,34 @@ TEST_CASE("find_active_audio_zone prefers higher priority and keeps current zone
     CHECK(RelayGame::find_active_audio_zone(zones, listener, -1) == 1);
     CHECK(RelayGame::find_active_audio_zone(zones, listener, 1) == 1);
     CHECK(RelayGame::find_active_audio_zone(zones, listener, 2) == 2);
+}
+
+TEST_CASE("Pressure Transfer does not restart its standby breaker when returning to the hall entrance")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    auto level = RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/pressure_transfer.toml"));
+    const auto zones = RelayGame::build_audio_zones(level, RelayCore::core::asset_root_path());
+    const auto entrance = RelayCore::physics::make_player_aabb({30, .01F, 28}, .3F, 1.8F);
+    const auto panel = RelayCore::physics::make_player_aabb({38, .01F, 40}, .3F, 1.8F);
+    const auto standby = RelayGame::find_active_audio_zone(zones, entrance);
+    REQUIRE(standby >= 0);
+    CHECK(zones[standby].name == "transfer_standby");
+    const std::vector<std::string> active{"transfer_running"};
+    const auto running = RelayGame::find_active_audio_zone(zones, panel, standby, active);
+    REQUIRE(running >= 0);
+    CHECK(zones[running].name == "transfer_ventilation");
+    CHECK(RelayGame::find_active_audio_zone(zones, entrance, running, active) == -1);
+
+    const auto current = RelayGame::fingerprint_level(level);
+    CHECK(RelayGame::matches_level_fingerprint(level, current));
+    auto previous = level;
+    for (auto& entity : previous.entities)
+        if (entity.classname == "audio_zone")
+            entity.properties.erase("stop_target");
+    const auto before_gate = RelayGame::fingerprint_level(previous);
+    CHECK(current != before_gate);
+    CHECK(RelayGame::matches_level_fingerprint(level, before_gate));
+    level.entities.front().origin.x += 1;
+    CHECK_FALSE(RelayGame::matches_level_fingerprint(level, before_gate));
 }

@@ -17,6 +17,7 @@ namespace RelayGame
         float gain = 1.0F;
         int priority = 0;
         std::string required_target{};
+        std::string stop_target{};
     };
 
     [[nodiscard]] auto build_audio_zones(const RelayCore::BlockoutLevel& level, const std::filesystem::path& asset_root)

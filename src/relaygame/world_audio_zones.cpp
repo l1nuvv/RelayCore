@@ -174,6 +174,7 @@ namespace RelayGame
             zone.gain = std::clamp(parse_float_property(entity, "volume").value_or(1.0F), 0.0F, 1.0F);
             zone.priority = parse_int_property(entity, "priority").value_or(0);
             zone.required_target = parse_string_property(entity, "required_target");
+            zone.stop_target = parse_string_property(entity, "stop_target");
             zones.push_back(std::move(zone));
         }
 
@@ -197,6 +198,11 @@ namespace RelayGame
             const RuntimeAudioZone& zone = zones[index];
             if (!zone.required_target.empty()
                 && std::ranges::find(activated_targets, zone.required_target) == activated_targets.end())
+            {
+                continue;
+            }
+            if (!zone.stop_target.empty()
+                && std::ranges::find(activated_targets, zone.stop_target) != activated_targets.end())
             {
                 continue;
             }

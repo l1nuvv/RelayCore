@@ -1014,7 +1014,7 @@ namespace RelayGame
 
     void GameWorldRuntime::restore_saved_game(const SavedGame& save)
     {
-        if (save.level_fingerprint != fingerprint_level(level_))
+        if (!matches_level_fingerprint(level_, save.level_fingerprint))
             throw std::runtime_error("Карта изменилась после сохранения. Начните новый эпизод.");
         if (save.enemies.size() != enemies_.size())
             throw std::runtime_error("Сохранение содержит другой состав противников.");
