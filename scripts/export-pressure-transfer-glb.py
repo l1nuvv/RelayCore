@@ -15,7 +15,7 @@ import struct
 import bpy
 import bmesh
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "content/models"
@@ -148,17 +148,31 @@ def surface_crack(name, points, normal, width, mat):
 
 
 def box(name, pos, size, mat, bevel=.008):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=pos)
-    obj = bpy.context.object
-    obj.name = name
-    obj.dimensions = size
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    obj.data.materials.append(mat)
-    if bevel:
-        mod = obj.modifiers.new("Manufactured edge", "BEVEL")
-        mod.width = min(bevel, min(size) * .2)
-        mod.segments = 2
-        bpy.ops.object.modifier_apply(modifier=mod.name)
+    # Build detached geometry first: the cube, scale and bevel operators each update
+    # the whole view layer. Only the finished panel needs to enter the scene.
+    width = min(bevel, min(size) * .2) if bevel else 0
+    if bevel and width <= 0:
+        raise ValueError(f"{name}: bevel requires positive width and dimensions")
+    bm = bmesh.new()
+    try:
+        bm.loops.layers.uv.new("UVMap")
+        scale = Matrix.Diagonal((*map(abs, size), 1))
+        bmesh.ops.create_cube(bm, size=1, matrix=scale, calc_uvs=True)
+        if bevel:
+            bmesh.ops.bevel(bm, geom=[*bm.verts, *bm.edges], offset=width,
+                            segments=2, profile=.5, affect="EDGES", clamp_overlap=True)
+        mesh = bpy.data.meshes.new("Cube")
+        bm.to_mesh(mesh)
+    finally:
+        bm.free()
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = pos
+    bpy.context.collection.objects.link(obj)
+    for selected in bpy.context.selected_objects:
+        selected.select_set(False)
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
     return obj
 
 

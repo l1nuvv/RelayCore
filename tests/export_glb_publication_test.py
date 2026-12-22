@@ -55,6 +55,41 @@ def check_transform_batches(exporter):
         assert calls == ([1, 1, 1] if parented else [3]), calls
 
 
+def check_panel_meshes(exporter):
+    def reference(name, pos, size, material, bevel):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=pos)
+        obj = bpy.context.object
+        obj.name = name
+        obj.dimensions = size
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        obj.data.materials.append(material)
+        if bevel:
+            modifier = obj.modifiers.new("Manufactured edge", "BEVEL")
+            modifier.width = min(bevel, min(size) * .2)
+            modifier.segments = 2
+            bpy.ops.object.modifier_apply(modifier=modifier.name)
+        return obj
+
+    def authored_product(box, detached):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        mat = exporter.material("panel enamel", (.4, .45, .5), .7)
+        for i, (size, bevel) in enumerate((((2, .7, .1), .01), ((.002, .1, 3), .04), ((2, 1, .2), 0))):
+            # Detached construction must not use a scene-wide operator even to apply the bevel.
+            if detached:
+                exporter.bpy = SimpleNamespace(context=bpy.context, data=bpy.data)
+            try:
+                obj = box(f"panel {i}", (.3*i, 1.5, 2), size, mat, bevel)
+            finally:
+                exporter.bpy = bpy
+            assert bpy.context.object == obj and bpy.context.selected_objects == [obj]
+            assert tuple(obj.scale) == (1, 1, 1) and obj.data.uv_layers.active is not None
+            obj.rotation_euler.z = .13 * i
+        exporter.export("panels")
+        return (exporter.OUT / "panels.glb").read_bytes()
+
+    assert authored_product(reference, False) == authored_product(exporter.box, True)
+
+
 def run():
     repository = Path(__file__).resolve().parents[1]
     with TemporaryDirectory(prefix="relaycore-glb-publication-") as directory:
@@ -129,6 +164,7 @@ def run():
         assert product.read_bytes() != good_bytes, "Changed geometry was not published"
         assert product.stat().st_mtime_ns != good_mtime
         check_transform_batches(exporter)
+        check_panel_meshes(exporter)
         print("export_glb_publication_test: passed")
 
 
