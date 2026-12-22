@@ -110,6 +110,40 @@ TEST_CASE("native model product is deterministic and preserves geometry/material
     );
 }
 
+TEST_CASE("native writer preserves little-endian geometry and ordered meshlet records")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto path = temp.path() / "packed.rcmodel";
+    auto model = triangle_model();
+    auto& geometry = model.meshes[0].geometry;
+    geometry.vertices[0] = {{-2, 3, -4}, {.25F, .5F, .75F}, {0, 0, 1}, 0, {-.5F, 2}, {1, 0, 0, -1}};
+    geometry.indices = {2, 0, 1};
+    write_model_asset(path, model);
+    const auto bytes = read_bytes(path);
+    const auto word = [&](std::size_t offset) {
+        std::uint32_t value = 0;
+        for (std::size_t i = 0; i < 4; ++i)
+            value |= static_cast<std::uint32_t>(static_cast<unsigned char>(bytes.at(offset + i))) << (8 * i);
+        return value;
+    };
+    constexpr std::size_t vertices = 20 + 12;
+    constexpr float first_vertex[]{-2, 3, -4, .25F, .5F, .75F, 0, 0, 1, 0, -.5F, 2, 1, 0, 0, -1};
+    for (std::size_t i = 0; i < 16; ++i)
+        CHECK(word(vertices + i * 4) == std::bit_cast<std::uint32_t>(first_vertex[i]));
+    for (std::size_t i = 0; i < 3; ++i)
+        CHECK(word(vertices + 3 * 64 + i * 4) == geometry.indices[i]);
+
+    // Three counts, one cluster (range/mins/maxs), global vertex references and packed local corners.
+    constexpr std::uint32_t meshlet_words[]{
+        1, 3, 1, 0, 0, 3, 1,
+        0xc0000000U, 0, 0xc0800000U, 0, 0x3f800000U, 0x40400000U, 0, 0,
+        2, 0, 1, 0x020100U
+    };
+    REQUIRE(bytes.size() >= sizeof(meshlet_words));
+    for (std::size_t i = 0; i < std::size(meshlet_words); ++i)
+        CHECK(word(bytes.size() - sizeof(meshlet_words) + i * 4) == meshlet_words[i]);
+}
+
 TEST_CASE("native writer protects prior products on validation and publication failure")
 {
     RelayCore::test::ScopedTempDirectory temp;

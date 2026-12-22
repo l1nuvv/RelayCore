@@ -29,6 +29,17 @@ namespace RelayCore::render
         constexpr std::uint32_t kVersion = 6;
         constexpr std::size_t kMaxBytes = 256 * 1024 * 1024;
 
+        // A direct read/write is safe only when every byte matches the little-endian wire record.
+        constexpr bool kPackedVertices =
+            std::endian::native == std::endian::little
+            && std::is_trivially_copyable_v<ColorVertex> && sizeof(ColorVertex) == 64
+            && offsetof(ColorVertex, position) == 0 && offsetof(ColorVertex, color) == 12
+            && offsetof(ColorVertex, normal) == 24 && offsetof(ColorVertex, material_kind) == 36
+            && offsetof(ColorVertex, uv) == 40 && offsetof(ColorVertex, tangent) == 48;
+        constexpr bool kPackedMeshlets =
+            std::endian::native == std::endian::little && std::is_trivially_copyable_v<Meshlet> && sizeof(Meshlet) == 48
+            && offsetof(Meshlet, range) == 0 && offsetof(Meshlet, mins) == 16 && offsetof(Meshlet, maxs) == 32;
+
         void require(const bool condition, const char* message)
         {
             if (!condition)
@@ -114,10 +125,12 @@ namespace RelayCore::render
                 append(std::bit_cast<std::uint32_t>(value));
             }
 
-            void append_texture(std::span<const std::uint8_t> pixels)
+            template<typename T>
+            void append_array(const std::vector<T>& values)
             {
+                static_assert(std::is_trivially_copyable_v<T>);
                 flush();
-                write(pixels);
+                write(std::as_bytes(std::span{values}));
             }
 
             void finish()
@@ -130,11 +143,11 @@ namespace RelayCore::render
         private:
             void flush()
             {
-                write({buffer_.data(), buffered_});
+                write(std::as_bytes(std::span{buffer_.data(), buffered_}));
                 buffered_ = 0;
             }
 
-            void write(std::span<const std::uint8_t> bytes)
+            void write(std::span<const std::byte> bytes)
             {
                 if (bytes.empty())
                     return;
@@ -150,7 +163,7 @@ namespace RelayCore::render
                     throw std::runtime_error("Cannot write model product: " + path_.string());
             }
 
-            // Scalars use a fixed buffer. The already-validated RGBA arrays go straight to the stream.
+            // Scalars use a fixed buffer. Wire-compatible arrays go straight to the stream.
             std::array<std::uint8_t, 64 * 1024> buffer_;
             std::ofstream& output_;
             const std::filesystem::path& path_;
@@ -446,6 +459,12 @@ namespace RelayCore::render
             bytes.append(mesh.has_tangents ? 1u : 0u);
             bytes.append(static_cast<std::uint32_t>(mesh.geometry.vertices.size()));
             bytes.append(static_cast<std::uint32_t>(mesh.geometry.indices.size()));
+            if constexpr (kPackedVertices)
+            {
+                bytes.append_array(mesh.geometry.vertices);
+                bytes.append_array(mesh.geometry.indices);
+                continue;
+            }
             for (const auto& vertex : mesh.geometry.vertices)
             {
                 for (const auto value :
@@ -474,12 +493,12 @@ namespace RelayCore::render
         {
             bytes.append(static_cast<std::uint32_t>(material.base_color.width));
             bytes.append(static_cast<std::uint32_t>(material.base_color.height));
-            bytes.append_texture(material.base_color.pixels);
+            bytes.append_array(material.base_color.pixels);
             bytes.append(material.normal ? static_cast<std::uint32_t>(material.normal->width) : 0u);
             bytes.append(material.normal ? static_cast<std::uint32_t>(material.normal->height) : 0u);
             bytes.append_float(material.normal_scale);
             if (material.normal)
-                bytes.append_texture(material.normal->pixels);
+                bytes.append_array(material.normal->pixels);
             bytes.append(material.metallic_roughness ? 1u : 0u);
             bytes.append_float(material.metallic_roughness ? material.metallic_roughness->roughness : 1);
             bytes.append_float(material.metallic_roughness ? material.metallic_roughness->metallic : 0);
@@ -488,13 +507,13 @@ namespace RelayCore::render
                 bytes.append(*map ? static_cast<std::uint32_t>((*map)->width) : 0u);
                 bytes.append(*map ? static_cast<std::uint32_t>((*map)->height) : 0u);
                 if (*map)
-                    bytes.append_texture((*map)->pixels);
+                    bytes.append_array((*map)->pixels);
             }
             bytes.append_float(material.occlusion_strength);
             bytes.append(material.emissive ? static_cast<std::uint32_t>(material.emissive->width) : 0u);
             bytes.append(material.emissive ? static_cast<std::uint32_t>(material.emissive->height) : 0u);
             if (material.emissive)
-                bytes.append_texture(material.emissive->pixels);
+                bytes.append_array(material.emissive->pixels);
             for (const auto factor :
                  {material.emissive_factor.x, material.emissive_factor.y, material.emissive_factor.z})
                 bytes.append_float(factor);
@@ -513,6 +532,13 @@ namespace RelayCore::render
             bytes.append(uint32_t(data.clusters.size()));
             bytes.append(uint32_t(data.vertices.size()));
             bytes.append(uint32_t(data.triangles.size()));
+            if constexpr (kPackedMeshlets)
+            {
+                bytes.append_array(data.clusters);
+                bytes.append_array(data.vertices);
+                bytes.append_array(data.triangles);
+                continue;
+            }
             for (const auto& cluster : data.clusters)
             {
                 for (uint32_t i = 0; i < 4; ++i)
@@ -594,13 +620,7 @@ namespace RelayCore::render
                     + static_cast<std::size_t>(indices) * 4
                 );
                 // V1 omits tangents. Only read whole records when the host layout matches the wire format.
-                constexpr bool packed_vertices =
-                    std::endian::native == std::endian::little
-                    && std::is_trivially_copyable_v<ColorVertex> && sizeof(ColorVertex) == 64
-                    && offsetof(ColorVertex, position) == 0 && offsetof(ColorVertex, color) == 12
-                    && offsetof(ColorVertex, normal) == 24 && offsetof(ColorVertex, material_kind) == 36
-                    && offsetof(ColorVertex, uv) == 40 && offsetof(ColorVertex, tangent) == 48;
-                if (version >= 2 && packed_vertices)
+                if (version >= 2 && kPackedVertices)
                 {
                     reader.read_array(mesh.geometry.vertices, vertices);
                     reader.read_array(mesh.geometry.indices, indices);
@@ -703,9 +723,7 @@ namespace RelayCore::render
                         "invalid meshlet product counts"
                     );
                     reader.check_size(size_t(clusters) * 48 + size_t(vertices) * 4 + size_t(triangles) * 4);
-                    if constexpr (std::endian::native == std::endian::little && std::is_trivially_copyable_v<Meshlet>
-                                  && sizeof(Meshlet) == 48 && offsetof(Meshlet, range) == 0
-                                  && offsetof(Meshlet, mins) == 16 && offsetof(Meshlet, maxs) == 32)
+                    if constexpr (kPackedMeshlets)
                     {
                         reader.read_array(data.clusters, clusters);
                         reader.read_array(data.vertices, vertices);
