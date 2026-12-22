@@ -179,8 +179,21 @@ namespace RelayCore::physics
 
         state.velocity.y -= config.gravity * dt * 0.5F;
 
-        const MoveResult move =
-            move_and_collide(world, state.position, state.velocity, dt, config.collision, state.grounded);
+        MoveResult move = move_and_collide(world, state.position, state.velocity, dt, config.collision, state.grounded);
+        if (state.grounded && !move.grounded && state.velocity.y <= 0.0F
+            && (move.position.x != state.position.x || move.position.z != state.position.z))
+        {
+            // A walking player can step down the same height they can step up. Measure
+            // from the previous tread, not the gravity-shifted feet, so larger drops stay airborne.
+            const glm::vec3 tread{move.position.x, state.position.y, move.position.z};
+            const auto support = world.move_axis(tread, config.collision, 1, -config.collision.step_height);
+            if (support.hit && support.position_axis <= move.position.y)
+            {
+                move.position.y = support.position_axis;
+                move.grounded = true;
+                local_diagnostics.ground_snap_applied = true;
+            }
+        }
 
         local_diagnostics.attempted_step_move = move.attempted_step;
         local_diagnostics.used_step_move = move.used_step;

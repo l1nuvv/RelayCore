@@ -200,12 +200,13 @@ TEST_CASE("step-up climbs small obstacle")
     MoveInput input{};
     input.forward_axis = 1.0F;
 
-    for (int i = 0; i < 30; ++i)
+    // Observe the climb while the player is still on the tread, not after walking off it.
+    for (int i = 0; i < 30 && state.position.x < 1.0F; ++i)
     {
         RelayCore::physics::update_grounded(state, input, 0.0F, 1.0F / 60.0F, WorldQueryFixture{world}, config);
     }
 
-    CHECK(state.position.x > 0.8F);
+    CHECK(state.position.x >= 1.0F);
     CHECK(state.position.y >= doctest::Approx(0.24F).epsilon(0.06));
 }
 
@@ -356,6 +357,19 @@ TEST_CASE("grounded update diagnostics report probe and snap when landing")
     CHECK(diagnostics.ended_grounded);
     CHECK(state.grounded);
     CHECK(state.position.y == doctest::Approx(0.0F).epsilon(0.01));
+}
+
+TEST_CASE("walking off a high ledge does not snap to the ground below")
+{
+    auto boxes = make_floor_world();
+    boxes.push_back({{-2, 0, -1}, {0, 0.4F, 1}});
+    const WorldQueryFixture world{boxes};
+    const auto config = make_config();
+    PlayerMotionState player{.position = {0.29F, 0.401F, 0}, .velocity = {4, 0, 0}, .grounded = true};
+    RelayCore::physics::update_grounded(player, {.forward_axis = 1}, 0, 1.F / 120, world, config);
+    CHECK_FALSE(player.grounded);
+    CHECK(player.position.y > 0.39F);
+    CHECK(player.velocity.y < 0);
 }
 
 TEST_CASE("obstacle higher than step height blocks movement")
