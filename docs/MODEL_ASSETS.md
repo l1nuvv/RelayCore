@@ -179,13 +179,17 @@ product; воспроизводимый export и editable source хранятс
 основного шкафа включает рабочий свет, нижняя открывает кладовую. Это content fixture
 без миссии, а не новый эпизод или завершённая production assets phase C.
 
-`scripts/export-native-lab-glb.py` создаёт стол и шкаф в Blender, сохраняет editable
+`scripts/export-native-lab-glb.py` создаёт лабораторные модели в Blender, сохраняет editable
 `.blend` и экспортирует GLB в `content/models`. Запуск: Blender
-`--background --disable-autoexec --python scripts/export-native-lab-glb.py`.
+`--background --disable-autoexec --python-exit-code 1 --python scripts/export-native-lab-glb.py`.
 Размеры в метрах; origin на полу; Blender +Z вверх / фасад -Y переходит в runtime
 +Y вверх / фасад +Z. Окрашенная сталь шкафа использует normal map покрытия;
 `power_cabinet_normal.png` — воспроизводимый source, также packed в `.blend` и встроен
-в GLB. Для повторного экспорта только шкафа добавьте `-- --cabinet-only`.
+в GLB. Для выборочного экспорта добавьте, например,
+`-- --model=fluorescent_fixture --model=facility_sign`: будут построены только
+перечисленные модели. Для одного шкафа также работает `-- --cabinet-only`.
+Проверка изолированного выбора без исходных текстур:
+`blender -b --factory-startup --disable-autoexec --threads 2 --python-exit-code 1 --python tests/export_native_lab_selection_test.py`.
 После изменения GLB выполните обычную сборку, затем повторно запустите preview
 или нажмите F7 в обычной игре. Во время editor preview F7 не выполняет reload:
 редактор сохраняет собственное состояние для возврата.
