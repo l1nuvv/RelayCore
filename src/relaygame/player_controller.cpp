@@ -331,7 +331,6 @@ namespace RelayGame
         {
             input.sprint = true;
         }
-        input.grip_ladder = binding_pressed(config_.bindings.grip_ladder, key_states);
         input.crouch = binding_pressed(config_.bindings.crouch, key_states);
         if (binding_pressed(config_.bindings.slow, key_states))
         {
@@ -406,7 +405,11 @@ namespace RelayGame
     auto GroundedPlayerController::player_bounds() const noexcept -> RelayCore::physics::Aabb
     {
         RELAYCORE_PROFILE_FUNCTION();
-        return RelayCore::physics::make_player_aabb(position_, config_.collider_radius, config_.collider_height * stance_scale());
+        return RelayCore::physics::make_player_aabb(
+            position_,
+            config_.collider_radius,
+            config_.collider_height * stance_scale()
+        );
     }
 
     auto GroundedPlayerController::consume_use_pressed() noexcept -> bool

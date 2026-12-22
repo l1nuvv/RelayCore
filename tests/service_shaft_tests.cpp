@@ -1,15 +1,80 @@
 #include "relaycore/core/paths.h"
 #include "relaycore/physics/player_motion.h"
 #include "relaygame/level_session_builder.h"
+#include "relaygame/save_game.h"
 #include "relaygame/usable_interaction.h"
-
-#include "scoped_temp_directory.h"
-#include "scoped_test_logger.h"
 
 #include <algorithm>
 #include <cmath>
 #include <doctest/doctest.h>
 #include <glm/geometric.hpp>
+#include <numbers>
+
+#include "scoped_temp_directory.h"
+#include "scoped_test_logger.h"
+
+TEST_CASE("Service Shaft ladder supports both landings and automatic grip after a mid-climb save")
+{
+    using namespace RelayCore;
+    test::ScopedTempDirectory temp;
+    test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto session = RelayGame::LevelSessionBuilder{{}}.build(core::asset_path("levels/service_shaft.toml"));
+    REQUIRE(session.ladder_volumes.size() == 1);
+    const physics::WorldQuery world{session.world_colliders};
+    const physics::PlayerMotionConfig config;
+    physics::PlayerMotionState player{.position = {1.5F, .02F, 1.4F}};
+    const auto step = [&](float forward) {
+        physics::update_grounded(
+            player,
+            {.forward_axis = forward},
+            std::numbers::pi_v<float> / 2,
+            1.F / 120,
+            world,
+            config,
+            nullptr,
+            session.ladder_volumes
+        );
+    };
+    for (int i = 0; i < 30; ++i)
+        step(0);
+    REQUIRE(player.grounded);
+    for (int i = 0; i < 160 && player.position.y < 1.49F; ++i)
+        step(1);
+    REQUIRE(player.position.y == doctest::Approx(1.5F).epsilon(.01));
+    REQUIRE_FALSE(player.grounded);
+
+    RelayGame::SavedGame save;
+    save.world.level_path = session.level_path.string();
+    save.world.registry_signature = session.runtime_registry.signature();
+    save.level_fingerprint = RelayGame::fingerprint_level(session.level);
+    save.player = {player.position, player.velocity, {}, player.grounded};
+    const auto path = temp.path() / "ladder.toml";
+    RelayGame::write_saved_game(path, save);
+    const auto loaded = RelayGame::load_saved_game(path).player;
+    REQUIRE(loaded.position == player.position);
+    REQUIRE_FALSE(loaded.grounded);
+    player = {loaded.position, loaded.velocity, loaded.grounded};
+    SUBCASE("idle holds position without a grip key")
+    {
+        step(0);
+        CHECK(player.velocity.y == 0);
+        CHECK(player.position.y == loaded.position.y);
+    }
+    SUBCASE("resume climbing, step onto the deck and back down")
+    {
+        for (int i = 0; i < 200 && player.position.z < 3.5F; ++i)
+            step(1);
+        REQUIRE(player.position.z >= 3.5F);
+        REQUIRE(player.position.y == doctest::Approx(3.F).epsilon(.002));
+        REQUIRE(player.grounded);
+        // Clear the raised marking at Z=2.2 with the entire player footprint.
+        for (int i = 0; i < 360 && player.position.z > 1.7F; ++i)
+            step(-1);
+        CHECK(player.position.z <= 1.7F);
+        CHECK(player.position.y == doctest::Approx(0.F).epsilon(.005));
+        CHECK(player.grounded);
+    }
+}
 
 TEST_CASE("Service Shaft: walk to the upper inspection card and archive it on the floor below")
 {
@@ -33,7 +98,8 @@ TEST_CASE("Service Shaft: walk to the upper inspection card and archive it on th
     mission.reset(session.mission_definition);
     std::vector<std::string> items, activated, signaled;
     const auto observe = [&] {
-        const auto bounds = physics::make_player_aabb(player.position, config.collision.radius, config.collision.height);
+        const auto bounds =
+            physics::make_player_aabb(player.position, config.collision.radius, config.collision.height);
         mission.update(bounds, session.doors, items, activated, signaled);
     };
     const auto walk = [&](glm::vec2 destination) {
@@ -56,15 +122,22 @@ TEST_CASE("Service Shaft: walk to the upper inspection card and archive it on th
     };
     const auto focus = [&](const gameplay::RuntimeUsable& item) {
         const auto eye = player.position + glm::vec3{0, 1.65F, 0};
-        return gameplay::find_focused_usable(eye, glm::normalize(item.origin - eye), session.usables, 2.25F, .75F,
-                                             world).usable_index;
+        return gameplay::find_focused_usable(
+                   eye,
+                   glm::normalize(item.origin - eye),
+                   session.usables,
+                   2.25F,
+                   .75F,
+                   world
+        )
+            .usable_index;
     };
     const auto use = [&](std::string_view name) {
         CAPTURE(name);
         const auto it = find(name);
         REQUIRE(focus(*it) == it - session.usables.begin());
-        const auto event = RelayGame::apply_usable_interaction(*it, session.doors, session.usables, items, activated,
-                                                               signaled);
+        const auto event =
+            RelayGame::apply_usable_interaction(*it, session.doors, session.usables, items, activated, signaled);
         observe();
         return event.kind;
     };

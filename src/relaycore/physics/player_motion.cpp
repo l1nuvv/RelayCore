@@ -101,21 +101,30 @@ namespace RelayCore::physics
         }
         // The feet (not the whole body) must be inside an authored grip volume.
         [[nodiscard]] auto step_ladder(
-            PlayerMotionState& state, const MoveInput& input, const float yaw, const float dt, WorldQuery world,
-            const CollisionConfig& config, std::span<const Aabb> volumes, GroundedMoveDiagnostics& diagnostics
+            PlayerMotionState& state,
+            const MoveInput& input,
+            const float yaw,
+            const float dt,
+            WorldQuery world,
+            const CollisionConfig& config,
+            std::span<const Aabb> volumes,
+            GroundedMoveDiagnostics& diagnostics
         ) -> bool
         {
             const auto feet = state.position;
             const auto ladder = std::ranges::find_if(volumes, [&](const auto& bounds) {
-                return feet.x >= bounds.mins.x && feet.x <= bounds.maxs.x
-                       && feet.z >= bounds.mins.z && feet.z <= bounds.maxs.z
-                       && feet.y >= bounds.mins.y - 2 * config.epsilon && feet.y <= bounds.maxs.y + 2 * config.epsilon;
+                return feet.x >= bounds.mins.x && feet.x <= bounds.maxs.x && feet.z >= bounds.mins.z
+                       && feet.z <= bounds.maxs.z && feet.y >= bounds.mins.y - 2 * config.epsilon
+                       && feet.y <= bounds.maxs.y + 2 * config.epsilon;
             });
             if (ladder == volumes.end())
                 return false;
 
             constexpr float speed = 1.8F;
             const float climb = glm::clamp(input.forward_axis, -1.0F, 1.0F);
+            // Keep ordinary ground movement when crossing the foot of the ladder.
+            if (feet.y <= ladder->mins.y + 2 * config.epsilon && climb <= 0)
+                return false;
             const float target_y = glm::clamp(feet.y + climb * speed * dt, ladder->mins.y, ladder->maxs.y);
             // Swept by the same world queries as walking, including dynamic blockers and native meshes.
             const auto lifted = move_and_collide(world, feet, {0, (target_y - feet.y) / dt, 0}, dt, config, false);
@@ -129,11 +138,15 @@ namespace RelayCore::physics
             const auto lateral = make_right_flat(yaw) * glm::clamp(input.right_axis, -1.0F, 1.0F);
             const auto flat = lateral + ((exit_forward || exit_back) ? make_forward_flat(yaw) * climb : glm::vec3{0});
             const auto moved = move_and_collide(
-                world, lifted.position, flat * (speed / std::max(1.0F, glm::length(flat))), dt, config,
+                world,
+                lifted.position,
+                flat * (speed / std::max(1.0F, glm::length(flat))),
+                dt,
+                config,
                 (exit_forward || exit_back) && lifted.grounded
             );
             state.position = moved.position;
-            // No stored launch impulse: release grip (or load without it) and ordinary gravity takes over.
+            // Leaving the volume sideways restores gravity without a launch impulse.
             state.velocity = {};
             state.grounded = moved.grounded;
             diagnostics.ended_grounded = state.grounded;
@@ -176,7 +189,7 @@ namespace RelayCore::physics
         GroundedMoveDiagnostics local_diagnostics{};
         local_diagnostics.started_grounded = state.grounded;
 
-        if (input.grip_ladder && dt > 0
+        if (dt > 0 && !ladder_volumes.empty()
             && step_ladder(state, input, yaw_radians, dt, world, config.collision, ladder_volumes, local_diagnostics))
         {
             if (diagnostics)

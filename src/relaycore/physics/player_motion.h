@@ -31,7 +31,6 @@ namespace RelayCore::physics
         bool sprint = false;
         bool slow = false;
         bool crouch = false;
-        bool grip_ladder = false;
     };
 
     struct PlayerMotionState {

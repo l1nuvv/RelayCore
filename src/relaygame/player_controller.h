@@ -43,7 +43,6 @@ namespace RelayGame
         KeyBinding jump{SDL_SCANCODE_SPACE, SDL_SCANCODE_UNKNOWN};
         KeyBinding sprint{SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT};
         KeyBinding slow{SDL_SCANCODE_LALT, SDL_SCANCODE_RALT};
-        KeyBinding grip_ladder{SDL_SCANCODE_R, SDL_SCANCODE_UNKNOWN};
         KeyBinding crouch{SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL};
         KeyBinding noclip_down{SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL};
         std::uint8_t primary_attack_button = SDL_BUTTON_LEFT;
@@ -142,7 +141,10 @@ namespace RelayGame
         }
 
         void set_input_ownership(GameplayInputOwnership ownership) noexcept;
-        void require_fresh_jump_press() noexcept { jump_input_.clear_for_keyboard_handoff(); }
+        void require_fresh_jump_press() noexcept
+        {
+            jump_input_.clear_for_keyboard_handoff();
+        }
         void set_mouse_look(float sensitivity_radians, bool invert_y) noexcept
         {
             config_.mouse_sensitivity_radians = sensitivity_radians;
@@ -197,7 +199,10 @@ namespace RelayGame
 
     private:
         static constexpr float kCrouchedHeightRatio = 0.60F;
-        [[nodiscard]] auto stance_scale() const noexcept -> float { return crouched_ ? kCrouchedHeightRatio : 1.0F; }
+        [[nodiscard]] auto stance_scale() const noexcept -> float
+        {
+            return crouched_ ? kCrouchedHeightRatio : 1.0F;
+        }
 
         static constexpr float kStaticCollisionCellSize = 4.0F;
 

@@ -194,7 +194,12 @@ TEST_CASE("precision walking blends out of a sprint and releases back to normal 
     auto move = [&](bool precision, bool sprint, int ticks) {
         for (int i = 0; i < ticks; ++i)
             RelayCore::physics::update_grounded(
-                player, {.forward_axis = 1.F, .sprint = sprint, .slow = precision}, 0, 1.F / 120, world, config
+                player,
+                {.forward_axis = 1.F, .sprint = sprint, .slow = precision},
+                0,
+                1.F / 120,
+                world,
+                config
             );
     };
     move(false, true, 60);
@@ -441,11 +446,9 @@ TEST_CASE("local grounded query keeps native stair contacts and the current door
         boxes.push_back({{{-1, 0, z}, {1, 1, z + 1}}, SurfaceMaterial::Metal, {WorldObjectKind::Solid, i}});
     }
     const PhysicsWorld physics{boxes, meshes};
-    const std::array doors{WorldCollider{
-        {{3.4F, .2F, -1}, {3.55F, 2.2F, 1}},
-        SurfaceMaterial::Metal,
-        {WorldObjectKind::Door, 0, 8}
-    }};
+    const std::array doors{
+        WorldCollider{{{3.4F, .2F, -1}, {3.55F, 2.2F, 1}}, SurfaceMaterial::Metal, {WorldObjectKind::Door, 0, 8}}
+    };
     std::vector<WorldCollider> scratch;
     PlayerMotionState full{.position = {-2, .01F, 0}, .grounded = true};
     auto localized = full;
@@ -521,27 +524,28 @@ TEST_CASE("native axis moves preserve hits at mesh bounds and still resolve auth
     };
     const float endpoint = 3.0F - config.radius;
     const std::array sweeps{
-        Sweep{0, 0, 3.0F},       // Enters the first mesh bound from outside.
+        Sweep{0, 0, 3.0F}, // Enters the first mesh bound from outside.
         // Preserve the native result at the boundary, including the adjacent float on each side.
         Sweep{0, 0, std::nextafter(endpoint, 0.0F)},
         Sweep{0, 0, endpoint},
         Sweep{0, 0, std::nextafter(endpoint, 3.0F)},
-        Sweep{0, 3, .15F},       // Starts in the mesh bound.
-        Sweep{0, 9.0F, -2.0F},   // Enters the second mesh bound from the other side.
-        Sweep{0, 4.0F, 2.0F},    // The enclosing bound can overlap without a mesh hit.
-        Sweep{10, 0, 20.0F},    // Misses the enclosing bound in a transverse axis.
+        Sweep{0, 3, .15F},     // Starts in the mesh bound.
+        Sweep{0, 9.0F, -2.0F}, // Enters the second mesh bound from the other side.
+        Sweep{0, 4.0F, 2.0F},  // The enclosing bound can overlap without a mesh hit.
+        Sweep{10, 0, 20.0F},   // Misses the enclosing bound in a transverse axis.
     };
     for (const auto& sweep : sweeps)
     {
         const glm::vec3 start{sweep.x, 0, sweep.z};
         const auto unfiltered =
             mesh_world.cast_box(start + glm::vec3{0, config.height * .5F, 0}, half, {0, 0, sweep.delta});
-        const float expected = unfiltered
-                               ? start.z + std::copysign(
-                                     std::max(0.0F, std::abs(sweep.delta) * unfiltered->fraction - config.epsilon),
-                                     sweep.delta
-                                 )
-                               : start.z + sweep.delta;
+        const float expected =
+            unfiltered ? start.z
+                             + std::copysign(
+                                 std::max(0.0F, std::abs(sweep.delta) * unfiltered->fraction - config.epsilon),
+                                 sweep.delta
+                             )
+                       : start.z + sweep.delta;
         CAPTURE(sweep.x);
         CAPTURE(sweep.z);
         CAPTURE(sweep.delta);
@@ -568,12 +572,12 @@ TEST_CASE("ladder grip only acts within authored feet bounds and keeps collision
     const auto config = make_config();
     constexpr float dt = 1.0F / 120.0F;
     PlayerMotionState state{{0, 0.001F, 0}, {}, true};
-    MoveInput input{.forward_axis = 1, .grip_ladder = true};
+    MoveInput input{.forward_axis = 1};
     const auto tick = [&](const WorldQueryFixture& world, int count) {
         while (count-- > 0)
             RelayCore::physics::update_grounded(state, input, 0, dt, world, config, nullptr, volumes);
     };
-    SUBCASE("holding still, release and recovery on the floor")
+    SUBCASE("holding still, reversing and recovery on the floor")
     {
         tick(floor, 60);
         CHECK(state.position.y == doctest::Approx(0.901));
@@ -581,10 +585,9 @@ TEST_CASE("ladder grip only acts within authored feet bounds and keeps collision
         const float held_y = state.position.y;
         tick(floor, 90);
         CHECK(state.position.y == held_y);
-        input.grip_ladder = false;
+        input.forward_axis = -1;
         tick(floor, 10);
-        CHECK(state.position.y < held_y);
-        CHECK(state.velocity.y < 0);
+        CHECK(state.position.y == doctest::Approx(held_y - 0.15F));
         tick(floor, 120);
         CHECK(state.grounded);
     }
@@ -604,7 +607,7 @@ TEST_CASE("ladder grip only acts within authored feet bounds and keeps collision
     SUBCASE("both landings and the lower threshold are traversable without teleporting")
     {
         auto boxes = make_floor_world();
-        boxes.push_back({{0.25F, 2.8F, -1}, {3, 3, 1}});     // Upper platform at +X.
+        boxes.push_back({{0.25F, 2.8F, -1}, {3, 3, 1}});         // Upper platform at +X.
         boxes.push_back({{-0.57F, 0, -1}, {-0.43F, 0.012F, 1}}); // Painted sill at lower exit.
         const WorldQueryFixture landings(boxes);
         state.position.x = -0.3F;
