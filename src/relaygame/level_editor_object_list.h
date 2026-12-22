@@ -4,6 +4,8 @@ namespace RelayGame
 {
     class LevelEditorDocument;
 
+    void draw_editor_object_links(LevelEditorDocument& document);
+
     class LevelEditorObjectList {
     public:
         void draw(LevelEditorDocument& document);

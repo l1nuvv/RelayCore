@@ -698,24 +698,7 @@ namespace RelayGame
         }
         if (ImGui::TreeNode("Связи выбранного объекта"))
         {
-            const auto name = prop("targetname");
-            for (std::size_t i = 0; i < document_.level().entities.size(); ++i)
-            {
-                const auto& other = document_.level().entities[i];
-                for (const char* key : {"target", "chain_target", "required_target", "stop_target", "close_door"})
-                {
-                    const auto link = other.properties.find(key);
-                    if (link == other.properties.end())
-                        continue;
-                    if (i == selected->index || (!name.empty() && link->second == name))
-                    {
-                        const auto label =
-                            std::to_string(i + 1) + ": " + other.classname + " → " + link->second + " (" + key + ")";
-                        if (ImGui::Selectable(label.c_str()))
-                            document_.select(EditorSelection{true, i});
-                    }
-                }
-            }
+            draw_editor_object_links(document_);
             ImGui::TreePop();
         }
     }

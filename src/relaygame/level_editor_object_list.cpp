@@ -9,6 +9,61 @@
 
 namespace RelayGame
 {
+    void draw_editor_object_links(LevelEditorDocument& document)
+    {
+        const auto selected = document.selection();
+        if (!selected || !selected->entity)
+            return;
+        const auto& entities = document.level().entities;
+        const auto& source = entities[selected->index];
+        constexpr const char* fields[] = {"target", "chain_target", "required_target", "stop_target", "close_door"};
+        const auto property = [](const RelayCore::EntitySpawnData& entity, const char* key) -> std::string_view {
+            const auto it = entity.properties.find(key);
+            return it == entity.properties.end() ? std::string_view{} : std::string_view{it->second};
+        };
+        const auto row = [&](std::size_t index, const char* field, const char* direction) {
+            const auto name = property(entities[index], "targetname");
+            std::string label = std::string(direction) + " #" + std::to_string(index + 1) + " ";
+            label += name.empty() ? std::string_view{entities[index].classname} : name;
+            label += std::string(" (") + field + ")";
+            if (ImGui::Selectable(label.c_str()))
+                document.select(EditorSelection{true, index});
+        };
+
+        // Outgoing rows navigate to the named destination, not back to the selected source.
+        for (const char* field : fields)
+        {
+            const auto target = property(source, field);
+            if (target.empty())
+                continue;
+            bool matched = false;
+            for (std::size_t i = 0; i < entities.size(); ++i)
+                if (property(entities[i], "targetname") == target)
+                {
+                    row(i, field, "→");
+                    matched = true;
+                }
+            if (!matched)
+            {
+                ImGui::TextDisabled("→ %s (%s)", target.data(), field);
+                ImGui::SetItemTooltip("Нет объекта с таким именем. Это может быть состоянием или событием.");
+            }
+        }
+
+        // Incoming rows navigate to the object which refers to this one.
+        const auto name = property(source, "targetname");
+        if (name.empty())
+            return;
+        for (std::size_t i = 0; i < entities.size(); ++i)
+        {
+            if (i == selected->index)
+                continue;
+            for (const char* field : fields)
+                if (property(entities[i], field) == name)
+                    row(i, field, "←");
+        }
+    }
+
     void LevelEditorObjectList::draw(LevelEditorDocument& document)
     {
         ImGui::SetNextItemWidth(-1);
