@@ -260,8 +260,9 @@ namespace RelayCore::render
         entries_.insert_or_assign(key, std::move(staged));
         return resource;
     }
-    auto StaticModelCache::load(const std::filesystem::path& product, const TextureEncoding encoding)
-        -> std::shared_ptr<const ModelAsset>
+    auto StaticModelCache::load(
+        const std::filesystem::path& product, const TextureEncoding encoding, NativeTextureBatch* batch
+    ) -> std::shared_ptr<const ModelAsset>
     {
         const auto path = std::filesystem::canonical(product);
         const auto key = path.generic_string() + (encoding == TextureEncoding::srgb ? "\nsrgb" : "\nlinear");
@@ -290,6 +291,7 @@ namespace RelayCore::render
             TextureEncoding encoding{};
             TextureKind kind{};
             std::shared_ptr<const CpuRgbaTextureData> image;
+            std::shared_ptr<const std::byte> identity;
         };
         // Scoped to one decoded product. The sample only rejects candidates; complete RGBA
         // equality is required before sharing immutable pixels, never across encodings.
@@ -325,6 +327,7 @@ namespace RelayCore::render
                 if (candidate.image->pixels == image.pixels)
                 {
                     destination.cpu_data_ = candidate.image;
+                    destination.separate_identity_ = candidate.identity;
                     destination.encoding_ = color;
                     return;
                 }
@@ -332,9 +335,38 @@ namespace RelayCore::render
                     break;
             }
 
-            destination.initialize_rgba(std::move(image), color);
+            if (batch)
+            {
+                unsigned compared = 0;
+                for (const auto& candidate : batch->candidates_)
+                {
+                    if (candidate.sample != sample || candidate.image->width != image.width
+                        || candidate.image->height != image.height)
+                        continue;
+                    if (candidate.image->pixels == image.pixels)
+                    {
+                        destination.cpu_data_ = candidate.image;
+                        destination.separate_identity_ = std::make_shared<const std::byte>();
+                        destination.encoding_ = color;
+                        break;
+                    }
+                    if (++compared == 4)
+                        break;
+                }
+            }
+            if (!destination.cpu_data_)
+            {
+                destination.initialize_rgba(std::move(image), color);
+                if (batch && batch->candidates_.size() < 256)
+                {
+                    // Keeping shared pixels alive must not keep the original Vulkan material alive.
+                    destination.separate_identity_ = std::make_shared<const std::byte>();
+                    batch->candidates_.push_back({sample, destination.cpu_data()});
+                }
+            }
             if (candidate_count < candidates.size())
-                candidates[candidate_count++] = {sample, color, kind, destination.cpu_data()};
+                candidates[candidate_count++] =
+                    {sample, color, kind, destination.cpu_data(), destination.separate_identity_};
         };
         for (auto& material : data.materials)
         {

@@ -657,6 +657,7 @@ namespace RelayGame
         }
         shotgun_viewmodel_.clear();
         shotgun_viewmodel_.reserve(shotgun_part_count + transient_parts);
+        RelayCore::render::StaticModelCache::NativeTextureBatch prop_textures;
         for (const auto& prop : scene_data.props)
         {
             const auto encoding = scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
@@ -664,7 +665,9 @@ namespace RelayGame
                                       : RelayCore::render::TextureEncoding::linear;
             if (prop.model.extension() == ".rcmodel")
             {
-                props_.push_back({{}, prop.transform, models.load(prop.model, encoding), prop.casts_shadow});
+                props_.push_back(
+                    {{}, prop.transform, models.load(prop.model, encoding, &prop_textures), prop.casts_shadow}
+                );
                 continue;
             }
             props_.push_back(

@@ -846,3 +846,47 @@ TEST_CASE("native cache shares only equal large textures within one decoded mode
     );
     CHECK(loaded->materials[0].base_color.cpu_data()->pixels.front() == 126);
 }
+
+TEST_CASE("native scene batches share equal pixels without merging texture identities or lifetimes")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto a = temp.path() / "a.rcmodel", b = temp.path() / "b.rcmodel", c = temp.path() / "c.rcmodel";
+    auto model = triangle_model();
+    auto& image = model.materials[0].base_color;
+    image = {256, 256, std::vector<std::uint8_t>(256 * 256 * 4, 255)};
+    write_model_asset(a, model);
+    write_model_asset(b, model);
+    image.pixels[13] = 127; // None of the eight quick-rejection samples see this byte.
+    write_model_asset(c, model);
+
+    std::shared_ptr<const ModelAsset> survivor;
+    std::weak_ptr<const void> retired_source;
+    const void* survivor_key = nullptr;
+    {
+        StaticModelCache cache;
+        StaticModelCache::NativeTextureBatch batch;
+        const auto first = cache.load(a, TextureEncoding::srgb, &batch);
+        survivor = cache.load(b, TextureEncoding::linear, &batch);
+        const auto different = cache.load(c, TextureEncoding::srgb, &batch);
+        const auto& original = first->materials[0].base_color;
+        const auto& shared = survivor->materials[0].base_color;
+        CHECK(original.cpu_data() == shared.cpu_data());
+        CHECK(original.resource_key() != shared.resource_key());
+        CHECK(original.encoding() == TextureEncoding::srgb);
+        CHECK(shared.encoding() == TextureEncoding::linear);
+        CHECK(different->materials[0].base_color.cpu_data() != shared.cpu_data());
+        CHECK(different->materials[0].base_color.cpu_data()->pixels[13] == 127);
+        retired_source = original.resource_lifetime();
+        survivor_key = shared.resource_key();
+
+        const auto stamp = std::filesystem::last_write_time(b);
+        write_model_asset(b, model);
+        std::filesystem::last_write_time(b, stamp + std::chrono::seconds{2});
+        const auto replaced = cache.load(b, TextureEncoding::linear, &batch);
+        CHECK(replaced->materials[0].base_color.resource_key() != survivor_key);
+        CHECK(replaced->materials[0].base_color.cpu_data()->pixels[13] == 127);
+    }
+    CHECK(retired_source.expired());
+    CHECK(survivor->materials[0].base_color.resource_lifetime().lock().get() == survivor_key);
+    CHECK(survivor->materials[0].base_color.cpu_data()->pixels[13] == 255);
+}

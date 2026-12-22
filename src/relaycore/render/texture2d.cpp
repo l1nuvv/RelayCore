@@ -26,7 +26,9 @@ namespace RelayCore::render
         reset();
     }
 
-    Texture2D::Texture2D(Texture2D&& other) noexcept : cpu_data_(std::move(other.cpu_data_)), encoding_(other.encoding_)
+    Texture2D::Texture2D(Texture2D&& other) noexcept
+        : cpu_data_(std::move(other.cpu_data_)), separate_identity_(std::move(other.separate_identity_)),
+          encoding_(other.encoding_)
     {}
 
     auto Texture2D::operator=(Texture2D&& other) noexcept -> Texture2D&
@@ -35,6 +37,7 @@ namespace RelayCore::render
         {
             reset();
             cpu_data_ = std::move(other.cpu_data_);
+            separate_identity_ = std::move(other.separate_identity_);
             encoding_ = other.encoding_;
         }
 
@@ -51,6 +54,7 @@ namespace RelayCore::render
         validate_rgba(width, height, pixels.size());
         cpu_data_ =
             std::make_shared<CpuRgbaTextureData>(CpuRgbaTextureData{width, height, {pixels.begin(), pixels.end()}});
+        separate_identity_.reset();
         encoding_ = encoding;
     }
 
@@ -58,6 +62,7 @@ namespace RelayCore::render
     {
         validate_rgba(data.width, data.height, data.pixels.size());
         cpu_data_ = std::make_shared<CpuRgbaTextureData>(std::move(data));
+        separate_identity_.reset();
         encoding_ = encoding;
     }
 
@@ -69,5 +74,6 @@ namespace RelayCore::render
     void Texture2D::reset() noexcept
     {
         cpu_data_.reset();
+        separate_identity_.reset();
     }
 } // namespace RelayCore::render

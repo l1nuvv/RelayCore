@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -39,6 +40,15 @@ namespace RelayCore::render
         {
             return cpu_data_;
         }
+        // The renderer tracks a published texture, not the allocation containing its texels.
+        [[nodiscard]] auto resource_key() const noexcept -> const void*
+        {
+            return separate_identity_ ? static_cast<const void*>(separate_identity_.get()) : cpu_data_.get();
+        }
+        [[nodiscard]] auto resource_lifetime() const noexcept -> std::weak_ptr<const void>
+        {
+            return separate_identity_ ? std::weak_ptr<const void>{separate_identity_} : cpu_data_;
+        }
         [[nodiscard]] auto encoding() const noexcept -> TextureEncoding
         {
             return encoding_;
@@ -51,6 +61,8 @@ namespace RelayCore::render
         void reset() noexcept;
 
         std::shared_ptr<const CpuRgbaTextureData> cpu_data_;
+        // Needed only when distinct published resources share the same immutable pixel allocation.
+        std::shared_ptr<const std::byte> separate_identity_;
         TextureEncoding encoding_ = TextureEncoding::linear;
     };
 } // namespace RelayCore::render
