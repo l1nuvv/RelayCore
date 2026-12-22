@@ -124,6 +124,25 @@ def build():
     for y in (2.38,2.68):
         for x in (-.333,.333):
             box("Height band",(x,y,.210),(.055,.014,.002),white,0)
+    # A single sealed pilot strip sits behind the highest rung, on the face of the deck.
+    # This material lights the three lenses; the level owns one gentle local light for the spill.
+    pilot = m("Steady red landing LEDs", (.29,.011,.006), .32)
+    pilot.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (.70,.010,.005,1)
+    pilot.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 1.0
+    box("Upper landing indicator housing",(0,2.86,.022),(.213,.048,.043),frame,.004)
+    box("Recessed lamp face",(0,2.86,.044),(.200,.036,.006),black,0)
+    for x in (-.064,0,.064):
+        rod("Lamp bezel",(x,2.86,.046),(x,2.86,.051),.0105,steel,16)
+        n=16
+        profile=[(.00725,.050),(.00725,.053),(.0061,.056),(.0038,.058)]
+        vertices=[xyz((x+r*cos(tau*j/n),2.86+r*sin(tau*j/n),z))
+                  for r,z in profile for j in range(n)]
+        faces=[(i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j)
+               for i in range(len(profile)-1) for j in range(n)]
+        faces.append(tuple(range(len(vertices)-n,len(vertices))))
+        lens=workshop.mesh_object("Red sealed indicator lens",vertices,faces,pilot)
+        for f in lens.data.polygons[:-1]:
+            f.use_smooth=True
     bpy.context.preferences.filepaths.use_file_compression=True
     workshop.OUT.mkdir(parents=True,exist_ok=True)
     workshop.export("service_shaft_ladder")
