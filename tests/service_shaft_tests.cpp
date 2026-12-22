@@ -23,10 +23,10 @@ TEST_CASE("Service Shaft ladder supports both landings and automatic grip after 
     const physics::WorldQuery world{session.world_colliders};
     const physics::PlayerMotionConfig config;
     physics::PlayerMotionState player{.position = {1.5F, .02F, 1.4F}};
-    const auto step = [&](float forward) {
+    const auto step = [&](float forward, float lateral = 0) {
         physics::update_grounded(
             player,
-            {.forward_axis = forward},
+            {.forward_axis = forward, .right_axis = lateral},
             std::numbers::pi_v<float> / 2,
             1.F / 120,
             world,
@@ -59,6 +59,19 @@ TEST_CASE("Service Shaft ladder supports both landings and automatic grip after 
         step(0);
         CHECK(player.velocity.y == 0);
         CHECK(player.position.y == loaded.position.y);
+    }
+    SUBCASE("stepping sideways off the ladder restores gravity")
+    {
+        const auto& ladder = session.ladder_volumes.front();
+        const auto inside = [&] {
+            return player.position.x >= ladder.mins.x && player.position.x <= ladder.maxs.x;
+        };
+        for (int i = 0; i < 60 && inside(); ++i)
+            step(0, 1);
+        REQUIRE_FALSE(inside());
+        step(0);
+        CHECK(player.velocity.y < 0);
+        CHECK(player.position.y < loaded.position.y);
     }
     SUBCASE("resume climbing, step onto the deck and back down")
     {

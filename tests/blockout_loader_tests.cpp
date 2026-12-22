@@ -33,10 +33,15 @@ TEST_CASE("blockout loader rejects a single TOML table where a level section req
     RelayCore::test::ScopedTempDirectory temp;
     RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
     const auto path = temp.path() / "wrong_section.toml";
-    for (const char* section : {
-             "solid_template", "module_template", "module_instance", "solid_instance",
-             "solid", "solid_group", "entity", "entity_group"
-         })
+    for (const char* section :
+         {"solid_template",
+          "module_template",
+          "module_instance",
+          "solid_instance",
+          "solid",
+          "solid_group",
+          "entity",
+          "entity_group"})
     {
         CAPTURE(section);
         {
@@ -441,7 +446,7 @@ TEST_CASE("blockout loader supports solid template instances")
     RelayCore::log::shutdown();
 }
 
-TEST_CASE("module rotation keeps the campaign exit aligned with its completion zone")
+TEST_CASE("module rotation keeps exit and ladder volumes aligned with their zone")
 {
     RelayCore::test::ScopedTempDirectory temp;
     RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
@@ -457,6 +462,7 @@ name = "intake_exit"
 entities = [
   { classname = "mission_step", kind = "zone", origin = [0,0,4.5], size = [2,2,1], title = "Exit" },
   { classname = "level_exit", origin = [0,0,4.5], size = [2,2,1], next_map = "levels/foundation_pump.toml", next_entry = "arrival" },
+  { classname = "gameplay_entity", type = "climb_ladder", origin = [0,0,4.5], size = [2,2,1] },
 ]
 [[module_instance]]
 template = "intake_exit"
@@ -464,8 +470,11 @@ offset = [12,0,9]
 rotation_y = )" << rotation;
         }
         const auto level = RelayCore::load_blockout_level(path);
-        REQUIRE(level.entities.size() == 2);
+        REQUIRE(level.entities.size() == 3);
         const auto& zone = level.entities[0];
+        const auto& ladder = level.entities[2];
+        CHECK(ladder.origin == zone.origin);
+        CHECK(ladder.properties.at("size") == zone.properties.at("size"));
         const auto& exit = level.entities[1];
         CHECK(exit.origin == zone.origin);
         CHECK(exit.properties.at("size") == zone.properties.at("size"));

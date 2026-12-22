@@ -11,9 +11,9 @@
 #include <chrono>
 #include <doctest/doctest.h>
 #include <fstream>
+#include <glm/common.hpp>
 #include <locale>
 #include <sstream>
-#include <glm/common.hpp>
 
 #include "scoped_temp_directory.h"
 
@@ -139,8 +139,10 @@ TEST_CASE("OBJ cache shares unchanged RGBA only within one encoding and invalida
     std::ofstream(mesh_a) << triangle;
     std::ofstream(mesh_b) << triangle;
     const auto write_color = [&](Uint8 red) {
-        std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>
-            image{SDL_CreateSurface(2, 2, SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface};
+        std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> image{
+            SDL_CreateSurface(2, 2, SDL_PIXELFORMAT_RGBA32),
+            SDL_DestroySurface
+        };
         REQUIRE(image);
         REQUIRE(SDL_FillSurfaceRect(image.get(), nullptr, SDL_MapSurfaceRGBA(image.get(), red, 20, 30, 255)));
         REQUIRE(SDL_SaveBMP(image.get(), texture.string().c_str()));
@@ -157,9 +159,9 @@ TEST_CASE("OBJ cache shares unchanged RGBA only within one encoding and invalida
     const auto& first = resources[0];
     const auto& second = resources[1];
     const auto linear = cache.load(mesh_a, texture, TextureEncoding::linear);
-    CHECK(first->texture.cpu_data() == second->texture.cpu_data());
-    CHECK(first->mesh.cpu_data() != second->mesh.cpu_data());
-    CHECK(first->texture.cpu_data() != linear->texture.cpu_data());
+    CHECK(first->texture.cpu_data().get() == second->texture.cpu_data().get());
+    CHECK(first->mesh.cpu_data().get() != second->mesh.cpu_data().get());
+    CHECK(first->texture.cpu_data().get() != linear->texture.cpu_data().get());
     CHECK(first->texture.cpu_data()->pixels == linear->texture.cpu_data()->pixels);
     CHECK(first->texture.cpu_data()->pixels.front() == 10);
     CHECK(first->texture.encoding() == TextureEncoding::srgb);
@@ -170,8 +172,8 @@ TEST_CASE("OBJ cache shares unchanged RGBA only within one encoding and invalida
     std::filesystem::last_write_time(texture, start_time + std::chrono::seconds{2});
     const auto edited = cache.load_obj_group(meshes, texture, TextureEncoding::srgb);
     REQUIRE(edited.size() == 2);
-    REQUIRE(edited[0]->texture.cpu_data() != first->texture.cpu_data());
-    CHECK(edited[0]->texture.cpu_data() == edited[1]->texture.cpu_data());
+    REQUIRE(edited[0]->texture.cpu_data().get() != first->texture.cpu_data().get());
+    CHECK(edited[0]->texture.cpu_data().get() == edited[1]->texture.cpu_data().get());
     CHECK(edited[0]->texture.cpu_data()->pixels.front() == 40);
     CHECK(first->texture.cpu_data()->pixels.front() == 10);
 
@@ -184,7 +186,7 @@ TEST_CASE("OBJ cache shares unchanged RGBA only within one encoding and invalida
     std::ofstream(mesh_c) << triangle;
     const auto mixed = cache.load_obj_group(std::array{mesh_a, mesh_c}, texture, TextureEncoding::srgb);
     REQUIRE(mixed.size() == 2);
-    CHECK(mixed[0]->texture.cpu_data() == edited[0]->texture.cpu_data());
+    CHECK(mixed[0]->texture.cpu_data().get() == edited[0]->texture.cpu_data().get());
     CHECK(mixed[0]->texture.cpu_data()->pixels.front() == 40);
     CHECK(mixed[1]->texture.cpu_data()->pixels.front() == 70);
 }
@@ -256,13 +258,20 @@ TEST_CASE("OBJ decimal coordinates keep stream precision, range errors and local
     }
     REQUIRE(std::fesetround(FE_TONEAREST) == 0);
     CHECK_THROWS_WITH_AS(
-        geometry("0 1e999 0"), doctest::Contains("coordinates.obj:1: expected finite xyz"), std::runtime_error
+        geometry("0 1e999 0"),
+        doctest::Contains("coordinates.obj:1: expected finite xyz"),
+        std::runtime_error
     );
     CHECK_THROWS_WITH_AS(
-        geometry("0 0 0 trailing"), doctest::Contains("coordinates.obj:1: only xyz"), std::runtime_error
+        geometry("0 0 0 trailing"),
+        doctest::Contains("coordinates.obj:1: only xyz"),
+        std::runtime_error
     );
     struct CommaPoint : std::numpunct<char> {
-        char do_decimal_point() const override { return ','; }
+        char do_decimal_point() const override
+        {
+            return ',';
+        }
     };
     std::locale::global(std::locale{std::locale::classic(), new CommaPoint});
     CHECK(geometry("0,25 0 0").vertices.at(0).position.x == 0.25F);

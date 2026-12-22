@@ -272,7 +272,8 @@ namespace RelayCore::detail
     {
         const std::string_view kind = property_kind_or_empty(entity);
         return kind == "door" || kind == "trigger" || kind == "pickup" || kind == "zone"
-               || entity.classname == "level_exit";
+               || entity.classname == "level_exit"
+               || (entity.classname == "gameplay_entity" && property_or_empty(entity, "type") == "climb_ladder");
     }
 
     auto property_or_empty(const EntitySpawnData& entity, std::string_view key) -> std::string_view
@@ -365,9 +366,9 @@ namespace RelayCore::detail
         return names;
     }
 
-    auto apply_module_name_prefix(
-        const EntitySpawnData& entity, const std::string& prefix, const ModuleLocalNames& names
-    ) -> EntitySpawnData
+    auto
+    apply_module_name_prefix(const EntitySpawnData& entity, const std::string& prefix, const ModuleLocalNames& names)
+        -> EntitySpawnData
     {
         if (prefix.empty())
         {
@@ -383,11 +384,11 @@ namespace RelayCore::detail
             }
 
             const bool declaration = key == "targetname" || key == "item_id";
-            const bool local_reference = (key == "target" || key == "required_item") &&
-                                         (names.targetnames.contains(value) || names.item_ids.contains(value));
+            const bool local_reference = (key == "target" || key == "required_item")
+                                         && (names.targetnames.contains(value) || names.item_ids.contains(value));
             // A chained signal names a receiver, never an inventory item.
-            const bool local_signal = (key == "chain_target" || key == "on_activate_target") &&
-                                      names.targetnames.contains(value);
+            const bool local_signal =
+                (key == "chain_target" || key == "on_activate_target") && names.targetnames.contains(value);
             if (declaration || local_reference || local_signal)
             {
                 value.insert(0, prefix);

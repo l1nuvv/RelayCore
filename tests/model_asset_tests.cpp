@@ -134,11 +134,8 @@ TEST_CASE("native writer preserves little-endian geometry and ordered meshlet re
         CHECK(word(vertices + 3 * 64 + i * 4) == geometry.indices[i]);
 
     // Three counts, one cluster (range/mins/maxs), global vertex references and packed local corners.
-    constexpr std::uint32_t meshlet_words[]{
-        1, 3, 1, 0, 0, 3, 1,
-        0xc0000000U, 0, 0xc0800000U, 0, 0x3f800000U, 0x40400000U, 0, 0,
-        2, 0, 1, 0x020100U
-    };
+    constexpr std::uint32_t meshlet_words
+        []{1, 3, 1, 0, 0, 3, 1, 0xc0000000U, 0, 0xc0800000U, 0, 0x3f800000U, 0x40400000U, 0, 0, 2, 0, 1, 0x020100U};
     REQUIRE(bytes.size() >= sizeof(meshlet_words));
     for (std::size_t i = 0; i < std::size(meshlet_words); ++i)
         CHECK(word(bytes.size() - sizeof(meshlet_words) + i * 4) == meshlet_words[i]);
@@ -201,30 +198,46 @@ TEST_CASE("lighting model reader validates normal maps even when throwing their 
     bytes[second_chunk_blue] = 127;
     write(bytes.size());
     CHECK_THROWS_WITH_AS(
-        static_cast<void>(read_lighting_model_asset(path)), doctest::Contains("normal-map texel"), std::runtime_error
+        static_cast<void>(read_lighting_model_asset(path)),
+        doctest::Contains("normal-map texel"),
+        std::runtime_error
     );
     CHECK_THROWS_WITH_AS(
-        static_cast<void>(read_model_asset(path)), doctest::Contains("normal-map texel"), std::runtime_error
+        static_cast<void>(read_model_asset(path)),
+        doctest::Contains("normal-map texel"),
+        std::runtime_error
     );
     CHECK_THROWS_WITH_AS(
-        static_cast<void>(read_model_bounds(path)), doctest::Contains("normal-map texel"), std::runtime_error
+        static_cast<void>(read_model_bounds(path)),
+        doctest::Contains("normal-map texel"),
+        std::runtime_error
     );
 
     bytes[second_chunk_blue] = static_cast<char>(255);
     write(second_chunk_blue);
     CHECK_THROWS_WITH_AS(
-        static_cast<void>(read_lighting_model_asset(path)), doctest::Contains("truncated"), std::runtime_error
+        static_cast<void>(read_lighting_model_asset(path)),
+        doctest::Contains("truncated"),
+        std::runtime_error
     );
 
-    CHECK_THROWS_WITH_AS(static_cast<void>(read_model_bounds(path)), doctest::Contains("truncated"), std::runtime_error);
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(read_model_bounds(path)),
+        doctest::Contains("truncated"),
+        std::runtime_error
+    );
 
     bytes[20] = 0; // The material still requires tangents even though its normal pixels were discarded.
     write(bytes.size());
     CHECK_THROWS_WITH_AS(
-        static_cast<void>(read_lighting_model_asset(path)), doctest::Contains("requires tangents"), std::runtime_error
+        static_cast<void>(read_lighting_model_asset(path)),
+        doctest::Contains("requires tangents"),
+        std::runtime_error
     );
     CHECK_THROWS_WITH_AS(
-        static_cast<void>(read_model_bounds(path)), doctest::Contains("requires tangents"), std::runtime_error
+        static_cast<void>(read_model_bounds(path)),
+        doctest::Contains("requires tangents"),
+        std::runtime_error
     );
 }
 
@@ -708,9 +721,7 @@ TEST_CASE("probe scene keeps transformed positions and order for reused indexed 
     scene.props.resize(2);
     scene.props[0].model = path;
     scene.props[1].model = path;
-    scene.props[1].transform = glm::rotate(
-        glm::translate(glm::mat4{1}, {-5.0F, 2.0F, 1.0F}), 0.6F, glm::vec3{0, 1, 0}
-    );
+    scene.props[1].transform = glm::rotate(glm::translate(glm::mat4{1}, {-5.0F, 2.0F, 1.0F}), 0.6F, glm::vec3{0, 1, 0});
     const auto input = RelayGame::build_world_irradiance_scene(scene, RenderAuthoringConfig{});
     REQUIRE(input.triangles.size() == 2 * mesh.indices.size() / 3);
     std::size_t next = 0;
@@ -817,15 +828,15 @@ TEST_CASE("native cache shares only equal large textures within one decoded mode
     const auto& first = srgb->materials[0];
     const auto& changed = srgb->materials[1];
     const auto& same = srgb->materials[2];
-    CHECK(first.base_color.cpu_data() == same.base_color.cpu_data());
-    CHECK(first.base_color.cpu_data() != changed.base_color.cpu_data());
+    CHECK(first.base_color.cpu_data().get() == same.base_color.cpu_data().get());
+    CHECK(first.base_color.cpu_data().get() != changed.base_color.cpu_data().get());
     CHECK(changed.base_color.cpu_data()->pixels[13] == 127);
-    CHECK(first.normal.cpu_data() == changed.normal.cpu_data());
-    CHECK(first.metallic_roughness_map.cpu_data() == first.occlusion.cpu_data());
-    CHECK(first.occlusion.cpu_data() != first.normal.cpu_data());
-    CHECK(first.base_color.cpu_data() == first.emissive.cpu_data());
-    CHECK(first.base_color.cpu_data() != linear->materials[0].base_color.cpu_data());
-    CHECK(linear->materials[0].base_color.cpu_data() != linear->materials[0].emissive.cpu_data());
+    CHECK(first.normal.cpu_data().get() == changed.normal.cpu_data().get());
+    CHECK(first.metallic_roughness_map.cpu_data().get() == first.occlusion.cpu_data().get());
+    CHECK(first.occlusion.cpu_data().get() != first.normal.cpu_data().get());
+    CHECK(first.base_color.cpu_data().get() == first.emissive.cpu_data().get());
+    CHECK(first.base_color.cpu_data().get() != linear->materials[0].base_color.cpu_data().get());
+    CHECK(linear->materials[0].base_color.cpu_data().get() != linear->materials[0].emissive.cpu_data().get());
     CHECK(linear->materials[0].base_color.cpu_data()->pixels == first.base_color.cpu_data()->pixels);
     CHECK(linear->materials[0].base_color.encoding() == TextureEncoding::linear);
 
@@ -836,7 +847,7 @@ TEST_CASE("native cache shares only equal large textures within one decoded mode
     const auto loaded = cache.load(path, TextureEncoding::srgb);
     CHECK(loaded->materials[0].base_color.cpu_data()->pixels.front() == 126);
     CHECK(first.base_color.cpu_data()->pixels.front() == 128);
-    CHECK(loaded->materials[0].normal.cpu_data() != first.normal.cpu_data());
+    CHECK(loaded->materials[0].normal.cpu_data().get() != first.normal.cpu_data().get());
 
     std::ofstream(path, std::ios::binary | std::ios::trunc) << "truncated";
     CHECK_THROWS_WITH_AS(
@@ -870,11 +881,11 @@ TEST_CASE("native scene batches share equal pixels without merging texture ident
         const auto different = cache.load(c, TextureEncoding::srgb, &batch);
         const auto& original = first->materials[0].base_color;
         const auto& shared = survivor->materials[0].base_color;
-        CHECK(original.cpu_data() == shared.cpu_data());
+        CHECK(original.cpu_data().get() == shared.cpu_data().get());
         CHECK(original.resource_key() != shared.resource_key());
         CHECK(original.encoding() == TextureEncoding::srgb);
         CHECK(shared.encoding() == TextureEncoding::linear);
-        CHECK(different->materials[0].base_color.cpu_data() != shared.cpu_data());
+        CHECK(different->materials[0].base_color.cpu_data().get() != shared.cpu_data().get());
         CHECK(different->materials[0].base_color.cpu_data()->pixels[13] == 127);
         retired_source = original.resource_lifetime();
         survivor_key = shared.resource_key();

@@ -1,7 +1,7 @@
 #include "relaycore/render/texture2d.h"
 
-#include <doctest/doctest.h>
 #include <cstdint>
+#include <doctest/doctest.h>
 #include <utility>
 #include <vector>
 
@@ -65,6 +65,6 @@ TEST_CASE("texture validation rejects invalid owned and borrowed replacements")
         "Texture2D RGBA upload size mismatch"
     );
     CHECK(bad_payload.pixels.data() == invalid_pixels);
-    CHECK(texture.cpu_data() == original);
+    CHECK(texture.cpu_data().get() == original.get());
     CHECK(texture.encoding() == TextureEncoding::srgb);
 }

@@ -566,8 +566,7 @@ int main(int argc, char** argv)
         require(
             control("revert-settings")->HasAttribute("disabled") && control("settings-message")->GetInnerRML().empty()
                 && renderer.config().hdr_enabled == settings.hdr_enabled
-                && renderer.config().render_scale == settings.render_scale
-                && window.vsync_enabled() == settings.vsync
+                && renderer.config().render_scale == settings.render_scale && window.vsync_enabled() == settings.vsync
                 && control("volume-label")->GetInnerRML() == "35 %" && control("fov-label")->GetInnerRML() == "82°"
                 && RelayGame::load_player_settings(user_path / "player_settings.toml", {}) == settings,
             "Revert did not restore the last saved custom profile with the settings write path blocked"
@@ -645,7 +644,8 @@ int main(int argc, char** argv)
             "The first trial did not start its live clock at zero"
         );
         game.transition_to(
-            {.destination = RelayCore::core::asset_path("levels/foundation_pump.toml"), .entry = "arrival"}, services
+            {.destination = RelayCore::core::asset_path("levels/foundation_pump.toml"), .entry = "arrival"},
+            services
         );
         key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
         (void) draw("");
@@ -762,6 +762,8 @@ title = "Finish"
             "Changing the route allowed a stale confirmation to replace the saved game"
         );
         click("settings-button");
+        // Lay out the newly opened settings before scrolling to the revert button.
+        (void) draw("");
         change("fov", "91");
         std::filesystem::create_directory(blocked_settings);
         click("revert-settings");

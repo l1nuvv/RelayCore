@@ -191,7 +191,8 @@ namespace RelayGame
 
     private:
         ViewmodelMotion viewmodel_motion_{};
-        static constexpr glm::vec3 status_amber{1.35F, .52F, .045F}, status_green{.12F, 1.05F, .35F};
+        static constexpr glm::vec3 status_amber{1.F, .52F / 1.35F, .045F / 1.35F};
+        static constexpr glm::vec3 status_green{.12F / 1.05F, 1.F, .35F / 1.05F};
         static constexpr glm::vec3 actor_hit_emission{.65F, .35F, .12F};
         void initialize_prop_meshes(RelayCore::render::ColorPipelineMode pipeline);
         void initialize_environment_meshes(RelayCore::render::ColorPipelineMode pipeline);
