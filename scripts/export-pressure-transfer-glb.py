@@ -8,13 +8,14 @@ from math import sin, cos, pi
 from random import Random
 from tempfile import TemporaryDirectory
 import sys
+import filecmp
 import json
 import struct
 
 import bpy
 import bmesh
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "content/models"
@@ -34,13 +35,14 @@ def material(name, color, roughness, metallic=0, sheet=None, cell=0, texture=Non
     if sheet or texture:
         source = bpy.data.images.load(str(ROOT / (sheet or texture)), check_existing=True)
         w, h = source.size
-        pixels = np.asarray(source.pixels[:], dtype=np.float32).reshape(h, w, 4)
+        pixels = np.empty((h, w, 4), dtype=np.float32)
+        source.pixels.foreach_get(pixels.ravel())
         if sheet:
             edge = w // 4
             tile = pixels[(1 - cell // 4) * edge:(2 - cell // 4) * edge,
-                          (cell % 4) * edge:(cell % 4 + 1) * edge].copy()
+                          (cell % 4) * edge:(cell % 4 + 1) * edge]
         else:
-            tile = pixels.copy()
+            tile = pixels
         # Retain the source's restrained surface variation, with one coherent palette.
         luminance = tile[:, :, :3].mean(axis=2)
         modulation = np.clip(luminance / max(float(luminance.mean()), .001), .80, 1.18)
@@ -146,17 +148,31 @@ def surface_crack(name, points, normal, width, mat):
 
 
 def box(name, pos, size, mat, bevel=.008):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=pos)
-    obj = bpy.context.object
-    obj.name = name
-    obj.dimensions = size
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    obj.data.materials.append(mat)
-    if bevel:
-        mod = obj.modifiers.new("Manufactured edge", "BEVEL")
-        mod.width = min(bevel, min(size) * .2)
-        mod.segments = 2
-        bpy.ops.object.modifier_apply(modifier=mod.name)
+    # Build detached geometry first: the cube, scale and bevel operators each update
+    # the whole view layer. Only the finished panel needs to enter the scene.
+    width = min(bevel, min(size) * .2) if bevel else 0
+    if bevel and width <= 0:
+        raise ValueError(f"{name}: bevel requires positive width and dimensions")
+    bm = bmesh.new()
+    try:
+        bm.loops.layers.uv.new("UVMap")
+        scale = Matrix.Diagonal((*map(abs, size), 1))
+        bmesh.ops.create_cube(bm, size=1, matrix=scale, calc_uvs=True)
+        if bevel:
+            bmesh.ops.bevel(bm, geom=[*bm.verts, *bm.edges], offset=width,
+                            segments=2, profile=.5, affect="EDGES", clamp_overlap=True)
+        mesh = bpy.data.meshes.new("Cube")
+        bm.to_mesh(mesh)
+    finally:
+        bm.free()
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = pos
+    bpy.context.collection.objects.link(obj)
+    for selected in bpy.context.selected_objects:
+        selected.select_set(False)
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
     return obj
 
 
@@ -351,14 +367,20 @@ def repair_exported_tangents(path):
 
 def export(name):
     # UV0 is explicit world-scale projection; all graph inputs are native-supported.
-    groups = {}
-    for obj in list(bpy.context.scene.objects):
-        if obj.type != "MESH":
-            continue
-        bpy.context.view_layer.objects.active = obj
+    meshes = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
+    # Independent parts can bake their transforms in one Blender scene update.
+    # Preserve the individual operations when transforms or mesh data are shared.
+    independent = meshes and all(obj.parent is None and obj.data.users == 1 for obj in meshes)
+    batches = (meshes,) if independent else ((obj,) for obj in meshes)
+    for batch in batches:
         bpy.ops.object.select_all(action="DESELECT")
-        obj.select_set(True)
+        for obj in batch:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = batch[0]
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+
+    groups = {}
+    for obj in meshes:
         groups.setdefault(obj.data.materials[0], []).append(obj)
     for mat, objects in groups.items():
         bpy.ops.object.select_all(action="DESELECT")
@@ -408,7 +430,9 @@ def export(name):
             raise RuntimeError(f"{product}: Blender did not complete the GLB export ({result})")
         if tangents:
             repair_exported_tangents(pending)
-        pending.replace(product)
+        # Leave the importer's build input untouched when regeneration produces identical bytes.
+        if not product.is_file() or not filecmp.cmp(pending, product, shallow=False):
+            pending.replace(product)
 
 
 def manifold(m):

@@ -42,6 +42,7 @@ namespace RelayGame
             grounded_ = false;
         }
 
+        crouched_ = false;
         jump_input_.clear_pending();
         velocity_ = glm::vec3{0.0F};
         motion_state_.velocity = glm::vec3{0.0F};
@@ -74,14 +75,31 @@ namespace RelayGame
         refresh_collision_world(dynamic_blockers);
         auto input = poll_move_input();
         input.jump_pressed = jump_input_.consume(input.jump_pressed);
-        const auto config = build_motion_config();
-
         motion_state_.position = position_;
         motion_state_.velocity = velocity_;
         motion_state_.grounded = grounded_;
 
         auto world = physics_ ? RelayCore::physics::WorldQuery{*physics_, dynamic_blockers}
                               : RelayCore::physics::WorldQuery{collision_world_};
+        if (input.crouch)
+        {
+            crouched_ = true;
+        } else if (crouched_)
+        {
+            // Only the added headroom must be clear. Floor and side-wall grazing contacts are not ceilings.
+            auto headroom = player_bounds();
+            headroom.mins.y = headroom.maxs.y;
+            headroom.maxs.y = position_.y + config_.collider_height;
+            headroom.mins += glm::vec3{config_.collision_epsilon};
+            headroom.maxs -= glm::vec3{config_.collision_epsilon};
+            crouched_ = world.overlaps_volume(headroom);
+        }
+        if (crouched_)
+        {
+            input.slow = true;
+            input.sprint = false;
+        }
+        const auto config = build_motion_config();
         constexpr std::size_t kLocalQueryMinimumStaticBoxes = 32;
         if (physics_ && static_collision_world_.size() >= kLocalQueryMinimumStaticBoxes)
         {
@@ -98,7 +116,8 @@ namespace RelayGame
             static_cast<float>(frame.delta_seconds),
             world,
             config,
-            &movement_diagnostics_
+            &movement_diagnostics_,
+            ladder_volumes_
         );
 
         position_ = motion_state_.position;
@@ -231,7 +250,7 @@ namespace RelayGame
         RELAYCORE_PROFILE_FUNCTION();
         RelayCore::physics::CollisionConfig collision_config{};
         collision_config.radius = config_.collider_radius;
-        collision_config.height = config_.collider_height;
+        collision_config.height = config_.collider_height * stance_scale();
         collision_config.epsilon = config_.collision_epsilon;
         collision_config.step_height = config_.step_height;
         collision_config.ground_probe_distance = config_.ground_probe_distance;

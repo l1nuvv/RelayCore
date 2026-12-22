@@ -36,6 +36,7 @@ namespace RelayCore::render::detail
     // Preserve each baker's hit and tie rules independently of the shared BVH.
     template<ProbeBake bake>
     class BakeTriangles {
+        static constexpr std::size_t leaf_size = 8;
         struct Node {
             glm::vec3 mins{}, maxs{};
             std::size_t begin = 0, end = 0, left = 0, right = 0;
@@ -67,7 +68,7 @@ namespace RelayCore::render::detail
                 node.maxs += padding;
             }
             nodes_.push_back(node);
-            if (end - begin > 8)
+            if (end - begin > leaf_size)
             {
                 const auto extent = node.maxs - node.mins;
                 const int axis = extent.x > extent.y ? (extent.x > extent.z ? 0 : 2) : (extent.y > extent.z ? 1 : 2);
@@ -86,6 +87,27 @@ namespace RelayCore::render::detail
                 nodes_[index].right = build(middle, end);
             }
             return index;
+        }
+        void hit_leaf(
+            const Node& node,
+            glm::vec3 origin,
+            glm::vec3 direction,
+            float& distance,
+            const IrradianceTriangle*& triangle
+        ) const
+        {
+            for (auto i = node.begin; i < node.end; ++i)
+            {
+                const auto& t = triangles_[indices_[i]];
+                const auto candidate = intersect(origin, direction, t);
+                // Reflection historically resolves ties in traversal order.
+                if (candidate < distance
+                    || (bake == ProbeBake::irradiance && candidate == distance && triangle && &t < triangle))
+                {
+                    distance = candidate;
+                    triangle = &t;
+                }
+            }
         }
         void
         hit(std::size_t index,
@@ -117,21 +139,92 @@ namespace RelayCore::render::detail
                 hit(node.left, origin, direction, distance, triangle);
                 hit(node.right, origin, direction, distance, triangle);
             } else
-                for (auto i = node.begin; i < node.end; ++i)
-                {
-                    const auto& t = triangles_[indices_[i]];
-                    const auto candidate = intersect(origin, direction, t);
-                    // Reflection historically resolves ties in traversal order.
-                    if (candidate < distance
-                        || (bake == ProbeBake::irradiance && candidate == distance && triangle && &t < triangle))
-                    {
-                        distance = candidate;
-                        triangle = &t;
-                    }
-                }
+                hit_leaf(node, origin, direction, distance, triangle);
         }
 
 #if defined(_M_X64) || defined(__SSE2__)
+        // Each SIMD lane is one triangle. Keep the scalar cross/dot operation order;
+        // the cached product contains the exact result, not an approximate lighting solution.
+        struct FourVec {
+            __m128 x, y, z;
+        };
+        struct FourTriangles {
+            FourVec a, e1, e2;
+        };
+        std::vector<FourTriangles> leaf_triangles_;
+
+        void pack_leaves()
+        {
+            std::size_t batch_count = 0;
+            for (const auto& node : nodes_)
+                if (!node.left)
+                    batch_count += (node.end - node.begin + 3) / 4;
+            leaf_triangles_.reserve(batch_count);
+            for (auto& node : nodes_)
+            {
+                if (node.left)
+                    continue;
+                // An interior node has two children. In a leaf the unused right slot
+                // records its first batch, while begin/end retain the authored index lookup.
+                node.right = leaf_triangles_.size();
+                for (auto first = node.begin; first < node.end; first += 4)
+                {
+                    const auto gather = [&](auto member, int axis) {
+                        // Repeat the final triangle for padding; only real lanes are considered below.
+                        const auto get = [&](std::size_t k) {
+                            return (triangles_[indices_[std::min(first + k, node.end - 1)]].*member)[axis];
+                        };
+                        return _mm_setr_ps(get(0), get(1), get(2), get(3));
+                    };
+                    const auto vertex = [&](auto member) {
+                        return FourVec{gather(member, 0), gather(member, 1), gather(member, 2)};
+                    };
+                    const auto a = vertex(&IrradianceTriangle::a), b = vertex(&IrradianceTriangle::b),
+                               c = vertex(&IrradianceTriangle::c);
+                    leaf_triangles_.push_back({a, difference(b, a), difference(c, a)});
+                }
+            }
+        }
+        static auto difference(FourVec a, FourVec b) -> FourVec
+        {
+            return {_mm_sub_ps(a.x, b.x), _mm_sub_ps(a.y, b.y), _mm_sub_ps(a.z, b.z)};
+        }
+        static auto cross(FourVec a, FourVec b) -> FourVec
+        {
+            return {
+                _mm_sub_ps(_mm_mul_ps(a.y, b.z), _mm_mul_ps(a.z, b.y)),
+                _mm_sub_ps(_mm_mul_ps(a.z, b.x), _mm_mul_ps(a.x, b.z)),
+                _mm_sub_ps(_mm_mul_ps(a.x, b.y), _mm_mul_ps(a.y, b.x))
+            };
+        }
+        static auto dot(FourVec a, FourVec b) -> __m128
+        {
+            return _mm_add_ps(_mm_add_ps(_mm_mul_ps(a.x, b.x), _mm_mul_ps(a.y, b.y)), _mm_mul_ps(a.z, b.z));
+        }
+        static auto broadcast(glm::vec3 a) -> FourVec
+        {
+            return {_mm_set1_ps(a.x), _mm_set1_ps(a.y), _mm_set1_ps(a.z)};
+        }
+        static auto candidates(FourVec o, FourVec d, const FourTriangles& t) -> __m128
+        {
+            const auto p = cross(d, t.e2), delta = difference(o, t.a), q = cross(delta, t.e1);
+            const auto det = dot(t.e1, p);
+            const auto bad_det = _mm_cmplt_ps(_mm_andnot_ps(_mm_set1_ps(-0.F), det), _mm_set1_ps(1.e-8F));
+            // The scalar path returns before dividing on parallel or degenerate triangles.
+            const auto divisor = _mm_or_ps(_mm_and_ps(bad_det, _mm_set1_ps(1.F)), _mm_andnot_ps(bad_det, det));
+            const auto u = _mm_div_ps(dot(delta, p), divisor), v = _mm_div_ps(dot(d, q), divisor);
+            const auto dist = _mm_div_ps(dot(t.e2, q), divisor);
+            const auto outside = _mm_or_ps(
+                _mm_or_ps(_mm_cmplt_ps(u, _mm_setzero_ps()), _mm_cmplt_ps(v, _mm_setzero_ps())),
+                _mm_cmpgt_ps(_mm_add_ps(u, v), _mm_set1_ps(1.F))
+            );
+            const auto invalid = _mm_or_ps(_mm_or_ps(bad_det, outside), _mm_cmple_ps(dist, _mm_set1_ps(.001F)));
+            return _mm_or_ps(
+                _mm_and_ps(invalid, _mm_set1_ps(std::numeric_limits<float>::infinity())),
+                _mm_andnot_ps(invalid, dist)
+            );
+        }
+
         struct PackedSlabRay {
             __m128 origin, direction;
 
@@ -151,6 +244,7 @@ namespace RelayCore::render::detail
                 return _mm_comile_ss(_mm_max_ss(near, _mm_setzero_ps()), _mm_min_ss(far, _mm_set_ss(distance))) != 0;
             }
         };
+        template<bool batched>
         void hit_packed(
             std::size_t index,
             glm::vec3 origin,
@@ -165,30 +259,56 @@ namespace RelayCore::render::detail
                 return;
             if (node.left)
             {
-                hit_packed(node.left, origin, direction, bounds_hit, distance, triangle);
-                hit_packed(node.right, origin, direction, bounds_hit, distance, triangle);
-            } else
-                for (auto i = node.begin; i < node.end; ++i)
+                hit_packed<batched>(node.left, origin, direction, bounds_hit, distance, triangle);
+                hit_packed<batched>(node.right, origin, direction, bounds_hit, distance, triangle);
+            } else if constexpr (!batched)
+                hit_leaf(node, origin, direction, distance, triangle);
+            else
+                for (auto i = node.begin; i < node.end; i += 4)
                 {
-                    const auto& t = triangles_[indices_[i]];
-                    const auto candidate = intersect(origin, direction, t);
-                    // As in the scalar irradiance path, ties retain authored order.
-                    if (candidate < distance || (candidate == distance && triangle && &t < triangle))
+                    const auto hits = candidates(
+                        broadcast(origin),
+                        broadcast(direction),
+                        leaf_triangles_[node.right + (i - node.begin) / 4]
+                    );
+                    const auto limit = _mm_set1_ps(distance);
+                    const int mask = _mm_movemask_ps(triangle ? _mm_cmple_ps(hits, limit) : _mm_cmplt_ps(hits, limit));
+                    if (!mask)
+                        continue;
+                    alignas(16) float ds[4];
+                    _mm_store_ps(ds, hits);
+                    for (auto j = i; j < std::min(i + 4, node.end); ++j)
                     {
-                        distance = candidate;
-                        triangle = &t;
+                        if (!(mask & (1 << (j - i))))
+                            continue;
+                        const auto& t = triangles_[indices_[j]];
+                        const auto candidate = ds[j - i];
+                        if (candidate < distance || (candidate == distance && triangle && &t < triangle))
+                        {
+                            distance = candidate;
+                            triangle = &t;
+                        }
                     }
                 }
         }
 #endif
 
     public:
-        explicit BakeTriangles(const std::vector<IrradianceTriangle>& triangles) :
-            triangles_(triangles), indices_(triangles.size())
+        explicit BakeTriangles(
+            const std::vector<IrradianceTriangle>& triangles,
+            [[maybe_unused]] std::size_t primary_rays = std::numeric_limits<std::size_t>::max()
+        ) : triangles_(triangles), indices_(triangles.size())
         {
             std::iota(indices_.begin(), indices_.end(), 0);
             if (!indices_.empty())
                 build(0, indices_.size());
+#if defined(_M_X64) || defined(__SSE2__)
+            if constexpr (bake == ProbeBake::irradiance)
+                // Bound transient storage by useful work: do not prepare more than one
+                // leaf of geometry per primary ray for sparse grids over dense models.
+                if (triangles.size() / leaf_size + (triangles.size() % leaf_size != 0) <= primary_rays)
+                    pack_leaves();
+#endif
         }
         auto hit(glm::vec3 origin, glm::vec3 direction, float& distance) const -> const IrradianceTriangle*
         {
@@ -203,9 +323,13 @@ namespace RelayCore::render::detail
                     && !std::isnan(distance))
                 {
                     const PackedSlabRay bounds_hit{
-                        _mm_set_ps(0, origin.z, origin.y, origin.x), _mm_set_ps(1, direction.z, direction.y, direction.x)
+                        _mm_set_ps(0, origin.z, origin.y, origin.x),
+                        _mm_set_ps(1, direction.z, direction.y, direction.x)
                     };
-                    hit_packed(0, origin, direction, bounds_hit, distance, triangle);
+                    if (leaf_triangles_.empty())
+                        hit_packed<false>(0, origin, direction, bounds_hit, distance, triangle);
+                    else
+                        hit_packed<true>(0, origin, direction, bounds_hit, distance, triangle);
                     return triangle;
                 }
             }

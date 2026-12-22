@@ -495,6 +495,8 @@ namespace RelayCore::gameplay
                 usable.panel_mount_axis = usable.visual_kind == UsableVisualKind::Panel ? parse_panel_mount_axis(entity)
                                                                                         : PanelMountAxis::Centered;
                 usable.action_kind = parse_usable_action_kind(entity, kind);
+                usable.vent_on_cycle = kind == DescriptorEntityKind::Panel
+                                       && descriptor_parse_bool_property(entity, "vent_on_cycle", false);
                 usable.signal_action = parse_usable_signal_action(entity);
                 usable.use_radius = std::max(
                     descriptor_parse_float_property(entity, "use_radius")

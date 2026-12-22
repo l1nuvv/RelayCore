@@ -30,6 +30,8 @@ namespace RelayCore::physics
         bool jump_pressed = false;
         bool sprint = false;
         bool slow = false;
+        bool crouch = false;
+        bool grip_ladder = false;
     };
 
     struct PlayerMotionState {
@@ -66,7 +68,8 @@ namespace RelayCore::physics
         float dt,
         WorldQuery world,
         const PlayerMotionConfig& config,
-        GroundedMoveDiagnostics* diagnostics = nullptr
+        GroundedMoveDiagnostics* diagnostics = nullptr,
+        std::span<const Aabb> ladder_volumes = {}
     );
 
     void update_noclip(

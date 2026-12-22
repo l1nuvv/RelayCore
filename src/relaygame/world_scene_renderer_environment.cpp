@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <glm/gtc/matrix_transform.hpp>
 
 namespace RelayGame
@@ -22,21 +23,23 @@ namespace RelayGame
                 mesh.vertices.push_back({p, color, normal, material});
             mesh.indices.insert(mesh.indices.end(), {first, first + 1, first + 2, first + 2, first + 1, first});
         }
-        void rect(CpuColorMeshData& mesh, float x, float y, float w, float h, glm::vec3 color, float material = 22)
+        void rect(
+            CpuColorMeshData& mesh, float x, float y, float w, float h, glm::vec3 color, float material = 22, float z = 0
+        )
         {
             face(
                 mesh,
-                {x - w / 2, y - h / 2, 0},
-                {x + w / 2, y - h / 2, 0},
-                {x + w / 2, y + h / 2, 0},
+                {x - w / 2, y - h / 2, z},
+                {x + w / 2, y - h / 2, z},
+                {x + w / 2, y + h / 2, z},
                 color,
                 material
             );
             face(
                 mesh,
-                {x - w / 2, y - h / 2, 0},
-                {x + w / 2, y + h / 2, 0},
-                {x - w / 2, y + h / 2, 0},
+                {x - w / 2, y - h / 2, z},
+                {x + w / 2, y + h / 2, z},
+                {x - w / 2, y + h / 2, z},
                 color,
                 material
             );
@@ -110,6 +113,70 @@ namespace RelayGame
             }
         fan_frame_mesh_.initialize(frame);
         fan_rotor_mesh_.initialize(rotor);
+        if (std::ranges::find(environment_, EnvironmentKind::LineRepeater, &EnvironmentEffect::kind) != environment_.end())
+        {
+            // Enamel fascia: two engraved line numbers and a horizontal rest mark below the pivot.
+            auto plate = RelayCore::render::make_color_box_mesh_data();
+            const auto ink = color({.88F, .84F, .65F});
+            for (auto& vertex : plate.vertices)
+            {
+                vertex.position *= glm::vec3{1.38F, .96F, .060F};
+                vertex.color = color({.15F, .22F, .23F});
+                vertex.material_kind = static_cast<float>(RelayCore::SurfaceMaterial::Metal);
+            }
+            for (const float x : {-.55F, .51F, .59F})
+                rect(plate, x, 0, .036F, .22F, ink, 22, .033F);
+            rect(plate, 0, -.435F, .15F, .032F, ink, 22, .033F);
+            for (const float x : {-.62F, .62F})
+                for (const float y : {-.40F, .40F})
+                    rect(plate, x, y, .039F, .039F, metal, 1, .035F);
+            line_repeater_plate_.initialize(std::move(plate));
+
+            CpuColorMeshData arm;
+            const auto ochre = color({.95F, .63F, .20F});
+            rect(arm, .10F, 0, .37F, .088F, ochre, 22, .054F);
+            face(arm, {.28F, -.095F, .054F}, {.42F, 0, .054F}, {.28F, .095F, .054F}, ink, 22);
+            rect(arm, 0, 0, .080F, .080F, metal, 1, .062F);
+            line_repeater_arm_.initialize(std::move(arm));
+        } else
+        {
+            line_repeater_plate_ = {};
+            line_repeater_arm_ = {};
+        }
+        if (std::ranges::find(environment_, EnvironmentKind::DoorLouvers, &EnvironmentEffect::kind) != environment_.end())
+        {
+            // Boxed vent with a recessed duct and spacing bars behind the moving blades.
+            CpuColorMeshData housing, blade;
+            const auto unit = RelayCore::render::make_color_box_mesh_data();
+            const auto part = [&](CpuColorMeshData& mesh, glm::vec3 center, glm::vec3 size, glm::vec3 rgb) {
+                const auto offset = static_cast<std::uint32_t>(mesh.vertices.size());
+                for (auto vertex : unit.vertices)
+                {
+                    vertex.position = center + vertex.position * size;
+                    vertex.color = color(rgb);
+                    vertex.material_kind = static_cast<float>(RelayCore::SurfaceMaterial::Metal);
+                    mesh.vertices.push_back(vertex);
+                }
+                for (const auto i : unit.indices)
+                    mesh.indices.push_back(offset + i);
+            };
+            constexpr glm::vec3 rim{.36F, .39F, .37F};
+            part(housing, {0, 0, .020F}, {1.08F, .74F, .040F}, {.085F, .105F, .105F});
+            for (float x : {-.52F, .52F})
+                part(housing, {x, 0, .11F}, {.060F, .78F, .22F}, rim);
+            for (float y : {-.365F, .365F})
+                part(housing, {0, y, .11F}, {.985F, .050F, .22F}, rim);
+            for (float x : {-.32F, 0.F, .32F})
+                part(housing, {x, 0, .054F}, {.024F, .68F, .025F}, {.45F, .36F, .21F});
+            part(blade, {}, {.972F, .168F, .020F}, {.42F, .49F, .46F});
+            part(blade, {0, -.076F, .012F}, {.972F, .016F, .016F}, {.78F, .70F, .49F});
+            louver_housing_.initialize(std::move(housing));
+            louver_blade_.initialize(std::move(blade));
+        } else
+        {
+            louver_housing_ = {};
+            louver_blade_ = {};
+        }
         CpuColorMeshData steam;
         const float steam_material = static_cast<float>(RelayCore::surface_material_count() + 1);
         const float emissive_material = steam_material + 1;
@@ -169,7 +236,8 @@ namespace RelayGame
 
     void WorldSceneRenderer::render_environment(
         const RelayCore::render::PerspectiveCamera& camera,
-        std::span<const EnvironmentEffect> effects
+        std::span<const EnvironmentEffect> effects,
+        std::span<const RelayCore::gameplay::RuntimeDoor> doors
     )
     {
         const auto draw = [&](const auto& mesh, const glm::mat4& model, RenderPass pass = RenderPass::Opaque) {
@@ -189,6 +257,27 @@ namespace RelayGame
                     draw(fan_frame_mesh_, model);
                     draw(fan_rotor_mesh_, glm::rotate(model, effect.phase, {0, 0, 1}));
                     break;
+                case EnvironmentKind::DoorLouvers:
+                {
+                    const auto door = std::ranges::find(doors, effect.door_entity,
+                                                        &RelayCore::gameplay::RuntimeDoor::authored_entity_index);
+                    const float travel = door == doors.end() ? 0.F : door->open_fraction;
+                    draw(louver_housing_, model);
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        const auto axle = glm::translate(model, glm::vec3{0, (i - 1.5F) * .17F, .159F});
+                        draw(louver_blade_, glm::rotate(axle, glm::radians(-77.F * travel), {1, 0, 0}));
+                    }
+                    break;
+                }
+                case EnvironmentKind::LineRepeater:
+                {
+                    draw(line_repeater_plate_, model);
+                    const float t = glm::smoothstep(0.F, 1.F, effect.strength);
+                    const float degrees = -90.F + (effect.mark == "02" ? 90.F : -90.F) * t;
+                    draw(line_repeater_arm_, glm::rotate(model, glm::radians(degrees), {0, 0, 1}));
+                    break;
+                }
                 case EnvironmentKind::Decal:
                 {
                     const std::size_t index = effect.mark == "arrow" ? 0
@@ -199,13 +288,32 @@ namespace RelayGame
                     break;
                 }
                 case EnvironmentKind::Lamp:
+                case EnvironmentKind::StatusStrip:
                     if (effect.fixture_width > 0)
                     {
                         model = glm::translate(glm::mat4{1}, effect.origin + glm::vec3{0, effect.fixture_offset, 0});
                         model = glm::rotate(model, glm::radians(effect.angles.x), {0, 1, 0});
                         model = glm::rotate(model, 1.5707963F, {1, 0, 0});
                         model = glm::scale(model, glm::vec3{effect.fixture_width, effect.fixture_depth, 1});
-                        draw(lamp_meshes_[static_cast<std::size_t>(effect.strength * 15)], model);
+                        if (effect.kind == EnvironmentKind::Lamp)
+                            draw(lamp_meshes_[static_cast<std::size_t>(effect.strength * 15)], model);
+                        else
+                        {
+                            const auto strip = [&](float left, float width, float height, float z, glm::vec3 emission) {
+                                if (width <= 0)
+                                    return;
+                                auto bar = glm::translate(model, glm::vec3{left + width / 2, -.28F, z});
+                                draw(lamp_meshes_[0], glm::scale(bar, glm::vec3{width, height, 1}));
+                                auto& item = render_queue_.items().back();
+                                item.emissive_factor = emission;
+                                item.casts_shadow = item.casts_directional_shadow = false;
+                            };
+                            // Black bezel and two non-overlapping segments on the underside of the diffuser.
+                            strip(-.46F, .92F, .35F, .003F, glm::vec3{0});
+                            const auto green = .88F * effect.strength;
+                            strip(-.44F, green, .24F, .005F, status_green);
+                            strip(-.44F + green, (.88F - green) * effect.phase, .24F, .005F, status_amber);
+                        }
                     }
                     break;
                 case EnvironmentKind::Steam:

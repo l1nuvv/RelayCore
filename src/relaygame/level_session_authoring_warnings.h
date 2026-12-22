@@ -254,8 +254,10 @@ namespace RelayGame::detail
                        if (entity.classname != "render_light" && entity.classname != "audio_zone"
                            && entity.classname != "world_effect")
                            return false;
-                       for (const char* key : {"required_target", "stop_target"})
+                       for (const char* key : {"required_target", "stop_target", "status_target"})
                        {
+                           if (std::string_view{key} == "status_target" && entity.classname != "render_light")
+                               continue;
                            const auto target = entity.properties.find(key);
                            if (target != entity.properties.end() && target->second == binding.target)
                                return true;

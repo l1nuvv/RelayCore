@@ -69,11 +69,34 @@ TEST_CASE("saved game survives disk round trip and atomic replacement")
     CHECK(loaded.world.mission.current_step == 3);
     save.world.mission.completed = true;
     save.player.position.z = 9;
+    save.player.crouched = true;
     RelayGame::write_saved_game(path, save);
     loaded = RelayGame::load_saved_game(path);
     CHECK(loaded.world.mission.completed);
     CHECK(loaded.player.position.z == 9);
+    CHECK(loaded.player.crouched);
     CHECK_FALSE(std::filesystem::exists(path.string() + ".tmp"));
+}
+
+TEST_CASE("pre-crouch saves load in standing stance")
+{
+    RelayCore::test::ScopedTempDirectory directory;
+    const auto path = directory.path() / "progress.toml";
+    RelayGame::write_saved_game(path, sample_save());
+    std::ifstream input(path);
+    std::string original, line;
+    bool removed = false;
+    while (std::getline(input, line))
+    {
+        if (line.starts_with("crouched = "))
+            removed = true;
+        else
+            original += line + "\n";
+    }
+    REQUIRE(removed);
+    input.close();
+    std::ofstream(path, std::ios::trunc) << original;
+    CHECK_FALSE(RelayGame::load_saved_game(path).player.crouched);
 }
 
 TEST_CASE("campaign save preserves inactive maps and rejects recursive or duplicate history")

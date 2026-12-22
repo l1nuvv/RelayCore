@@ -64,17 +64,20 @@ namespace RelayGame
         const RelayCore::BlockoutLevel& level_;
     };
 
+    enum class MissionMilestone : std::uint8_t { None, RetryPoint, Completed };
+
     class MissionRuntime {
     public:
         void reset(MissionDefinition definition);
 
-        void update(
+        // An edge for live feedback, not retained in snapshots. Completion supersedes a concurrent retry point.
+        auto update(
             const RelayCore::physics::Aabb& player_bounds,
             std::span<const RelayCore::gameplay::RuntimeDoor> doors,
             std::span<const std::string> inventory_items,
             std::span<const std::string> activated_targets,
             std::span<const std::string> signaled_targets
-        );
+        ) -> MissionMilestone;
 
         // A lethal tick can commit a world action before the next normal mission update.
         [[nodiscard]] auto retry_progress(
@@ -85,6 +88,11 @@ namespace RelayGame
         ) const -> std::size_t;
 
         [[nodiscard]] auto status() const -> MissionStatus;
+
+        [[nodiscard]] auto completed_steps() const noexcept -> std::span<const MissionStep>
+        {
+            return std::span{definition_.steps}.first(current_step_index_);
+        }
 
         [[nodiscard]] auto completed() const noexcept -> bool;
 

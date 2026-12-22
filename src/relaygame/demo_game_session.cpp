@@ -15,6 +15,11 @@ namespace RelayGame
             screen = Screen::Paused;
         }
         runtime_.set_paused(screen != Screen::Playing || !window_focus_.active(), services);
+        if (screen_ != screen)
+        {
+            show_mission_history_ = false;
+            confirm_practice_restart_ = false;
+        }
         screen_ = screen;
         menu_bindings_dirty_ = true;
         update_frame_context(services);
@@ -38,7 +43,7 @@ namespace RelayGame
     {
         apply_player_settings(services);
         services.renderer().prepare_resources(prepared.world_scene.resource_items());
-        prepared.runtime.apply_player_settings(settings_.sensitivity, settings_.camera_motion);
+        prepared.runtime.apply_player_settings(settings_.sensitivity, settings_.invert_mouse_y, settings_.camera_motion);
         prepared.runtime.prepare_level_session_activation(services, allow_capture);
         detail::replace_level_session(
             {runtime_,

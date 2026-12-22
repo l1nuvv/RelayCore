@@ -1,0 +1,127 @@
+# Practice only. Upper floor Y=3; the dry archive below the deck shares its footprint.
+[[solid_group]]
+boxes = [
+  { origin = [0,-0.12,0], size = [11,0.24,14], material = "maintenance_floor" },
+  { origin = [0,6.65,0], size = [11,0.30,14], material = "Ceiling" },
+  { origin = [-5.5,3.25,0], size = [0.24,6.5,14], material = "concrete" },
+  { origin = [5.5,3.25,0], size = [0.24,6.5,14], material = "concrete" },
+  { origin = [0,3.25,-7], size = [11,6.5,0.24], material = "WallPanel" },
+  { origin = [0,3.25,7], size = [11,6.5,0.24], material = "WallPanel" },
+  # Twin-level gallery. The ladder's stand-offs attach to the face of the solid pier at Z=3.
+  { origin = [0,2.85,5], size = [11,0.3,4], material = "service_floor" },
+  { origin = [1.50,1.35,3.35], size = [1.3,2.7,0.7], material = "metal" },
+  { origin = [-2.4,1.35,5.75], size = [0.28,2.7,0.32], material = "Beam" },
+  { origin = [5.06,1.35,5.75], size = [0.28,2.7,0.32], material = "Beam" },
+  # Guard the open edge, with breaks aligned to the stair landing and the ladder head.
+  { origin = [-1.21,3.52,3.14], size = [3.42,1.04,0.18], material = "metal", tint = [0.51,0.60,0.64] },
+  { origin = [3.95,3.52,3.14], size = [2.9,1.04,0.18], material = "metal", tint = [0.51,0.60,0.64] },
+  # A raised equipment cabinet holds a removable inspection card. Its top is at Y=3.90.
+  { origin = [-1.25,3.45,6.21], size = [1.50,0.90,0.82], material = "metal", tint = [0.48,0.57,0.52] },
+  # Recessed overhead crossbeams and aisle markings distinguish the upper and lower destinations.
+  { origin = [0,5.93,-2.15], size = [10.7,0.34,0.36], material = "Beam" },
+  { origin = [0,5.93,2.1], size = [10.7,0.34,0.36], material = "Beam" },
+  { origin = [0,5.93,6.4], size = [10.7,0.34,0.36], material = "Beam" },
+  { origin = [3.9,0.005,2.4], size = [0.12,0.01,7.2], material = "Trim", tint = [0.38,0.76,0.79] },
+  { origin = [1.5,0.006,2.2], size = [1.0,0.012,0.12], material = "Trim", tint = [0.9,0.65,0.24] },
+  { origin = [-3.95,0.006,-3.15], size = [2.5,0.012,0.12], material = "Trim", tint = [0.9,0.65,0.24] },
+]
+
+# Sixteen 18.75 cm risers; the route is walkable with no jump, key item or ladder input.
+[[solid_group]]
+boxes = [
+  { origin = [-4.02,0.09375,-2.8125], size = [2.64,0.1875,0.375], material = "Metal" },
+  { origin = [-4.02,0.1875,-2.4375], size = [2.64,0.375,0.375], material = "Metal" },
+  { origin = [-4.02,0.28125,-2.0625], size = [2.64,0.5625,0.375], material = "Metal" },
+  { origin = [-4.02,0.375,-1.6875], size = [2.64,0.75,0.375], material = "Metal" },
+  { origin = [-4.02,0.46875,-1.3125], size = [2.64,0.9375,0.375], material = "Metal" },
+  { origin = [-4.02,0.5625,-0.9375], size = [2.64,1.125,0.375], material = "Metal" },
+  { origin = [-4.02,0.65625,-0.5625], size = [2.64,1.3125,0.375], material = "Metal" },
+  { origin = [-4.02,0.75,-0.1875], size = [2.64,1.5,0.375], material = "Metal" },
+  { origin = [-4.02,0.84375,0.1875], size = [2.64,1.6875,0.375], material = "Metal" },
+  { origin = [-4.02,0.9375,0.5625], size = [2.64,1.875,0.375], material = "Metal" },
+  { origin = [-4.02,1.03125,0.9375], size = [2.64,2.0625,0.375], material = "Metal" },
+  { origin = [-4.02,1.125,1.3125], size = [2.64,2.25,0.375], material = "Metal" },
+  { origin = [-4.02,1.21875,1.6875], size = [2.64,2.4375,0.375], material = "Metal" },
+  { origin = [-4.02,1.3125,2.0625], size = [2.64,2.625,0.375], material = "Metal" },
+  { origin = [-4.02,1.40625,2.4375], size = [2.64,2.8125,0.375], material = "Metal" },
+  { origin = [-4.02,1.5,2.8125], size = [2.64,3,0.375], material = "Metal" },
+]
+
+[[entity]]
+classname = "player_spawn"
+origin = [0,0.02,-5.7]
+angles = [0,7,0]
+
+[[entity]]
+classname = "prop_static"
+model = "models/service_shaft_ladder.rcmodel"
+origin = [1.5,0,3]
+angles = [180,0,0]
+
+[[entity]]
+classname = "gameplay_entity"
+type = "climb_ladder"
+origin = [1.5,0,2.95]
+size = [1.1,3.0,1.5]
+
+[[entity]]
+classname = "prop_static"
+model = "models/electrical_notes_board.rcmodel"
+origin = [-1.25,4.7,6.84]
+angles = [180,0,0]
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "pickup"
+targetname = "inspection_drawer"
+item_id = "shaft_inspection_card"
+item_name = "карта осмотра привода"
+origin = [-1.25,3.97,6.00]
+pickup_surface_y = 3.90
+size = [0.21,0.075,0.13]
+use_radius = 1.65
+label = "Взять карту осмотра привода"
+success_message = "На карте записано состояние резервного привода. Архивный считыватель находится этажом ниже, в нише под настилом."
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "terminal"
+panel_style = "instrument"
+targetname = "archive_reader"
+action = "activate_target"
+target = "shaft_report_archived"
+required_item = "shaft_inspection_card"
+required_item_name = "карта осмотра привода"
+single_use = true
+origin = [3.82,1.35,6.81]
+size = [0.4,0.5,0.12]
+mount_axis = "-z"
+label = "Считать карту в архив"
+denied_message = "В считывателе нет карты. Заберите её со шкафа верхнего поста."
+success_message = "Запись считана: резервный привод готов к работе."
+
+[[entity_group]]
+classname = "render_light"
+entries = [
+  { origin = [0,4.2,-4.7], color = [0.67,0.72,0.75], radius = 7, intensity = 1.05 },
+  { origin = [-4.05,3.85,0.3], color = [0.96,0.73,0.39], radius = 5, intensity = 1.2 },
+  { origin = [1.45,2.25,1.85], color = [0.92,0.70,0.41], radius = 3.3, intensity = 1.1 },
+  # One steady local spill for all three red lenses under the top rung. No extra light along the shaft.
+  { origin = [1.50,2.83,2.84], color = [1.0,0.035,0.018], radius = 0.72, intensity = 0.42 },
+  { origin = [-1.25,5.35,5.65], color = [1,0.81,0.47], radius = 4.7, intensity = 1.4 },
+  { origin = [3.82,2.24,5.85], color = [0.48,0.82,0.91], radius = 4.3, intensity = 1.45 },
+  { origin = [3.82,1.99,6.45], color = [0.30,0.91,0.52], radius = 1.2, intensity = 1.2, required_target = "shaft_report_archived" },
+]
+
+[[entity]]
+classname = "mission_settings"
+completion_title = "Карта осмотра в архиве"
+completion_detail = "Два поста связаны одной записью. Резервный привод шахты проверен и готов к работе."
+
+[[entity_group]]
+classname = "mission_step"
+entries = [
+  { kind = "zone", origin = [0,3,5.1], size = [10.5,2.2,2.8], title = "Подняться к верхнему посту", detail = "На галерею ведут широкий марш и короткая вертикальная лестница. У лестницы удерживайте R и нажимайте W или S." },
+  { kind = "pickup_item", target = "shaft_inspection_card", title = "Забрать карту осмотра", detail = "Под жёлтой лампой есть шкаф с записями привода. Возьмите карту с его верхней крышки." },
+  { kind = "activate_target", target = "shaft_report_archived", title = "Считать карту внизу", detail = "Спуститесь с галереи. Синяя полоса ведёт под настил к архивному считывателю." },
+]

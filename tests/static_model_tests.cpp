@@ -6,9 +6,13 @@
 
 #include <SDL3/SDL.h>
 #include <array>
+#include <bit>
+#include <cfenv>
 #include <chrono>
 #include <doctest/doctest.h>
 #include <fstream>
+#include <locale>
+#include <sstream>
 #include <glm/common.hpp>
 
 #include "scoped_temp_directory.h"
@@ -45,6 +49,20 @@ TEST_CASE("OBJ preserves separate UV/normal indices and rejects malformed geomet
         doctest::Contains("missing.obj"),
         std::runtime_error
     );
+}
+
+TEST_CASE("OBJ corner identity includes UV and normal after resolving relative indices")
+{
+    RelayCore::test::ScopedTempDirectory directory;
+    const auto path = directory.path() / "corner-seams.obj";
+    std::ofstream(path) << "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 1\nvn 0 0 1\nvn 0 1 0\n"
+                           "f 1/1/1 2/1/1 3/1/1\n"
+                           "f 1/2/1 2/1/2 -1/-2/-2\n";
+    const auto mesh = RelayCore::render::load_obj_mesh(path);
+    REQUIRE(mesh.vertices.size() == 5);
+    CHECK(mesh.indices == std::vector<std::uint32_t>{0, 1, 2, 3, 4, 2});
+    CHECK(mesh.vertices[3].uv == glm::vec2{1, 1});
+    CHECK(mesh.vertices[4].normal == glm::vec3{0, 1, 0});
 }
 
 TEST_CASE("shotgun body and pump preserve a shared metre scale and material UVs")
@@ -202,4 +220,50 @@ TEST_CASE("OBJ lines preserve relative indices after comments and mixed line end
         doctest::Contains("line-buffer.obj:11: faces must contain three v/vt/vn vertices"),
         std::runtime_error
     );
+}
+
+TEST_CASE("OBJ decimal coordinates keep stream precision, range errors and locale-specific input")
+{
+    RelayCore::test::ScopedTempDirectory directory;
+    const auto path = directory.path() / "coordinates.obj";
+    const auto geometry = [&](std::string_view origin) {
+        std::ofstream(path) << "v " << origin << "\nv 2 0 0\nv 0 2 0\nvt 0 0\nvn 0 0 1\nf 1/1/1 2/1/1 3/1/1\n";
+        return RelayCore::render::load_obj_mesh(path);
+    };
+    struct RestoreParsingState {
+        std::locale locale = std::locale{};
+        int rounding = std::fegetround();
+        ~RestoreParsingState()
+        {
+            std::locale::global(locale);
+            std::fesetround(rounding);
+        }
+    } restore;
+    std::locale::global(std::locale::classic());
+    for (const int mode : {FE_TONEAREST, FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO})
+    {
+        REQUIRE(std::fesetround(mode) == 0);
+        for (const char* text : {"-0", ".125", "0.49999999999999999", "1.000000059604644775390625", "+1e-2"})
+        {
+            std::istringstream input{text};
+            float expected;
+            REQUIRE(static_cast<bool>(input >> expected));
+            const auto mesh = geometry(std::string{text} + " 0 0");
+            CHECK(
+                std::bit_cast<std::uint32_t>(mesh.vertices.at(0).position.x) == std::bit_cast<std::uint32_t>(expected)
+            );
+        }
+    }
+    REQUIRE(std::fesetround(FE_TONEAREST) == 0);
+    CHECK_THROWS_WITH_AS(
+        geometry("0 1e999 0"), doctest::Contains("coordinates.obj:1: expected finite xyz"), std::runtime_error
+    );
+    CHECK_THROWS_WITH_AS(
+        geometry("0 0 0 trailing"), doctest::Contains("coordinates.obj:1: only xyz"), std::runtime_error
+    );
+    struct CommaPoint : std::numpunct<char> {
+        char do_decimal_point() const override { return ','; }
+    };
+    std::locale::global(std::locale{std::locale::classic(), new CommaPoint});
+    CHECK(geometry("0,25 0 0").vertices.at(0).position.x == 0.25F);
 }

@@ -27,7 +27,6 @@ set(RELAYCORE_ENGINE_SOURCES
     physics/player_motion.cpp
     physics/world_query.cpp
     physics/physics_world.cpp
-    physics/collision_asset.cpp
     world/world_collision.cpp
     platform/sdl_system.cpp
     platform/window.cpp
@@ -66,7 +65,6 @@ set(RELAYCORE_ENGINE_SOURCES
     world/blockout_loader_pipeline.cpp
     world/blockout_loader_templates.cpp
     world/blockout_loader_validation.cpp
-    world/surface_material_utils.cpp
 )
 
 set(RELAYCORE_ENGINE_HEADERS
@@ -137,10 +135,12 @@ set(RELAYCORE_ENGINE_HEADERS
     world/blockout_loader_templates.h
     world/blockout_loader_validation.h
     world/surface_material_utils.h
+    world/toml_values.h
     world/world_collision.h
 )
 
 relaycore_add_model_codec()
+relaycore_add_collision_io()
 
 add_library(relaycore_engine STATIC)
 add_library(RelayCore::engine ALIAS relaycore_engine)
@@ -189,6 +189,7 @@ target_link_libraries(
         glm::glm
     PRIVATE
         RelayCore::model_codec
+        RelayCore::collision_io
         RelayCore::miniaudio_headers
         ${RELAYCORE_IMGUI_TARGET}
         RmlUi::RmlUi
@@ -206,7 +207,6 @@ set_source_files_properties(render/vma_impl.cpp PROPERTIES
     COMPILE_DEFINITIONS "VMA_STATIC_VULKAN_FUNCTIONS=0;VMA_DYNAMIC_VULKAN_FUNCTIONS=1")
 set_source_files_properties(
     physics/world_query.cpp
-    physics/collision_asset.cpp
     physics/physics_world.cpp
     world/world_collision.cpp
     PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)

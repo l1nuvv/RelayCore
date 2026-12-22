@@ -41,3 +41,17 @@ TEST_CASE("light tiles retain camera enclosing and near plane spheres in every t
         std::invalid_argument
     );
 }
+
+TEST_CASE("full-screen light bits preserve partial coverage and the highest selected bit")
+{
+    using namespace RelayCore::render;
+    const auto projection = glm::perspective(glm::radians(70.0F), 16.0F / 9, .05F, 100.0F);
+    std::array<glm::vec4, 32> spheres;
+    spheres.fill({0, 0, 0, 1}); // Camera-enclosing lights.
+    spheres[7] = {1, .5F, -6, 1.5F};
+    spheres[31] = {0, 0, -.1F, .1F};
+    const auto partial = light_tile_masks(projection, std::span{spheres}.subspan(7, 1));
+    const auto masks = light_tile_masks(projection, spheres);
+    for (size_t word = 0; word < masks.size(); ++word)
+        CHECK(masks[word] == ((partial[word] << 7u) | ~(uint32_t{1} << 7u)));
+}

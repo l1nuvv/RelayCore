@@ -1190,14 +1190,14 @@ namespace RelayCore::render
             std::unique_ptr<MeshletGeometry> meshlets;
         };
         struct MaterialKey {
-            const CpuRgbaTextureData* color;
-            const CpuRgbaTextureData* normal;
+            const void* color;
+            const void* normal;
             float normal_scale;
             std::optional<MetallicRoughness> metallic_roughness;
-            const CpuRgbaTextureData* mr_map;
-            const CpuRgbaTextureData* occlusion;
+            const void* mr_map;
+            const void* occlusion;
             float occlusion_strength;
-            const CpuRgbaTextureData* emissive;
+            const void* emissive;
             glm::vec3 emissive_factor;
             auto operator==(const MaterialKey&) const -> bool = default;
         };
@@ -1250,9 +1250,9 @@ namespace RelayCore::render
             VulkanSceneCompletion last_use{};
             uint64_t upload_completion = 0;
             uint64_t recording = 0;
-            std::weak_ptr<const CpuRgbaTextureData> source;
-            std::weak_ptr<const CpuRgbaTextureData> normal_source;
-            std::weak_ptr<const CpuRgbaTextureData> mr_source, occlusion_source, emissive_source;
+            std::weak_ptr<const void> source;
+            std::weak_ptr<const void> normal_source;
+            std::weak_ptr<const void> mr_source, occlusion_source, emissive_source;
             VulkanTexture texture, normal_texture, mr_texture, occlusion_texture, emissive_texture;
             VulkanBuffer surface_data;
             std::optional<uint32_t> table_index;
@@ -1379,11 +1379,7 @@ namespace RelayCore::render
         std::array<std::unique_ptr<ShadowImage>, 3> shadow_maps;
         std::unique_ptr<ShadowImage> point_shadows;
         std::array<VkPipeline, 3> shadow_pipelines{};
-        struct PreparedShadowCaster {
-            const RenderItem* item;
-            glm::vec4 sphere;
-        };
-        std::vector<PreparedShadowCaster> shadow_bounds;
+        std::vector<ShadowCasterBounds> shadow_bounds, point_shadow_bounds;
         std::vector<const RenderItem*> shadow_caster_items;
         std::vector<ShadowCaster> shadow_caster_keys;
         Texture2D atlas_source;
@@ -2375,14 +2371,14 @@ namespace RelayCore::render
         ) const -> MaterialKey
         {
             return {
-                resource.cpu_data().get(),
-                normal ? normal->cpu_data().get() : nullptr,
+                resource.resource_key(),
+                normal ? normal->resource_key() : nullptr,
                 normal ? scale : 1,
                 factors,
-                mr_map ? mr_map->cpu_data().get() : nullptr,
-                occlusion ? occlusion->cpu_data().get() : nullptr,
+                mr_map ? mr_map->resource_key() : nullptr,
+                occlusion ? occlusion->resource_key() : nullptr,
                 occlusion ? occlusion_strength : 1,
-                emissive ? emissive->cpu_data().get() : nullptr,
+                emissive ? emissive->resource_key() : nullptr,
                 emissive_factor
             };
         }
@@ -2444,30 +2440,30 @@ namespace RelayCore::render
             {
                 auto uploaded = uploads.upload_rgba(*cpu, resource.encoding());
                 result->texture = std::move(uploaded.texture);
-                result->source = cpu;
+                result->source = resource.resource_lifetime();
                 if (normal)
                 {
                     auto uploaded_normal = uploads.upload_rgba(*normal->cpu_data(), TextureEncoding::linear);
                     result->normal_texture = std::move(uploaded_normal.texture);
-                    result->normal_source = normal->cpu_data();
+                    result->normal_source = normal->resource_lifetime();
                 }
                 if (mr_map)
                 {
                     auto uploaded_map = uploads.upload_rgba(*mr_map->cpu_data(), TextureEncoding::linear);
                     result->mr_texture = std::move(uploaded_map.texture);
-                    result->mr_source = mr_map->cpu_data();
+                    result->mr_source = mr_map->resource_lifetime();
                 }
                 if (occlusion)
                 {
                     auto uploaded_map = uploads.upload_rgba(*occlusion->cpu_data(), TextureEncoding::linear);
                     result->occlusion_texture = std::move(uploaded_map.texture);
-                    result->occlusion_source = occlusion->cpu_data();
+                    result->occlusion_source = occlusion->resource_lifetime();
                 }
                 if (emissive)
                 {
                     auto uploaded_map = uploads.upload_rgba(*emissive->cpu_data(), TextureEncoding::srgb);
                     result->emissive_texture = std::move(uploaded_map.texture);
-                    result->emissive_source = emissive->cpu_data();
+                    result->emissive_source = emissive->resource_lifetime();
                 }
                 const auto values = factors.value_or(MetallicRoughness{1, 0});
                 const std::array surface_parameters{
@@ -3471,29 +3467,21 @@ namespace RelayCore::render
             const uint32_t layer,
             const glm::mat4& view_projection,
             const int kind,
+            const std::span<const ShadowCasterBounds> candidates,
             const LocalLight* light = nullptr
         )
         {
             const auto planes = shadow_frustum_planes(view_projection);
-            const auto visible = [&](const PreparedShadowCaster& caster) {
+            const auto visible = [&](const ShadowCasterBounds& caster) {
                 const auto& item = *caster.item;
                 if (kind == 0 && !item.casts_directional_shadow)
                     return false;
                 const auto sphere = caster.sphere;
-                if (!sphere_intersects_shadow_frustum(planes, glm::vec3(sphere), sphere.w))
-                    return false;
-                if (light)
-                {
-                    const auto delta = glm::vec3(sphere) - light->position;
-                    const auto range = light->radius + sphere.w;
-                    if (glm::dot(delta, delta) > range * range)
-                        return false;
-                }
-                return true;
+                return sphere_intersects_shadow_frustum(planes, glm::vec3(sphere), sphere.w);
             };
             shadow_caster_keys.clear();
             shadow_caster_items.clear();
-            for (const auto& caster : shadow_bounds)
+            for (const auto& caster : candidates)
                 if (visible(caster))
                 {
                     const auto& item = *caster.item;
@@ -3662,7 +3650,7 @@ namespace RelayCore::render
             {
                 auto& map = *shadow_maps[i];
                 if (i == 2 ? spot.enabled : shadow_parameters.flags.x != 0)
-                    draw_shadow(items, map, 0, shadow_parameters.view_projection[i], i == 2 ? 1 : 0);
+                    draw_shadow(items, map, 0, shadow_parameters.view_projection[i], i == 2 ? 1 : 0, shadow_bounds);
                 else
                     clear_shadow_layer(map, 0);
             }
@@ -3680,6 +3668,7 @@ namespace RelayCore::render
                         || !sphere_intersects_shadow_frustum(planes, light.position, light.radius))
                         continue;
                     shadow_parameters.flags.w |= 1 << i;
+                    select_point_shadow_candidates(shadow_bounds, light, point_shadow_bounds);
                     for (int face = 0; face < 6; ++face)
                         draw_shadow(
                             items,
@@ -3687,6 +3676,7 @@ namespace RelayCore::render
                             uint32_t(i * 6 + face),
                             point_shadow_view_projection(light, face),
                             2,
+                            point_shadow_bounds,
                             &light
                         );
                 }

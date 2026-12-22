@@ -1018,7 +1018,8 @@ namespace
         seed.load_level_session(config, std::move(session));
         seed.debug_set_player_position(threshold);
         const auto progress = profile / "progress.toml";
-        RelayGame::write_saved_game(progress, seed.capture_saved_game(23, false));
+        const auto start = seed.capture_saved_game(23, false);
+        RelayGame::write_saved_game(progress, start);
 
         auto& renderer = services.renderer();
         const RelayCore::FrameInfo frame{.delta_seconds = 1.0 / 60.0};
@@ -1083,6 +1084,31 @@ namespace
         require(menu()->GetElementById("main-actions")->IsVisible(), "Keypad Enter did not click the focused button");
         game.on_shutdown(services);
         require(read_file(progress) == completed_save, "Menu or Continue rewrote the completed progress");
+
+        RelayGame::write_saved_game(progress, start);
+        game.on_startup(services);
+        game.begin_episode(true, services);
+        const auto blocker = profile / "progress.toml.tmp";
+        std::filesystem::create_directory(blocker);
+        game.on_update(frame, services);
+        auto* completion = menu();
+        require(completion->GetElementById("complete-actions")->IsVisible(), "Completion menu unavailable");
+        auto* quit = completion->GetElementById("quit");
+        require(quit && quit->IsVisible(), "Quit action unavailable at completion");
+        quit->Click();
+        game.on_update(frame, services);
+        require(
+            services.is_running() && !RelayGame::load_saved_game(progress).world.mission.completed,
+            "Quit discarded an unsaved completion instead of retaining the prior checkpoint"
+        );
+        std::filesystem::remove(blocker);
+        quit->Click();
+        game.on_update(frame, services);
+        require(
+            !services.is_running() && RelayGame::load_saved_game(progress).world.mission.completed,
+            "Quit must save the pending completion before stopping the game"
+        );
+        game.on_shutdown(services);
     }
 
     void test_retry_unreadable_save(
@@ -1313,8 +1339,8 @@ namespace
                 "Continue or shutdown emitted a false runtime completion"
             );
             test_resume_after_failed_level_exit(services, directory.path() / "failed_exit");
-            test_countercurrent_completion_save(services, directory.path() / "countercurrent");
             test_retry_unreadable_save(services, directory.path() / "unreadable_progress", initial);
+            test_countercurrent_completion_save(services, directory.path() / "countercurrent");
             std::cout << "campaign_route=passed (" << maps.size() << " chapters, " << maps.size() - 1
                       << " transitions, disk continue, carried player state, "
                          "final completion)\n";
@@ -2153,6 +2179,17 @@ int main(int argc, char** argv)
             renderer.begin_frame();
             campaign.on_render(frame, services);
             capture_frame(renderer, "campaign_pump.bmp");
+            const auto require_service_key_in_hud = [&] {
+                campaign.on_ui(services);
+                auto* context = Rml::GetContext("player");
+                context->Update();
+                const auto* inventory = context->GetDocument("hud")->GetElementById("inventory");
+                require(
+                    inventory && inventory->IsVisible(true) && inventory->GetInnerRML() == "Сервисный ключ",
+                    "Pump HUD did not show the carried service key"
+                );
+            };
+            require_service_key_in_hud();
             auto pump_session = RelayGame::LevelSessionBuilder{config.gameplay}.build(b);
             auto carried_inventory = pump.world.inventory_item_ids;
             std::vector<std::string> activated, signaled;
@@ -2215,6 +2252,27 @@ int main(int argc, char** argv)
             campaign.on_startup(services);
             campaign.begin_episode(true, services);
             require(!campaign.has_custom_ui(), "Campaign continue failed");
+            require_service_key_in_hud();
+            SDL_Event escape{};
+            escape.type = SDL_EVENT_KEY_DOWN;
+            escape.key.scancode = SDL_SCANCODE_ESCAPE;
+            campaign.on_event(escape, services);
+            campaign.on_ui(services);
+            auto* context = Rml::GetContext("player");
+            context->Update();
+            auto* menu = context->GetDocument("menu");
+            const auto& first_pump_step = pump_session.mission_definition.steps.front();
+            require(
+                menu->GetElementById("menu-title")->GetInnerRML() == "Насосная сектора 02"
+                    && !menu->GetElementById("mission-history-button")->IsVisible(true)
+                    && menu->GetElementById("pause-objective")->IsVisible(true)
+                    && menu->GetElementById("pause-objective-title")->GetInnerRML()
+                           == "Задача 1/3: " + first_pump_step.title
+                    && menu->GetElementById("pause-objective-detail")->GetInnerRML() == first_pump_step.detail,
+                "Pause did not identify the current campaign chapter and its live objective"
+            );
+            campaign.on_event(escape, services);
+            require(!campaign.has_custom_ui(), "Checking the objective did not return to gameplay");
             const RelayGame::LevelExit back{{}, a, "return", false};
             campaign.transition_to(back, services);
             auto returned = RelayGame::load_saved_game(campaign_path);
@@ -2239,6 +2297,35 @@ int main(int argc, char** argv)
                 returned.player.position.z == 3.5F && returned.world.player_combat.health == 73,
                 "Return entry or health is incorrect"
             );
+            campaign.on_event(escape, services);
+            campaign.on_ui(services);
+            context->Update();
+            auto* history_button = menu->GetElementById("mission-history-button");
+            auto* history_list = menu->GetElementById("mission-history-list");
+            require(
+                history_button->IsVisible(true) && history_button->GetInnerRML().find("3/3") != std::string::npos
+                    && !history_list->IsVisible(true),
+                "Returning to Intake did not restore its completed journal"
+            );
+            const auto before_reading = read_file(campaign_path);
+            const auto write_time = std::filesystem::last_write_time(campaign_path);
+            history_button->Click();
+            campaign.on_update({}, services);
+            campaign.on_ui(services);
+            context->Update();
+            require(
+                history_list->IsVisible(true)
+                    && history_list->GetInnerRML().find("1. Получить ключ насосной") != std::string::npos
+                    && history_list->GetInnerRML().find("3. Перейти к насосам") != std::string::npos
+                    && read_file(campaign_path) == before_reading
+                    && std::filesystem::last_write_time(campaign_path) == write_time,
+                "The journal omitted a completed step or changed the save while reading"
+            );
+            campaign.on_event(escape, services);
+            campaign.on_ui(services);
+            context->Update();
+            require(!history_list->IsVisible(true) && campaign.has_custom_ui(), "Esc left Pause before closing journal");
+            campaign.on_event(escape, services);
             const auto camera_before_failed_transition = services.camera().position();
             campaign.transition_to({{}, directory.path() / "absent-map.toml", "arrival", true}, services);
             require(campaign.has_custom_ui(), "Failed transition must pause with its error");

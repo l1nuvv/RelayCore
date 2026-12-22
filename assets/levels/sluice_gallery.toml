@@ -1,0 +1,146 @@
+# A walk-in, two-sided inspection lock. The inner and outer doors exchange places
+# in the cycle. Both controls are inside the chamber, safely clear of door travel.
+[[solid_group]]
+boxes = [
+  { origin = [0,-0.12,4], size = [10,0.24,20], material = "maintenance_floor" },
+  { origin = [0,3.55,4], size = [10,0.20,20], material = "Ceiling" },
+  { origin = [-5,1.75,4], size = [0.20,3.5,20], material = "WallPanel" },
+  { origin = [5,1.75,4], size = [0.20,3.5,20], material = "WallPanel" },
+  { origin = [0,1.75,-6], size = [10,3.5,0.20], material = "concrete" },
+  { origin = [0,1.75,14], size = [10,3.5,0.20], material = "concrete" },
+  # Each bulkhead has one 2.4-metre opening. The controls sit on opposite sides inside.
+  { origin = [-3.1,1.75,-1.5], size = [3.8,3.5,0.24], material = "concrete" },
+  { origin = [3.1,1.75,-1.5], size = [3.8,3.5,0.24], material = "concrete" },
+  { origin = [0,3.1,-1.5], size = [2.4,0.8,0.24], material = "Beam" },
+  { origin = [-3.1,1.75,3.8], size = [3.8,3.5,0.24], material = "concrete" },
+  { origin = [3.1,1.75,3.8], size = [3.8,3.5,0.24], material = "concrete" },
+  { origin = [0,3.1,3.8], size = [2.4,0.8,0.24], material = "Beam" },
+  { origin = [-3.5,1.75,1.15], size = [3,3.5,5.3], material = "WallPanel" },
+  { origin = [3.5,1.75,1.15], size = [3,3.5,5.3], material = "WallPanel" },
+  # Cross-pipe trestle: the tall aisle on the right works standing; the low service
+  # opening in the middle is optional. Neither bypasses the lock cycle.
+  { origin = [-2.9,1.75,8.2], size = [4.2,3.5,1.30], material = "WallPanel" },
+  { origin = [1.65,1.75,8.2], size = [1.70,3.5,1.30], material = "WallPanel" },
+  { origin = [0,2.41,8.2], size = [1.6,2.18,1.30], material = "Beam" },
+  { origin = [3.7,2.92,8.2], size = [2.4,0.26,1.30], material = "Beam", tint = [0.83,0.64,0.30] },
+  { origin = [3.15,0.005,8.2], size = [0.10,0.01,5.8], material = "Trim", tint = [0.83,0.64,0.30] },
+  { origin = [0,3.07,8.9], size = [9.6,0.24,0.26], material = "metal" },
+  { origin = [0,3.07,7.5], size = [9.6,0.24,0.26], material = "metal" },
+  { origin = [-3.6,0.38,11.3], size = [1.6,0.76,1.5], material = "metal" },
+]
+
+[[entity]]
+classname = "player_spawn"
+origin = [0,0.02,-4.5]
+angles = [0,0,0]
+
+[[entity_group]]
+classname = "prop_static"
+entries = [
+  { model = "models/sluice_delta_gauge.rcmodel", origin = [2.25,1.55,-1.71], angles = [180,0,0] },
+  { model = "models/sluice_delta_gauge.rcmodel", origin = [-2.25,1.55,13.81], angles = [180,0,0] },
+]
+
+[[entity_group]]
+classname = "gameplay_entity"
+entries = [
+  { kind = "door", targetname = "outer_hatch", origin = [0,0,-1.5], size = [2.4,2.7,0.24], move_offset = [0,3.0,0], move_speed = 2.6, activation_policy = "toggle" },
+  { kind = "door", targetname = "inner_hatch", origin = [0,0,3.8], size = [2.4,2.7,0.24], move_offset = [0,3.0,0], move_speed = 2.6, activation_policy = "toggle" },
+]
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "panel"
+targetname = "call_chamber"
+target = "outer_hatch"
+panel_style = "start"
+single_use = true
+origin = [1.6,1.35,-1.68]
+size = [0.38,0.5,0.12]
+mount_axis = "-z"
+label = "Вызвать шлюз"
+success_message = "Наружный затвор открыт. Войдите в камеру; пульт под жёлтой лампой переключит выход на галерею."
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "panel"
+targetname = "to_gallery"
+vent_on_cycle = true
+target = "inner_hatch"
+chain_target = "outer_hatch"
+panel_style = "start"
+single_use = true
+use_radius = 1.65
+origin = [-1.94,1.35,1.15]
+size = [0.12,0.5,0.38]
+mount_axis = "+x"
+label = "Переключить шлюз на галерею"
+success_message = "Наружный затвор закрывается, внутренний открывается. Сверьте перепад на дальнем посту."
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "panel"
+targetname = "to_dock"
+vent_on_cycle = true
+target = "outer_hatch"
+chain_target = "inner_hatch"
+panel_style = "instrument"
+single_use = true
+locked = true
+signal_action = "unlock"
+use_radius = 1.65
+origin = [1.94,1.35,1.15]
+size = [0.12,0.5,0.38]
+mount_axis = "-x"
+label = "Переключить шлюз на приёмную"
+locked_message = "Обратный цикл недоступен: снимите показания на дальнем посту галереи."
+success_message = "Шлюз переключён обратно. Вернитесь на приёмную площадку, туда, где начинали осмотр."
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "terminal"
+targetname = "gallery_meter"
+action = "activate_target"
+target = "pressure_logged"
+chain_target = "to_dock"
+panel_style = "instrument"
+single_use = true
+origin = [-1.4,1.35,13.83]
+size = [0.38,0.5,0.12]
+mount_axis = "-z"
+label = "Записать перепад давления"
+success_message = "Показания записаны. Вернитесь в камеру и включите обратный цикл на синем пульте."
+
+[[entity_group]]
+classname = "render_light"
+entries = [
+  { origin = [1,2.85,-3.6], color = [0.61,0.79,0.87], radius = 5, intensity = 1.15 },
+  { origin = [-1.55,2.35,1.15], color = [0.96,0.68,0.28], radius = 3.3, intensity = 1.30 },
+  { origin = [1.55,2.35,1.15], color = [0.51,0.71,0.91], radius = 2.6, intensity = 1.05 },
+  { origin = [0,2.9,5.4], color = [0.66,0.76,0.72], radius = 5, intensity = 1.1 },
+  { origin = [3.75,2.45,8.2], color = [0.94,0.76,0.45], radius = 4, intensity = 1.4 },
+  { origin = [-2.1,2.6,12.9], color = [0.68,0.84,0.76], radius = 6, intensity = 1.3 },
+  { origin = [1.64,1.92,1.15], color = [0.33,0.95,0.63], radius = 1.2, intensity = 1.4, required_target = "pressure_logged" },
+]
+
+[[entity]]
+classname = "mission_settings"
+completion_title = "Шлюзовой обход завершён"
+completion_detail = "Перепад записан. Оба затвора прошли рабочий и обратный циклы; оператор вернулся в приёмную."
+
+[[entity_group]]
+classname = "mission_step"
+entries = [
+  { kind = "zone", origin = [0,0,1.15], size = [3.7,2.2,2.6], title = "Войти в камеру шлюза", detail = "Вызовите шлюз кнопкой у входного манометра и пройдите внутрь." },
+  { kind = "door_open", target = "inner_hatch", title = "Переключить выход", detail = "Найдите пульт под жёлтой лампой внутри камеры. Он закрывает вход и открывает путь в галерею." },
+  { kind = "activate_target", target = "pressure_logged", title = "Осмотреть дальний пост", detail = "Под жёлтой балкой можно пройти в полный рост. Снимите показания у манометра на дальней стене." },
+  { kind = "zone", origin = [0,0,-4.65], size = [3.4,2.2,2.1], title = "Вернуться в приёмную", detail = "Вернитесь в шлюз, на синем пульте запустите обратный цикл и пройдите к исходной площадке." },
+]
+
+# Air registers are beside their controls, in the operator's view; their shutters follow the door itself.
+[[entity_group]]
+classname = "world_effect"
+entries = [
+  { kind = "door_louvers", door = "inner_hatch", origin = [-1.996,1.55,1.79], angles = [90,0,0], scale = 0.66 },
+  { kind = "door_louvers", door = "outer_hatch", origin = [1.996,1.55,1.79], angles = [-90,0,0], scale = 0.66 },
+]

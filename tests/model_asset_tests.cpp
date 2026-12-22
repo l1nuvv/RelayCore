@@ -110,6 +110,40 @@ TEST_CASE("native model product is deterministic and preserves geometry/material
     );
 }
 
+TEST_CASE("native writer preserves little-endian geometry and ordered meshlet records")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto path = temp.path() / "packed.rcmodel";
+    auto model = triangle_model();
+    auto& geometry = model.meshes[0].geometry;
+    geometry.vertices[0] = {{-2, 3, -4}, {.25F, .5F, .75F}, {0, 0, 1}, 0, {-.5F, 2}, {1, 0, 0, -1}};
+    geometry.indices = {2, 0, 1};
+    write_model_asset(path, model);
+    const auto bytes = read_bytes(path);
+    const auto word = [&](std::size_t offset) {
+        std::uint32_t value = 0;
+        for (std::size_t i = 0; i < 4; ++i)
+            value |= static_cast<std::uint32_t>(static_cast<unsigned char>(bytes.at(offset + i))) << (8 * i);
+        return value;
+    };
+    constexpr std::size_t vertices = 20 + 12;
+    constexpr float first_vertex[]{-2, 3, -4, .25F, .5F, .75F, 0, 0, 1, 0, -.5F, 2, 1, 0, 0, -1};
+    for (std::size_t i = 0; i < 16; ++i)
+        CHECK(word(vertices + i * 4) == std::bit_cast<std::uint32_t>(first_vertex[i]));
+    for (std::size_t i = 0; i < 3; ++i)
+        CHECK(word(vertices + 3 * 64 + i * 4) == geometry.indices[i]);
+
+    // Three counts, one cluster (range/mins/maxs), global vertex references and packed local corners.
+    constexpr std::uint32_t meshlet_words[]{
+        1, 3, 1, 0, 0, 3, 1,
+        0xc0000000U, 0, 0xc0800000U, 0, 0x3f800000U, 0x40400000U, 0, 0,
+        2, 0, 1, 0x020100U
+    };
+    REQUIRE(bytes.size() >= sizeof(meshlet_words));
+    for (std::size_t i = 0; i < std::size(meshlet_words); ++i)
+        CHECK(word(bytes.size() - sizeof(meshlet_words) + i * 4) == meshlet_words[i]);
+}
+
 TEST_CASE("native writer protects prior products on validation and publication failure")
 {
     RelayCore::test::ScopedTempDirectory temp;
@@ -172,6 +206,9 @@ TEST_CASE("lighting model reader validates normal maps even when throwing their 
     CHECK_THROWS_WITH_AS(
         static_cast<void>(read_model_asset(path)), doctest::Contains("normal-map texel"), std::runtime_error
     );
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(read_model_bounds(path)), doctest::Contains("normal-map texel"), std::runtime_error
+    );
 
     bytes[second_chunk_blue] = static_cast<char>(255);
     write(second_chunk_blue);
@@ -179,11 +216,37 @@ TEST_CASE("lighting model reader validates normal maps even when throwing their 
         static_cast<void>(read_lighting_model_asset(path)), doctest::Contains("truncated"), std::runtime_error
     );
 
+    CHECK_THROWS_WITH_AS(static_cast<void>(read_model_bounds(path)), doctest::Contains("truncated"), std::runtime_error);
+
     bytes[20] = 0; // The material still requires tangents even though its normal pixels were discarded.
     write(bytes.size());
     CHECK_THROWS_WITH_AS(
         static_cast<void>(read_lighting_model_asset(path)), doctest::Contains("requires tangents"), std::runtime_error
     );
+    CHECK_THROWS_WITH_AS(
+        static_cast<void>(read_model_bounds(path)), doctest::Contains("requires tangents"), std::runtime_error
+    );
+}
+
+TEST_CASE("editor model bounds include all transformed parts and validate streamed base color")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto path = temp.path() / "bounds.rcmodel";
+    auto model = triangle_model();
+    model.parts.push_back({0, 0, glm::translate(glm::mat4{1}, {-4, 8, 2})});
+    auto& texture = model.materials[0].base_color;
+    texture = {257, 65, std::vector<std::uint8_t>(257 * 65 * 4, 255)};
+    write_model_asset(path, model);
+    const auto bounds = read_model_bounds(path);
+    CHECK((bounds.mins == glm::vec3{-4, 2, 1}));
+    CHECK((bounds.maxs == glm::vec3{4, 9, 2}));
+
+    // The last texel is in the tail after the first 64 KiB read.
+    constexpr std::size_t base_offset = 20 + 12 + 3 * 64 + 3 * 4 + 8;
+    auto bytes = read_bytes(path);
+    bytes.at(base_offset + texture.pixels.size() - 1) = 0;
+    std::ofstream(path, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    CHECK_THROWS_WITH_AS(static_cast<void>(read_model_bounds(path)), doctest::Contains("opaque"), std::runtime_error);
 }
 
 TEST_CASE("native model reader rejects truncated arrays and invalid decoded data")
@@ -529,6 +592,7 @@ TEST_CASE("native v6 meshlets round trip and retain v5 indexed products")
     std::ofstream(path, std::ios::binary | std::ios::trunc)
         .write(broken.data(), static_cast<std::streamsize>(broken.size()));
     CHECK_THROWS_WITH_AS(static_cast<void>(read_model_asset(path)), doctest::Contains("meshlet"), std::runtime_error);
+    CHECK_THROWS_WITH_AS(static_cast<void>(read_model_bounds(path)), doctest::Contains("meshlet"), std::runtime_error);
     const auto invalid_v6 = temp.path() / "invalid-v6.rcmodel";
     std::ofstream(invalid_v6, std::ios::binary).write(broken.data(), static_cast<std::streamsize>(broken.size()));
     CHECK_THROWS_WITH_AS(
@@ -781,4 +845,48 @@ TEST_CASE("native cache shares only equal large textures within one decoded mode
         std::runtime_error
     );
     CHECK(loaded->materials[0].base_color.cpu_data()->pixels.front() == 126);
+}
+
+TEST_CASE("native scene batches share equal pixels without merging texture identities or lifetimes")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto a = temp.path() / "a.rcmodel", b = temp.path() / "b.rcmodel", c = temp.path() / "c.rcmodel";
+    auto model = triangle_model();
+    auto& image = model.materials[0].base_color;
+    image = {256, 256, std::vector<std::uint8_t>(256 * 256 * 4, 255)};
+    write_model_asset(a, model);
+    write_model_asset(b, model);
+    image.pixels[13] = 127; // None of the eight quick-rejection samples see this byte.
+    write_model_asset(c, model);
+
+    std::shared_ptr<const ModelAsset> survivor;
+    std::weak_ptr<const void> retired_source;
+    const void* survivor_key = nullptr;
+    {
+        StaticModelCache cache;
+        StaticModelCache::NativeTextureBatch batch;
+        const auto first = cache.load(a, TextureEncoding::srgb, &batch);
+        survivor = cache.load(b, TextureEncoding::linear, &batch);
+        const auto different = cache.load(c, TextureEncoding::srgb, &batch);
+        const auto& original = first->materials[0].base_color;
+        const auto& shared = survivor->materials[0].base_color;
+        CHECK(original.cpu_data() == shared.cpu_data());
+        CHECK(original.resource_key() != shared.resource_key());
+        CHECK(original.encoding() == TextureEncoding::srgb);
+        CHECK(shared.encoding() == TextureEncoding::linear);
+        CHECK(different->materials[0].base_color.cpu_data() != shared.cpu_data());
+        CHECK(different->materials[0].base_color.cpu_data()->pixels[13] == 127);
+        retired_source = original.resource_lifetime();
+        survivor_key = shared.resource_key();
+
+        const auto stamp = std::filesystem::last_write_time(b);
+        write_model_asset(b, model);
+        std::filesystem::last_write_time(b, stamp + std::chrono::seconds{2});
+        const auto replaced = cache.load(b, TextureEncoding::linear, &batch);
+        CHECK(replaced->materials[0].base_color.resource_key() != survivor_key);
+        CHECK(replaced->materials[0].base_color.cpu_data()->pixels[13] == 127);
+    }
+    CHECK(retired_source.expired());
+    CHECK(survivor->materials[0].base_color.resource_lifetime().lock().get() == survivor_key);
+    CHECK(survivor->materials[0].base_color.cpu_data()->pixels[13] == 255);
 }

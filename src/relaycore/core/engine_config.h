@@ -106,6 +106,9 @@ namespace RelayCore::core
         std::string sprint_alt{"Right Shift"};
         std::string slow{"Left Alt"};
         std::string slow_alt{"Right Alt"};
+        std::string grip_ladder{"R"};
+        std::string crouch{"Left Ctrl"};
+        std::string crouch_alt{"Right Ctrl"};
         std::string noclip_down{"Left Ctrl"};
         std::string noclip_down_alt{"Right Ctrl"};
         std::string primary_attack{"Mouse Left"};
@@ -130,6 +133,8 @@ namespace RelayCore::core
         std::string door_close{};
         std::string access_denied{};
         std::string mission_complete{};
+        std::string retry_point{};
+        std::string pressure_equalize{};
         std::string weapon_fire{};
         std::string weapon_hit{};
         std::string threat_windup{};

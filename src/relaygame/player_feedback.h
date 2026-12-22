@@ -44,6 +44,11 @@ namespace RelayGame
         bool step = false;
         bool jumped = false;
         float landed = 0.0F;
+
+        [[nodiscard]] auto contact_volume() const noexcept -> float
+        {
+            return landed > 0.0F ? landed : 1.0F;
+        }
     };
 
     class PlayerFeedback {
@@ -78,7 +83,7 @@ namespace RelayGame
     private:
         float phase_ = 0.0F;
         float stride_ = 0.0F;
-        float step_timer_ = 0.0F;
+        float step_progress_ = 0.0F;
         float landing_ = 0.0F;
         float airborne_time_ = 0.0F;
         glm::vec3 travel_direction_{0.0F, 0.0F, 1.0F};

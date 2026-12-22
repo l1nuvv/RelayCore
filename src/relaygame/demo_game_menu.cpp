@@ -27,7 +27,13 @@ namespace RelayGame
             return window.vsync_enabled();
         }
 
-        [[nodiscard]] auto saved_level_label(std::string_view path) -> std::string_view
+        [[nodiscard]] auto practice_time(float seconds) -> std::string
+        {
+            const auto centiseconds = std::llround(static_cast<double>(seconds) * 100);
+            return std::format("{}:{:02},{:02}", centiseconds / 6000, centiseconds / 100 % 60, centiseconds % 100);
+        }
+
+        [[nodiscard]] auto level_label(std::string_view path) -> std::string_view
         {
             const auto separator = path.find_last_of("/\\");
             const auto filename = separator == std::string_view::npos ? path : path.substr(separator + 1);
@@ -41,6 +47,9 @@ namespace RelayGame
                 {"occult_lab_b17.toml", "Лаборатория B-17"},
                 {"containment_loop.toml", "Контур сдерживания"},
                 {"countercurrent.toml", "Встречный ток"},
+                {"signal_exchange.toml", "Узел связи"},
+                {"sluice_gallery.toml", "Шлюзовая галерея"},
+                {"service_shaft.toml", "Сервисная шахта"},
             };
             for (const auto& [name, title] : chapters)
                 if (filename == name)
@@ -202,7 +211,7 @@ namespace RelayGame
                 editor_return_->session.world_scene = std::move(*return_scene);
             services.commit_live_reload_config(std::move(config));
         }
-        runtime_.apply_player_settings(settings_.sensitivity, settings_.camera_motion);
+        runtime_.apply_player_settings(settings_.sensitivity, settings_.invert_mouse_y, settings_.camera_motion);
         services.audio_system().set_master_volume(settings_.volume);
         services.renderer().set_field_of_view(settings_.fov);
     }
@@ -235,15 +244,31 @@ namespace RelayGame
 
     void DemoGame::apply_ui_actions(RelayCore::EngineServices& services)
     {
-        for (const auto& action : services.renderer().player_ui().consume_actions())
+        const auto actions = services.renderer().player_ui().consume_actions();
+        for (std::size_t i = 0; i < actions.size(); ++i)
         {
+            const auto& action = actions[i];
+            const auto& name = action.name;
+            // A drag can queue several positions before the next frame. Only rebuild for the last
+            // consecutive one; a different action (including Save) must observe its preceding value.
+            if (name == "render-scale" && i + 1 < actions.size() && actions[i + 1].name == name)
+                continue;
             menu_bindings_dirty_ = true;
             const auto source_screen = screen_;
-            const auto& name = action.name;
             if (name == "continue" && screen_ == Screen::MainMenu)
                 request_episode(EpisodeRequest::Continue, services);
             else if (name == "new" && screen_ == Screen::MainMenu)
                 request_episode(EpisodeRequest::New, services);
+            else if (name == "practice-route" && screen_ == Screen::MainMenu)
+                request_episode(EpisodeRequest::PracticeRoute, services);
+            else if (name == "practice-replay" && practice_results_visible())
+                request_episode(EpisodeRequest::PracticeRoute, services);
+            else if (name == "practice-restart" && practice_restart_available())
+                confirm_practice_restart_ = true;
+            else if (name == "practice-restart-cancel")
+                confirm_practice_restart_ = false;
+            else if (name == "practice-restart-confirm" && practice_restart_available() && confirm_practice_restart_)
+                request_episode(EpisodeRequest::PracticeRoute, services);
             else if (name == "confirm" && screen_ == Screen::MainMenu && confirm_new_game_)
                 request_episode(EpisodeRequest::ConfirmedNew, services);
             else if (name == "cancel")
@@ -263,9 +288,14 @@ namespace RelayGame
                 enter_editor(services);
             else if (name == "return-game" && editor_return_)
                 return_from_editor(services);
+            else if (name == "mission-history" && mission_history_available())
+                show_mission_history_ = !show_mission_history_;
             else if (name == "settings")
+            {
                 show_settings_ = !show_settings_;
-            else if (name == "save-settings")
+                show_mission_history_ = false;
+                confirm_practice_restart_ = false;
+            } else if (name == "save-settings")
             {
                 try
                 {
@@ -275,8 +305,27 @@ namespace RelayGame
                 {
                     settings_message_ = error.what();
                 }
-            } else if (name == "volume" || name == "sensitivity" || name == "fov" || name == "camera-motion"
-                       || name == "vsync" || name == "hdr" || name == "bloom" || name == "ssao" || name == "ssr"
+            } else if (name == "revert-settings" && show_settings_ && settings_dirty_)
+            {
+                const auto edited = settings_;
+                try
+                {
+                    // Startup defaults may not have come from a validated profile on disk.
+                    validate_player_settings(settings_baseline_);
+                    settings_ = settings_baseline_;
+                    apply_player_settings(services);
+                    settings_.vsync = apply_window_vsync(services.window(), settings_.vsync);
+                    settings_dirty_ = settings_ != settings_baseline_;
+                    settings_message_.clear();
+                } catch (const std::exception& error)
+                {
+                    // A failed renderer preparation leaves the live configuration in place.
+                    settings_ = edited;
+                    settings_message_ = error.what();
+                }
+            } else if (name == "volume" || name == "sensitivity" || name == "invert-mouse-y" || name == "fov"
+                       || name == "camera-motion" || name == "vsync" || name == "hdr" || name == "bloom"
+                       || name == "ssao" || name == "ssr"
                        || name == "volumetrics" || name == "taa" || name == "render-scale"
                        || name == "dynamic-resolution" || name == "ssgi-quality" || name == "reflection-quality"
                        || name == "dof-quality" || name == "motion-blur-quality" || name == "graphics-preset")
@@ -288,6 +337,8 @@ namespace RelayGame
                     settings_.volume = std::stof(action.value);
                 if (name == "sensitivity")
                     settings_.sensitivity = std::stof(action.value) / 1000.0F;
+                if (name == "invert-mouse-y")
+                    settings_.invert_mouse_y = action.value == "1";
                 if (name == "fov")
                     settings_.fov = std::stof(action.value);
                 if (name == "camera-motion")
@@ -394,7 +445,9 @@ namespace RelayGame
                         show_settings_ = true;
                     }
                 }
-                if (!settings_dirty_ && (screen_ == Screen::MainMenu || screen_ == Screen::Complete || save_progress()))
+                if (!settings_dirty_
+                    && (screen_ == Screen::MainMenu || (screen_ == Screen::Complete && !pending_completion_save_)
+                        || save_progress()))
                     services.request_quit();
             }
             if (screen_ != source_screen)
@@ -414,6 +467,29 @@ namespace RelayGame
             }
         }
     }
+    auto DemoGame::practice_clock_text() const -> std::string
+    {
+        const auto tenths = [](float seconds) {
+            const auto time = std::llround(static_cast<double>(seconds) * 10);
+            return std::format("{}:{:02},{}", time / 600, time / 10 % 60, time % 10);
+        };
+        auto clock = "Попытка " + tenths(played_seconds_);
+        if (const auto best = practice_bests_.find(new_game_level_); best != practice_bests_.end())
+        {
+            // A finish time is not a split: show time remaining to beat it, not a fictional pace.
+            const float remaining = best->second - played_seconds_;
+            clock += remaining >= 0 ? "\nДо рекорда " + tenths(remaining) : "\nСверх рекорда +" + tenths(-remaining);
+        }
+        return clock;
+    }
+
+    auto DemoGame::mission_history_available() const noexcept -> bool
+    {
+        return !show_settings_ && !editor_return_
+               && ((screen_ == Screen::Paused && paused_screen_ == Screen::Playing) || screen_ == Screen::Complete)
+               && !runtime_.completed_mission_steps().empty();
+    }
+
     void DemoGame::draw_pause_menu(RelayCore::EngineServices& services)
     {
         if (!menu_bindings_dirty_)
@@ -427,26 +503,78 @@ namespace RelayGame
                    containment = level.ends_with("containment_loop.toml"),
                    countercurrent = level.ends_with("countercurrent.toml");
         ui.set_text("version", RELAYCORE_GAME_VERSION);
+        const bool standalone_puzzle = main && practice_only_route_selected();
+        const bool gallery = main && level == "levels/sluice_gallery.toml";
+        const bool shaft = main && level == "levels/service_shaft.toml";
+        const bool paused_game = screen_ == Screen::Paused && paused_screen_ == Screen::Playing && !editor_return_;
+        const bool paused_practice = paused_game && !progress_enabled_;
+        const auto pause_title = paused_game ? level_label(level) : std::string_view{};
         ui.set_text(
             "menu-title",
             development_sandbox_ ? "ИСПЫТАТЕЛЬНЫЙ ПОЛИГОН"
+            : !pause_title.empty() ? std::string{pause_title}
             : pressure           ? "ПЕРЕПУСК ДАВЛЕНИЯ"
             : cooling            ? "КОНТУР ОХЛАЖДЕНИЯ"
             : bench              ? "РЕЛЕ МАСТЕРСКОЙ"
             : occult             ? "ЛАБОРАТОРИЯ B-17"
             : containment        ? "КОНТУР СДЕРЖИВАНИЯ"
+            : shaft              ? "СЕРВИСНАЯ ШАХТА"
+            : gallery            ? "ШЛЮЗОВАЯ ГАЛЕРЕЯ"
+            : standalone_puzzle  ? "УЗЕЛ СВЯЗИ"
             : countercurrent     ? "ВСТРЕЧНЫЙ ТОК"
                                  : "КОНТУР 03 / ВОССТАНОВЛЕНИЕ"
         );
         ui.set_visible("main-actions", main);
         ui.set_visible("pause-actions", !main && !complete);
+        ui.set_visible("practice-restart", practice_restart_available());
+        ui.set_visible("practice-restart-prompt", practice_restart_available() && confirm_practice_restart_);
+        const auto pause_mission = paused_game && !show_settings_ ? runtime_.mission_status() : MissionStatus{};
+        ui.set_visible("pause-objective", pause_mission.active);
+        if (pause_mission.active)
+        {
+            const auto prefix = pause_mission.completed
+                                    ? "Выполнено: "
+                                    : std::format("Задача {}/{}: ", pause_mission.current_step, pause_mission.total_steps);
+            ui.set_text("pause-objective-title", prefix + pause_mission.title);
+            ui.set_text("pause-objective-detail", pause_mission.detail);
+        }
+        const bool has_history = mission_history_available();
+        ui.set_visible("mission-history-button", has_history);
+        ui.set_visible("mission-history-list", has_history && show_mission_history_);
+        if (has_history)
+        {
+            const auto steps = runtime_.completed_mission_steps();
+            const auto total = complete ? runtime_.mission_status().total_steps : pause_mission.total_steps;
+            ui.set_text(
+                "mission-history-button",
+                std::format(
+                    "{} · {}/{}", show_mission_history_ ? "Скрыть журнал" : "Выполненные задачи", steps.size(), total
+                )
+            );
+            if (show_mission_history_)
+            {
+                std::string entries;
+                for (std::size_t i = 0; i < steps.size(); ++i)
+                {
+                    if (i != 0)
+                        entries += '\n';
+                    entries += std::format("{}. {}", i + 1, steps[i].title);
+                }
+                ui.set_text("mission-history-list", entries);
+            }
+        }
         ui.set_visible("complete-actions", complete);
         ui.set_visible("description", !complete);
         ui.set_text(
             "description",
-            !main ? (editor_.active() ? "Редактор приостановлен" : "Игра приостановлена")
+            paused_practice ? "Попытка на паузе: " + practice_time(played_seconds_) + ". Прогресс кампании не меняется."
+            : !main ? (editor_.active() ? "Редактор приостановлен" : "Игра приостановлена")
             : development_sandbox_
                 ? "Движение, устройства, стрельбище и арена. F7 — сброс карты; F9/F10 — повтор встречи."
+            : shaft ? "Заберите карту осмотра наверху и считайте её в нижней приёмной. Прогресс кампании не изменится."
+            : gallery ? "Пройдите отдельный маршрут через шлюзовую галерею. Прогресс кампании не изменится."
+            : standalone_puzzle ? "Восстановите связь с диспетчерской и получите подтверждение. "
+                                  "Отдельная головоломка без записи прогресса."
             : countercurrent          ? "Доберитесь до верхней двери."
             : new_game_level_.empty() ? "Весь комплекс: питание, два сектора, мастерская, перепуск давления, "
                                         "охлаждение, лаборатория B-17 и финальный контур сдерживания Хранителя. "
@@ -474,7 +602,7 @@ namespace RelayGame
                 save_summary += save.world.mission.completed
                                     ? "задачи уровня выполнены"
                                     : "этап " + std::to_string(save.world.mission.current_step + 1);
-                if (const auto saved_level = saved_level_label(save.world.level_path); !saved_level.empty())
+                if (const auto saved_level = level_label(save.world.level_path); !saved_level.empty())
                     save_summary.append(" · ").append(saved_level);
             }
             const auto seconds = static_cast<int>(save.played_seconds);
@@ -482,6 +610,8 @@ namespace RelayGame
         }
         ui.set_text("save-summary", save_summary);
         ui.set_visible("scenario-row", !development_sandbox_);
+        ui.set_visible("new-game", !standalone_puzzle);
+        ui.set_visible("practice-route", main && !development_sandbox_ && !new_game_level_.empty());
         if (!development_sandbox_)
             ui.set_value("scenario", new_game_level_);
         ui.set_text("new-game", development_sandbox_ ? "Начать испытания" : "Начать прохождение");
@@ -492,13 +622,16 @@ namespace RelayGame
                                  : "Начать заново? Предыдущее сохранение будет заменено."
         );
         ui.set_visible("editor-button", services.renderer().developer_ui_available());
-        ui.set_text("to-menu", editor_.active() ? "В главное меню" : "Сохранить и в меню");
+        ui.set_text("to-menu", paused_practice || editor_.active() ? "В главное меню" : "Сохранить и в меню");
         ui.set_visible("return-game", editor_return_.has_value());
         ui.set_visible(
             "return-editor",
             editor_return_ && !editor_.active() && services.renderer().developer_ui_available()
         );
         ui.set_visible("complete-editor", editor_return_.has_value() && services.renderer().developer_ui_available());
+        const bool practice_result = practice_results_visible();
+        ui.set_visible("practice-replay", practice_result);
+        ui.set_visible("practice-best", practice_result);
         if (complete)
         {
             const auto mission = runtime_.mission_status();
@@ -506,9 +639,14 @@ namespace RelayGame
             ui.set_text("complete-detail", mission.detail);
             ui.set_text(
                 "played-time",
-                "Время прохождения: " + std::to_string(int(played_seconds_) / 60) + ":"
-                    + (int(played_seconds_) % 60 < 10 ? "0" : "") + std::to_string(int(played_seconds_) % 60)
+                practice_result
+                    ? "Время попытки: " + practice_time(played_seconds_)
+                    : std::format("Время прохождения: {}:{:02}", int(played_seconds_) / 60, int(played_seconds_) % 60)
             );
+            if (practice_result)
+                ui.set_text(
+                    "practice-best", "Лучшее за этот запуск: " + practice_time(practice_bests_.at(new_game_level_))
+                );
         }
         ui.set_text("progress-error", progress_message_);
         ui.set_visible("progress-error", !progress_message_.empty());
@@ -522,6 +660,7 @@ namespace RelayGame
         ui.set_text("camera-motion-label", std::format("{:.0f} %", settings_.camera_motion * 100));
         ui.set_value("volume", std::to_string(settings_.volume));
         ui.set_value("sensitivity", std::to_string(settings_.sensitivity * 1000));
+        ui.set_value("invert-mouse-y", settings_.invert_mouse_y ? "1" : "0");
         ui.set_value("fov", std::to_string(settings_.fov));
         ui.set_value("camera-motion", std::to_string(settings_.camera_motion));
         ui.set_value("vsync", settings_.vsync ? "1" : "0");
@@ -542,6 +681,7 @@ namespace RelayGame
             "render-scale-label",
             std::to_string(static_cast<int>(std::lround(settings_.render_scale * 100))) + "%"
         );
+        ui.set_disabled("revert-settings", !settings_dirty_);
         ui.set_text("settings-message", settings_message_);
         ui.set_visible("controls", !complete);
         ui.set_visible("update-notice", main && update_notification_);

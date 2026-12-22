@@ -47,7 +47,16 @@ if(WIN32)
     set_tests_properties(relaycore.tooling.irradiance_assets PROPERTIES
         ENVIRONMENT "RELAYCORE_ASSET_ROOT=$<TARGET_FILE_DIR:relaycore_demo>/assets")
 endif()
+add_test(NAME relaycore.tooling.runtime_asset_list_changes
+    COMMAND "${CMAKE_COMMAND}" "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"
+        "-DRULE=${PROJECT_SOURCE_DIR}/cmake/sync_runtime_assets.cmake"
+        "-DCOMPARE=$<TARGET_FILE:relaycore_asset_compare>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/runtime_asset_list_changes_test.cmake")
+add_dependencies(relaycore_tests relaycore_asset_compare)
 if(CMAKE_GENERATOR MATCHES "^Ninja")
+    add_test(NAME relaycore.tooling.scene_material_dependencies
+        COMMAND "${CMAKE_COMMAND}" "-DSHADER_PRODUCTS=${RELAYCORE_SPIRV_DIRECTORY}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/scene_material_dependencies_test.cmake")
     add_test(NAME relaycore.tooling.shader_dependencies
         COMMAND "${CMAKE_COMMAND}"
             "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"
@@ -64,6 +73,12 @@ if(CMAKE_GENERATOR MATCHES "^Ninja")
             "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/collision_fixture_dependencies_test.cmake")
     set_tests_properties(relaycore.tooling.collision_fixture_dependencies PROPERTIES TIMEOUT 60)
+    add_test(NAME relaycore.tooling.collision_tool_link
+        COMMAND "${CMAKE_COMMAND}" "-DBUILD_ROOT=${PROJECT_BINARY_DIR}"
+            "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}" "-DCONFIG=$<CONFIG>"
+            "-DCOMPILER=$<TARGET_FILE:relaycore_collision_compile>" "-DENGINE=$<TARGET_FILE:relaycore_engine>"
+            "-DCOLLISION_IO=$<TARGET_FILE:relaycore_collision_io>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/collision_tool_link_test.cmake")
     add_test(NAME relaycore.tooling.collision_source_fields
         COMMAND "${CMAKE_COMMAND}"
             "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"
@@ -178,6 +193,7 @@ target_sources(
         enemy_runtime_tests.cpp
         save_game_tests.cpp
         level_editor_tests.cpp
+        level_editor_object_list_tests.cpp
         camera_tests.cpp
         diagnostics_publication_policy_tests.cpp
         audio_system_tests.cpp
@@ -193,6 +209,7 @@ target_sources(
         level_session_builder_tests.cpp
         local_light_order_tests.cpp
         light_tiles_tests.cpp
+        shadow_math_tests.cpp
         log_tests.cpp
         mission_runtime_tests.cpp
         player_motion_tests.cpp
@@ -228,6 +245,9 @@ target_sources(
         pressure_transfer_tests.cpp
         foundation_scenario_tests.cpp
         campaign_route_tests.cpp
+        signal_exchange_tests.cpp
+        sluice_gallery_tests.cpp
+        service_shaft_tests.cpp
         cooling_loop_tests.cpp
         containment_loop_tests.cpp
         bench_relay_tests.cpp
@@ -238,6 +258,7 @@ target_link_libraries(
     PRIVATE
         RelayGame::runtime
         RelayCore::engine
+        ${RELAYCORE_IMGUI_TARGET}
         RelayCore::project_options
         RelayCore::warnings
         RelayCore::doctest_headers

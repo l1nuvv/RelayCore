@@ -35,8 +35,19 @@ namespace RelayCore::render
             const std::filesystem::path& texture,
             TextureEncoding encoding
         ) -> std::vector<std::shared_ptr<const StaticModel>>;
-        [[nodiscard]] auto load(const std::filesystem::path& product, TextureEncoding encoding)
-            -> std::shared_ptr<const ModelAsset>;
+        // A scene may reuse immutable texels across its newly decoded props. Entries live only
+        // through that preparation and never substitute for opening or validating a model.
+        class NativeTextureBatch {
+            friend class StaticModelCache;
+            struct Candidate {
+                std::uint64_t sample;
+                std::shared_ptr<const CpuRgbaTextureData> image;
+            };
+            std::vector<Candidate> candidates_;
+        };
+        [[nodiscard]] auto load(
+            const std::filesystem::path& product, TextureEncoding encoding, NativeTextureBatch* batch = nullptr
+        ) -> std::shared_ptr<const ModelAsset>;
 
     private:
         struct Entry {

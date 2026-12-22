@@ -88,9 +88,16 @@ namespace RelayGame
 
     void DemoGame::request_episode(EpisodeRequest request, RelayCore::EngineServices& services)
     {
-        if (screen_ != Screen::MainMenu)
+        const bool explicit_practice = request == EpisodeRequest::PracticeRoute;
+        const bool restart = explicit_practice && practice_restart_available() && confirm_practice_restart_;
+        if (screen_ != Screen::MainMenu && !restart && !(explicit_practice && practice_results_visible()))
             return;
-        if (request != EpisodeRequest::ConfirmedNew)
+        const bool practice_only = practice_only_route_selected();
+        if (practice_only && (request == EpisodeRequest::New || request == EpisodeRequest::ConfirmedNew))
+            return;
+        if (explicit_practice && (new_game_level_.empty() || development_sandbox_))
+            return;
+        if (!explicit_practice && request != EpisodeRequest::ConfirmedNew)
             refresh_progress();
         if (save_file_exists_ && request == EpisodeRequest::New)
         {
@@ -100,6 +107,8 @@ namespace RelayGame
         // Enter retries an existing slot even when progress could not be read.
         const bool continuing =
             request == EpisodeRequest::Continue || (request == EpisodeRequest::Default && save_file_exists_);
+        // Default Enter still resumes an existing campaign; with an empty slot this route is a trial.
+        const bool practice = explicit_practice || (practice_only && request == EpisodeRequest::Default && !continuing);
         if (continuing && !disk_save_)
             return;
         const auto destination = continuing                ? disk_save_->world.level_path
@@ -108,7 +117,7 @@ namespace RelayGame
         detail::LevelTransitionDiagnostics transition{
             services,
             runtime_,
-            continuing ? "continue" : "new_game",
+            continuing ? "continue" : practice ? "practice_route" : "new_game",
             destination,
             continuing ? disk_save_->level_entry : std::string{}
         };
@@ -152,7 +161,9 @@ namespace RelayGame
         scene_time_ = played_seconds_;
         autosave_elapsed_ = 0;
         saved_step_ = runtime_.mission_status().current_step;
-        progress_enabled_ = true;
+        confirm_practice_restart_ = false;
+        practice_attempt_ = practice;
+        progress_enabled_ = !practice;
         progress_message_.clear();
         show_settings_ = false;
         confirm_new_game_ = false;
@@ -163,7 +174,7 @@ namespace RelayGame
             runtime_.publish_diagnostics(services.renderer());
             if (runtime_.mission_status().completed && !runtime_.has_completion_exit())
                 begin_finale(services, continuing);
-            else if (!continuing)
+            else if (!continuing && progress_enabled_)
                 static_cast<void>(save_progress());
         } catch (const std::exception& error)
         {
@@ -187,6 +198,9 @@ namespace RelayGame
                 return;
             }
         }
+        // The trial never owned the slot. Show the real campaign (including a read error) again.
+        if (!progress_enabled_ && !editor_return_ && !editor_.active())
+            refresh_progress();
         if (editor_.active())
             editor_.leave(services);
         runtime_.shutdown(services);
@@ -197,6 +211,7 @@ namespace RelayGame
         services.renderer().set_iteration_diagnostics({});
         services.renderer().set_world_diagnostics({});
         runtime_.publish_diagnostics(services.renderer());
+        practice_attempt_ = false;
         progress_enabled_ = false;
         played_seconds_ = 0;
         scene_time_ = 0;
@@ -209,7 +224,7 @@ namespace RelayGame
     {
         if (screen_ == Screen::Finale || screen_ == Screen::Complete)
             return;
-        if (!editor_return_ && !development_sandbox_ && !campaign_completion_logged_
+        if (progress_enabled_ && !editor_return_ && !development_sandbox_ && !campaign_completion_logged_
             && std::filesystem::path(runtime_.level_path()).lexically_normal()
                    == RelayCore::core::asset_path("levels/containment_loop.toml").lexically_normal())
         {
@@ -220,6 +235,12 @@ namespace RelayGame
                 played_seconds_
             );
             campaign_completion_logged_ = true;
+        }
+        if (practice_attempt_ && !editor_return_)
+        {
+            auto [best, inserted] = practice_bests_.try_emplace(new_game_level_, played_seconds_);
+            if (!inserted)
+                best->second = std::min(best->second, played_seconds_);
         }
         change_screen(runtime_.ending() ? Screen::Finale : Screen::Complete, services);
         finale_time_ = 0;

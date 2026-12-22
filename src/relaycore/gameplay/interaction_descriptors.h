@@ -90,6 +90,7 @@ namespace RelayCore::gameplay
         bool locked = false;
         bool single_use = false;
         bool track_target_door = false;
+        bool vent_on_cycle = false;
         UsableVisualKind visual_kind = UsableVisualKind::None;
         PanelMountAxis panel_mount_axis = PanelMountAxis::Centered;
         UsableActionKind action_kind = UsableActionKind::ActivateTarget;

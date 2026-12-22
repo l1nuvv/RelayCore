@@ -84,12 +84,18 @@ namespace RelayCore
         /**
          * @brief Plays a sound file once if audio is available.
          * @param file_path Path to the sound file to play.
+         * @param position Optional world-space source; omit for listener-relative playback.
+         * @param volume Linear gain for this play, from silent to the authored level.
          */
-        void play_one_shot(const std::filesystem::path& file_path, std::optional<glm::vec3> position = std::nullopt);
+        void play_one_shot(
+            const std::filesystem::path& file_path, std::optional<glm::vec3> position = std::nullopt, float volume = 1.0F
+        );
 
         // Replace a cue on one source without interrupting the same file on other or ungrouped sources.
         // An empty path stops this channel's previous cue without starting a replacement.
-        void play_exclusive_one_shot(std::size_t channel, const std::filesystem::path& file_path);
+        void play_exclusive_one_shot(
+            std::size_t channel, const std::filesystem::path& file_path, std::optional<glm::vec3> position = std::nullopt
+        );
 
         void stop_one_shots() noexcept;
         void preload_one_shots(std::span<const std::filesystem::path> paths);

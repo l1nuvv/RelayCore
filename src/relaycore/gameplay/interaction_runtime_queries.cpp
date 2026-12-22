@@ -25,7 +25,8 @@ namespace RelayCore::gameplay
         {
             RELAYCORE_PROFILE_FUNCTION();
             InteractionQueryResult result{};
-            float best_distance = std::numeric_limits<float>::max();
+            bool best_direct_hit = false;
+            float best_rank_distance = std::numeric_limits<float>::max();
 
             const float forward_len_sq = glm::dot(view_forward, view_forward);
             const glm::vec3 forward =
@@ -61,7 +62,8 @@ namespace RelayCore::gameplay
                                                  ? detail::closest_point_on_aabb(usable.focus_bounds, eye_position)
                                                  : usable.origin;
                 const float distance = glm::length(eye_target - eye_position);
-                if (distance <= 0.0001F || distance > std::min(max_distance, usable.use_radius))
+                const float reach = std::min(max_distance, usable.use_radius);
+                if (distance <= 0.0001F || distance > reach)
                 {
                     continue;
                 }
@@ -88,13 +90,20 @@ namespace RelayCore::gameplay
                     continue;
                 }
 
-                const auto sight_direction = (eye_target - eye_position) / distance;
-                if (blockers.raycast(eye_position, sight_direction, std::max(0.0F, distance - 0.025F)))
+                // A directly pointed-at switch wins over a nearby switch in the aim tolerance.
+                const auto hit = usable.has_focus_bounds
+                                     ? physics::ray_intersection_distance(eye_position, forward, usable.focus_bounds, reach)
+                                     : std::nullopt;
+                const float rank_distance = hit.value_or(distance);
+                const auto sight_direction = hit ? forward : (eye_target - eye_position) / distance;
+                if (blockers.raycast(eye_position, sight_direction, std::max(0.0F, rank_distance - 0.025F)))
                     continue;
 
-                if (distance < best_distance)
+                if ((hit.has_value() && !best_direct_hit)
+                    || (hit.has_value() == best_direct_hit && rank_distance < best_rank_distance))
                 {
-                    best_distance = distance;
+                    best_direct_hit = hit.has_value();
+                    best_rank_distance = rank_distance;
                     result.usable_index = static_cast<int>(raw_index);
                     result.distance = distance;
                 }

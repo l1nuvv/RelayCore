@@ -1,4 +1,4 @@
-"""Original mono PCM16 loops for the ventilation motor, steam leak, damaged breaker and workshop drive.
+"""Original mono PCM16 equipment loops and the chamber pressure-equalization one-shot.
 
 Noise is filtered per source; integer-period harmonics and a seam crossfade avoid loop clicks.
 These sounds describe equipment, never player surface contacts.
@@ -51,11 +51,41 @@ def build(kind, seconds=6.4):
     return [round(sample * 32767) for sample in samples]
 
 
+def equalization():
+    # Valve opens after the control clicks: an airy jet, a falling pipe note, then the seat closes.
+    rng = random.Random(46027)
+    n = round(1.05 * RATE)
+    samples = []
+    low = high = phase = 0.0
+    for i in range(n):
+        t = i / RATE - 0.055
+        if t < 0:
+            samples.append(0)
+            continue
+        noise = rng.uniform(-1, 1)
+        low += 0.045 * (noise - low)
+        high += (0.50 - 0.30 * min(t, 1)) * (noise - high)
+        jet = min(t / 0.060, 1) * math.exp(-2.2 * t) * min((n - 1 - i) / (0.14 * RATE), 1)
+        phase += math.tau * (240 + 370 * math.exp(-3.3 * t)) / RATE
+        pipe = math.sin(phase) + 0.19 * math.sin(phase * 2)
+        value = jet * (0.64 * (high - low) + 0.060 * pipe)
+        seat = t - 0.81
+        if seat > 0:
+            value += 0.10 * min(seat / 0.003, 1) * math.exp(-53 * seat) * math.sin(math.tau * 178 * seat)
+        samples.append(round(value * 32767))
+    samples[-1] = 0
+    return samples
+
+
+def write_wav(name, samples):
+    with wave.open(str(ROOT / f"{name}.wav"), "wb") as output:
+        output.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+        output.writeframes(struct.pack(f"<{len(samples)}h", *samples))
+
+
 if __name__ == "__main__":
     ROOT.mkdir(parents=True, exist_ok=True)
     for kind in ("ventilation", "steam", "electrical", "drive"):
-        samples = build(kind)
-        with wave.open(str(ROOT / f"{kind}.wav"), "wb") as output:
-            output.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
-            output.writeframes(struct.pack(f"<{len(samples)}h", *samples))
-    print("Built four original equipment loops")
+        write_wav(kind, build(kind))
+    write_wav("sluice_equalize", equalization())
+    print("Built four equipment loops and a pressure equalization one-shot")

@@ -6,6 +6,7 @@
 #include "relaygame/world_irradiance.h"
 #include "relaygame/world_scene_renderer.h"
 
+#include <cmath>
 #include <doctest/doctest.h>
 #include <fstream>
 #include <limits>
@@ -277,4 +278,47 @@ TEST_CASE("irradiance visibility preserves authored hit order across spatial lea
     CHECK(bake_irradiance_probes(scene, settings).probes == reference.probes);
     std::swap(scene.triangles[0], scene.triangles[1]);
     CHECK_FALSE(bake_irradiance_probes(scene, settings).probes == reference.probes);
+}
+
+TEST_CASE("irradiance batches match scalar triangles across short leaves and depth caps")
+{
+    // Odd counts exercise the final partial group. Coplanar duplicates test authored
+    // order, and degenerate and nearly parallel faces must never mask a later hit.
+    for (std::size_t count = 1; count <= 23; ++count)
+    {
+        std::vector<IrradianceTriangle> triangles;
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const float z = 1.F + static_cast<float>(i % 3);
+            IrradianceTriangle t{{-2, -2, z}, {2, -2, z}, {-2, 2, z}, {}};
+            if (i % 5 == 0)
+                t.c = t.b;
+            triangles.push_back(t);
+        }
+        const detail::BakeTriangles<detail::ProbeBake::irradiance> visibility{triangles};
+        const detail::BakeTriangles<detail::ProbeBake::irradiance> sparse{triangles, 0};
+        for (const auto origin : {glm::vec3{-.5F, -.5F, 0.F}, glm::vec3{-2.F, -2.F, 0.F}, glm::vec3{4, 5, 0}})
+            for (const auto d :
+                 {glm::vec3{.25F, -.25F, 1},
+                  glm::vec3{-.125F, .5F, 1},
+                  glm::vec3{-0.F, 0, 1},
+                  glm::vec3{1, 1, 1.e-12F},
+                  glm::vec3{.25F, .25F, -1}})
+                for (const float bound : {1.F, std::nextafter(1.F, 2.F), 3.F, std::numeric_limits<float>::infinity()})
+                {
+                    float expected = bound, distance = bound;
+                    const IrradianceTriangle* first = nullptr;
+                    for (const auto& t : triangles)
+                        if (const float hit = detail::intersect(origin, d, t); hit < expected)
+                        {
+                            first = &t;
+                            expected = hit;
+                        }
+                    REQUIRE(visibility.hit(origin, d, distance) == first);
+                    REQUIRE(distance == expected);
+                    distance = bound;
+                    REQUIRE(sparse.hit(origin, d, distance) == first);
+                    REQUIRE(distance == expected);
+                }
+    }
 }

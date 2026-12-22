@@ -7,13 +7,21 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <queue>
 #include <sstream>
 #include <stdexcept>
 
 namespace RelayGame
 {
+    namespace
+    {
+        auto is_decal(const RelayCore::EntitySpawnData& entity) -> bool
+        {
+            const auto kind = entity.properties.find("kind");
+            return entity.classname == "world_effect" && kind != entity.properties.end() && kind->second == "decal";
+        }
+    } // namespace
+
     void LevelEditorDocument::add_enemy(glm::vec3 position)
     {
         checkpoint();
@@ -32,19 +40,8 @@ namespace RelayGame
             return;
         if (std::filesystem::path{path}.extension() == ".rcmodel")
         {
-            const auto model = RelayCore::render::read_model_asset(RelayCore::core::asset_path(path));
-            RelayCore::physics::Aabb box{
-                glm::vec3{std::numeric_limits<float>::max()},
-                glm::vec3{-std::numeric_limits<float>::max()}
-            };
-            for (const auto& part : model.parts)
-                for (const auto& vertex : model.meshes[part.mesh].geometry.vertices)
-                {
-                    const auto position = glm::vec3{part.transform * glm::vec4{vertex.position, 1}};
-                    box.mins = glm::min(box.mins, position);
-                    box.maxs = glm::max(box.maxs, position);
-                }
-            model_bounds_.emplace(path, box);
+            const auto bounds = RelayCore::render::read_model_bounds(RelayCore::core::asset_path(path));
+            model_bounds_.emplace(path, RelayCore::physics::Aabb{bounds.mins, bounds.maxs});
             return;
         }
         const auto mesh = RelayCore::render::load_obj_mesh(RelayCore::core::asset_path(path));
@@ -237,11 +234,31 @@ namespace RelayGame
             }
     }
 
+    void LevelEditorDocument::rotate_effect_quarter_turn()
+    {
+        if (!selection_ || !selection_->entity)
+            return;
+        const auto& entity = level_.entities[selection_->index];
+        if (entity.classname == "world_effect")
+            set_angles(entity.angles + (is_decal(entity) ? glm::vec3{0, 0, 90} : glm::vec3{90, 0, 0}));
+    }
+
+    auto LevelEditorDocument::attach_decal(glm::vec3 origin, glm::vec3 direction) -> bool
+    {
+        return selection_ && selection_->entity && is_decal(level_.entities[selection_->index])
+               && place_selected_on_surface(origin, direction, std::nullopt, 30);
+    }
+
     auto LevelEditorDocument::place_on_surface(glm::vec3 origin, glm::vec3 direction, float grid) -> bool
     {
-        if (!selection_ || !(grid > 0))
-            return false;
-        float nearest = 100;
+        return selection_ && grid > 0 && place_selected_on_surface(origin, direction, grid, 100);
+    }
+
+    auto LevelEditorDocument::place_selected_on_surface(
+        glm::vec3 origin, glm::vec3 direction, std::optional<float> grid, float range
+    ) -> bool
+    {
+        float nearest = range;
         const RelayCore::BlockoutSolid* surface = nullptr;
         for (std::size_t i = 0; i < level_.solids.size(); ++i)
         {
@@ -271,10 +288,22 @@ namespace RelayGame
                     sign = side;
                 }
             }
+        auto center = grid ? glm::round(hit / *grid) * *grid : hit;
         checkpoint();
         if (selection_->entity)
         {
             auto& entity = level_.entities[selection_->index];
+            if (is_decal(entity))
+            {
+                // A decal is a plane; its pick marker is not a physical placement extent.
+                entity.origin = glm::clamp(center, surface->mins, surface->maxs);
+                entity.origin[axis] = hit[axis] + sign * .008F;
+                entity.angles.x = axis == 0 ? sign * 90 : (axis == 2 && sign < 0 ? 180.F : 0.F);
+                entity.angles.y = axis == 1 ? -sign * 90 : 0.F;
+                entity.has_angles = true;
+                changed();
+                return true;
+            }
             if (entity.properties.contains("mount_axis") && axis != 1)
             {
                 const auto old_axis = entity.properties.at("mount_axis").back();
@@ -295,7 +324,6 @@ namespace RelayGame
         }
         const auto box = bounds(*selection_);
         const auto size = box.maxs - box.mins;
-        auto center = glm::round(hit / grid) * grid;
         center[axis] = hit[axis] + sign * (size[axis] * .5F + .005F);
         if (selection_->entity)
         {

@@ -1,9 +1,12 @@
 #include "relaygame/world_environment.h"
 
+#include "relaycore/gameplay/interaction_descriptors.h"
+
 #include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <glm/trigonometric.hpp>
+#include <optional>
 #include <stdexcept>
 
 namespace RelayGame
@@ -12,6 +15,7 @@ namespace RelayGame
     {
         std::vector<EnvironmentEffect> result;
         int light_index = 0;
+        std::optional<std::vector<RelayCore::gameplay::DoorDesc>> doors;
         for (const auto& entity : level.entities)
         {
             if (entity.classname != "world_effect" && entity.classname != "render_light")
@@ -64,8 +68,22 @@ namespace RelayGame
                     effect.kind = EnvironmentKind::Sparks;
                 else if (kind == "decal")
                     effect.kind = EnvironmentKind::Decal;
-                else
-                    throw std::runtime_error("world_effect.kind must be fan, steam, sparks or decal: " + kind);
+                else if (kind == "line_repeater")
+                    effect.kind = EnvironmentKind::LineRepeater;
+                else if (kind == "door_louvers")
+                {
+                    if (!doors)
+                        doors = RelayCore::gameplay::InteractionDescriptorBuilder{level}.build().doors;
+                    const auto name = property("door");
+                    const auto linked = std::ranges::find(*doors, name, &RelayCore::gameplay::DoorDesc::name);
+                    if (name.empty() || linked == doors->end())
+                        throw std::runtime_error("world_effect.door_louvers needs an existing door: " + name);
+                    effect.kind = EnvironmentKind::DoorLouvers;
+                    effect.door_entity = linked->authored_entity_index;
+                } else
+                    throw std::runtime_error(
+                        "world_effect.kind must be fan, steam, sparks, decal, line_repeater or door_louvers: " + kind
+                    );
                 if (entity.properties.contains("audio_forward_offset"))
                 {
                     effect.audio_forward_offset = number("audio_forward_offset", 0);
@@ -76,9 +94,25 @@ namespace RelayGame
                         throw std::runtime_error("world_effect.audio_forward_offset exceeds finite coordinates");
                 }
                 effect.mark = property("mark", "arrow");
+                if (effect.kind == EnvironmentKind::LineRepeater
+                    && (effect.required_target.empty() || (effect.mark != "01" && effect.mark != "02")))
+                    throw std::runtime_error("world_effect.line_repeater needs required_target and mark 01 or 02");
                 if (effect.kind == EnvironmentKind::Decal && effect.mark != "arrow" && effect.mark != "warning"
                     && effect.mark != "01" && effect.mark != "02" && effect.mark != "03")
                     throw std::runtime_error("world_effect.mark must be arrow, warning, 01, 02 or 03");
+            }
+            if (entity.classname == "render_light" && entity.properties.contains("status_target"))
+            {
+                const auto target = property("status_target");
+                if (target.empty() || effect.fixture_width <= 0)
+                    throw std::runtime_error("render_light.status_target needs a target and a visible fixture");
+                result.push_back(effect);
+                // The indicator has its own power supply, not a second local light or a gameplay trigger.
+                effect.kind = EnvironmentKind::StatusStrip;
+                effect.light_index = -1;
+                effect.required_target = target;
+                effect.stop_target.clear();
+                effect.delay = 0;
             }
             result.push_back(std::move(effect));
         }
@@ -107,6 +141,14 @@ namespace RelayGame
                 if (effect.damaged && std::fmod(effect.age, 2.7F) < 0.20F)
                     target *= 0.08F;
                 effect.strength = target;
+            } else if (effect.kind == EnvironmentKind::StatusStrip)
+            {
+                // A slow breathing length rather than blinking the room illumination.
+                effect.phase = .50F - .25F * std::cos(effect.age * 2.0943951F);
+                effect.strength = std::clamp(effect.strength + (active ? dt : -dt), 0.F, 1.F);
+            } else if (effect.kind == EnvironmentKind::LineRepeater)
+            {
+                effect.strength = std::clamp(effect.strength + (target > 0 ? dt : -dt) * 1.5F, 0.F, 1.F);
             } else if (effect.kind == EnvironmentKind::Fan || effect.kind == EnvironmentKind::Steam)
             {
                 // Exponential response keeps startup and coast-down independent of frame rate.
@@ -116,6 +158,24 @@ namespace RelayGame
             } else
                 effect.strength = target;
         }
+    }
+
+    void settle_restored_world_environment(std::span<EnvironmentEffect> effects, std::span<const std::string> targets)
+    {
+        update_world_environment(effects, targets, 0);
+        update_world_environment(effects, targets, 30);
+        // The new spatial voices have not started yet. Keep spark flashes on the electrical WAV's
+        // first burst, not on the artificial 30-second warmup used for machinery and delayed targets.
+        for (auto& effect : effects)
+            if (effect.kind == EnvironmentKind::Sparks)
+                effect.age = 0;
+    }
+
+    auto fan_motor_pitch(const EnvironmentEffect& fan) noexcept -> float
+    {
+        // Start one octave below the recorded motor; the turning blades and the sound
+        // reach running speed together. Strength still controls when the fan is audible.
+        return std::lerp(0.5F, 1.0F, fan.strength);
     }
 
     auto environment_sound_origin(const EnvironmentEffect& effect) noexcept -> glm::vec3

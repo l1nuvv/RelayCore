@@ -271,7 +271,8 @@ namespace RelayCore::detail
     auto should_rotate_entity_size(const EntitySpawnData& entity) -> bool
     {
         const std::string_view kind = property_kind_or_empty(entity);
-        return kind == "door" || kind == "trigger" || kind == "pickup" || kind == "zone";
+        return kind == "door" || kind == "trigger" || kind == "pickup" || kind == "zone"
+               || entity.classname == "level_exit";
     }
 
     auto property_or_empty(const EntitySpawnData& entity, std::string_view key) -> std::string_view
@@ -344,66 +345,28 @@ namespace RelayCore::detail
         return transformed;
     }
 
-    auto build_module_name_remap(const ModuleTemplateData& module_template, const std::string& prefix)
-        -> std::unordered_map<std::string, std::string>
+    auto collect_module_names(const ModuleTemplateData& module_template) -> ModuleLocalNames
     {
-        std::unordered_map<std::string, std::string> remap{};
-        if (prefix.empty())
-        {
-            return remap;
-        }
-
-        remap.reserve(module_template.entities.size() * 2);
+        ModuleLocalNames names{};
         for (const EntitySpawnData& entity : module_template.entities)
         {
-            if (const std::string_view targetname = property_or_empty(entity, "targetname"); !targetname.empty())
+            if (const auto targetname = property_or_empty(entity, "targetname"); !targetname.empty())
             {
-                remap.emplace(std::string{targetname}, prefix + std::string{targetname});
+                names.targetnames.emplace(targetname);
             }
-
             if (property_kind_or_empty(entity) == "pickup")
             {
-                if (const std::string_view item_id = property_or_empty(entity, "item_id"); !item_id.empty())
+                if (const auto item_id = property_or_empty(entity, "item_id"); !item_id.empty())
                 {
-                    remap.emplace(std::string{item_id}, prefix + std::string{item_id});
+                    names.item_ids.emplace(item_id);
                 }
             }
         }
-
-        return remap;
-    }
-
-    void remap_property_value(
-        EntitySpawnData& entity,
-        std::string_view key,
-        const std::unordered_map<std::string, std::string>& remap,
-        const bool create_mapping_if_missing,
-        const std::string& prefix
-    )
-    {
-        const auto found = entity.properties.find(std::string{key});
-        if (found == entity.properties.end() || found->second.empty())
-        {
-            return;
-        }
-
-        const auto mapped = remap.find(found->second);
-        if (mapped != remap.end())
-        {
-            found->second = mapped->second;
-            return;
-        }
-
-        if (create_mapping_if_missing && !prefix.empty())
-        {
-            found->second = prefix + found->second;
-        }
+        return names;
     }
 
     auto apply_module_name_prefix(
-        const EntitySpawnData& entity,
-        const std::string& prefix,
-        const std::unordered_map<std::string, std::string>& remap
+        const EntitySpawnData& entity, const std::string& prefix, const ModuleLocalNames& names
     ) -> EntitySpawnData
     {
         if (prefix.empty())
@@ -412,10 +375,24 @@ namespace RelayCore::detail
         }
 
         EntitySpawnData transformed = entity;
-        remap_property_value(transformed, "targetname", remap, true, prefix);
-        remap_property_value(transformed, "item_id", remap, true, prefix);
-        remap_property_value(transformed, "target", remap);
-        remap_property_value(transformed, "required_item", remap);
+        for (auto& [key, value] : transformed.properties)
+        {
+            if (value.empty())
+            {
+                continue;
+            }
+
+            const bool declaration = key == "targetname" || key == "item_id";
+            const bool local_reference = (key == "target" || key == "required_item") &&
+                                         (names.targetnames.contains(value) || names.item_ids.contains(value));
+            // A chained signal names a receiver, never an inventory item.
+            const bool local_signal = (key == "chain_target" || key == "on_activate_target") &&
+                                      names.targetnames.contains(value);
+            if (declaration || local_reference || local_signal)
+            {
+                value.insert(0, prefix);
+            }
+        }
         return transformed;
     }
 } // namespace RelayCore::detail

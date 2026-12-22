@@ -11,10 +11,13 @@
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/ElementUtilities.h>
 #include <RmlUi/Core/Elements/ElementFormControl.h>
+#include <RmlUi/Core/Elements/ElementFormControlSelect.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -126,6 +129,8 @@ int main(int argc, char** argv)
             SDL_setenv_unsafe(profile_variable, user_path.string().c_str(), 1) == 0,
             "Cannot isolate playtest profile"
         );
+        std::filesystem::create_directories(user_path);
+        std::ofstream{user_path / "player_settings.toml"} << "camera_motion = 0.555\n";
         auto delegate = RelayGame::make_demo_game();
         delegate->on_startup(services);
         if (previous_profile)
@@ -157,10 +162,11 @@ int main(int argc, char** argv)
             require(element != nullptr, "Missing authored player UI control");
             return element;
         };
-        const auto key = [&](SDL_Scancode scan, SDL_Keycode code) {
+        const auto key = [&](SDL_Scancode scan, SDL_Keycode code, bool repeat = false) {
             SDL_Event event{};
             event.type = SDL_EVENT_KEY_DOWN;
             event.key.scancode = scan;
+            event.key.repeat = repeat;
             event.key.key = code;
             renderer.process_event(event);
             game.on_event(event, services);
@@ -295,10 +301,68 @@ int main(int argc, char** argv)
         renderer.on_resize(1280, 720);
         SDL_PumpEvents();
         (void) draw("");
+        require(!control("practice-route")->IsVisible(true), "Practice needs a selected standalone route");
         require(control("continue")->HasAttribute("disabled"), "Continue without a save must be disabled");
         require(control("continue")->IsPseudoClassSet("disabled"), "Disabled action lost its visual state");
         key(SDL_SCANCODE_TAB, SDLK_TAB);
         require(renderer.player_ui().has_focused_control(), "Tab did not focus a menu control");
+        const auto dismiss_list = [&](const char* id, bool open_with_mouse) {
+            auto* select = dynamic_cast<Rml::ElementFormControlSelect*>(control(id));
+            require(select != nullptr, "Missing menu select");
+            if (open_with_mouse)
+                click(id);
+            else
+            {
+                require(select->Focus(), "Cannot focus menu select");
+                key(SDL_SCANCODE_RETURN, SDLK_RETURN);
+            }
+            require(select->IsSelectBoxVisible(), "The menu list did not open");
+            const auto selected = select->GetValue();
+            key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+            require(!select->IsSelectBoxVisible() && select->GetValue() == selected, "Esc did not dismiss the list");
+            require(Rml::GetContext("player")->GetFocusElement() == select, "Dismissing a list lost keyboard focus");
+        };
+        dismiss_list("scenario", true);
+        change("scenario", "levels/signal_exchange.toml");
+        (void) draw("");
+        require(
+            !control("new-game")->IsVisible(true) && control("practice-route")->IsVisible(true),
+            "Signal Exchange exposed a campaign-overwrite action"
+        );
+        click("practice-route");
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        require(
+            control("menu-title")->GetInnerRML() == "Узел связи"
+                && control("pause-objective-title")->GetInnerRML().find("Задача 1/4") != std::string::npos,
+            "The route picker did not open the standalone puzzle"
+        );
+        click("to-menu");
+        require(!std::filesystem::exists(user_path / "progress.toml"), "The standalone puzzle created a campaign save");
+        change("scenario", "levels/sluice_gallery.toml");
+        (void) draw("");
+        require(
+            !control("new-game")->IsVisible(true) && control("practice-route")->IsVisible(true),
+            "Sluice Gallery exposed a campaign-overwrite action"
+        );
+        click("practice-route");
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        require(control("menu-title")->GetInnerRML() == "Шлюзовая галерея", "The gallery did not open from the picker");
+        click("to-menu");
+        require(!std::filesystem::exists(user_path / "progress.toml"), "The gallery created a campaign save");
+        change("scenario", "levels/service_shaft.toml");
+        (void) draw("");
+        require(
+            !control("new-game")->IsVisible(true) && control("practice-route")->IsVisible(true),
+            "Service Shaft exposed a campaign-overwrite action"
+        );
+        click("practice-route");
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        require(control("menu-title")->GetInnerRML() == "Сервисная шахта", "Practice did not open the shaft");
+        click("to-menu");
+        require(!std::filesystem::exists(user_path / "progress.toml"), "Service Shaft created a campaign save");
         change("scenario", "levels/pressure_transfer.toml");
         click("new-game");
         require(
@@ -313,19 +377,38 @@ int main(int argc, char** argv)
         game.on_update(frame, services);
         require(delegate->frame_rate_limit() == 0, "Gameplay inherited the pause limit");
         (void) draw("gameplay");
+        auto* practice_clock = Rml::GetContext("player")->GetDocument("hud")->GetElementById("practice-clock");
+        require(practice_clock && !practice_clock->IsVisible(true), "Campaign showed the trial clock");
         const auto initial = renderer.player_diagnostics();
         key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
         require(!window.relative_mouse_mode() && renderer.player_ui().captures_input(), "Pause did not block gameplay");
         require(delegate->frame_rate_limit() == 60, "Pause must limit presentation to 60 FPS");
         (void) draw("pause");
+        require(!control("practice-restart")->IsVisible(true), "Campaign offered a practice restart");
         require(control("settings-button")->Focus(), "Menu button cannot receive keyboard focus");
         key(SDL_SCANCODE_RETURN, SDLK_RETURN);
         require(delegate->frame_rate_limit() == 60, "Pause settings lost the frame limit");
         (void) draw("settings");
         require(control("volume")->IsVisible(true), "Keyboard did not open settings");
+        const auto settings_visible = [&] {
+            game.on_ui(services);
+            Rml::GetContext("player")->Update();
+            return control("volume")->IsVisible(true);
+        };
+        key(SDL_SCANCODE_RETURN, SDLK_RETURN, true);
+        require(settings_visible(), "Holding Enter closed settings again");
+        key(SDL_SCANCODE_SPACE, SDLK_SPACE);
+        require(!settings_visible(), "A fresh Space press did not close settings");
+        key(SDL_SCANCODE_SPACE, SDLK_SPACE, true);
+        require(!settings_visible(), "Holding Space reopened settings");
+        key(SDL_SCANCODE_SPACE, SDLK_SPACE);
+        require(settings_visible(), "A second Space press did not reopen settings");
+        dismiss_list("vsync", false);
+        require(settings_visible() && delegate->frame_rate_limit() == 60, "Dismissing a list left pause settings");
         change("volume", "0.35");
         change("fov", "82");
         change("sensitivity", "2.5");
+        change("invert-mouse-y", "1");
         const auto camera_position = renderer.camera().position();
         for (const char* value : {"3", "1", "2", "3"})
         {
@@ -359,6 +442,8 @@ int main(int argc, char** argv)
             );
             click("save-settings");
             const auto saved = RelayGame::load_player_settings(user_path / "player_settings.toml", {});
+            require(saved.invert_mouse_y, "Changing the graphics preset discarded inverted mouse look");
+            require(saved.camera_motion == .555F, "Displaying the slider rounded an untouched profile setting");
             require(
                 static_cast<int>(RelayGame::graphics_preset(saved)) == std::stoi(value) && saved.fov == 82
                     && std::abs(saved.volume - .35F) < .001F,
@@ -374,7 +459,23 @@ int main(int argc, char** argv)
         change("dof-quality", "1");
         change("motion-blur-quality", "2");
         change("taa", "1");
-        change("render-scale", "0.67");
+        {
+            RelayCore::log::flush();
+            std::ifstream log{RelayCore::log::latest_log_path(), std::ios::binary | std::ios::ate};
+            require(log.good(), "Cannot inspect render backend preparations");
+            auto* scale = dynamic_cast<Rml::ElementFormControl*>(control("render-scale"));
+            require(scale != nullptr, "Missing render scale control");
+            for (const char* value : {"0.83", "0.75", "0.67"})
+                scale->SetValue(value);
+            game.on_update({}, services);
+            RelayCore::log::flush();
+            int preparations = 0;
+            constexpr auto prepare = "Backend preparation begin: operation=recreate reason=graphics_settings";
+            for (std::string line; std::getline(log, line);)
+                if (line.find(prepare) != std::string::npos)
+                    ++preparations;
+            require(preparations == 1, "Intermediate render scale positions rebuilt the backend");
+        }
         change("dynamic-resolution", "1");
         require(
             renderer.config().hdr_enabled && renderer.config().bloom_enabled && renderer.config().ssao_enabled
@@ -456,13 +557,34 @@ int main(int argc, char** argv)
                 && !control("settings-message")->GetInnerRML().empty(),
             "Failed settings save did not keep the settings panel open in Pause"
         );
+        change("volume", "0.12");
+        change("fov", "91");
+        change("vsync", settings.vsync ? "0" : "1");
+        change("invert-mouse-y", "0");
+        click("revert-settings");
+        (void) draw("");
+        require(
+            control("revert-settings")->HasAttribute("disabled") && control("settings-message")->GetInnerRML().empty()
+                && renderer.config().hdr_enabled == settings.hdr_enabled
+                && renderer.config().render_scale == settings.render_scale
+                && window.vsync_enabled() == settings.vsync
+                && control("volume-label")->GetInnerRML() == "35 %" && control("fov-label")->GetInnerRML() == "82°"
+                && RelayGame::load_player_settings(user_path / "player_settings.toml", {}) == settings,
+            "Revert did not restore the last saved custom profile with the settings write path blocked"
+        );
+        change("hdr", "0");
         std::filesystem::remove(blocked_settings);
+        auto* volume = dynamic_cast<Rml::ElementFormControl*>(control("volume"));
+        require(volume && volume->Focus(), "Cannot focus the volume slider");
+        const auto volume_before_close = volume->GetValue();
         key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
         (void) draw("");
         require(
             delegate->frame_rate_limit() == 60 && !control("volume")->IsVisible(true),
             "Escape did not close visible settings without resuming gameplay"
         );
+        key(SDL_SCANCODE_RIGHT, SDLK_RIGHT);
+        require(volume->GetValue() == volume_before_close, "A hidden volume slider still accepted arrow keys");
         click("settings-button");
         click("resume");
         require(delegate->frame_rate_limit() == 0, "Resume retained the pause limit");
@@ -482,6 +604,137 @@ int main(int argc, char** argv)
         click("to-menu");
         require(renderer.player_ui().captures_input(), "Save and menu lost UI focus");
         (void) draw("");
+        key(SDL_SCANCODE_RETURN, SDLK_RETURN);
+        require(
+            window.relative_mouse_mode() && !renderer.player_ui().captures_input(),
+            "Enter after Save and Menu activated the hidden pause button instead of Continue"
+        );
+        // The freshly installed session must use the restored profile on its first mouse event.
+        const auto initial_yaw = services.camera().yaw_radians(), initial_pitch = services.camera().pitch_radians();
+        SDL_Event look{};
+        look.type = SDL_EVENT_MOUSE_MOTION;
+        look.motion.xrel = 12;
+        look.motion.yrel = 8;
+        renderer.process_event(look);
+        game.on_event(look, services);
+        game.on_update({}, services);
+        require(
+            std::abs(services.camera().yaw_radians() - initial_yaw - 12 * settings.sensitivity) < .0001F
+                && std::abs(services.camera().pitch_radians() - initial_pitch - 8 * settings.sensitivity) < .0001F,
+            "Continue did not keep inverted vertical look with unchanged horizontal sensitivity"
+        );
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        click("to-menu");
+        (void) draw("");
+        // Trying a different route must not destroy the live campaign, even on a chapter transition.
+        const auto progress_file = user_path / "progress.toml";
+        const auto progress_bytes = [&] {
+            std::ifstream input{progress_file, std::ios::binary};
+            return std::string{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+        };
+        const auto before_trial = progress_bytes();
+        const auto write_time = std::filesystem::last_write_time(progress_file);
+        change("scenario", "levels/foundation_intake.toml");
+        (void) draw("");
+        click("practice-route");
+        require(window.relative_mouse_mode(), "Starting a practice route required replacing the campaign");
+        (void) draw("");
+        require(
+            practice_clock->IsVisible(true) && practice_clock->GetInnerRML() == "Попытка 0:00,0",
+            "The first trial did not start its live clock at zero"
+        );
+        game.transition_to(
+            {.destination = RelayCore::core::asset_path("levels/foundation_pump.toml"), .entry = "arrival"}, services
+        );
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        require(
+            control("menu-title")->GetInnerRML().find("Насосная") != std::string::npos
+                && control("to-menu")->GetInnerRML() == "В главное меню",
+            "Practice did not reach the next chapter or incorrectly offered to save it"
+        );
+        // A zone at an isolated fixture entry finishes the run through the normal simulation update.
+        // The selected start is Intake, not the last chapter or this fixture.
+        const auto finish_map = directory.path() / "practice-finish.toml";
+        std::ofstream{finish_map} << R"(
+[[solid]]
+origin = [0,-0.1,0]
+size = [4,0.2,4]
+material = "concrete"
+[[entity]]
+classname = "player_spawn"
+origin = [0,0.02,0]
+[[entity]]
+classname = "level_entry"
+targetname = "arrival"
+origin = [0,0.02,0]
+[[entity]]
+classname = "mission_step"
+kind = "zone"
+origin = [0,1,0]
+size = [3,3,3]
+title = "Finish"
+)";
+        const auto finish_practice = [&] {
+            game.transition_to({.destination = finish_map, .entry = "arrival"}, services);
+            game.on_update(frame, services);
+            (void) draw("");
+            require(control("practice-replay")->IsVisible(true), "A finished practice did not offer replay");
+            return control("practice-best")->GetInnerRML();
+        };
+        click("resume");
+        const auto first_best = finish_practice();
+        require(first_best.starts_with("Лучшее за этот запуск: "), "Practice did not report its session best");
+        click("practice-replay");
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        require(
+            control("menu-title")->GetInnerRML() == "Мастерская сектора 01"
+                && control("pause-objective-title")->GetInnerRML().find("Задача 1/") != std::string::npos,
+            "Replay did not return to fresh progress on the originally selected route"
+        );
+        click("resume");
+        for (int tick = 0; tick != 30; ++tick)
+            game.on_update(frame, services);
+        (void) draw("");
+        require(practice_clock->GetInnerRML().find("Сверх рекорда +") != std::string::npos, "Missing overrun");
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        click("practice-restart");
+        const auto frozen = control("description")->GetInnerRML();
+        for (int tick = 0; tick != 60; ++tick)
+            game.on_update(frame, services);
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        require(
+            control("resume")->IsVisible(true) && !control("practice-restart-prompt")->IsVisible(true)
+                && control("description")->GetInnerRML() == frozen,
+            "Dismissing the restart advanced, resumed or reset the attempt"
+        );
+        click("practice-restart");
+        click("practice-restart-confirm");
+        (void) draw("");
+        require(
+            window.relative_mouse_mode() && practice_clock->GetInnerRML().starts_with("Попытка 0:00,0")
+                && practice_clock->GetInnerRML().find("До рекорда") != std::string::npos,
+            "Restart did not reset the clock and preserve the route target"
+        );
+        for (int tick = 0; tick != 30; ++tick)
+            game.on_update(frame, services);
+        require(finish_practice() == first_best, "A slower practice replaced the previous best");
+        require(
+            control("played-time")->GetInnerRML() == "Время попытки: 0:00,52",
+            "The replay timer continued the previous attempt"
+        );
+        click("complete-menu");
+        (void) draw("");
+        require(
+            !before_trial.empty() && progress_bytes() == before_trial
+                && std::filesystem::last_write_time(progress_file) == write_time
+                && control("save-summary")->GetInnerRML().find("Перепуск давления") != std::string::npos,
+            "Practice or its inter-map transition replaced or rewrote the existing campaign slot"
+        );
         change("scenario", "levels/cooling_loop.toml");
         (void) draw("");
         require(
@@ -508,8 +761,13 @@ int main(int argc, char** argv)
                        == RelayCore::core::asset_path("levels/pressure_transfer.toml").string(),
             "Changing the route allowed a stale confirmation to replace the saved game"
         );
+        click("settings-button");
+        change("fov", "91");
+        std::filesystem::create_directory(blocked_settings);
+        click("revert-settings");
         click("continue");
-        require(window.relative_mouse_mode(), "Continue did not start saved gameplay");
+        require(window.relative_mouse_mode(), "Continue after Revert tried to save discarded settings");
+        std::filesystem::remove(blocked_settings);
         game.transition_to({.destination = RelayCore::core::asset_path("levels/missing-rmlui-test.toml")}, services);
         (void) draw("transition-error");
         require(

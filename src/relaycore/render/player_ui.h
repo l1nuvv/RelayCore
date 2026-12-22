@@ -28,6 +28,7 @@ namespace RelayCore::render
         auto captures_input() const noexcept -> bool;
         auto visible() const noexcept -> bool;
         auto has_focused_control() const noexcept -> bool;
+        auto dismiss_open_select() -> bool;
         auto wants_text_input() const noexcept -> bool;
         void prepare(int width, int height);
         void prepare_fonts(int width, int height);

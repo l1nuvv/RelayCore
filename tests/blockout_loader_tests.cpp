@@ -28,6 +28,27 @@ TEST_CASE("blockout loader preserves integer properties instead of converting th
     CHECK(level.entities.front().properties.at("enabled") == "false");
 }
 
+TEST_CASE("blockout loader rejects a single TOML table where a level section requires an array")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto path = temp.path() / "wrong_section.toml";
+    for (const char* section : {
+             "solid_template", "module_template", "module_instance", "solid_instance",
+             "solid", "solid_group", "entity", "entity_group"
+         })
+    {
+        CAPTURE(section);
+        {
+            std::ofstream out{path};
+            REQUIRE(out.is_open());
+            out << "# Map section with a missing bracket pair\n[" << section << "]\n";
+        }
+        const auto expected = "[[" + std::string{section} + "]]' at line 2, column 1";
+        CHECK_THROWS_WITH(static_cast<void>(RelayCore::load_blockout_level(path)), doctest::Contains(expected));
+    }
+}
+
 TEST_CASE("blockout loader rejects non-finite and unrepresentable geometry values")
 {
     RelayCore::test::ScopedTempDirectory temp;
@@ -418,6 +439,140 @@ TEST_CASE("blockout loader supports solid template instances")
 
     std::filesystem::remove(path);
     RelayCore::log::shutdown();
+}
+
+TEST_CASE("module rotation keeps the campaign exit aligned with its completion zone")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto path = temp.path() / "intake_exit.toml";
+    for (const int rotation : {0, 90, 180, 270})
+    {
+        CAPTURE(rotation);
+        {
+            std::ofstream out{path};
+            REQUIRE(out.is_open());
+            out << R"([[module_template]]
+name = "intake_exit"
+entities = [
+  { classname = "mission_step", kind = "zone", origin = [0,0,4.5], size = [2,2,1], title = "Exit" },
+  { classname = "level_exit", origin = [0,0,4.5], size = [2,2,1], next_map = "levels/foundation_pump.toml", next_entry = "arrival" },
+]
+[[module_instance]]
+template = "intake_exit"
+offset = [12,0,9]
+rotation_y = )" << rotation;
+        }
+        const auto level = RelayCore::load_blockout_level(path);
+        REQUIRE(level.entities.size() == 2);
+        const auto& zone = level.entities[0];
+        const auto& exit = level.entities[1];
+        CHECK(exit.origin == zone.origin);
+        CHECK(exit.properties.at("size") == zone.properties.at("size"));
+        CHECK(exit.properties.at("size") == ((rotation % 180 == 0) ? "2 2 1" : "1 2 2"));
+        CHECK(exit.properties.at("next_map") == "levels/foundation_pump.toml");
+        CHECK(exit.properties.at("next_entry") == "arrival");
+    }
+}
+
+TEST_CASE("prefixed pump controls signal their own module without stealing an external receiver")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto path = temp.path() / "pump_controls.toml";
+    {
+        std::ofstream out{path};
+        REQUIRE(out.is_open());
+        out << R"([[module_template]]
+name = "pump"
+entities = [
+  { classname = "gameplay_entity", kind = "door", targetname = "pump_door", origin = [0,0,6] },
+  { classname = "gameplay_entity", kind = "panel", targetname = "pump_button", target = "pump_door", locked = true, signal_action = "unlock" },
+  { classname = "gameplay_entity", kind = "terminal", target = "pump_running", action = "activate_target", chain_target = "pump_button" },
+  { classname = "gameplay_entity", kind = "terminal", target = "aux_running", action = "activate_target", on_activate_target = "pump_button" },
+  { classname = "gameplay_entity", kind = "pickup", item_id = "shared_gate" },
+  { classname = "gameplay_entity", kind = "terminal", target = "dispatch", action = "activate_target", chain_target = "shared_gate" },
+]
+[[module_instance]]
+template = "pump"
+name_prefix = "A/"
+[[module_instance]]
+template = "pump"
+name_prefix = "B/"
+offset = [12,0,0]
+[[entity]]
+classname = "gameplay_entity"
+kind = "door"
+targetname = "shared_gate"
+origin = [30,0,6]
+)";
+    }
+    const auto level = RelayCore::load_blockout_level(path);
+    REQUIRE(level.entities.size() == 13);
+    for (const std::size_t base : {0U, 6U})
+    {
+        const auto& button = level.entities[base + 1].properties.at("targetname");
+        CHECK(button == (base == 0 ? "A/pump_button" : "B/pump_button"));
+        CHECK(level.entities[base + 2].properties.at("chain_target") == button);
+        CHECK(level.entities[base + 3].properties.at("on_activate_target") == button);
+        CHECK(level.entities[base + 5].properties.at("chain_target") == "shared_gate");
+    }
+}
+
+TEST_CASE("mission objectives follow document order across direct, grouped and instanced entries")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto path = temp.path() / "mixed_objectives.toml";
+    {
+        std::ofstream out{path};
+        REQUIRE(out.is_open());
+        out << R"([[module_template]]
+name = "two_zones"
+entities = [
+  { classname = "mission_step", kind = "zone", origin = [1,0,0] },
+  { classname = "mission_step", kind = "zone", origin = [2,0,0] },
+]
+[[entity_group]]
+classname = "mission_step"
+kind = "zone"
+entries = [{origin = [0,0,0]}]
+[[module_instance]]
+template = "two_zones"
+[[entity]]
+classname = "info_player_start"
+[[entity]]
+classname = "mission_step"
+kind = "zone"
+origin = [3,0,0]
+[[module_instance]]
+template = "two_zones"
+offset = [3,0,0]
+[[entity_group]]
+classname = "mission_step"
+kind = "zone"
+entries = [{origin = [6,0,0]}, {origin = [7,0,0]}]
+[[entity]]
+classname = "mission_step"
+kind = "zone"
+origin = [8,0,0]
+)";
+    }
+    const auto level = RelayCore::load_blockout_level(path);
+    REQUIRE(level.entities.size() == 10);
+    REQUIRE(level.entity_sources.size() == level.entities.size());
+    CHECK(level.entities[4].classname == "info_player_start"); // Non-mission runtime indices stay unchanged.
+    std::vector<int> order;
+    std::vector<std::uint32_t> placement_lines;
+    for (std::size_t i = 0; i < level.entities.size(); ++i)
+    {
+        if (level.entities[i].classname != "mission_step")
+            continue;
+        order.push_back(static_cast<int>(level.entities[i].origin.x));
+        placement_lines.push_back(level.entity_sources[i].placement_line);
+    }
+    CHECK(order == std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7, 8});
+    CHECK(placement_lines == std::vector<std::uint32_t>{0, 11, 11, 0, 19, 19, 0, 0, 0});
 }
 
 TEST_CASE("blockout loader supports module template instances")

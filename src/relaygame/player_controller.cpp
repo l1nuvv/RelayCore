@@ -52,6 +52,7 @@ namespace RelayGame
         RELAYCORE_PROFILE_FUNCTION();
         position_ = spawn_position;
         eye_offset_ = 0.0F;
+        crouched_ = false;
         velocity_ = glm::vec3{0.0F};
         motion_state_.position = spawn_position;
         motion_state_.velocity = glm::vec3{0.0F};
@@ -84,13 +85,14 @@ namespace RelayGame
 
     auto GroundedPlayerController::capture_state() const noexcept -> State
     {
-        return {position_, velocity_, {yaw_radians_, pitch_radians_}, grounded_};
+        return {position_, velocity_, {yaw_radians_, pitch_radians_}, grounded_, crouched_};
     }
 
     void GroundedPlayerController::restore_state(const State& state) noexcept
     {
         initialize(state.position, state.view_angles);
         velocity_ = state.velocity;
+        crouched_ = state.crouched;
         grounded_ = state.grounded;
         motion_state_.velocity = state.velocity;
         motion_state_.grounded = state.grounded;
@@ -150,7 +152,8 @@ namespace RelayGame
                 if (gameplay_mouse_input_enabled() && window.relative_mouse_mode())
                 {
                     pending_yaw_delta_ += event.motion.xrel * config_.mouse_sensitivity_radians;
-                    pending_pitch_delta_ -= event.motion.yrel * config_.mouse_sensitivity_radians;
+                    const float vertical_delta = event.motion.yrel * config_.mouse_sensitivity_radians;
+                    pending_pitch_delta_ += config_.invert_mouse_y ? vertical_delta : -vertical_delta;
                 }
                 break;
             }
@@ -328,6 +331,8 @@ namespace RelayGame
         {
             input.sprint = true;
         }
+        input.grip_ladder = binding_pressed(config_.bindings.grip_ladder, key_states);
+        input.crouch = binding_pressed(config_.bindings.crouch, key_states);
         if (binding_pressed(config_.bindings.slow, key_states))
         {
             input.slow = true;
@@ -384,7 +389,7 @@ namespace RelayGame
     auto GroundedPlayerController::eye_position_world() const noexcept -> glm::vec3
     {
         RELAYCORE_PROFILE_FUNCTION();
-        return position_ + glm::vec3{0.0F, config_.eye_height + eye_offset_, 0.0F};
+        return position_ + glm::vec3{0.0F, config_.eye_height * stance_scale() + eye_offset_, 0.0F};
     }
 
     auto GroundedPlayerController::view_forward() const noexcept -> glm::vec3
@@ -401,7 +406,7 @@ namespace RelayGame
     auto GroundedPlayerController::player_bounds() const noexcept -> RelayCore::physics::Aabb
     {
         RELAYCORE_PROFILE_FUNCTION();
-        return RelayCore::physics::make_player_aabb(position_, config_.collider_radius, config_.collider_height);
+        return RelayCore::physics::make_player_aabb(position_, config_.collider_radius, config_.collider_height * stance_scale());
     }
 
     auto GroundedPlayerController::consume_use_pressed() noexcept -> bool

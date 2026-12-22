@@ -11,7 +11,7 @@
 
 namespace RelayCore::render
 {
-    auto shadow_frustum_planes(const glm::mat4& view_projection) -> std::array<glm::vec4, 6>
+    auto shadow_frustum_planes(const glm::mat4& view_projection) -> ShadowFrustum
     {
         const glm::vec4
             row0{view_projection[0][0], view_projection[1][0], view_projection[2][0], view_projection[3][0]};
@@ -21,22 +21,45 @@ namespace RelayCore::render
             row2{view_projection[0][2], view_projection[1][2], view_projection[2][2], view_projection[3][2]};
         const glm::vec4
             row3{view_projection[0][3], view_projection[1][3], view_projection[2][3], view_projection[3][3]};
-        return {row3 + row0, row3 - row0, row3 + row1, row3 - row1, row3 + row2, row3 - row2};
+        // Preserve the unnormalized plane equation: touching spheres must keep the same rounding.
+        const auto plane = [](const glm::vec4 equation) -> ShadowFrustumPlane {
+            return {equation, glm::length(glm::vec3{equation})};
+        };
+        return {plane(row3 + row0), plane(row3 - row0), plane(row3 + row1),
+                plane(row3 - row1), plane(row3 + row2), plane(row3 - row2)};
     }
 
     auto sphere_intersects_shadow_frustum(
-        const std::array<glm::vec4, 6>& planes,
+        const ShadowFrustum& planes,
         const glm::vec3& center,
         const float radius
     ) -> bool
     {
-        for (const glm::vec4& plane : planes)
+        for (const auto& plane : planes)
         {
-            const glm::vec3 normal{plane};
-            if (glm::dot(normal, center) + plane.w < -radius * glm::length(normal))
+            const glm::vec3 normal{plane.equation};
+            if (glm::dot(normal, center) + plane.equation.w < -radius * plane.normal_length)
                 return false;
         }
         return true;
+    }
+
+    void select_point_shadow_candidates(
+        const std::span<const ShadowCasterBounds> casters,
+        const LocalLight& light,
+        std::vector<ShadowCasterBounds>& candidates
+    )
+    {
+        // The six cube faces share this range, but still have separate frusta and ordered cache keys.
+        candidates.clear();
+        for (const auto& caster : casters)
+        {
+            const auto delta = glm::vec3(caster.sphere) - light.position;
+            const auto range = light.radius + caster.sphere.w;
+            if (glm::dot(delta, delta) > range * range)
+                continue;
+            candidates.push_back(caster);
+        }
     }
 
     auto choose_shadow_up(const glm::vec3& light_direction) -> glm::vec3

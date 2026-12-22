@@ -11,6 +11,7 @@ namespace RelayCore::render
         if (spheres.size() > 32)
             throw std::invalid_argument("Light tiles support at most 32 selected lights");
         LightTileMasks masks{};
+        uint32_t full_screen_mask = 0;
         for (uint32_t light = 0; light < spheres.size(); ++light)
         {
             const auto sphere = spheres[light];
@@ -33,9 +34,10 @@ namespace RelayCore::render
             }
             if (full)
             {
-                lower = glm::vec2{0};
-                upper = glm::vec2{1};
-            } else if (upper.x < 0 || upper.y < 0 || lower.x > 1 || lower.y > 1)
+                full_screen_mask |= uint32_t{1} << light;
+                continue;
+            }
+            if (upper.x < 0 || upper.y < 0 || lower.x > 1 || lower.y > 1)
                 continue;
             const auto first = glm::ivec2{
                 glm::floor(glm::clamp(lower - .00001F, 0.0F, 1.0F) * glm::vec2{light_tile_columns, light_tile_rows})
@@ -53,6 +55,10 @@ namespace RelayCore::render
                     masks[tile / 4][tile % 4] |= uint32_t{1} << light;
                 }
         }
+        // Near-plane lights cover every tile; apply their bits in a single pass.
+        if (full_screen_mask != 0)
+            for (auto& mask : masks)
+                static_cast<void>(mask |= full_screen_mask);
         return masks;
     }
 } // namespace RelayCore::render

@@ -42,16 +42,6 @@ namespace RelayGame
                 * glm::vec4{2 * io.MousePos.x / io.DisplaySize.x - 1, 1 - 2 * io.MousePos.y / io.DisplaySize.y, 1, 1};
             return glm::normalize(glm::vec3{point} / point.w - camera.position());
         }
-
-        auto object_label(const RelayCore::EntitySpawnData& entity) -> std::string
-        {
-            if (entity.classname == "player_spawn")
-                return "Старт игрока";
-            if (entity.classname == "render_light")
-                return "Свет";
-            const auto name = entity.properties.find("targetname");
-            return name == entity.properties.end() ? entity.classname : name->second;
-        }
     } // namespace
 
     void LevelEditor::enter(const RelayCore::BlockoutLevel& level, RelayCore::EngineServices& services)
@@ -559,6 +549,11 @@ namespace RelayGame
                 ImGui::TextWrapped("%s", reinterpret_cast<const char*>(utf8.c_str()));
                 ImGui::TreePop();
             }
+            if (ImGui::TreeNode("Объекты уровня"))
+            {
+                object_list_.draw(document_);
+                ImGui::TreePop();
+            }
             ImGui::SeparatorText("Добавить объект");
             ImGui::Checkbox("Размещать щелчком по поверхности", &place_by_click_);
             const auto object_count = document_.level().entities.size() + document_.level().solids.size();
@@ -683,7 +678,7 @@ namespace RelayGame
                             ImGui::EndCombo();
                         }
                         if (ImGui::Button("Повернуть на 90°"))
-                            document_.set_angles(entity.angles + glm::vec3{90, 0, 0});
+                            document_.rotate_effect_quarter_turn();
                         float scale = std::stof(prop("scale", "1"));
                         if (ImGui::InputFloat(
                                 "Масштаб",
@@ -727,21 +722,6 @@ namespace RelayGame
                     document_.erase();
             } else
                 ImGui::TextWrapped("Нажми на стену или объект в сцене. Свет и старт отмечены кружками.");
-            if (ImGui::TreeNode("Объекты уровня"))
-            {
-                for (std::size_t i = 0; i < document_.level().entities.size(); ++i)
-                    if (document_.visible_entity(i))
-                    {
-                        ImGui::PushID(static_cast<int>(i));
-                        if (ImGui::Selectable(
-                                object_label(document_.level().entities[i]).c_str(),
-                                document_.selection() == EditorSelection{true, i}
-                            ))
-                            document_.select(EditorSelection{true, i});
-                        ImGui::PopID();
-                    }
-                ImGui::TreePop();
-            }
         } catch (const std::exception& error)
         {
             report_error(error.what());

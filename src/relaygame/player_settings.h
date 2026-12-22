@@ -16,6 +16,7 @@ namespace RelayGame
         float volume = 1.0F;
         float sensitivity = 0.0022F;
         float fov = 70.0F;
+        bool invert_mouse_y = false;
         float camera_motion = 0.6F;
         bool vsync = true;
         bool hdr_enabled = false;
@@ -32,6 +33,7 @@ namespace RelayGame
         bool dynamic_resolution_enabled = false;
     };
 
+    void validate_player_settings(const PlayerSettings& settings);
     void apply_graphics_preset(PlayerSettings& settings, GraphicsPreset preset);
     [[nodiscard]] auto graphics_preset(const PlayerSettings& settings) -> GraphicsPreset;
 

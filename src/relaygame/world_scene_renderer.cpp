@@ -447,6 +447,10 @@ namespace RelayGame
               &turret_warning_mesh_,
               &fan_frame_mesh_,
               &fan_rotor_mesh_,
+              &line_repeater_plate_,
+              &line_repeater_arm_,
+              &louver_housing_,
+              &louver_blade_,
               &steam_mesh_,
               &dust_mesh_,
               &casing_mesh_})
@@ -459,6 +463,13 @@ namespace RelayGame
             add_mesh(mesh);
         for (const auto& mesh : lamp_meshes_)
             add_mesh(mesh);
+        if (lamp_meshes_[0].cpu_data()
+            && std::ranges::find(environment_, EnvironmentKind::StatusStrip, &EnvironmentEffect::kind) != environment_.end())
+            for (const auto emission : {status_amber, status_green})
+            {
+                resources.push(lamp_meshes_[0], glm::mat4{1});
+                resources.items().back().emissive_factor = emission;
+            }
         for (const auto& mesh : rover_signal_meshes_)
             add_mesh(mesh);
         for (const auto& chunk : render_chunks_)
@@ -657,6 +668,7 @@ namespace RelayGame
         }
         shotgun_viewmodel_.clear();
         shotgun_viewmodel_.reserve(shotgun_part_count + transient_parts);
+        RelayCore::render::StaticModelCache::NativeTextureBatch prop_textures;
         for (const auto& prop : scene_data.props)
         {
             const auto encoding = scene_data.color_pipeline_mode == RelayCore::render::ColorPipelineMode::hardware_srgb
@@ -664,7 +676,9 @@ namespace RelayGame
                                       : RelayCore::render::TextureEncoding::linear;
             if (prop.model.extension() == ".rcmodel")
             {
-                props_.push_back({{}, prop.transform, models.load(prop.model, encoding), prop.casts_shadow});
+                props_.push_back(
+                    {{}, prop.transform, models.load(prop.model, encoding, &prop_textures), prop.casts_shadow}
+                );
                 continue;
             }
             props_.push_back(
@@ -835,8 +849,8 @@ namespace RelayGame
             containment_meshes_[i].initialize(mesh);
         }
         initialize_prop_meshes(scene_data.color_pipeline_mode);
-        initialize_environment_meshes(scene_data.color_pipeline_mode);
         environment_ = scene_data.environment;
+        initialize_environment_meshes(scene_data.color_pipeline_mode);
         environment_puffs_.reserve(environment_.size() * 12);
 
         render_chunks_.clear();
@@ -944,6 +958,10 @@ namespace RelayGame
         environment_puffs_.clear();
         fan_frame_mesh_ = {};
         fan_rotor_mesh_ = {};
+        line_repeater_plate_ = {};
+        line_repeater_arm_ = {};
+        louver_housing_ = {};
+        louver_blade_ = {};
         steam_mesh_ = {};
         for (auto& mesh : containment_meshes_)
             mesh = {};
@@ -1238,7 +1256,8 @@ namespace RelayGame
         render_interactive_usables(camera, scene_time_seconds, usables, focused_usable_index, true);
         render_environment(
             camera,
-            environment.empty() ? std::span<const EnvironmentEffect>{environment_} : environment
+            environment.empty() ? std::span<const EnvironmentEffect>{environment_} : environment,
+            doors
         );
         if (inspector_visible)
         {

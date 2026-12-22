@@ -84,7 +84,7 @@ namespace RelayGame
         undo_.clear();
         redo_.clear();
         changed();
-        dirty_ = false;
+        saved_state_id_ = state_id_;
     }
 
     void LevelEditorDocument::select(std::optional<EditorSelection> selection)
@@ -172,18 +172,18 @@ namespace RelayGame
     {
         if (undo_.size() == 64)
             undo_.erase(undo_.begin());
-        undo_.push_back({level_, selection_});
+        undo_.push_back({level_, selection_, state_id_});
         redo_.clear();
     }
 
-    void LevelEditorDocument::changed()
+    void LevelEditorDocument::changed(std::optional<std::size_t> restored_state)
     {
         entity_bounds_.clear();
         level_.prop_colliders.clear();
         level_.solid_sources.clear();
         level_.entity_sources.clear();
         ++revision_;
-        dirty_ = true;
+        state_id_ = restored_state.value_or(revision_);
     }
 
     void LevelEditorDocument::transform(glm::vec3 center, glm::vec3 size, bool remember)
@@ -259,55 +259,6 @@ namespace RelayGame
         level_.entities.push_back(std::move(entity));
         selection_ = EditorSelection{true, level_.entities.size() - 1};
         changed();
-    }
-
-    auto LevelEditorDocument::attach_decal(glm::vec3 origin, glm::vec3 direction) -> bool
-    {
-        if (!selection_ || !selection_->entity)
-            return false;
-        auto& entity = level_.entities[selection_->index];
-        if (entity.classname != "world_effect" || property(entity, "kind") != "decal")
-            return false;
-        float nearest = 30;
-        const RelayCore::BlockoutSolid* hit = nullptr;
-        for (const auto& solid : level_.solids)
-            if (const auto distance =
-                    RelayCore::physics::ray_intersection_distance(origin, direction, {solid.mins, solid.maxs}, nearest))
-            {
-                nearest = *distance;
-                hit = &solid;
-            }
-        if (!hit)
-            return false;
-        const auto point = origin + direction * nearest;
-        int axis = 0;
-        float sign = 1;
-        float best = std::numeric_limits<float>::max();
-        for (int i = 0; i < 3; ++i)
-            for (const float side : {-1.0F, 1.0F})
-            {
-                const float face = side < 0 ? hit->mins[i] : hit->maxs[i];
-                const float distance = std::abs(point[i] - face);
-                if (distance < best)
-                {
-                    best = distance;
-                    axis = i;
-                    sign = side;
-                }
-            }
-        checkpoint();
-        entity.origin = point;
-        entity.origin[axis] += sign * 0.008F;
-        entity.angles = {
-            axis == 0               ? sign * 90
-            : axis == 2 && sign < 0 ? 180.0F
-                                    : 0.0F,
-            axis == 1 ? -sign * 90 : 0.0F,
-            0
-        };
-        entity.has_angles = true;
-        changed();
-        return true;
     }
 
     void LevelEditorDocument::add_effect(glm::vec3 position, const std::string& kind)
@@ -469,8 +420,9 @@ namespace RelayGame
             if (!selection_->entity && selection_->index == i)
                 continue;
             const auto& solid = level_.solids[i];
-            if (center.x >= solid.mins.x && center.x <= solid.maxs.x && center.z >= solid.mins.z
-                && center.z <= solid.maxs.z && solid.maxs.y <= center.y && (!floor || solid.maxs.y > *floor))
+            const bool supports = box.mins.x < solid.maxs.x && box.maxs.x > solid.mins.x
+                                  && box.mins.z < solid.maxs.z && box.maxs.z > solid.mins.z;
+            if (supports && solid.maxs.y <= center.y && (!floor || solid.maxs.y > *floor))
                 floor = solid.maxs.y;
         }
         if (!floor)
@@ -553,24 +505,24 @@ namespace RelayGame
     {
         if (undo_.empty())
             return;
-        redo_.push_back({level_, selection_});
+        redo_.push_back({level_, selection_, state_id_});
         auto state = std::move(undo_.back());
         undo_.pop_back();
         level_ = std::move(state.level);
         selection_ = state.selection;
-        changed();
+        changed(state.state_id);
     }
 
     void LevelEditorDocument::redo()
     {
         if (redo_.empty())
             return;
-        undo_.push_back({level_, selection_});
+        undo_.push_back({level_, selection_, state_id_});
         auto state = std::move(redo_.back());
         redo_.pop_back();
         level_ = std::move(state.level);
         selection_ = state.selection;
-        changed();
+        changed(state.state_id);
     }
 
     void LevelEditorDocument::save(const std::filesystem::path& path)
@@ -592,8 +544,10 @@ namespace RelayGame
             toml::table entry{{"classname", entity.classname}, {"origin", array(entity.origin)}};
             if (entity.has_angles)
                 entry.insert("angles", array(entity.angles));
+            // The flat copy already stores the resolved world origin; offset is TOML placement, not entity state.
             for (const auto& [key, value] : entity.properties)
-                entry.insert(key, value);
+                if (key != "offset")
+                    entry.insert(key, value);
             entities.push_back(std::move(entry));
         }
         root.insert("entity", std::move(entities));
@@ -608,6 +562,6 @@ namespace RelayGame
         }
         static_cast<void>(RelayCore::load_blockout_level(temporary));
         std::filesystem::rename(temporary, path);
-        dirty_ = false;
+        saved_state_id_ = state_id_;
     }
 } // namespace RelayGame

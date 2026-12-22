@@ -61,6 +61,12 @@ namespace RelayGame
         audio_cues_.mission_complete = gameplay_audio.mission_complete.empty()
                                            ? audio_cues_.door_open
                                            : RelayCore::core::asset_path(gameplay_audio.mission_complete);
+        audio_cues_.retry_point = gameplay_audio.retry_point.empty()
+                                      ? std::filesystem::path{}
+                                      : RelayCore::core::asset_path(gameplay_audio.retry_point);
+        audio_cues_.pressure_equalize = gameplay_audio.pressure_equalize.empty()
+                                            ? std::filesystem::path{}
+                                            : RelayCore::core::asset_path(gameplay_audio.pressure_equalize);
         audio_cues_.weapon_fire = gameplay_audio.weapon_fire.empty()
                                       ? audio_cues_.panel_press
                                       : RelayCore::core::asset_path(gameplay_audio.weapon_fire);
@@ -105,6 +111,19 @@ namespace RelayGame
                                          : RelayCore::core::asset_path(gameplay_audio.player_respawn);
     }
 
+    void GameWorldRuntime::update_mission_feedback(
+        const RelayCore::physics::Aabb& player_bounds, RelayCore::EngineServices& services
+    )
+    {
+        const auto milestone = mission_runtime_.update(
+            player_bounds, doors_, inventory_item_ids_, activated_target_ids_, signaled_target_ids_
+        );
+        if (milestone == MissionMilestone::Completed)
+            audio_state_.mission_completion_pending = !audio_cues_.mission_complete.empty();
+        else if (milestone == MissionMilestone::RetryPoint)
+            play_gameplay_audio(services, audio_cues_.retry_point);
+    }
+
     void GameWorldRuntime::process_use_input(const bool use_pressed_this_step, RelayCore::EngineServices& services)
     {
         RELAYCORE_PROFILE_FUNCTION();
@@ -120,9 +139,19 @@ namespace RelayGame
         remember_interaction_event(event);
         const RelayCore::gameplay::UseInteractionOutcome outcome = event.kind;
 
+        // A cabinet beeps in the room; collecting an item is feedback for the player.
+        const auto panel_position = usable.visual_kind == RelayCore::gameplay::UsableVisualKind::Panel
+                                        ? std::optional{usable.origin}
+                                        : std::nullopt;
+
+        // Vent at the local valve when both halves of an authored cycle actually switch.
+        // Never reconstruct this transient from door states on load.
+        if (usable.vent_on_cycle && event.primary_applied && event.chain_applied)
+            play_gameplay_audio(services, audio_cues_.pressure_equalize, usable.origin);
+
         if (outcome == RelayCore::gameplay::UseInteractionOutcome::Locked)
         {
-            play_gameplay_audio(services, audio_cues_.access_denied);
+            play_gameplay_audio(services, audio_cues_.access_denied, panel_position);
             push_usable_feedback(usable, RelayCore::gameplay::UsableFeedbackStyle::Warning, 0.44F);
             push_transient_hud_event(
                 usable.locked_message.empty() ? std::string{"Заблокировано"} : usable.locked_message,
@@ -156,7 +185,7 @@ namespace RelayGame
                 play_gameplay_audio(
                     services,
                     audio_cues_.panel_press,
-                    containment_ ? std::optional{usable.origin} : std::nullopt
+                    containment_ ? std::optional{usable.origin} : panel_position
                 );
             push_usable_feedback(usable, RelayCore::gameplay::UsableFeedbackStyle::Success, 0.34F);
             if (!usable.success_message.empty())
@@ -168,7 +197,7 @@ namespace RelayGame
 
         if (outcome == RelayCore::gameplay::UseInteractionOutcome::SignaledTarget)
         {
-            play_gameplay_audio(services, audio_cues_.panel_press);
+            play_gameplay_audio(services, audio_cues_.panel_press, panel_position);
             push_usable_feedback(usable, RelayCore::gameplay::UsableFeedbackStyle::Success, 0.34F);
             if (!usable.success_message.empty())
             {
@@ -179,7 +208,7 @@ namespace RelayGame
 
         if (outcome == RelayCore::gameplay::UseInteractionOutcome::MissingRequiredItem)
         {
-            play_gameplay_audio(services, audio_cues_.access_denied);
+            play_gameplay_audio(services, audio_cues_.access_denied, panel_position);
             push_usable_feedback(usable, RelayCore::gameplay::UsableFeedbackStyle::Warning, 0.44F);
             const std::string requirement =
                 usable.required_item_name.empty() ? usable.required_item : usable.required_item_name;
@@ -355,7 +384,8 @@ namespace RelayGame
                 audio_state_.last_one_shot_path = *cue;
                 ++audio_state_.one_shot_count;
             }
-            services.audio_system().play_exclusive_one_shot(i, *cue);
+            const auto bounds = RelayCore::gameplay::current_door_bounds(doors_[i]);
+            services.audio_system().play_exclusive_one_shot(i, *cue, 0.5F * (bounds.mins + bounds.maxs));
         }
     }
 
@@ -572,14 +602,23 @@ namespace RelayGame
     {
         RELAYCORE_PROFILE_FUNCTION();
         std::string summary{};
-        for (const RelayCore::gameplay::RuntimeUsable& usable : usables_)
+        for (const std::string& id : inventory_item_ids_)
         {
-            if (usable.action_kind != RelayCore::gameplay::UsableActionKind::PickupItem || !usable.consumed)
+            // A receiving level may require a carried item without containing its pickup.
+            std::string_view label;
+            for (const RelayCore::gameplay::RuntimeUsable& usable : usables_)
             {
-                continue;
+                if (usable.action_kind == RelayCore::gameplay::UsableActionKind::PickupItem && usable.item_id == id)
+                {
+                    label = usable.item_name.empty() ? id : usable.item_name;
+                    break;
+                }
+                if ((label.empty() || label == id) && usable.required_item == id)
+                {
+                    label = usable.required_item_name.empty() ? id : usable.required_item_name;
+                }
             }
 
-            const std::string& label = usable.item_name.empty() ? usable.item_id : usable.item_name;
             if (label.empty())
             {
                 continue;

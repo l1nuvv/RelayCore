@@ -44,6 +44,14 @@ int main()
                 const auto ambient = RelayCore::core::asset_path("audio/ambient_airlock_hum.wav");
                 const auto effect = RelayCore::core::asset_path("audio/door_open.wav");
                 const auto cues = RelayCore::core::load_default_engine_config().gameplay.audio;
+                require(
+                    !cues.mission_complete.empty() && cues.mission_complete != cues.door_open,
+                    "Shipped mission completion must be distinguishable from a moving door"
+                );
+                require(
+                    !cues.pickup.empty() && cues.pickup != cues.panel_press && cues.pickup != cues.mission_complete,
+                    "Shipped inventory feedback must be distinct from panels and mission completion"
+                );
                 audio.set_master_volume(0);
                 const auto require_gain = [&](float expected, const char* message) {
                     require(std::abs(audio.current_loop_volume() - expected) < 0.0001F, message);
@@ -84,6 +92,8 @@ int main()
                 require_gain(0.30F, "Returning before the loop faded out restarted it from silence");
                 audio.stop_loop();
                 for (const auto& cue : std::array{
+                         cues.pickup,
+                         cues.mission_complete,
                          cues.weapon_fire,
                          std::string{"audio/combat/shotgun_fire.wav"},
                          std::string{"audio/combat/rover_motor.wav"},
@@ -127,13 +137,13 @@ int main()
                 audio.play_loop(ambient, 0.5F, 0.1F);
                 require(audio.has_active_loop(), "Could not start ambient loop");
                 const auto door_close = RelayCore::core::asset_path("audio/door_close.wav");
-                audio.play_exclusive_one_shot(0, effect);
-                audio.play_exclusive_one_shot(1, effect);
-                audio.play_exclusive_one_shot(0, door_close);
-                audio.play_exclusive_one_shot(0, effect);
+                audio.play_exclusive_one_shot(0, effect, glm::vec3{3, 1, 0});
+                audio.play_exclusive_one_shot(1, effect, glm::vec3{-3, 1, 0});
+                audio.play_exclusive_one_shot(0, door_close, glm::vec3{4, 1, 0});
+                audio.play_exclusive_one_shot(0, effect, glm::vec3{3, 1, 0});
                 audio.stop_one_shots();
                 audio.play_one_shot(effect);
-                audio.play_exclusive_one_shot(0, effect);
+                audio.play_exclusive_one_shot(0, effect, glm::vec3{3, 1, 0});
                 require(audio.current_loop_path() == ambient, "Door channel lifecycle changed the ambient loop");
                 const auto missing = temp.path() / "missing.wav";
                 audio.preload_one_shots(std::span{&missing, 1});

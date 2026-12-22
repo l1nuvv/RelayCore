@@ -90,6 +90,7 @@ namespace RelayGame
         RELAYCORE_PROFILE_ZONE_N("GameWorldRuntime::import_level_session");
         level_ = std::move(session.level);
         world_colliders_ = std::move(session.world_colliders);
+        player_controller_.set_ladder_volumes(std::move(session.ladder_volumes));
         physics_fixture_ = std::move(session.physics_fixture);
         query_doors_.clear();
         query_doors_.reserve(session.doors.size());
@@ -267,9 +268,9 @@ namespace RelayGame
         audio_state_.active_loop_volume = services.audio_system().current_loop_volume();
     }
 
-    void GameWorldRuntime::apply_player_settings(float sensitivity, float camera_motion) noexcept
+    void GameWorldRuntime::apply_player_settings(float sensitivity, bool invert_mouse_y, float camera_motion) noexcept
     {
-        player_controller_.set_mouse_sensitivity(sensitivity);
+        player_controller_.set_mouse_look(sensitivity, invert_mouse_y);
         camera_motion_ = camera_motion;
         player_controller_.set_eye_offset(player_feedback_.eye_offset(camera_motion_));
     }
@@ -1014,7 +1015,7 @@ namespace RelayGame
 
     void GameWorldRuntime::restore_saved_game(const SavedGame& save)
     {
-        if (save.level_fingerprint != fingerprint_level(level_))
+        if (!matches_level_fingerprint(level_, save.level_fingerprint))
             throw std::runtime_error("Карта изменилась после сохранения. Начните новый эпизод.");
         if (save.enemies.size() != enemies_.size())
             throw std::runtime_error("Сохранение содержит другой состав противников.");
@@ -1039,8 +1040,7 @@ namespace RelayGame
         player_controller_.restore_state(save.player);
         player_feedback_.reset();
         simulation_loop_.reset(save.world.simulation_tick);
-        update_world_environment(environment_, activated_target_ids_, 0);
-        update_world_environment(environment_, activated_target_ids_, 30);
+        settle_restored_world_environment(environment_, activated_target_ids_);
         refresh_runtime_usables_and_focus();
     }
 
@@ -1156,7 +1156,6 @@ namespace RelayGame
             return;
         }
 
-        const bool mission_was_complete = mission_runtime_.snapshot().completed;
         RelayCore::gameplay::collect_blocking_doors(doors_, player_controller_.player_bounds(), dynamic_blockers_);
         for (const auto& enemy : enemies_)
             if (enemy.state.mode != EnemyMode::Dead)
@@ -1192,7 +1191,7 @@ namespace RelayGame
                 native_support ? *native_support : footstep_surface(level_, player_controller_.position())
             );
             const auto sound = feedback.landed > 0 ? 12 + surface : surface * 4 + ((step_variant_++ * 3) % 4);
-            services.audio_system().play_one_shot(player_sounds_[sound]);
+            services.audio_system().play_one_shot(player_sounds_[sound], std::nullopt, feedback.contact_volume());
         }
         refresh_runtime_usables_and_focus();
 
@@ -1321,15 +1320,7 @@ namespace RelayGame
             );
             return;
         }
-        mission_runtime_.update(
-            player_controller_.player_bounds(),
-            doors_,
-            inventory_item_ids_,
-            activated_target_ids_,
-            signaled_target_ids_
-        );
-        if (!mission_was_complete && mission_runtime_.snapshot().completed)
-            audio_state_.mission_completion_pending = !audio_cues_.mission_complete.empty();
+        update_mission_feedback(player_controller_.player_bounds(), services);
     }
 
     void GameWorldRuntime::refresh_runtime_usables_and_focus()

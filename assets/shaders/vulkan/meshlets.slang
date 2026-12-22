@@ -1,4 +1,4 @@
-#include "mesh.slang"
+#include "scene_mesh_common.slang"
 
 struct Meshlet { uint4 range; float4 mins, maxs; };
 [[vk::binding(0, 4)]] ByteAddressBuffer meshVertices;

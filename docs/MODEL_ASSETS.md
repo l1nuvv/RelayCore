@@ -45,7 +45,8 @@ collision и действия задаются прежними игровыми
 совместимость прогресса; gameplay properties и геометрия по-прежнему проверяются.
 
 Общий экспортёр записывает конечный GLB только после успешного экспорта и
-исправления тангенсов. При ошибке прежний GLB сохраняется; рабочий `.blend`
+исправления тангенсов. Если байты не изменились, прежний GLB сохраняет время
+изменения и не вызывает повторный импорт. При ошибке GLB также остаётся нетронутым; рабочий `.blend`
 сохраняется отдельно и может содержать текущую сцену. Проверка без проектных
 ассетов: `blender --background --factory-startup --disable-autoexec --threads 2 --python-exit-code 1 --python tests/export_glb_publication_test.py`.
 
@@ -178,13 +179,17 @@ product; воспроизводимый export и editable source хранятс
 основного шкафа включает рабочий свет, нижняя открывает кладовую. Это content fixture
 без миссии, а не новый эпизод или завершённая production assets phase C.
 
-`scripts/export-native-lab-glb.py` создаёт стол и шкаф в Blender, сохраняет editable
+`scripts/export-native-lab-glb.py` создаёт лабораторные модели в Blender, сохраняет editable
 `.blend` и экспортирует GLB в `content/models`. Запуск: Blender
-`--background --disable-autoexec --python scripts/export-native-lab-glb.py`.
+`--background --disable-autoexec --python-exit-code 1 --python scripts/export-native-lab-glb.py`.
 Размеры в метрах; origin на полу; Blender +Z вверх / фасад -Y переходит в runtime
 +Y вверх / фасад +Z. Окрашенная сталь шкафа использует normal map покрытия;
 `power_cabinet_normal.png` — воспроизводимый source, также packed в `.blend` и встроен
-в GLB. Для повторного экспорта только шкафа добавьте `-- --cabinet-only`.
+в GLB. Для выборочного экспорта добавьте, например,
+`-- --model=fluorescent_fixture --model=facility_sign`: будут построены только
+перечисленные модели. Для одного шкафа также работает `-- --cabinet-only`.
+Проверка изолированного выбора без исходных текстур:
+`blender -b --factory-startup --disable-autoexec --threads 2 --python-exit-code 1 --python tests/export_native_lab_selection_test.py`.
 После изменения GLB выполните обычную сборку, затем повторно запустите preview
 или нажмите F7 в обычной игре. Во время editor preview F7 не выполняет reload:
 редактор сохраняет собственное состояние для возврата.

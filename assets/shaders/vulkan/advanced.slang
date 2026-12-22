@@ -1,5 +1,5 @@
 #define SCREEN_EFFECTS 1
-#include "mesh.slang"
+#include "scene_mesh_common.slang"
 
 [[vk::binding(3, 1)]] Sampler2D giPreviousGeometry;
 [[vk::binding(5, 1)]] Sampler2D giPreviousVelocity;

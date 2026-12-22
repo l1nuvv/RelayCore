@@ -132,6 +132,7 @@ namespace RelayGame
                 number(table, "pitch", -1.55334306F, 1.55334306F)
             };
             save.player.grounded = required<bool>(table, "grounded");
+            save.player.crouched = table.contains("crouched") && required<bool>(table, "crouched");
             auto& world = save.world;
             world.level_path = required<std::string>(table, "level_path");
             world.registry_signature = identifier(table, "registry_signature");
@@ -286,7 +287,8 @@ namespace RelayGame
         }
     } // namespace
 
-    auto fingerprint_level(const RelayCore::BlockoutLevel& level) -> std::uint64_t
+    static auto compute_level_fingerprint(const RelayCore::BlockoutLevel& level, bool omit_audio_zone_stops)
+        -> std::uint64_t
     {
         std::uint64_t hash = 14695981039346656037ULL;
         const auto bytes = [&](std::string_view value) {
@@ -325,15 +327,34 @@ namespace RelayGame
             std::ranges::sort(properties);
             for (const auto& [key, value] : properties)
             {
-                // Render presentation does not change saved gameplay state.
+                // Presentation does not change saved gameplay state.
                 if (key == "panel_style" || key == "pickup_surface_y"
-                    || (entity.classname == "world_effect" && key == "audio_forward_offset"))
+                    || (entity.classname == "gameplay_entity" && key == "vent_on_cycle")
+                    || (entity.classname == "world_effect" && key == "audio_forward_offset")
+                    || (entity.classname == "render_light" && key == "status_target")
+                    || (omit_audio_zone_stops && entity.classname == "audio_zone" && key == "stop_target"))
                     continue;
                 bytes(key);
                 bytes(value);
             }
         }
         return hash;
+    }
+
+    auto fingerprint_level(const RelayCore::BlockoutLevel& level) -> std::uint64_t
+    {
+        return compute_level_fingerprint(level, false);
+    }
+
+    auto matches_level_fingerprint(const RelayCore::BlockoutLevel& level, std::uint64_t expected) -> bool
+    {
+        if (fingerprint_level(level) == expected)
+            return true;
+        // An older version of the same map may predate its audio-only stop gate.
+        const bool has_audio_gate = std::ranges::any_of(level.entities, [](const auto& entity) {
+            return entity.classname == "audio_zone" && entity.properties.contains("stop_target");
+        });
+        return has_audio_gate && compute_level_fingerprint(level, true) == expected;
     }
 
     auto remap_pre_g023_containment_save(const LevelSession& session, const SavedGame& save)
@@ -449,6 +470,7 @@ namespace RelayGame
             {"yaw", player.view_angles.x},
             {"pitch", player.view_angles.y},
             {"grounded", player.grounded},
+            {"crouched", player.crouched},
             {"inventory", pack_strings(world.inventory_item_ids)},
             {"activated", pack_strings(world.activated_target_ids)},
             {"signaled", pack_strings(world.signaled_target_ids)},

@@ -110,6 +110,11 @@ namespace RelayGame
             resolve_scancode(controls.sprint_alt, "sprint_alt", SDL_SCANCODE_RSHIFT);
         player_config.bindings.slow.primary = resolve_scancode(controls.slow, "slow", SDL_SCANCODE_LALT);
         player_config.bindings.slow.secondary = resolve_scancode(controls.slow_alt, "slow_alt", SDL_SCANCODE_RALT);
+        player_config.bindings.grip_ladder.primary =
+            resolve_scancode(controls.grip_ladder, "grip_ladder", SDL_SCANCODE_R);
+        player_config.bindings.crouch.primary = resolve_scancode(controls.crouch, "crouch", SDL_SCANCODE_LCTRL);
+        player_config.bindings.crouch.secondary =
+            resolve_scancode(controls.crouch_alt, "crouch_alt", SDL_SCANCODE_RCTRL);
         player_config.bindings.noclip_down.primary =
             resolve_scancode(controls.noclip_down, "noclip_down", SDL_SCANCODE_LCTRL);
         player_config.bindings.noclip_down.secondary =

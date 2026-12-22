@@ -9,6 +9,7 @@
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/ElementUtilities.h>
 #include <RmlUi/Core/Elements/ElementFormControl.h>
+#include <RmlUi/Core/Elements/ElementFormControlSelect.h>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -173,6 +174,9 @@ namespace RelayCore::render
         const auto display = visible ? "block" : "none";
         if (element->GetProperty<Rml::String>("display") != display)
         {
+            // RmlUi keeps keyboard focus when display:none hides a control or its parent.
+            if (!visible && captures_input() && element->Contains(state_->context->GetFocusElement()))
+                state_->menu->Focus();
             state_->menu_draws_valid = false;
             element->SetProperty("display", display);
         }
@@ -204,7 +208,10 @@ namespace RelayCore::render
         if (control->GetValue() != value)
         {
             state_->menu_draws_valid = false;
+            // RmlUi can emit synchronous change events and snap sliders while reflecting the model.
+            const auto pending = state_->actions.size();
             control->SetValue(value);
+            state_->actions.resize(pending);
         }
     }
     auto PlayerUi::consume_actions() -> std::vector<PlayerUiAction>
@@ -223,6 +230,25 @@ namespace RelayCore::render
     {
         const auto* focus = state_->context->GetFocusElement();
         return captures_input() && focus && focus != state_->menu;
+    }
+    auto PlayerUi::dismiss_open_select() -> bool
+    {
+        if (!captures_input())
+            return false;
+        // A pointer click can focus an internal selectarrow or selectvalue instead of the control.
+        for (auto* element = state_->context->GetFocusElement(); element; element = element->GetParentNode())
+        {
+            auto* select = dynamic_cast<Rml::ElementFormControlSelect*>(element);
+            if (select && select->IsSelectBoxVisible())
+            {
+                // Choices apply live; closing the list must not apply another value.
+                select->HideSelectBox();
+                select->Focus();
+                state_->menu_draws_valid = false;
+                return true;
+            }
+        }
+        return false;
     }
     auto PlayerUi::wants_text_input() const noexcept -> bool
     {
@@ -246,8 +272,14 @@ namespace RelayCore::render
         }
         if (captures_input())
         {
-            if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_KP_ENTER && event.key.repeat)
-                return;
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.repeat)
+            {
+                const auto* focus = state_->context->GetFocusElement();
+                if (event.key.scancode == SDL_SCANCODE_KP_ENTER
+                    || (focus && focus->GetTagName() == "button"
+                        && (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE)))
+                    return;
+            }
             state_->menu_draws_valid = false;
             if (event.type == SDL_EVENT_TEXT_EDITING)
                 state_->ime.HandleEdit(event.edit);
@@ -424,6 +456,8 @@ namespace RelayCore::render
         set_text("objective-header", data.objective_header);
         set_text("objective-title", data.objective_title);
         set_text("objective-detail", data.objective_detail);
+        set_visible("practice-clock", data.visible && !data.practice_clock.empty());
+        set_text("practice-clock", data.practice_clock);
         set_visible("inventory", !data.inventory.empty());
         set_text("inventory", data.inventory);
         set_visible("prompt-card", !data.prompt.empty());

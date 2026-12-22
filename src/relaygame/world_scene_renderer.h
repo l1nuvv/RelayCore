@@ -191,12 +191,14 @@ namespace RelayGame
 
     private:
         ViewmodelMotion viewmodel_motion_{};
+        static constexpr glm::vec3 status_amber{1.35F, .52F, .045F}, status_green{.12F, 1.05F, .35F};
         static constexpr glm::vec3 actor_hit_emission{.65F, .35F, .12F};
         void initialize_prop_meshes(RelayCore::render::ColorPipelineMode pipeline);
         void initialize_environment_meshes(RelayCore::render::ColorPipelineMode pipeline);
         void render_environment(
             const RelayCore::render::PerspectiveCamera& camera,
-            std::span<const EnvironmentEffect> effects
+            std::span<const EnvironmentEffect> effects,
+            std::span<const RelayCore::gameplay::RuntimeDoor> doors
         );
 
         void render_scientist(const ScientistPose& pose);
@@ -319,6 +321,8 @@ namespace RelayGame
         std::shared_ptr<const RelayCore::render::ReflectionProbe> reflection_;
         std::vector<EnvironmentEffect> environment_{};
         RelayCore::render::StaticColorMesh fan_frame_mesh_, fan_rotor_mesh_, steam_mesh_;
+        RelayCore::render::StaticColorMesh line_repeater_plate_, line_repeater_arm_;
+        RelayCore::render::StaticColorMesh louver_housing_, louver_blade_;
         std::array<RelayCore::render::StaticColorMesh, 3> containment_meshes_;
         std::array<RelayCore::render::StaticColorMesh, 5> decal_meshes_;
         std::array<RelayCore::render::StaticColorMesh, 16> lamp_meshes_;

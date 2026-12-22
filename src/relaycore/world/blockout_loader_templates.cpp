@@ -291,7 +291,7 @@ namespace RelayCore::detail
             const std::string name_prefix = name_prefix_node != nullptr
                                                 ? parse_required_string(*instance, "name_prefix", "module_instance")
                                                 : std::string{};
-            const auto remap = build_module_name_remap(found->second, name_prefix);
+            const auto names = name_prefix.empty() ? ModuleLocalNames{} : collect_module_names(found->second);
 
             out_solids.reserve(out_solids.size() + found->second.solids.size());
             out_solid_sources.reserve(out_solid_sources.size() + found->second.solid_sources.size());
@@ -314,7 +314,7 @@ namespace RelayCore::detail
                 out_entities.push_back(apply_module_name_prefix(
                     rotate_module_entity(found->second.entities[source_index], rotation, offset),
                     name_prefix,
-                    remap
+                    names
                 ));
                 out_entity_sources.push_back(make_instanced_authored_source_location(
                     found->second.entity_sources[source_index],

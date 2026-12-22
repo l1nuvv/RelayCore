@@ -11,7 +11,10 @@ namespace RelayGame
         Steam,
         Sparks,
         Decal,
-        Lamp
+        Lamp,
+        StatusStrip,
+        LineRepeater,
+        DoorLouvers
     };
 
     struct EnvironmentEffect {
@@ -35,6 +38,7 @@ namespace RelayGame
         float audible_gain = 0;
         bool active = false;
         float audio_forward_offset = 0; // Metres along the effect direction, audio only.
+        int door_entity = -1; // DoorLouvers read the linked door's actual travel, not the command to move.
     };
 
     [[nodiscard]] auto build_world_environment(const RelayCore::BlockoutLevel& level) -> std::vector<EnvironmentEffect>;
@@ -43,6 +47,10 @@ namespace RelayGame
         std::span<const std::string> activated_targets,
         float dt
     );
+    void settle_restored_world_environment(
+        std::span<EnvironmentEffect> effects, std::span<const std::string> activated_targets
+    );
+    [[nodiscard]] auto fan_motor_pitch(const EnvironmentEffect& fan) noexcept -> float;
     [[nodiscard]] auto environment_sound(EnvironmentKind kind) -> const char*;
     [[nodiscard]] auto environment_sound_origin(const EnvironmentEffect& effect) noexcept -> glm::vec3;
 } // namespace RelayGame

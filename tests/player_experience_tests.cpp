@@ -1,5 +1,8 @@
 #include "relaycore/core/paths.h"
 #include "relaycore/gameplay/interaction_runtime.h"
+#include "relaycore/physics/physics_world.h"
+#include "relaycore/physics/player_motion.h"
+#include "relaycore/world/blockout_loader.h"
 #include "relaygame/level_session_builder.h"
 #include "relaygame/player_feedback.h"
 #include "relaygame/player_settings.h"
@@ -42,6 +45,70 @@ TEST_CASE("footsteps follow traveled ground distance, not airborne or blocked mo
     CHECK(steps == 3);
 }
 
+TEST_CASE("stock sprint and stop-start walking keep a grounded footfall cadence")
+{
+    constexpr float dt = 1.0F / 120.0F;
+    RelayGame::PlayerFeedback feedback;
+    const auto move = [&](int ticks, float speed) {
+        int steps = 0;
+        for (int i = 0; i < ticks; ++i)
+            steps += feedback.update(dt, {speed * dt, 0, 0}, 0, true, true, false).step;
+        return steps;
+    };
+    CHECK(move(120, 3.5F * 1.5F) == 3); // Shift with the shipped movement settings.
+    feedback.reset();
+    int steps = 0;
+    for (int burst = 0; burst < 8; ++burst)
+    {
+        steps += move(15, 3.5F);
+        CHECK(move(60, 0) == 0);
+    }
+    CHECK(steps == 2); // Same 3.5 metres as one uninterrupted second of walking.
+    feedback.reset();
+    CHECK(move(54, 3.5F) == 0);
+    feedback.reset(); // Fresh session/respawn must not inherit the partial step.
+    CHECK(move(8, 3.5F) == 0);
+}
+
+TEST_CASE("walking off the reactor cover sounds lighter than jumping off the corridor block")
+{
+    namespace physics = RelayCore::physics;
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto level = RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/stress_room_01.toml"));
+    const auto colliders = RelayCore::build_static_world_colliders(level);
+    const physics::PhysicsWorld world{colliders};
+    physics::PlayerMotionConfig config;
+    config.max_speed = 3.5F;
+    const auto land = [&](glm::vec3 start, int jump_tick) {
+        physics::PlayerMotionState player{.position = start, .grounded = true};
+        RelayGame::PlayerFeedback feedback;
+        constexpr float dt = 1.0F / 120.0F;
+        for (int tick = 0; tick < 240; ++tick)
+        {
+            const auto previous = player;
+            const physics::MoveInput movement{.forward_axis = 1, .jump_pressed = tick == jump_tick};
+            physics::update_grounded(player, movement, 0, dt, world, config);
+            const auto event = feedback.update(
+                dt, player.position - previous.position, previous.velocity.y, previous.grounded, player.grounded, false
+            );
+            if (event.landed > 0)
+            {
+                CHECK(RelayGame::footstep_surface(level, player.position) == RelayGame::FootstepSurface::Tile);
+                return event.contact_volume();
+            }
+        }
+        FAIL("Did not reach the tiled floor");
+        return 0.0F;
+    };
+    const float soft = land({5.1F, .801F, 0}, -1);
+    const float hard = land({-7.2F, 2.001F, 18}, 14);
+    CHECK(soft > 0);
+    CHECK(soft < hard);
+    CHECK(hard == 1.0F);
+    CHECK(RelayGame::LocomotionFeedback{.step = true}.contact_volume() == 1.0F);
+}
+
 TEST_CASE("body travel direction follows ground displacement and survives stopping")
 {
     RelayGame::PlayerFeedback feedback;
@@ -66,6 +133,16 @@ TEST_CASE("footstep material comes from the support directly below the feet")
     CHECK(RelayGame::footstep_surface(level, {1, 0.1F, 1}) == RelayGame::FootstepSurface::Metal);
     CHECK(RelayGame::footstep_surface(level, {-1, 0.1F, -1}) == RelayGame::FootstepSurface::Tile);
     CHECK(RelayGame::footstep_surface(level, {3, 0, 3}) == RelayGame::FootstepSurface::Concrete);
+}
+
+TEST_CASE("pressure transfer footsteps distinguish service grating from the maintenance floor")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto level = RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/pressure_transfer.toml"));
+    CHECK(RelayGame::footstep_surface(level, {4, .02F, 2}) == RelayGame::FootstepSurface::Metal);
+    CHECK(RelayGame::footstep_surface(level, {18, .001F, 22}) == RelayGame::FootstepSurface::Concrete);
+    CHECK(RelayGame::footstep_surface(level, {28, .001F, 49}) == RelayGame::FootstepSurface::Metal);
 }
 
 TEST_CASE("native bench footsteps follow current support, including a supported edge")
@@ -97,6 +174,7 @@ TEST_CASE("player settings persist edits atomically and reject invalid authored 
     settings.fov = 85;
     settings.camera_motion = 0;
     settings.volume = 0.25F;
+    settings.invert_mouse_y = true;
     settings.vsync = false;
     settings.hdr_enabled = true;
     settings.ssgi_quality = settings.reflection_quality = settings.dof_quality = settings.motion_blur_quality = 2;
@@ -108,6 +186,7 @@ TEST_CASE("player settings persist edits atomically and reject invalid authored 
     auto loaded = RelayGame::load_player_settings(path, {});
     CHECK(loaded.fov == 85);
     CHECK(loaded.camera_motion == 0);
+    CHECK(loaded.invert_mouse_y);
     CHECK(loaded.volume == 0.25F);
     CHECK_FALSE(loaded.vsync);
     CHECK(loaded.hdr_enabled);
@@ -156,8 +235,17 @@ TEST_CASE("player settings persist edits atomically and reject invalid authored 
     );
     {
         std::ofstream output{path};
+        output << "invert_mouse_y = 1\n";
+    }
+    CHECK_THROWS_WITH(
+        static_cast<void>(RelayGame::load_player_settings(path, {})),
+        "player_settings.invert_mouse_y must be a boolean"
+    );
+    {
+        std::ofstream output{path};
         output << "vsync = true\n";
     }
+    CHECK_FALSE(RelayGame::load_player_settings(path, {}).invert_mouse_y); // Profile saved before the option existed.
     settings.hdr_enabled = true;
     settings.volume = 0.25F;
     CHECK(RelayGame::load_player_settings(path, settings).hdr_enabled);

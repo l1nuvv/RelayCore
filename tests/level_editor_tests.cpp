@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <doctest/doctest.h>
+#include <fstream>
 #include <string_view>
 
 #include "scoped_temp_directory.h"
@@ -52,6 +53,72 @@ TEST_CASE("editor decals attach to surfaces and survive save reload undo")
     CHECK(document.level().entities.back().origin.z == 0);
     document.redo();
     CHECK(document.level().entities.back().origin.z == doctest::Approx(3.992F));
+}
+
+TEST_CASE("editor click placement mounts the Intake marking flush to the chosen face")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/foundation_intake.toml")));
+    const auto selected = editor_entity(document, "world_effect", "mark", "01");
+    document.select(selected);
+    const auto marking = [&]() -> const auto& { return document.level().entities.at(selected.index); };
+    const auto original = marking();
+
+    // Click the room side of the east wall: snap in the wall plane, not along its normal.
+    REQUIRE(document.place_on_surface({3, 2.1F, 1.1F}, {1, 0, 0}, .25F));
+    CHECK(marking().origin.x == doctest::Approx(3.875F - .008F));
+    CHECK(marking().origin.y == 2);
+    CHECK(marking().origin.z == 1);
+    CHECK(marking().has_angles);
+    CHECK(marking().angles == (glm::vec3{-90, 0, 0}));
+
+    const auto placed = marking();
+    const auto saved = temp.path() / "intake_marking.toml";
+    document.save(saved);
+    const auto reloaded = RelayCore::load_blockout_level(saved);
+    const auto& restored = reloaded.entities.at(selected.index);
+    CHECK(restored.origin == placed.origin);
+    CHECK(restored.has_angles);
+    CHECK(restored.angles == placed.angles);
+    CHECK(restored.properties.at("mark") == "01");
+    document.undo();
+    CHECK(marking().origin == original.origin);
+    CHECK(marking().has_angles == original.has_angles);
+    document.redo();
+    CHECK(marking().origin == placed.origin);
+    CHECK(marking().angles == placed.angles);
+
+    document.rotate_effect_quarter_turn();
+    CHECK(marking().origin == placed.origin);
+    CHECK(marking().angles == (glm::vec3{-90, 0, 90}));
+    // Reattaching the same marking to the floor keeps its in-plane rotation.
+    REQUIRE(document.attach_decal({1.1F, 1, .6F}, {0, -1, 0}));
+    CHECK(marking().origin.y == doctest::Approx(.008F));
+    CHECK(marking().origin.x == doctest::Approx(1.1F));
+    CHECK(marking().origin.z == doctest::Approx(.6F));
+    CHECK(marking().angles == (glm::vec3{0, -90, 90}));
+}
+
+TEST_CASE("editor effect controls keep their placement ranges and non-decal yaw")
+{
+    RelayGame::LevelEditorDocument document;
+    document.add_solid({0, 2, 41}, {4, 4, 2}, RelayCore::SurfaceMaterial::Wall);
+    document.add_effect({0, 2, 0}, "decal");
+    const auto revision = document.revision();
+    CHECK_FALSE(document.attach_decal({0, 2, 0}, {0, 0, 1}));
+    CHECK_FALSE(document.place_on_surface({0, 2, 0}, {0, 0, 1}, 0));
+    CHECK(document.revision() == revision);
+    REQUIRE(document.place_on_surface({0, 2, 0}, {0, 0, 1}, .25F));
+    CHECK(document.level().entities.back().origin.z == doctest::Approx(39.992F));
+
+    document.add_effect({0, 2, 0}, "fan");
+    document.rotate_effect_quarter_turn();
+    CHECK(document.level().entities.back().angles == (glm::vec3{90, 0, 0}));
+    CHECK_FALSE(document.attach_decal({0, 2, 39}, {0, 0, 1}));
+    REQUIRE(document.place_on_surface({0, 2, 39}, {0, 0, 1}, .25F));
+    CHECK(document.level().entities.back().origin.z == doctest::Approx(39.82F));
 }
 
 TEST_CASE("editor transforms undo and redo without touching the original level")
@@ -103,6 +170,81 @@ TEST_CASE("editor save roundtrip preserves entity properties and supports replac
     document.add_solid({4, 1, 0}, {1, 2, 1}, RelayCore::SurfaceMaterial::Crate);
     document.save(path);
     CHECK(RelayCore::load_blockout_level(path).solids.size() == 2);
+}
+
+TEST_CASE("editor saves world positions without reapplying authored placement offsets")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto source = temp.path() / "placed.toml";
+    {
+        std::ofstream out{source};
+        REQUIRE(out.is_open());
+        out << R"([[entity]]
+classname = "gameplay_entity"
+kind = "door"
+targetname = "intake_door"
+origin = [0,0,1]
+offset = [0,0,2]
+move_offset = [2.2,0,0]
+[[entity_group]]
+classname = "render_light"
+offset = [2,0,1]
+entries = [{ origin = [1,2,0], offset = [-1,0,2], fixture_offset = 0.3065 }]
+)";
+    }
+
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(source));
+    const auto copy = temp.path() / "user_copy.toml";
+    for (int save = 0; save < 2; ++save)
+    {
+        document.save(copy);
+        const auto level = RelayCore::load_blockout_level(copy);
+        REQUIRE(level.entities.size() == 2);
+        CHECK(level.entities[0].origin == (glm::vec3{0, 0, 3}));
+        CHECK(level.entities[0].properties.at("move_offset") == "2.2 0 0");
+        CHECK(level.entities[1].origin == (glm::vec3{2, 2, 3}));
+        CHECK(level.entities[1].properties.at("fixture_offset") == "0.3065");
+        document.reset(level);
+    }
+}
+
+TEST_CASE("editor only asks to discard edits outside the saved history state")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto path = temp.path() / "history.toml";
+    RelayGame::LevelEditorDocument document;
+    document.add_solid({0, -0.1F, 0}, {10, 0.2F, 10}, RelayCore::SurfaceMaterial::Floor);
+    document.place_spawn({0, 0.01F, 0});
+    document.save(path);
+
+    document.add_light({0, 2, 0});
+    CHECK(document.dirty());
+    const auto edited_revision = document.revision();
+    document.undo();
+    CHECK_FALSE(document.dirty());
+    CHECK(document.revision() > edited_revision);
+    REQUIRE(document.level().entities.size() == 1);
+
+    document.redo();
+    CHECK(document.dirty());
+    document.save(path);
+    REQUIRE(RelayCore::load_blockout_level(path).entities.size() == 2);
+    document.undo();
+    CHECK(document.dirty());
+    document.redo();
+    CHECK_FALSE(document.dirty());
+
+    document.undo();
+    document.add_effect({1, 1, 1}, "steam"); // New branch at the same undo depth as the saved light.
+    CHECK(document.dirty());
+    CHECK_THROWS(document.save(path / "invalid.toml"));
+    CHECK(document.dirty());
+    document.redo();
+    CHECK(document.dirty());
+    CHECK(document.level().entities.back().classname == "world_effect");
 }
 
 TEST_CASE("editor protects the spawn and linked doors and gives duplicates unique names")
@@ -388,6 +530,32 @@ TEST_CASE("editor floor placement uses the selected object's bottom and undo res
     document.place_spawn({3, 3, 0});
     document.drop_to_floor();
     CHECK(document.level().entities[0].origin.y == doctest::Approx(0));
+}
+
+TEST_CASE("editor drops an overhanging crate onto the first supporting platform")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/stress_room_01.toml")));
+    // The upper platform ends at x=2.2 (top 1.8); the wider tier below tops out at 1.1.
+    document.add_solid({2.5F, 4, 0}, {1, 1, 1}, RelayCore::SurfaceMaterial::Crate);
+    const auto selected = *document.selection();
+    document.drop_to_floor();
+    CHECK(document.bounds(selected).mins.y == doctest::Approx(1.8F));
+    const auto saved = temp.path() / "stacked.toml";
+    document.save(saved);
+    const auto loaded = RelayCore::load_blockout_level(saved);
+    CHECK(loaded.solids.at(selected.index).mins.y == doctest::Approx(1.8F));
+    document.undo();
+    CHECK(document.bounds(selected).mins.y == doctest::Approx(3.5F));
+    document.redo();
+    CHECK(document.bounds(selected).mins.y == doctest::Approx(1.8F));
+
+    // Merely touching the upper platform's side does not support the object.
+    document.transform({2.7F, 4, 0}, {1, 1, 1});
+    document.drop_to_floor();
+    CHECK(document.bounds(selected).mins.y == doctest::Approx(1.1F));
 }
 
 TEST_CASE("editor preview refuses blocked starts but keeps draft saves and undo")

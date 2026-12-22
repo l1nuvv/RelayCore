@@ -122,6 +122,8 @@ namespace RelayGame
     {
         RELAYCORE_PROFILE_ZONE_N("DemoGame::on_startup");
         logged_settings_.reset();
+        practice_attempt_ = false;
+        practice_bests_.clear();
         campaign_completion_logged_ = false;
         RelayCore::log::info(
             "[gameplay] Session build: version={} compiled={} {} configuration={} "
@@ -178,11 +180,17 @@ namespace RelayGame
         {
             if (services.renderer().ui_available())
             {
+                if (services.renderer().player_ui().dismiss_open_select())
+                    return;
                 menu_bindings_dirty_ = true;
                 if (screen_ == Screen::MainMenu && confirm_new_game_)
                     confirm_new_game_ = false;
+                else if (confirm_practice_restart_)
+                    confirm_practice_restart_ = false;
                 else if (show_settings_)
                     show_settings_ = false;
+                else if (show_mission_history_)
+                    show_mission_history_ = false;
                 else if (screen_ == Screen::Playing || screen_ == Screen::Editor || screen_ == Screen::Paused)
                     set_pause(screen_ != Screen::Paused, services);
                 else if (screen_ == Screen::Finale)
@@ -283,7 +291,7 @@ namespace RelayGame
                        || saved_step_ != runtime_.mission_status().current_step))
             static_cast<void>(save_progress());
         runtime_.publish_diagnostics(services.renderer());
-        runtime_.apply_player_settings(settings_.sensitivity, settings_.camera_motion);
+        runtime_.apply_player_settings(settings_.sensitivity, settings_.invert_mouse_y, settings_.camera_motion);
         services.renderer().set_field_of_view(settings_.fov);
     }
 
@@ -355,7 +363,12 @@ namespace RelayGame
         else if (screen_ != Screen::Playing)
             draw_pause_menu(services);
         else
-            services.renderer().player_ui().set_hud(runtime_.build_hud_presentation(&services.camera()));
+        {
+            auto hud = runtime_.build_hud_presentation(&services.camera());
+            if (practice_attempt_ && !editor_return_)
+                hud.practice_clock = practice_clock_text();
+            services.renderer().player_ui().set_hud(hud);
+        }
     }
 
     void DemoGame::on_shutdown(RelayCore::EngineServices& services) noexcept

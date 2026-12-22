@@ -12,6 +12,8 @@ namespace RelayCore::physics
 {
     namespace
     {
+        constexpr float kPrecisionWalkMultiplier = 0.4F;
+
         [[nodiscard]] auto make_forward_flat(const float yaw_radians) -> glm::vec3
         {
             RELAYCORE_PROFILE_FUNCTION();
@@ -97,6 +99,50 @@ namespace RelayCore::physics
             velocity.x += wishdir.x * accel_speed;
             velocity.z += wishdir.z * accel_speed;
         }
+        // The feet (not the whole body) must be inside an authored grip volume.
+        [[nodiscard]] auto step_ladder(
+            PlayerMotionState& state, const MoveInput& input, const float yaw, const float dt, WorldQuery world,
+            const CollisionConfig& config, std::span<const Aabb> volumes, GroundedMoveDiagnostics& diagnostics
+        ) -> bool
+        {
+            const auto feet = state.position;
+            const auto ladder = std::ranges::find_if(volumes, [&](const auto& bounds) {
+                return feet.x >= bounds.mins.x && feet.x <= bounds.maxs.x
+                       && feet.z >= bounds.mins.z && feet.z <= bounds.maxs.z
+                       && feet.y >= bounds.mins.y - 2 * config.epsilon && feet.y <= bounds.maxs.y + 2 * config.epsilon;
+            });
+            if (ladder == volumes.end())
+                return false;
+
+            constexpr float speed = 1.8F;
+            const float climb = glm::clamp(input.forward_axis, -1.0F, 1.0F);
+            const float target_y = glm::clamp(feet.y + climb * speed * dt, ladder->mins.y, ladder->maxs.y);
+            // Swept by the same world queries as walking, including dynamic blockers and native meshes.
+            const auto lifted = move_and_collide(world, feet, {0, (target_y - feet.y) / dt, 0}, dt, config, false);
+            const bool at_top = lifted.position.y >= ladder->maxs.y - 2 * config.epsilon;
+            const bool at_bottom = lifted.position.y <= ladder->mins.y + 2 * config.epsilon
+                                   || (lifted.hit_y && lifted.position.y <= ladder->mins.y + config.step_height);
+            // Keep holding forward to step onto the landing. Backing off a supported upper lip
+            // moves horizontally until the full footprint clears it, then starts the descent.
+            const bool exit_forward = climb > 0 && at_top;
+            const bool exit_back = climb < 0 && (at_bottom || (at_top && lifted.hit_y));
+            const auto lateral = make_right_flat(yaw) * glm::clamp(input.right_axis, -1.0F, 1.0F);
+            const auto flat = lateral + ((exit_forward || exit_back) ? make_forward_flat(yaw) * climb : glm::vec3{0});
+            const auto moved = move_and_collide(
+                world, lifted.position, flat * (speed / std::max(1.0F, glm::length(flat))), dt, config,
+                (exit_forward || exit_back) && lifted.grounded
+            );
+            state.position = moved.position;
+            // No stored launch impulse: release grip (or load without it) and ordinary gravity takes over.
+            state.velocity = {};
+            state.grounded = moved.grounded;
+            diagnostics.ended_grounded = state.grounded;
+            diagnostics.ground_probe_hit = moved.probed_ground;
+            diagnostics.hit_x = moved.hit_x;
+            diagnostics.hit_y = lifted.hit_y;
+            diagnostics.hit_z = moved.hit_z;
+            return true;
+        }
     } // namespace
 
     auto make_local_grounded_query(
@@ -122,12 +168,21 @@ namespace RelayCore::physics
         const float dt,
         const WorldQuery world,
         const PlayerMotionConfig& config,
-        GroundedMoveDiagnostics* diagnostics
+        GroundedMoveDiagnostics* diagnostics,
+        std::span<const Aabb> ladder_volumes
     )
     {
         RELAYCORE_PROFILE_FUNCTION();
         GroundedMoveDiagnostics local_diagnostics{};
         local_diagnostics.started_grounded = state.grounded;
+
+        if (input.grip_ladder && dt > 0
+            && step_ladder(state, input, yaw_radians, dt, world, config.collision, ladder_volumes, local_diagnostics))
+        {
+            if (diagnostics)
+                *diagnostics = local_diagnostics;
+            return;
+        }
 
         if (!state.grounded && state.velocity.y <= 0.0F && probe_ground(world, state.position, config.collision))
         {
@@ -154,7 +209,10 @@ namespace RelayCore::physics
         {
             wishdir = wishvel / wishspeed;
             wishspeed = config.max_speed * std::min(wishspeed, 1.0F);
-            if (input.sprint)
+            if (state.grounded && input.slow)
+            {
+                wishspeed *= kPrecisionWalkMultiplier;
+            } else if (input.sprint)
             {
                 wishspeed *= config.sprint_multiplier;
             }
@@ -179,8 +237,21 @@ namespace RelayCore::physics
 
         state.velocity.y -= config.gravity * dt * 0.5F;
 
-        const MoveResult move =
-            move_and_collide(world, state.position, state.velocity, dt, config.collision, state.grounded);
+        MoveResult move = move_and_collide(world, state.position, state.velocity, dt, config.collision, state.grounded);
+        if (state.grounded && !move.grounded && state.velocity.y <= 0.0F
+            && (move.position.x != state.position.x || move.position.z != state.position.z))
+        {
+            // A walking player can step down the same height they can step up. Measure
+            // from the previous tread, not the gravity-shifted feet, so larger drops stay airborne.
+            const glm::vec3 tread{move.position.x, state.position.y, move.position.z};
+            const auto support = world.move_axis(tread, config.collision, 1, -config.collision.step_height);
+            if (support.hit && support.position_axis <= move.position.y)
+            {
+                move.position.y = support.position_axis;
+                move.grounded = true;
+                local_diagnostics.ground_snap_applied = true;
+            }
+        }
 
         local_diagnostics.attempted_step_move = move.attempted_step;
         local_diagnostics.used_step_move = move.used_step;

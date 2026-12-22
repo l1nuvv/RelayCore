@@ -14,6 +14,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace RelayCore
@@ -42,6 +43,8 @@ namespace RelayGame
         KeyBinding jump{SDL_SCANCODE_SPACE, SDL_SCANCODE_UNKNOWN};
         KeyBinding sprint{SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT};
         KeyBinding slow{SDL_SCANCODE_LALT, SDL_SCANCODE_RALT};
+        KeyBinding grip_ladder{SDL_SCANCODE_R, SDL_SCANCODE_UNKNOWN};
+        KeyBinding crouch{SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL};
         KeyBinding noclip_down{SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL};
         std::uint8_t primary_attack_button = SDL_BUTTON_LEFT;
         std::string primary_attack_label{"Mouse1"};
@@ -81,6 +84,7 @@ namespace RelayGame
         float ground_probe_distance = 0.08F;
         float max_ground_snap_distance = 0.10F;
         float collision_epsilon = 0.001F;
+        bool invert_mouse_y = false;
         bool capture_mouse_on_start = true;
         GroundedPlayerBindingsConfig bindings{};
     };
@@ -106,6 +110,7 @@ namespace RelayGame
             glm::vec3 velocity{};
             glm::vec2 view_angles{};
             bool grounded = false;
+            bool crouched = false;
         };
 
         [[nodiscard]] auto capture_state() const noexcept -> State;
@@ -125,6 +130,11 @@ namespace RelayGame
             const RelayCore::physics::PhysicsWorld* physics = nullptr
         );
 
+        void set_ladder_volumes(std::vector<RelayCore::physics::Aabb> volumes)
+        {
+            ladder_volumes_ = std::move(volumes);
+        }
+
         void set_session_capture(RelayCore::Window& window, bool allow_capture) const;
         void inherit_mouse_capture_request(const GroundedPlayerController& previous) noexcept
         {
@@ -133,9 +143,10 @@ namespace RelayGame
 
         void set_input_ownership(GameplayInputOwnership ownership) noexcept;
         void require_fresh_jump_press() noexcept { jump_input_.clear_for_keyboard_handoff(); }
-        void set_mouse_sensitivity(float radians) noexcept
+        void set_mouse_look(float sensitivity_radians, bool invert_y) noexcept
         {
-            config_.mouse_sensitivity_radians = radians;
+            config_.mouse_sensitivity_radians = sensitivity_radians;
+            config_.invert_mouse_y = invert_y;
         }
         void set_eye_offset(float offset) noexcept
         {
@@ -185,6 +196,9 @@ namespace RelayGame
         [[nodiscard]] auto collision_query_diagnostics() const noexcept -> const CollisionQueryDiagnostics&;
 
     private:
+        static constexpr float kCrouchedHeightRatio = 0.60F;
+        [[nodiscard]] auto stance_scale() const noexcept -> float { return crouched_ ? kCrouchedHeightRatio : 1.0F; }
+
         static constexpr float kStaticCollisionCellSize = 4.0F;
 
         void toggle_noclip() noexcept;
@@ -226,6 +240,7 @@ namespace RelayGame
         float pending_pitch_delta_ = 0.0F;
         float eye_offset_ = 0.0F;
         bool grounded_ = false;
+        bool crouched_ = false;
         MovementMode movement_mode_ = MovementMode::Air;
         float noclip_speed_ = 8.0F;
         float noclip_fast_multiplier_ = 3.0F;
@@ -242,6 +257,7 @@ namespace RelayGame
         bool restore_runtime_snapshot_pressed_ = false;
         bool keyboard_input_blocked_ = false;
         bool mouse_input_blocked_ = false;
+        std::vector<RelayCore::physics::Aabb> ladder_volumes_;
         std::vector<RelayCore::physics::WorldCollider> static_collision_world_{};
         const RelayCore::physics::PhysicsWorld* physics_ = nullptr;
         std::vector<RelayCore::physics::WorldCollider> collision_world_{};

@@ -90,6 +90,64 @@ TEST_CASE("countercurrent stairs and upper threshold remain walkable without kil
     walk_to(world, player, session.spawn_position);
 }
 
+TEST_CASE("walking down the countercurrent gallery stairs retains footing and accepts a jump")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto session = hall();
+    REQUIRE(session.physics_fixture);
+    const WorldQuery world{*session.physics_fixture};
+    const PlayerMotionConfig config{.max_speed = 3.5F};
+    PlayerMotionState player{.position = {-5.8F, 3.001F, -4.3F}, .grounded = true};
+    constexpr float down_stairs = 1.570796327F; // +Z, from the gallery towards the inspection landing.
+    bool tried_jump = false;
+    int airborne_ticks = 0;
+    for (int tick = 0; tick < 360 && player.position.z < 1.6F; ++tick)
+    {
+        update_grounded(player, {.forward_axis = 1}, down_stairs, dt, world, config);
+        airborne_ticks += !player.grounded;
+        if (!tried_jump && player.position.z > -2.13F)
+        {
+            // Press Space on the first lower tread, without interrupting the no-jump walk.
+            auto jumper = player;
+            GroundedMoveDiagnostics jump;
+            update_grounded(jumper, {.forward_axis = 1, .jump_pressed = true}, down_stairs, dt, world, config, &jump);
+            CHECK(jump.jumped);
+            CHECK(jumper.velocity.y > 0);
+            tried_jump = true;
+        }
+    }
+    REQUIRE(tried_jump);
+    CHECK(airborne_ticks == 0);
+    CHECK(player.position.z >= 1.6F);
+    CHECK(player.position.y == doctest::Approx(.75F).epsilon(.01));
+}
+
+TEST_CASE("precision walking allows a short approach to the open gallery edge")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto session = hall();
+    REQUIRE(session.physics_fixture);
+    const WorldQuery world{*session.physics_fixture};
+    const PlayerMotionConfig config{.max_speed = 3.5F, .sprint_multiplier = 1.5F};
+
+    // +Z faces the unguarded gallery edge. Apply the same short input and let the player come to rest.
+    auto approach = [&](bool precision, bool sprint) {
+        PlayerMotionState player{.position = {.5F, 3.001F, -3.4F}, .grounded = true};
+        for (int tick = 0; tick < 240; ++tick)
+            update_grounded(player, {.forward_axis = tick < 40 ? 1.F : 0.F, .sprint = sprint, .slow = precision},
+                            1.570796327F, dt, world, config);
+        return player;
+    };
+    const auto careful = approach(true, false);
+    CHECK(careful.position.z > -3.2F);
+    CHECK(careful.position.y == doctest::Approx(3.001F));
+    CHECK(careful.grounded);
+    CHECK(approach(true, true).position == careful.position);
+    CHECK(approach(false, false).position.y < .01F);
+}
+
 TEST_CASE("countercurrent intake exposes the threats while allowing a safe survey")
 {
     RelayCore::test::ScopedTempDirectory temp;

@@ -331,7 +331,18 @@ namespace RelayGame
         session.combat = RelayCore::gameplay::build_runtime_combat(session.level);
         for (const auto& entity : session.level.entities)
         {
-            if (entity.classname == "level_exit")
+            const auto type = entity.properties.find("type");
+            if (entity.classname == "gameplay_entity" && type != entity.properties.end()
+                && type->second == "climb_ladder")
+            {
+                const auto size = RelayCore::gameplay::detail::parse_vec3_property(entity, "size");
+                if (!size || glm::any(glm::lessThanEqual(*size, glm::vec3{0})))
+                    throw std::runtime_error(session.level_path.string() + ": climb_ladder requires positive size");
+                const glm::vec3 half_width{size->x * 0.5F, 0, size->z * 0.5F};
+                session.ladder_volumes.push_back(
+                    {entity.origin - half_width, entity.origin + half_width + glm::vec3{0, size->y, 0}}
+                );
+            } else if (entity.classname == "level_exit")
             {
                 const auto destination = entity.properties.find("next_map"),
                            entry = entity.properties.find("next_entry");
@@ -378,8 +389,10 @@ namespace RelayGame
             {
                 continue;
             }
-            for (const char* key : {"required_target", "stop_target"})
+            for (const char* key : {"required_target", "stop_target", "status_target"})
             {
+                if (std::string_view{key} == "status_target" && entity.classname != "render_light")
+                    continue;
                 const auto required = entity.properties.find(key);
                 if (required == entity.properties.end())
                 {

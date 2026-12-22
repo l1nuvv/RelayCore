@@ -84,6 +84,7 @@ namespace RelayCore::physics
         ) noexcept;
         [[nodiscard]] auto with_actors(std::span<const WorldCollider> actors) const noexcept -> WorldQuery;
         [[nodiscard]] auto static_only() const noexcept -> WorldQuery;
+        [[nodiscard]] auto overlaps_volume(const Aabb& bounds) const -> bool;
         [[nodiscard]] auto dynamic_overlap(const Aabb& bounds) const -> bool;
         // Borrows candidates and optional containment result; native meshes and dynamic blockers remain live.
         [[nodiscard]] auto

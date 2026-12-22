@@ -225,20 +225,21 @@ namespace RelayGame
         completed_ = false;
     }
 
-    void MissionRuntime::update(
+    auto MissionRuntime::update(
         const physics::Aabb& player_bounds,
         const std::span<const RuntimeDoor> doors,
         const std::span<const std::string> inventory_items,
         const std::span<const std::string> activated_targets,
         const std::span<const std::string> signaled_targets
-    )
+    ) -> MissionMilestone
     {
         RELAYCORE_PROFILE_FUNCTION();
         if (definition_.steps.empty() || completed_)
         {
-            return;
+            return MissionMilestone::None;
         }
 
+        bool earned_retry = false;
         while (current_step_index_ < definition_.steps.size()
                && step_complete(
                    definition_.steps[current_step_index_],
@@ -250,10 +251,14 @@ namespace RelayGame
                ))
         {
             RELAYCORE_PROFILE_FUNCTION();
+            earned_retry = earned_retry || !definition_.steps[current_step_index_].retry_entry.empty();
             ++current_step_index_;
         }
 
         completed_ = current_step_index_ >= definition_.steps.size();
+        if (completed_)
+            return MissionMilestone::Completed;
+        return earned_retry ? MissionMilestone::RetryPoint : MissionMilestone::None;
     }
 
     auto MissionRuntime::retry_progress(

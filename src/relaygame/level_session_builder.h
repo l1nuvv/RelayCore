@@ -76,6 +76,7 @@ namespace RelayGame
         std::vector<MissionRetrySpawn> retry_spawns{};
         std::vector<RelayGame::RuntimeAudioZone> audio_zones{};
         std::vector<EnvironmentEffect> environment{};
+        std::vector<RelayCore::physics::Aabb> ladder_volumes{};
     };
 
     struct DefaultSpawnOverlap {

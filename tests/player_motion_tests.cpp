@@ -184,6 +184,30 @@ TEST_CASE("noclip ignores solids")
     CHECK(state.position.z < -2.0F);
 }
 
+TEST_CASE("precision walking blends out of a sprint and releases back to normal speed")
+{
+    auto config = make_config();
+    config.sprint_multiplier = 1.5F;
+    const auto floor = make_floor_world();
+    const WorldQueryFixture world{floor};
+    PlayerMotionState player{.grounded = true};
+    auto move = [&](bool precision, bool sprint, int ticks) {
+        for (int i = 0; i < ticks; ++i)
+            RelayCore::physics::update_grounded(
+                player, {.forward_axis = 1.F, .sprint = sprint, .slow = precision}, 0, 1.F / 120, world, config
+            );
+    };
+    move(false, true, 60);
+    REQUIRE(player.velocity.x == doctest::Approx(6.F));
+    move(true, true, 1);
+    CHECK(player.velocity.x < 6.F);
+    CHECK(player.velocity.x > 1.6F); // Existing momentum is not abruptly discarded.
+    move(true, true, 60);
+    CHECK(player.velocity.x == doctest::Approx(1.6F));
+    move(false, false, 60);
+    CHECK(player.velocity.x == doctest::Approx(4.F));
+}
+
 TEST_CASE("step-up climbs small obstacle")
 {
     const PlayerMotionConfig config = make_config();
@@ -200,12 +224,13 @@ TEST_CASE("step-up climbs small obstacle")
     MoveInput input{};
     input.forward_axis = 1.0F;
 
-    for (int i = 0; i < 30; ++i)
+    // Observe the climb while the player is still on the tread, not after walking off it.
+    for (int i = 0; i < 30 && state.position.x < 1.0F; ++i)
     {
         RelayCore::physics::update_grounded(state, input, 0.0F, 1.0F / 60.0F, WorldQueryFixture{world}, config);
     }
 
-    CHECK(state.position.x > 0.8F);
+    CHECK(state.position.x >= 1.0F);
     CHECK(state.position.y >= doctest::Approx(0.24F).epsilon(0.06));
 }
 
@@ -356,6 +381,19 @@ TEST_CASE("grounded update diagnostics report probe and snap when landing")
     CHECK(diagnostics.ended_grounded);
     CHECK(state.grounded);
     CHECK(state.position.y == doctest::Approx(0.0F).epsilon(0.01));
+}
+
+TEST_CASE("walking off a high ledge does not snap to the ground below")
+{
+    auto boxes = make_floor_world();
+    boxes.push_back({{-2, 0, -1}, {0, 0.4F, 1}});
+    const WorldQueryFixture world{boxes};
+    const auto config = make_config();
+    PlayerMotionState player{.position = {0.29F, 0.401F, 0}, .velocity = {4, 0, 0}, .grounded = true};
+    RelayCore::physics::update_grounded(player, {.forward_axis = 1}, 0, 1.F / 120, world, config);
+    CHECK_FALSE(player.grounded);
+    CHECK(player.position.y > 0.39F);
+    CHECK(player.velocity.y < 0);
 }
 
 TEST_CASE("obstacle higher than step height blocks movement")
@@ -521,4 +559,71 @@ TEST_CASE("native axis moves preserve hits at mesh bounds and still resolve auth
     CHECK(hit.hit);
     CHECK(expected.hit);
     CHECK(hit.position_axis == expected.position_axis);
+}
+
+TEST_CASE("ladder grip only acts within authored feet bounds and keeps collision active")
+{
+    const WorldQueryFixture floor(make_floor_world());
+    const std::array volumes{Aabb{{-0.5F, 0, -0.5F}, {0.5F, 3, 0.5F}}};
+    const auto config = make_config();
+    constexpr float dt = 1.0F / 120.0F;
+    PlayerMotionState state{{0, 0.001F, 0}, {}, true};
+    MoveInput input{.forward_axis = 1, .grip_ladder = true};
+    const auto tick = [&](const WorldQueryFixture& world, int count) {
+        while (count-- > 0)
+            RelayCore::physics::update_grounded(state, input, 0, dt, world, config, nullptr, volumes);
+    };
+    SUBCASE("holding still, release and recovery on the floor")
+    {
+        tick(floor, 60);
+        CHECK(state.position.y == doctest::Approx(0.901));
+        input.forward_axis = 0;
+        const float held_y = state.position.y;
+        tick(floor, 90);
+        CHECK(state.position.y == held_y);
+        input.grip_ladder = false;
+        tick(floor, 10);
+        CHECK(state.position.y < held_y);
+        CHECK(state.velocity.y < 0);
+        tick(floor, 120);
+        CHECK(state.grounded);
+    }
+    SUBCASE("head stops against a low beam; side exit lets gravity take over")
+    {
+        auto boxes = make_floor_world();
+        boxes.push_back({{-0.7F, 2.4F, -0.7F}, {0.7F, 2.7F, 0.7F}});
+        WorldQueryFixture ceiling(boxes);
+        tick(ceiling, 120);
+        CHECK(state.position.y == doctest::Approx(0.599).epsilon(0.002));
+        input.forward_axis = 0;
+        input.right_axis = 1;
+        tick(ceiling, 90);
+        CHECK(state.position.z > 0.5F);
+        CHECK(state.grounded);
+    }
+    SUBCASE("both landings and the lower threshold are traversable without teleporting")
+    {
+        auto boxes = make_floor_world();
+        boxes.push_back({{0.25F, 2.8F, -1}, {3, 3, 1}});     // Upper platform at +X.
+        boxes.push_back({{-0.57F, 0, -1}, {-0.43F, 0.012F, 1}}); // Painted sill at lower exit.
+        const WorldQueryFixture landings(boxes);
+        state.position.x = -0.3F;
+        tick(landings, 275);
+        REQUIRE(state.position.x > 0.55F);
+        REQUIRE(state.position.y == doctest::Approx(3.001).epsilon(0.002));
+        CHECK(state.grounded);
+        input.forward_axis = -1;
+        tick(landings, 350);
+        CHECK(state.position.x < -0.6F);
+        CHECK(state.position.y < 0.02F);
+        CHECK(state.grounded);
+    }
+    SUBCASE("grabbing outside the lateral bounds does not suppress walking or gravity")
+    {
+        state.position.z = 0.51F;
+        tick(floor, 60);
+        CHECK(state.position.x > 1);
+        CHECK(state.position.y < 0.02F);
+        CHECK(state.grounded);
+    }
 }

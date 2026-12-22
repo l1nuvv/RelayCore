@@ -27,6 +27,7 @@ namespace RelayGame
     };
 
     [[nodiscard]] auto fingerprint_level(const RelayCore::BlockoutLevel& level) -> std::uint64_t;
+    [[nodiscard]] auto matches_level_fingerprint(const RelayCore::BlockoutLevel& level, std::uint64_t expected) -> bool;
     // In-memory bridge for one stock map update; the caller still performs normal snapshot validation.
     [[nodiscard]] auto remap_pre_g023_containment_save(const LevelSession& session, const SavedGame& save)
         -> std::optional<SavedGame>;

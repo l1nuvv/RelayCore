@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 #include <array>
 #include <bit>
+#include <cfenv>
 #include <charconv>
 #include <cmath>
 #include <cstring>
@@ -27,6 +28,32 @@ namespace RelayCore::render
             {
                 setg(text.data(), text.data(), text.data() + text.size());
             }
+
+            // Only fast-path complete, ordinary decimal fields. Leave the stream untouched
+            // on a mismatch so its locale, range errors and OBJ diagnostics stay authoritative.
+            template<glm::length_t N>
+            bool try_read_coordinates(glm::vec<N, float>& value)
+            {
+                const char* p = gptr();
+                const char* const end = egptr();
+                for (int i = 0; i < N; ++i)
+                {
+                    if (p == end || (*p != ' ' && *p != '\t'))
+                        return false;
+                    do {
+                        ++p;
+                    } while (p != end && (*p == ' ' || *p == '\t'));
+                    const auto [next, ec] = std::from_chars(p, end, value[i], std::chars_format::fixed);
+                    if (ec != std::errc{} || !std::isfinite(value[i]))
+                        return false;
+                    p = next;
+                }
+                // getline removes LF; exported files may still end in CR on non-Windows hosts.
+                if (p != end && !(end - p == 1 && *p == '\r'))
+                    return false;
+                setg(eback(), egptr(), egptr());
+                return true;
+            }
         };
     } // namespace
 
@@ -38,7 +65,15 @@ namespace RelayCore::render
         std::vector<glm::vec3> positions, normals;
         std::vector<glm::vec2> uvs;
         CpuColorMeshData result;
-        std::unordered_map<std::string, std::uint32_t> vertices;
+        using Corner = std::array<std::size_t, 3>;
+        struct CornerHash {
+            auto operator()(const Corner& corner) const noexcept -> std::size_t
+            {
+                constexpr std::size_t prime = 16777619;
+                return ((corner[0] * prime) ^ corner[1]) * prime ^ corner[2];
+            }
+        };
+        std::unordered_map<Corner, std::uint32_t, CornerHash> vertices;
         std::size_t line_number = 0;
         const auto fail = [&](const std::string& reason) {
             throw std::runtime_error(path.string() + ":" + std::to_string(line_number) + ": " + reason);
@@ -57,6 +92,8 @@ namespace RelayCore::render
         ObjLineBuffer line_buffer;
         std::istream row{&line_buffer};
         auto locale = row.getloc();
+        const bool round_nearest = std::fegetround() == FE_TONEAREST;
+        bool plain_decimal = round_nearest && locale == std::locale::classic();
         while (std::getline(input, line))
         {
             ++line_number;
@@ -66,6 +103,7 @@ namespace RelayCore::render
             {
                 locale = current;
                 row.imbue(locale);
+                plain_decimal = round_nearest && locale == std::locale::classic();
             }
             line_buffer.reset(line);
             row.clear();
@@ -75,8 +113,9 @@ namespace RelayCore::render
             if (kind == "v" || kind == "vn")
             {
                 glm::vec3 value;
-                if (!(row >> value.x >> value.y >> value.z) || !std::isfinite(value.x) || !std::isfinite(value.y)
-                    || !std::isfinite(value.z))
+                const bool parsed = plain_decimal && line_buffer.try_read_coordinates(value);
+                if ((!parsed && !(row >> value.x >> value.y >> value.z))
+                    || !std::isfinite(value.x) || !std::isfinite(value.y) || !std::isfinite(value.z))
                     fail("expected finite xyz");
                 if (kind == "vn")
                 {
@@ -91,7 +130,9 @@ namespace RelayCore::render
             } else if (kind == "vt")
             {
                 glm::vec2 value;
-                if (!(row >> value.x >> value.y) || !std::isfinite(value.x) || !std::isfinite(value.y))
+                const bool parsed = plain_decimal && line_buffer.try_read_coordinates(value);
+                if ((!parsed && !(row >> value.x >> value.y))
+                    || !std::isfinite(value.x) || !std::isfinite(value.y))
                     fail("expected finite UV");
                 uvs.push_back(value);
                 std::string extra;
@@ -111,7 +152,7 @@ namespace RelayCore::render
                     const auto p = index(std::string_view(token).substr(0, first), positions.size());
                     const auto t = index(std::string_view(token).substr(first + 1, last - first - 1), uvs.size());
                     const auto n = index(std::string_view(token).substr(last + 1), normals.size());
-                    const std::string key = std::to_string(p) + '/' + std::to_string(t) + '/' + std::to_string(n);
+                    const Corner key{p, t, n};
                     const auto [found, inserted] =
                         vertices.try_emplace(key, static_cast<std::uint32_t>(result.vertices.size()));
                     if (inserted)
@@ -219,8 +260,9 @@ namespace RelayCore::render
         entries_.insert_or_assign(key, std::move(staged));
         return resource;
     }
-    auto StaticModelCache::load(const std::filesystem::path& product, const TextureEncoding encoding)
-        -> std::shared_ptr<const ModelAsset>
+    auto StaticModelCache::load(
+        const std::filesystem::path& product, const TextureEncoding encoding, NativeTextureBatch* batch
+    ) -> std::shared_ptr<const ModelAsset>
     {
         const auto path = std::filesystem::canonical(product);
         const auto key = path.generic_string() + (encoding == TextureEncoding::srgb ? "\nsrgb" : "\nlinear");
@@ -249,6 +291,7 @@ namespace RelayCore::render
             TextureEncoding encoding{};
             TextureKind kind{};
             std::shared_ptr<const CpuRgbaTextureData> image;
+            std::shared_ptr<const std::byte> identity;
         };
         // Scoped to one decoded product. The sample only rejects candidates; complete RGBA
         // equality is required before sharing immutable pixels, never across encodings.
@@ -284,6 +327,7 @@ namespace RelayCore::render
                 if (candidate.image->pixels == image.pixels)
                 {
                     destination.cpu_data_ = candidate.image;
+                    destination.separate_identity_ = candidate.identity;
                     destination.encoding_ = color;
                     return;
                 }
@@ -291,9 +335,38 @@ namespace RelayCore::render
                     break;
             }
 
-            destination.initialize_rgba(std::move(image), color);
+            if (batch)
+            {
+                unsigned compared = 0;
+                for (const auto& candidate : batch->candidates_)
+                {
+                    if (candidate.sample != sample || candidate.image->width != image.width
+                        || candidate.image->height != image.height)
+                        continue;
+                    if (candidate.image->pixels == image.pixels)
+                    {
+                        destination.cpu_data_ = candidate.image;
+                        destination.separate_identity_ = std::make_shared<const std::byte>();
+                        destination.encoding_ = color;
+                        break;
+                    }
+                    if (++compared == 4)
+                        break;
+                }
+            }
+            if (!destination.cpu_data_)
+            {
+                destination.initialize_rgba(std::move(image), color);
+                if (batch && batch->candidates_.size() < 256)
+                {
+                    // Keeping shared pixels alive must not keep the original Vulkan material alive.
+                    destination.separate_identity_ = std::make_shared<const std::byte>();
+                    batch->candidates_.push_back({sample, destination.cpu_data()});
+                }
+            }
             if (candidate_count < candidates.size())
-                candidates[candidate_count++] = {sample, color, kind, destination.cpu_data()};
+                candidates[candidate_count++] =
+                    {sample, color, kind, destination.cpu_data(), destination.separate_identity_};
         };
         for (auto& material : data.materials)
         {

@@ -31,6 +31,7 @@ set(RELAYCORE_DEMO_SOURCES
         enemy_runtime.cpp
         static_props.cpp
         level_editor.cpp
+        level_editor_object_list.cpp
         level_editor_document.cpp
         level_editor_authoring.cpp
         level_editor_tools.cpp
@@ -68,6 +69,7 @@ set(RELAYCORE_DEMO_HEADERS
         level_session_builder.h
         level_editor.h
         level_editor_document.h
+        level_editor_object_list.h
         player_controller.h
         player_controller_config.h
         world_audio_zones.h
@@ -110,6 +112,7 @@ target_link_libraries(
         PUBLIC
         RelayCore::engine
         PRIVATE
+        ${RELAYCORE_IMGUI_TARGET}
         RelayCore::project_options
         RelayCore::warnings
 )

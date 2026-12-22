@@ -1,4 +1,4 @@
-#include "mesh.slang"
+#include "scene_mesh_common.slang"
 
 struct PreviousDraw { column_major float4x4 mvp; float4 valid; };
 [[vk::binding(0, 1)]] StructuredBuffer<PreviousDraw> previousDraws;

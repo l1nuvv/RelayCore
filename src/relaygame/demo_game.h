@@ -12,6 +12,7 @@
 #include "relaygame/world_scene_renderer.h"
 
 #include <future>
+#include <map>
 #include <memory>
 #include <optional>
 
@@ -89,7 +90,8 @@ namespace RelayGame
             Default,
             Continue,
             New,
-            ConfirmedNew
+            ConfirmedNew,
+            PracticeRoute
         };
         void request_episode(EpisodeRequest request, RelayCore::EngineServices& services);
         void initialize_progress();
@@ -106,8 +108,24 @@ namespace RelayGame
         std::string progress_message_;
         Screen screen_ = Screen::MainMenu;
         bool progress_enabled_ = false;
+        // The route picker is immutable outside the main menu, including across chapter transitions.
+        bool practice_attempt_ = false;
+        bool confirm_practice_restart_ = false;
+        std::map<std::string, float> practice_bests_;
+        [[nodiscard]] auto practice_results_visible() const noexcept -> bool
+        {
+            return screen_ == Screen::Complete && practice_attempt_ && !editor_return_;
+        }
+        [[nodiscard]] auto practice_restart_available() const noexcept -> bool
+        {
+            return screen_ == Screen::Paused && paused_screen_ == Screen::Playing && practice_attempt_
+                   && !editor_return_ && !show_settings_;
+        }
+        [[nodiscard]] auto practice_clock_text() const -> std::string;
         bool menu_bindings_dirty_ = true;
         bool show_settings_ = false;
+        bool show_mission_history_ = false;
+        [[nodiscard]] auto mission_history_available() const noexcept -> bool;
         bool confirm_new_game_ = false;
         bool save_file_exists_ = false;
         GameplayWindowFocus window_focus_;
@@ -149,6 +167,11 @@ namespace RelayGame
         LevelEditor editor_{};
         std::vector<SavedGame> visited_levels_;
         std::string new_game_level_;
+        [[nodiscard]] auto practice_only_route_selected() const noexcept -> bool
+        {
+            return new_game_level_ == "levels/signal_exchange.toml" || new_game_level_ == "levels/sluice_gallery.toml"
+                   || new_game_level_ == "levels/service_shaft.toml";
+        }
         bool development_sandbox_ = false;
         RelayCore::render::IterationDiagnostics iteration_diagnostics_{};
         std::optional<EncounterSnapshot> saved_runtime_snapshot_{};
