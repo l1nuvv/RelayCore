@@ -369,6 +369,7 @@ namespace RelayCore::core
             RELAYCORE_ASSIGN_CONTROL("sprint_alt", sprint_alt);
             RELAYCORE_ASSIGN_CONTROL("slow", slow);
             RELAYCORE_ASSIGN_CONTROL("slow_alt", slow_alt);
+            RELAYCORE_ASSIGN_CONTROL("grip_ladder", grip_ladder);
             RELAYCORE_ASSIGN_CONTROL("crouch", crouch);
             RELAYCORE_ASSIGN_CONTROL("crouch_alt", crouch_alt);
             RELAYCORE_ASSIGN_CONTROL("noclip_down", noclip_down);

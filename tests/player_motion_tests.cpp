@@ -560,3 +560,70 @@ TEST_CASE("native axis moves preserve hits at mesh bounds and still resolve auth
     CHECK(expected.hit);
     CHECK(hit.position_axis == expected.position_axis);
 }
+
+TEST_CASE("ladder grip only acts within authored feet bounds and keeps collision active")
+{
+    const WorldQueryFixture floor(make_floor_world());
+    const std::array volumes{Aabb{{-0.5F, 0, -0.5F}, {0.5F, 3, 0.5F}}};
+    const auto config = make_config();
+    constexpr float dt = 1.0F / 120.0F;
+    PlayerMotionState state{{0, 0.001F, 0}, {}, true};
+    MoveInput input{.forward_axis = 1, .grip_ladder = true};
+    const auto tick = [&](const WorldQueryFixture& world, int count) {
+        while (count-- > 0)
+            RelayCore::physics::update_grounded(state, input, 0, dt, world, config, nullptr, volumes);
+    };
+    SUBCASE("holding still, release and recovery on the floor")
+    {
+        tick(floor, 60);
+        CHECK(state.position.y == doctest::Approx(0.901));
+        input.forward_axis = 0;
+        const float held_y = state.position.y;
+        tick(floor, 90);
+        CHECK(state.position.y == held_y);
+        input.grip_ladder = false;
+        tick(floor, 10);
+        CHECK(state.position.y < held_y);
+        CHECK(state.velocity.y < 0);
+        tick(floor, 120);
+        CHECK(state.grounded);
+    }
+    SUBCASE("head stops against a low beam; side exit lets gravity take over")
+    {
+        auto boxes = make_floor_world();
+        boxes.push_back({{-0.7F, 2.4F, -0.7F}, {0.7F, 2.7F, 0.7F}});
+        WorldQueryFixture ceiling(boxes);
+        tick(ceiling, 120);
+        CHECK(state.position.y == doctest::Approx(0.599).epsilon(0.002));
+        input.forward_axis = 0;
+        input.right_axis = 1;
+        tick(ceiling, 90);
+        CHECK(state.position.z > 0.5F);
+        CHECK(state.grounded);
+    }
+    SUBCASE("both landings and the lower threshold are traversable without teleporting")
+    {
+        auto boxes = make_floor_world();
+        boxes.push_back({{0.25F, 2.8F, -1}, {3, 3, 1}});     // Upper platform at +X.
+        boxes.push_back({{-0.57F, 0, -1}, {-0.43F, 0.012F, 1}}); // Painted sill at lower exit.
+        const WorldQueryFixture landings(boxes);
+        state.position.x = -0.3F;
+        tick(landings, 275);
+        REQUIRE(state.position.x > 0.55F);
+        REQUIRE(state.position.y == doctest::Approx(3.001).epsilon(0.002));
+        CHECK(state.grounded);
+        input.forward_axis = -1;
+        tick(landings, 350);
+        CHECK(state.position.x < -0.6F);
+        CHECK(state.position.y < 0.02F);
+        CHECK(state.grounded);
+    }
+    SUBCASE("grabbing outside the lateral bounds does not suppress walking or gravity")
+    {
+        state.position.z = 0.51F;
+        tick(floor, 60);
+        CHECK(state.position.x > 1);
+        CHECK(state.position.y < 0.02F);
+        CHECK(state.grounded);
+    }
+}

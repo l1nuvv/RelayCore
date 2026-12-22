@@ -90,6 +90,7 @@ namespace RelayGame
         RELAYCORE_PROFILE_ZONE_N("GameWorldRuntime::import_level_session");
         level_ = std::move(session.level);
         world_colliders_ = std::move(session.world_colliders);
+        player_controller_.set_ladder_volumes(std::move(session.ladder_volumes));
         physics_fixture_ = std::move(session.physics_fixture);
         query_doors_.clear();
         query_doors_.reserve(session.doors.size());

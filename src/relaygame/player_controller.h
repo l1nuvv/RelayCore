@@ -14,6 +14,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace RelayCore
@@ -42,6 +43,7 @@ namespace RelayGame
         KeyBinding jump{SDL_SCANCODE_SPACE, SDL_SCANCODE_UNKNOWN};
         KeyBinding sprint{SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT};
         KeyBinding slow{SDL_SCANCODE_LALT, SDL_SCANCODE_RALT};
+        KeyBinding grip_ladder{SDL_SCANCODE_R, SDL_SCANCODE_UNKNOWN};
         KeyBinding crouch{SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL};
         KeyBinding noclip_down{SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL};
         std::uint8_t primary_attack_button = SDL_BUTTON_LEFT;
@@ -127,6 +129,11 @@ namespace RelayGame
             std::span<const RelayCore::physics::WorldCollider> colliders,
             const RelayCore::physics::PhysicsWorld* physics = nullptr
         );
+
+        void set_ladder_volumes(std::vector<RelayCore::physics::Aabb> volumes)
+        {
+            ladder_volumes_ = std::move(volumes);
+        }
 
         void set_session_capture(RelayCore::Window& window, bool allow_capture) const;
         void inherit_mouse_capture_request(const GroundedPlayerController& previous) noexcept
@@ -250,6 +257,7 @@ namespace RelayGame
         bool restore_runtime_snapshot_pressed_ = false;
         bool keyboard_input_blocked_ = false;
         bool mouse_input_blocked_ = false;
+        std::vector<RelayCore::physics::Aabb> ladder_volumes_;
         std::vector<RelayCore::physics::WorldCollider> static_collision_world_{};
         const RelayCore::physics::PhysicsWorld* physics_ = nullptr;
         std::vector<RelayCore::physics::WorldCollider> collision_world_{};

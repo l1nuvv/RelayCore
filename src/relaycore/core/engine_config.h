@@ -106,6 +106,7 @@ namespace RelayCore::core
         std::string sprint_alt{"Right Shift"};
         std::string slow{"Left Alt"};
         std::string slow_alt{"Right Alt"};
+        std::string grip_ladder{"R"};
         std::string crouch{"Left Ctrl"};
         std::string crouch_alt{"Right Ctrl"};
         std::string noclip_down{"Left Ctrl"};

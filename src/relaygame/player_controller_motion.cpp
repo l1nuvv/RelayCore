@@ -116,7 +116,8 @@ namespace RelayGame
             static_cast<float>(frame.delta_seconds),
             world,
             config,
-            &movement_diagnostics_
+            &movement_diagnostics_,
+            ladder_volumes_
         );
 
         position_ = motion_state_.position;
