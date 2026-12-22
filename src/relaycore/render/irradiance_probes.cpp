@@ -157,7 +157,10 @@ namespace RelayCore::render
     {
         IrradianceProbeVolume volume{s, irradiance_source_signature(scene, s), {}};
         volume.probes.resize(probe_count(s));
-        const detail::BakeTriangles<detail::ProbeBake::irradiance> visibility{scene.triangles};
+        const detail::BakeTriangles<detail::ProbeBake::irradiance> visibility{
+            scene.triangles,
+            volume.probes.size() * s.rays
+        };
         std::array<std::uint32_t, max_irradiance_probes> indices{};
         std::array<std::uint32_t, max_irradiance_probes> backface_counts{};
         const auto count = static_cast<std::uint32_t>(volume.probes.size());
