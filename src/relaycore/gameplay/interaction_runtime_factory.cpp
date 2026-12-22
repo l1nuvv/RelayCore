@@ -69,6 +69,7 @@ namespace RelayCore::gameplay
             usable.use_radius = descriptor.use_radius;
             usable.locked = descriptor.locked;
             usable.single_use = descriptor.single_use;
+            usable.vent_on_cycle = descriptor.vent_on_cycle;
             usable.tracks_target_door = descriptor.track_target_door;
             usable.visual_kind = descriptor.visual_kind;
             usable.panel_mount_axis = descriptor.panel_mount_axis;

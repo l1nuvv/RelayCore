@@ -133,6 +133,7 @@ namespace RelayCore::core
         std::string access_denied{};
         std::string mission_complete{};
         std::string retry_point{};
+        std::string pressure_equalize{};
         std::string weapon_fire{};
         std::string weapon_hit{};
         std::string threat_windup{};

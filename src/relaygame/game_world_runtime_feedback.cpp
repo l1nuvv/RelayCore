@@ -64,6 +64,9 @@ namespace RelayGame
         audio_cues_.retry_point = gameplay_audio.retry_point.empty()
                                       ? std::filesystem::path{}
                                       : RelayCore::core::asset_path(gameplay_audio.retry_point);
+        audio_cues_.pressure_equalize = gameplay_audio.pressure_equalize.empty()
+                                            ? std::filesystem::path{}
+                                            : RelayCore::core::asset_path(gameplay_audio.pressure_equalize);
         audio_cues_.weapon_fire = gameplay_audio.weapon_fire.empty()
                                       ? audio_cues_.panel_press
                                       : RelayCore::core::asset_path(gameplay_audio.weapon_fire);
@@ -140,6 +143,11 @@ namespace RelayGame
         const auto panel_position = usable.visual_kind == RelayCore::gameplay::UsableVisualKind::Panel
                                         ? std::optional{usable.origin}
                                         : std::nullopt;
+
+        // Vent at the local valve when both halves of an authored cycle actually switch.
+        // Never reconstruct this transient from door states on load.
+        if (usable.vent_on_cycle && event.primary_applied && event.chain_applied)
+            play_gameplay_audio(services, audio_cues_.pressure_equalize, usable.origin);
 
         if (outcome == RelayCore::gameplay::UseInteractionOutcome::Locked)
         {

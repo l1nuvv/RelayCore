@@ -247,6 +247,7 @@ namespace RelayGame
             std::filesystem::path access_denied{};
             std::filesystem::path mission_complete{};
             std::filesystem::path retry_point{};
+            std::filesystem::path pressure_equalize{};
             std::filesystem::path weapon_fire{};
             std::filesystem::path shotgun_fire{};
             std::filesystem::path weapon_hit{};

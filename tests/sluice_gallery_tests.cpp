@@ -1,5 +1,6 @@
 #include "relaycore/core/paths.h"
 #include "relaygame/level_session_builder.h"
+#include "relaygame/save_game.h"
 #include "relaygame/usable_interaction.h"
 
 #include "scoped_temp_directory.h"
@@ -16,6 +17,10 @@ TEST_CASE("Sluice Gallery: inspect the instrument, reverse the lock and walk bac
     test::ScopedTempDirectory temp;
     test::ScopedTestLogger logger{temp.path() / "logs"};
     auto session = RelayGame::LevelSessionBuilder{{}}.build(core::asset_path("levels/sluice_gallery.toml"));
+    auto previous_level = session.level;
+    for (auto& entity : previous_level.entities)
+        entity.properties.erase("vent_on_cycle");
+    CHECK(RelayGame::fingerprint_level(previous_level) == RelayGame::fingerprint_level(session.level));
     REQUIRE(session.exits.empty());
     REQUIRE(session.enemies.empty());
     REQUIRE(session.combat.turrets.empty());
@@ -63,6 +68,10 @@ TEST_CASE("Sluice Gallery: inspect the instrument, reverse the lock and walk bac
         REQUIRE(focus.usable_index == item - session.usables.begin());
         const auto event = RelayGame::apply_usable_interaction(*item, session.doors, session.usables, inventory,
                                                                activated, signaled);
+        const bool chamber_valve = name == "to_gallery" || name == "to_dock";
+        CHECK(item->vent_on_cycle == chamber_valve);
+        if (chamber_valve)
+            CHECK(event.chain_applied == (event.kind == Result::ActivatedTarget));
         tick();
         return event.kind;
     };
