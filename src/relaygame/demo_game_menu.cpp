@@ -42,6 +42,7 @@ namespace RelayGame
                 {"containment_loop.toml", "Контур сдерживания"},
                 {"countercurrent.toml", "Встречный ток"},
                 {"signal_exchange.toml", "Узел связи"},
+                {"sluice_gallery.toml", "Шлюзовая галерея"},
             };
             for (const auto& [name, title] : chapters)
                 if (filename == name)
@@ -471,6 +472,7 @@ namespace RelayGame
                    countercurrent = level.ends_with("countercurrent.toml");
         ui.set_text("version", RELAYCORE_GAME_VERSION);
         const bool standalone_puzzle = main && practice_only_route_selected();
+        const bool gallery = main && level == "levels/sluice_gallery.toml";
         const bool paused_game = screen_ == Screen::Paused && paused_screen_ == Screen::Playing && !editor_return_;
         const bool paused_practice = paused_game && !progress_enabled_;
         const auto pause_title = paused_game ? level_label(level) : std::string_view{};
@@ -483,6 +485,7 @@ namespace RelayGame
             : bench              ? "РЕЛЕ МАСТЕРСКОЙ"
             : occult             ? "ЛАБОРАТОРИЯ B-17"
             : containment        ? "КОНТУР СДЕРЖИВАНИЯ"
+            : gallery            ? "ШЛЮЗОВАЯ ГАЛЕРЕЯ"
             : standalone_puzzle  ? "УЗЕЛ СВЯЗИ"
             : countercurrent     ? "ВСТРЕЧНЫЙ ТОК"
                                  : "КОНТУР 03 / ВОССТАНОВЛЕНИЕ"
@@ -532,6 +535,7 @@ namespace RelayGame
             : !main ? (editor_.active() ? "Редактор приостановлен" : "Игра приостановлена")
             : development_sandbox_
                 ? "Движение, устройства, стрельбище и арена. F7 — сброс карты; F9/F10 — повтор встречи."
+            : gallery ? "Пройдите отдельный маршрут через шлюзовую галерею. Прогресс кампании не изменится."
             : standalone_puzzle ? "Восстановите связь с диспетчерской и получите подтверждение. "
                                   "Отдельная головоломка без записи прогресса."
             : countercurrent          ? "Доберитесь до верхней двери."

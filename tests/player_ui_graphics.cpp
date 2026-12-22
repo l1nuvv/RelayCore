@@ -339,6 +339,18 @@ int main(int argc, char** argv)
         );
         click("to-menu");
         require(!std::filesystem::exists(user_path / "progress.toml"), "The standalone puzzle created a campaign save");
+        change("scenario", "levels/sluice_gallery.toml");
+        (void) draw("");
+        require(
+            !control("new-game")->IsVisible(true) && control("practice-route")->IsVisible(true),
+            "Sluice Gallery exposed a campaign-overwrite action"
+        );
+        click("practice-route");
+        key(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+        (void) draw("");
+        require(control("menu-title")->GetInnerRML() == "Шлюзовая галерея", "The gallery did not open from the picker");
+        click("to-menu");
+        require(!std::filesystem::exists(user_path / "progress.toml"), "The gallery created a campaign save");
         change("scenario", "levels/pressure_transfer.toml");
         click("new-game");
         require(

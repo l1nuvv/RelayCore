@@ -154,7 +154,7 @@ namespace RelayGame
         std::string new_game_level_;
         [[nodiscard]] auto practice_only_route_selected() const noexcept -> bool
         {
-            return new_game_level_ == "levels/signal_exchange.toml";
+            return new_game_level_ == "levels/signal_exchange.toml" || new_game_level_ == "levels/sluice_gallery.toml";
         }
         bool development_sandbox_ = false;
         RelayCore::render::IterationDiagnostics iteration_diagnostics_{};
