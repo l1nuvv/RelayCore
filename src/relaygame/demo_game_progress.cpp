@@ -90,10 +90,13 @@ namespace RelayGame
     {
         if (screen_ != Screen::MainMenu)
             return;
-        const bool practice = request == EpisodeRequest::PracticeRoute;
-        if (practice && (new_game_level_.empty() || development_sandbox_))
+        const bool explicit_practice = request == EpisodeRequest::PracticeRoute;
+        const bool practice_only = practice_only_route_selected();
+        if (practice_only && (request == EpisodeRequest::New || request == EpisodeRequest::ConfirmedNew))
             return;
-        if (!practice && request != EpisodeRequest::ConfirmedNew)
+        if (explicit_practice && (new_game_level_.empty() || development_sandbox_))
+            return;
+        if (!explicit_practice && request != EpisodeRequest::ConfirmedNew)
             refresh_progress();
         if (save_file_exists_ && request == EpisodeRequest::New)
         {
@@ -103,6 +106,8 @@ namespace RelayGame
         // Enter retries an existing slot even when progress could not be read.
         const bool continuing =
             request == EpisodeRequest::Continue || (request == EpisodeRequest::Default && save_file_exists_);
+        // Default Enter still resumes an existing campaign; with an empty slot this route is a trial.
+        const bool practice = explicit_practice || (practice_only && request == EpisodeRequest::Default && !continuing);
         if (continuing && !disk_save_)
             return;
         const auto destination = continuing                ? disk_save_->world.level_path

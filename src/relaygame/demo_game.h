@@ -152,6 +152,10 @@ namespace RelayGame
         LevelEditor editor_{};
         std::vector<SavedGame> visited_levels_;
         std::string new_game_level_;
+        [[nodiscard]] auto practice_only_route_selected() const noexcept -> bool
+        {
+            return new_game_level_ == "levels/signal_exchange.toml";
+        }
         bool development_sandbox_ = false;
         RelayCore::render::IterationDiagnostics iteration_diagnostics_{};
         std::optional<EncounterSnapshot> saved_runtime_snapshot_{};
