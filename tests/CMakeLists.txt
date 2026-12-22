@@ -47,6 +47,12 @@ if(WIN32)
     set_tests_properties(relaycore.tooling.irradiance_assets PROPERTIES
         ENVIRONMENT "RELAYCORE_ASSET_ROOT=$<TARGET_FILE_DIR:relaycore_demo>/assets")
 endif()
+add_test(NAME relaycore.tooling.runtime_asset_list_changes
+    COMMAND "${CMAKE_COMMAND}" "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"
+        "-DRULE=${PROJECT_SOURCE_DIR}/cmake/sync_runtime_assets.cmake"
+        "-DCOMPARE=$<TARGET_FILE:relaycore_asset_compare>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/runtime_asset_list_changes_test.cmake")
+add_dependencies(relaycore_tests relaycore_asset_compare)
 if(CMAKE_GENERATOR MATCHES "^Ninja")
     add_test(NAME relaycore.tooling.shader_dependencies
         COMMAND "${CMAKE_COMMAND}"

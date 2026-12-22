@@ -70,8 +70,9 @@ if(EXISTS "${RELAYCORE_ASSET_MANIFEST}")
 endif()
 
 set(files_to_copy ${source_files})
-if(DEFINED RELAYCORE_ASSET_COMPARE AND source_files AND "${source_files}" STREQUAL "${previous_files}")
-    # Pass the checked paths directly so the helper only compares this invocation's inputs.
+if(DEFINED RELAYCORE_ASSET_COMPARE AND source_files AND EXISTS "${RELAYCORE_ASSET_MANIFEST}")
+    # Compare the current list after pruning stale paths. Missing destinations are changes,
+    # so adding or renaming one asset need not fall back to serial copies of the whole tree.
     set(compare_files)
     foreach(relative_path IN LISTS source_files)
         if(relative_path IN_LIST generated_files)
