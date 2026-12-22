@@ -50,6 +50,7 @@ namespace RelayGame
         void add_light(glm::vec3 position);
         void add_effect(glm::vec3 position, const std::string& kind);
         auto attach_decal(glm::vec3 origin, glm::vec3 direction) -> bool;
+        void rotate_effect_quarter_turn();
         void set_angles(glm::vec3 angles);
         void add_door(glm::vec3 position);
         void add_button(glm::vec3 position);
@@ -79,6 +80,8 @@ namespace RelayGame
         };
         [[nodiscard]] auto unique_name(const std::string& prefix) const -> std::string;
         void changed(std::optional<std::size_t> restored_state = {});
+        auto place_selected_on_surface(glm::vec3 origin, glm::vec3 direction, std::optional<float> grid, float range)
+            -> bool;
         void cache_model(const std::string& path);
         std::unordered_map<std::string, RelayCore::physics::Aabb> model_bounds_;
         mutable std::unordered_map<std::size_t, RelayCore::physics::Aabb> entity_bounds_;

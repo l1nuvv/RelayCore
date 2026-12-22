@@ -683,7 +683,7 @@ namespace RelayGame
                             ImGui::EndCombo();
                         }
                         if (ImGui::Button("Повернуть на 90°"))
-                            document_.set_angles(entity.angles + glm::vec3{90, 0, 0});
+                            document_.rotate_effect_quarter_turn();
                         float scale = std::stof(prop("scale", "1"));
                         if (ImGui::InputFloat(
                                 "Масштаб",

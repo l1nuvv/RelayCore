@@ -261,55 +261,6 @@ namespace RelayGame
         changed();
     }
 
-    auto LevelEditorDocument::attach_decal(glm::vec3 origin, glm::vec3 direction) -> bool
-    {
-        if (!selection_ || !selection_->entity)
-            return false;
-        auto& entity = level_.entities[selection_->index];
-        if (entity.classname != "world_effect" || property(entity, "kind") != "decal")
-            return false;
-        float nearest = 30;
-        const RelayCore::BlockoutSolid* hit = nullptr;
-        for (const auto& solid : level_.solids)
-            if (const auto distance =
-                    RelayCore::physics::ray_intersection_distance(origin, direction, {solid.mins, solid.maxs}, nearest))
-            {
-                nearest = *distance;
-                hit = &solid;
-            }
-        if (!hit)
-            return false;
-        const auto point = origin + direction * nearest;
-        int axis = 0;
-        float sign = 1;
-        float best = std::numeric_limits<float>::max();
-        for (int i = 0; i < 3; ++i)
-            for (const float side : {-1.0F, 1.0F})
-            {
-                const float face = side < 0 ? hit->mins[i] : hit->maxs[i];
-                const float distance = std::abs(point[i] - face);
-                if (distance < best)
-                {
-                    best = distance;
-                    axis = i;
-                    sign = side;
-                }
-            }
-        checkpoint();
-        entity.origin = point;
-        entity.origin[axis] += sign * 0.008F;
-        entity.angles = {
-            axis == 0               ? sign * 90
-            : axis == 2 && sign < 0 ? 180.0F
-                                    : 0.0F,
-            axis == 1 ? -sign * 90 : 0.0F,
-            0
-        };
-        entity.has_angles = true;
-        changed();
-        return true;
-    }
-
     void LevelEditorDocument::add_effect(glm::vec3 position, const std::string& kind)
     {
         checkpoint();

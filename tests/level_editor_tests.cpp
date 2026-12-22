@@ -54,6 +54,72 @@ TEST_CASE("editor decals attach to surfaces and survive save reload undo")
     CHECK(document.level().entities.back().origin.z == doctest::Approx(3.992F));
 }
 
+TEST_CASE("editor click placement mounts the Intake marking flush to the chosen face")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/foundation_intake.toml")));
+    const auto selected = editor_entity(document, "world_effect", "mark", "01");
+    document.select(selected);
+    const auto marking = [&]() -> const auto& { return document.level().entities.at(selected.index); };
+    const auto original = marking();
+
+    // Click the room side of the east wall: snap in the wall plane, not along its normal.
+    REQUIRE(document.place_on_surface({3, 2.1F, 1.1F}, {1, 0, 0}, .25F));
+    CHECK(marking().origin.x == doctest::Approx(3.875F - .008F));
+    CHECK(marking().origin.y == 2);
+    CHECK(marking().origin.z == 1);
+    CHECK(marking().has_angles);
+    CHECK(marking().angles == (glm::vec3{-90, 0, 0}));
+
+    const auto placed = marking();
+    const auto saved = temp.path() / "intake_marking.toml";
+    document.save(saved);
+    const auto reloaded = RelayCore::load_blockout_level(saved);
+    const auto& restored = reloaded.entities.at(selected.index);
+    CHECK(restored.origin == placed.origin);
+    CHECK(restored.has_angles);
+    CHECK(restored.angles == placed.angles);
+    CHECK(restored.properties.at("mark") == "01");
+    document.undo();
+    CHECK(marking().origin == original.origin);
+    CHECK(marking().has_angles == original.has_angles);
+    document.redo();
+    CHECK(marking().origin == placed.origin);
+    CHECK(marking().angles == placed.angles);
+
+    document.rotate_effect_quarter_turn();
+    CHECK(marking().origin == placed.origin);
+    CHECK(marking().angles == (glm::vec3{-90, 0, 90}));
+    // Reattaching the same marking to the floor keeps its in-plane rotation.
+    REQUIRE(document.attach_decal({1.1F, 1, .6F}, {0, -1, 0}));
+    CHECK(marking().origin.y == doctest::Approx(.008F));
+    CHECK(marking().origin.x == doctest::Approx(1.1F));
+    CHECK(marking().origin.z == doctest::Approx(.6F));
+    CHECK(marking().angles == (glm::vec3{0, -90, 90}));
+}
+
+TEST_CASE("editor effect controls keep their placement ranges and non-decal yaw")
+{
+    RelayGame::LevelEditorDocument document;
+    document.add_solid({0, 2, 41}, {4, 4, 2}, RelayCore::SurfaceMaterial::Wall);
+    document.add_effect({0, 2, 0}, "decal");
+    const auto revision = document.revision();
+    CHECK_FALSE(document.attach_decal({0, 2, 0}, {0, 0, 1}));
+    CHECK_FALSE(document.place_on_surface({0, 2, 0}, {0, 0, 1}, 0));
+    CHECK(document.revision() == revision);
+    REQUIRE(document.place_on_surface({0, 2, 0}, {0, 0, 1}, .25F));
+    CHECK(document.level().entities.back().origin.z == doctest::Approx(39.992F));
+
+    document.add_effect({0, 2, 0}, "fan");
+    document.rotate_effect_quarter_turn();
+    CHECK(document.level().entities.back().angles == (glm::vec3{90, 0, 0}));
+    CHECK_FALSE(document.attach_decal({0, 2, 39}, {0, 0, 1}));
+    REQUIRE(document.place_on_surface({0, 2, 39}, {0, 0, 1}, .25F));
+    CHECK(document.level().entities.back().origin.z == doctest::Approx(39.82F));
+}
+
 TEST_CASE("editor transforms undo and redo without touching the original level")
 {
     RelayCore::BlockoutLevel original;
