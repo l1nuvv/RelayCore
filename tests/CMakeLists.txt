@@ -247,6 +247,7 @@ target_sources(
         campaign_route_tests.cpp
         signal_exchange_tests.cpp
         sluice_gallery_tests.cpp
+        service_shaft_tests.cpp
         cooling_loop_tests.cpp
         containment_loop_tests.cpp
         bench_relay_tests.cpp
