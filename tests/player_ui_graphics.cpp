@@ -412,7 +412,23 @@ int main(int argc, char** argv)
         change("dof-quality", "1");
         change("motion-blur-quality", "2");
         change("taa", "1");
-        change("render-scale", "0.67");
+        {
+            RelayCore::log::flush();
+            std::ifstream log{RelayCore::log::latest_log_path(), std::ios::binary | std::ios::ate};
+            require(log.good(), "Cannot inspect render backend preparations");
+            auto* scale = dynamic_cast<Rml::ElementFormControl*>(control("render-scale"));
+            require(scale != nullptr, "Missing render scale control");
+            for (const char* value : {"0.83", "0.75", "0.67"})
+                scale->SetValue(value);
+            game.on_update({}, services);
+            RelayCore::log::flush();
+            int preparations = 0;
+            constexpr auto prepare = "Backend preparation begin: operation=recreate reason=graphics_settings";
+            for (std::string line; std::getline(log, line);)
+                if (line.find(prepare) != std::string::npos)
+                    ++preparations;
+            require(preparations == 1, "Intermediate render scale positions rebuilt the backend");
+        }
         change("dynamic-resolution", "1");
         require(
             renderer.config().hdr_enabled && renderer.config().bloom_enabled && renderer.config().ssao_enabled

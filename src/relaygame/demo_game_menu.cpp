@@ -235,11 +235,17 @@ namespace RelayGame
 
     void DemoGame::apply_ui_actions(RelayCore::EngineServices& services)
     {
-        for (const auto& action : services.renderer().player_ui().consume_actions())
+        const auto actions = services.renderer().player_ui().consume_actions();
+        for (std::size_t i = 0; i < actions.size(); ++i)
         {
+            const auto& action = actions[i];
+            const auto& name = action.name;
+            // A drag can queue several positions before the next frame. Only rebuild for the last
+            // consecutive one; a different action (including Save) must observe its preceding value.
+            if (name == "render-scale" && i + 1 < actions.size() && actions[i + 1].name == name)
+                continue;
             menu_bindings_dirty_ = true;
             const auto source_screen = screen_;
-            const auto& name = action.name;
             if (name == "continue" && screen_ == Screen::MainMenu)
                 request_episode(EpisodeRequest::Continue, services);
             else if (name == "new" && screen_ == Screen::MainMenu)
