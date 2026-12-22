@@ -40,6 +40,45 @@ namespace RelayGame
         std::vector<EnvironmentEffect> environment;
     };
 
+    // EnemyState::entity_index within the active level, independent of enemy storage order.
+    struct SwapTargetId {
+        int entity_index;
+        auto operator==(const SwapTargetId&) const -> bool = default;
+    };
+
+    enum class SwapFailure : std::uint8_t {
+        None,
+        NoTarget,
+        TargetLost,
+        OutOfRange,
+        Occluded,
+        Lunging,
+        PlayerUnavailable,
+        PlayerAirborne,
+        EnemyAirborne,
+        PlayerBlocked,
+        EnemyBlocked,
+        PlayerUnsupported,
+        EnemyUnsupported,
+        ParticipantsOverlap,
+    };
+
+    struct SwapDestinations {
+        glm::vec3 player_feet;
+        glm::vec3 enemy_feet;
+    };
+
+    struct SwapValidation {
+        SwapFailure failure = SwapFailure::NoTarget;
+        std::optional<SwapTargetId> target;
+        std::optional<SwapDestinations> destinations;
+
+        [[nodiscard]] auto available() const noexcept -> bool
+        {
+            return destinations.has_value();
+        }
+    };
+
     class GameWorldRuntime {
     public:
         [[nodiscard]] auto capture_saved_game(float played_seconds, bool flashlight) const -> SavedGame;
@@ -177,6 +216,10 @@ namespace RelayGame
         }
 
         [[nodiscard]] auto player_combat_state() const noexcept -> const RelayCore::gameplay::PlayerCombatState&;
+
+        // A snapshot only. Pass the selected id again before acting to reject a different target.
+        [[nodiscard]] auto query_swap(std::optional<SwapTargetId> expected = {}) const -> SwapValidation;
+
         [[nodiscard]] auto player_pellet_traces() const noexcept
             -> std::span<const RelayCore::gameplay::CombatShotTrace>
         {
@@ -435,9 +478,8 @@ namespace RelayGame
 
         void begin_frame_update(float delta_seconds);
 
-        void update_mission_feedback(
-            const RelayCore::physics::Aabb& player_bounds, RelayCore::EngineServices& services
-        );
+        void
+        update_mission_feedback(const RelayCore::physics::Aabb& player_bounds, RelayCore::EngineServices& services);
 
         void sync_imgui_capture(RelayCore::EngineServices& services) noexcept;
 

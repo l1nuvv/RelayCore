@@ -86,6 +86,7 @@ namespace RelayCore::physics
         [[nodiscard]] auto static_only() const noexcept -> WorldQuery;
         [[nodiscard]] auto overlaps_volume(const Aabb& bounds) const -> bool;
         [[nodiscard]] auto dynamic_overlap(const Aabb& bounds) const -> bool;
+        [[nodiscard]] auto overlaps_box(const Aabb& bounds, float epsilon) const -> bool;
         // Borrows candidates and optional containment result; native meshes and dynamic blockers remain live.
         [[nodiscard]] auto
         local_static(const Aabb& bounds, std::vector<WorldCollider>& candidates, bool* remained_in_bounds = nullptr)

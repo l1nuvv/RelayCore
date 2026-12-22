@@ -29,7 +29,7 @@ namespace RelayGame
 
     auto enemy_bounds(const EnemyState& state) -> RelayCore::physics::Aabb
     {
-        return RelayCore::physics::make_player_aabb(state.position, .42F, .95F);
+        return RelayCore::physics::make_player_aabb(state.position, enemy_collision.radius, enemy_collision.height);
     }
 
     void update_enemy_presentation(RuntimeEnemy& enemy, const glm::vec3& displacement, const float dt)
@@ -296,13 +296,12 @@ namespace RelayGame
             }
             state.vertical_speed = std::max(-20.0F, state.vertical_speed - 18.0F * dt);
             velocity.y = state.vertical_speed;
-            const RelayCore::physics::CollisionConfig collision{.radius = .42F, .height = .95F, .step_height = .15F};
             const auto moved = RelayCore::physics::move_and_collide(
                 world.with_actors(blockers),
                 state.position,
                 velocity,
                 dt,
-                collision,
+                enemy_collision,
                 true
             );
             const auto displacement = moved.position - state.position;

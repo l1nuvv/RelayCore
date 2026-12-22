@@ -182,6 +182,13 @@ TEST_CASE("swap cannot see through walls glass railings or an obstacle flush wit
         const float front = enemy_bounds(room.session.enemies.front().state).mins.x;
         boxes.push_back({.bounds = {{front, 0, -1}, {front + .05F, 2, 1}}});
     }
+    SUBCASE("coplanar native triangle")
+    {
+        const float x = enemy_bounds(room.session.enemies.front().state).mins.x;
+        const std::array triangles{PhysicsTriangle{{x, 0, -1}, {x, 2, 0}, {x, 0, 1}, SurfaceMaterial::Glass}};
+        const std::array meshes{PhysicsMesh{triangles, {WorldObjectKind::CollisionMesh}}};
+        room.session.physics_fixture = std::make_shared<PhysicsWorld>(boxes, meshes);
+    }
     room.load();
     const auto hit = room.game.query_swap();
     rejected(hit, SwapFailure::Occluded);
@@ -193,7 +200,11 @@ TEST_CASE("swap checks the current door leaf even for walk-through doors and a c
     SwapRoom room;
     auto& door = room.session.doors.emplace_back();
     door.closed_bounds = {{2.9F, 0, -1}, {3.1F, 2, 1}};
-    SUBCASE("closed") {}
+    bool ceiling = false;
+    SUBCASE("closed")
+    {
+        door.blocks_when_closed = true;
+    }
     SUBCASE("nonblocking for walking")
     {
         door.blocks_when_closed = false;
@@ -201,6 +212,7 @@ TEST_CASE("swap checks the current door leaf even for walk-through doors and a c
     SUBCASE("descending over the enemy")
     {
         door.closed_bounds = {{5.85F, 0, -.5F}, {6.15F, 2, .5F}};
+        ceiling = true;
     }
     door.state = DoorState::Open;
     door.open_fraction = 1;
@@ -209,12 +221,29 @@ TEST_CASE("swap checks the current door leaf even for walk-through doors and a c
     REQUIRE(original.available());
     auto save = room.game.capture_saved_game(0, false);
     auto& leaf = save.world.doors.front();
-    const bool ceiling = door.closed_bounds.mins.x > 5;
     leaf.state = ceiling ? DoorState::Closing : DoorState::Closed;
     leaf.open_fraction = ceiling ? .6F : 0.F;
     room.game.restore_saved_game(save);
     rejected(room.game.query_swap(original.target), ceiling ? SwapFailure::PlayerBlocked : SwapFailure::Occluded);
     CHECK(room.game.doors().front().open_fraction == leaf.open_fraction);
+}
+
+TEST_CASE("swap accepts a solid closed leaf as support only while stationary")
+{
+    SwapRoom room;
+    room.session.world_colliders.front().bounds.maxs.x = 4;
+    auto& leaf = room.session.doors.emplace_back();
+    leaf.closed_bounds = {{5, -.2F, -1}, {7, 0, 1}};
+    room.load();
+    const auto valid = room.game.query_swap();
+    REQUIRE(valid.available());
+    auto save = room.game.capture_saved_game(0, false);
+    save.world.doors.front().state = DoorState::Opening;
+    room.game.restore_saved_game(save);
+    rejected(room.game.query_swap(valid.target), SwapFailure::EnemyAirborne);
+    leaf.blocks_when_closed = false;
+    room.load();
+    rejected(room.game.query_swap(), SwapFailure::EnemyAirborne);
 }
 
 TEST_CASE("swap reserves both final volumes against equipment and live third bodies")
@@ -277,9 +306,22 @@ TEST_CASE("swap excludes the guardian and turret as targets but keeps their occl
 TEST_CASE("swap rejects a final pair that intersects across a height change")
 {
     SwapRoom room;
-    room.session.spawn_position = {0, 1.2F, 0};
     room.session.enemies.front().state.position.x = .65F;
     room.session.world_colliders.push_back({.bounds = {{-1, 1.1F, -1}, {.2F, 1.2F, 1}}});
+    const WorldQuery world{room.session.world_colliders};
+    const CollisionConfig player;
+    const auto landing = world.move_axis({0, 1.25F, 0}, player, 1, -player.ground_probe_distance);
+    REQUIRE(landing.hit);
+    room.session.spawn_position.y = landing.position_axis;
+    const auto high = room.session.spawn_position;
+    const auto low = room.session.enemies.front().state.position;
+    REQUIRE(probe_ground(world, high, player));
+    REQUIRE(probe_ground(world, low, enemy_collision));
+    CHECK_FALSE(world.overlaps_box(make_player_aabb(low, player.radius, player.height), player.epsilon));
+    CHECK_FALSE(world.overlaps_box(
+        make_player_aabb(high, enemy_collision.radius, enemy_collision.height),
+        enemy_collision.epsilon
+    ));
     room.load({.65F, .5F, 0});
     rejected(room.game.query_swap(), SwapFailure::ParticipantsOverlap);
 }

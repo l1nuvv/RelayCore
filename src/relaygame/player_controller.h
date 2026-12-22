@@ -180,6 +180,8 @@ namespace RelayGame
 
         [[nodiscard]] auto player_bounds() const noexcept -> RelayCore::physics::Aabb;
 
+        [[nodiscard]] auto build_collision_config() const -> RelayCore::physics::CollisionConfig;
+
         [[nodiscard]] auto consume_fire_pressed() noexcept -> bool;
         [[nodiscard]] auto consume_weapon_selection() noexcept -> std::optional<PlayerWeapon>;
 
@@ -232,8 +234,6 @@ namespace RelayGame
         void refresh_collision_world(std::span<const RelayCore::physics::WorldCollider> dynamic_blockers);
 
         [[nodiscard]] auto build_motion_config() const -> RelayCore::physics::PlayerMotionConfig;
-
-        [[nodiscard]] auto build_collision_config() const -> RelayCore::physics::CollisionConfig;
 
         GroundedPlayerControllerConfig config_{};
         glm::vec3 position_{0.0F, 0.0F, 0.0F};

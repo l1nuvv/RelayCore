@@ -241,6 +241,7 @@ target_sources(
         shipped_content_validation_tests.cpp
         development_sandbox_tests.cpp
         countercurrent_tests.cpp
+        swap_validation_tests.cpp
         native_lab_tests.cpp
         pressure_transfer_tests.cpp
         foundation_scenario_tests.cpp

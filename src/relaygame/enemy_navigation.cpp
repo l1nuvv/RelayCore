@@ -15,11 +15,6 @@ namespace RelayGame
     {
         constexpr float route_arrival_distance = .12F;
         constexpr float route_reach_tolerance = .03F;
-        constexpr RelayCore::physics::CollisionConfig route_collision{
-            .radius = .42F,
-            .height = .95F,
-            .step_height = .15F
-        };
 
         [[nodiscard]] auto same_waypoint(const glm::vec3& a, const glm::vec3& b) -> bool
         {
@@ -32,14 +27,14 @@ namespace RelayGame
         auto segment_bounds(glm::vec3 from, glm::vec3 to) -> RelayCore::physics::Aabb
         {
             // Include every accepted position, step raise and downward ground/step probe.
-            constexpr float margin = route_reach_tolerance + route_collision.epsilon;
-            constexpr float radius = route_collision.radius + margin;
+            constexpr float margin = route_reach_tolerance + enemy_collision.epsilon;
+            constexpr float radius = enemy_collision.radius + margin;
             constexpr glm::vec3 below{
                 radius,
-                route_collision.step_height + route_collision.ground_probe_distance + margin,
+                enemy_collision.step_height + enemy_collision.ground_probe_distance + margin,
                 radius
             };
-            constexpr glm::vec3 above{radius, route_collision.height + route_collision.step_height + margin, radius};
+            constexpr glm::vec3 above{radius, enemy_collision.height + enemy_collision.step_height + margin, radius};
             return {glm::min(from, to) - below, glm::max(from, to) + above};
         }
 
@@ -71,11 +66,11 @@ namespace RelayGame
                     position,
                     desired - position,
                     1,
-                    route_collision,
+                    enemy_collision,
                     true
                 );
                 if (glm::distance(move.position, desired) > route_reach_tolerance
-                    || !RelayCore::physics::probe_ground(local_world, move.position, route_collision))
+                    || !RelayCore::physics::probe_ground(local_world, move.position, enemy_collision))
                     return result;
                 position = move.position;
             }

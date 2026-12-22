@@ -61,6 +61,23 @@ namespace RelayCore::physics
         return false;
     }
 
+    auto WorldQuery::overlaps_box(const Aabb& bounds, const float epsilon) const -> bool
+    {
+        RELAYCORE_PROFILE_FUNCTION();
+        if (physics_)
+        {
+            const auto centre = (bounds.mins + bounds.maxs) * .5F;
+            const auto half_extents = (bounds.maxs - bounds.mins) * .5F - glm::vec3{epsilon};
+            if (physics_->overlap_box(centre, half_extents, WorldQueryMask::All))
+                return true;
+        }
+        for (std::size_t group = physics_ ? 1 : 0; group < colliders_.size(); ++group)
+            for (const auto& collider : colliders_[group])
+                if (overlaps(bounds, collider.bounds, epsilon))
+                    return true;
+        return false;
+    }
+
     auto
     WorldQuery::local_static(const Aabb& bounds, std::vector<WorldCollider>& candidates, bool* remained_in_bounds) const
         -> WorldQuery
@@ -116,8 +133,8 @@ namespace RelayCore::physics
         if (count == 1)
         {
             const auto group = !static_colliders.empty() ? static_colliders
-                               : !colliders_[1].empty()   ? colliders_[1]
-                                                          : colliders_[2];
+                               : !colliders_[1].empty()  ? colliders_[1]
+                                                         : colliders_[2];
             const auto& collider = group.front();
             if (included(collider))
                 if (const auto hit = ray_intersection(origin, direction, collider.bounds, distance))
@@ -130,7 +147,9 @@ namespace RelayCore::physics
             detail::make_ray_slab_axis(direction.y),
             detail::make_ray_slab_axis(direction.z),
         };
-        const auto slab_axis = [&](int axis) { return slabs[axis]; };
+        const auto slab_axis = [&](int axis) {
+            return slabs[axis];
+        };
         for (const auto colliders : {static_colliders, colliders_[1], colliders_[2]})
         {
             for (const auto& collider : colliders)

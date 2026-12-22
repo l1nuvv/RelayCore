@@ -8,6 +8,11 @@
 namespace RelayGame
 {
     inline constexpr float mobile_shooter_range = 12;
+    inline constexpr RelayCore::physics::CollisionConfig enemy_collision{
+        .radius = .42F,
+        .height = .95F,
+        .step_height = .15F
+    };
 
     enum class EnemyMode : std::uint8_t {
         Idle,

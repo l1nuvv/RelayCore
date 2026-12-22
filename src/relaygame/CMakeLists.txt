@@ -26,6 +26,7 @@ set(RELAYCORE_DEMO_SOURCES
         game_world_runtime_diagnostics.cpp
         game_world_runtime_hud.cpp
         game_world_runtime_feedback.cpp
+        game_world_runtime_swap.cpp
         game_world_runtime_update.cpp
         level_session_builder.cpp
         enemy_runtime.cpp

@@ -63,15 +63,22 @@ namespace RelayGame
         if (glm::distance(player_feet, enemy.position) > swap_range)
             return {.failure = SwapFailure::OutOfRange};
 
-        const auto world = physics_fixture_ ? WorldQuery{*physics_fixture_} : WorldQuery{world_colliders_};
+        std::vector<WorldCollider> fixed_doors;
         std::vector<WorldCollider> blockers;
         blockers.reserve(doors_.size() + combat_state_.turrets.size() + enemies_.size() + 1);
-        // Test the actual door leaf, even when walking through it is allowed.
+        // Every leaf obstructs the ray and landing. Only a stationary, solid leaf can support a body.
         for (std::size_t i = 0; i < doors_.size(); ++i)
-            blockers.push_back({
-                .bounds = RelayCore::gameplay::current_door_bounds(doors_[i]),
-                .object = {WorldObjectKind::Door, i, doors_[i].authored_entity_index},
-            });
+        {
+            const auto& door = doors_[i];
+            const bool fixed = door.state == RelayCore::gameplay::DoorState::Closed && is_door_blocking(door);
+            (fixed ? fixed_doors : blockers)
+                .push_back({
+                    .bounds = current_door_bounds(door),
+                    .object = {WorldObjectKind::Door, i, door.authored_entity_index},
+                });
+        }
+        const auto world =
+            physics_fixture_ ? WorldQuery{*physics_fixture_, fixed_doors} : WorldQuery{world_colliders_, fixed_doors};
         for (std::size_t i = 0; i < combat_state_.turrets.size(); ++i)
         {
             const auto& turret = combat_state_.turrets[i];
