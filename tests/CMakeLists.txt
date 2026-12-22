@@ -245,6 +245,7 @@ target_sources(
         pressure_transfer_tests.cpp
         foundation_scenario_tests.cpp
         campaign_route_tests.cpp
+        signal_exchange_tests.cpp
         cooling_loop_tests.cpp
         containment_loop_tests.cpp
         bench_relay_tests.cpp
