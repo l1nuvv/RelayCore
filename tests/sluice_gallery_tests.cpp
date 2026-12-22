@@ -129,7 +129,7 @@ TEST_CASE("Sluice Gallery: inspect the instrument, reverse the lock and walk bac
     CHECK(inventory.empty());
 }
 
-TEST_CASE("Sluice Gallery: each wall register follows the hatch on its console and stays above the walking volume")
+TEST_CASE("Sluice Gallery: operators can see the moving register while looking at its control")
 {
     using namespace RelayCore;
     test::ScopedTempDirectory temp;
@@ -145,9 +145,25 @@ TEST_CASE("Sluice Gallery: each wall register follows the hatch on its console a
                                              &RelayGame::EnvironmentEffect::door_entity);
         REQUIRE(vent != session.environment.end());
         CHECK(vent->kind == RelayGame::EnvironmentKind::DoorLouvers);
-        CHECK(vent->origin.y - .39F * vent->scale > 1.8F);
+        // The register stays clear of the actual button face and the center of the walking lane.
+        CHECK(vent->origin.z - .55F * vent->scale > console.origin.z + .19F);
+        CHECK(std::abs(vent->origin.x) - .22F * vent->scale > 1.8F);
         CHECK(vent->origin.x * console.origin.x > 0);
         const auto eye = glm::vec3{console.origin.x * .50F, 1.65F, console.origin.z};
+        const auto forward = glm::normalize(console.origin - eye);
+        const auto right = glm::normalize(glm::cross(forward, glm::vec3{0, 1, 0}));
+        const auto up = glm::cross(right, forward);
+        // From the same E-use position as the walkthrough, with the reticle on the button,
+        // the center of every blade stays in a 60-degree vertical, 4:3 frame (or wider).
+        for (int i = 0; i < 4; ++i)
+        {
+            const auto axle = vent->origin + vent->scale * glm::vec3{
+                (vent->origin.x < 0 ? 1.F : -1.F) * .159F, (i - 1.5F) * .17F, 0};
+            const auto delta = axle - eye;
+            const auto half_height = .57735027F * glm::dot(delta, forward);
+            CHECK(std::abs(glm::dot(delta, right)) < half_height * (4.F / 3.F));
+            CHECK(std::abs(glm::dot(delta, up)) < half_height);
+        }
         const auto ray = vent->origin - eye;
         const physics::WorldQuery world{session.world_colliders};
         CHECK_FALSE(world.raycast(eye, glm::normalize(ray), glm::length(ray)).has_value());
