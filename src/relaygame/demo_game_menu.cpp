@@ -394,7 +394,9 @@ namespace RelayGame
                         show_settings_ = true;
                     }
                 }
-                if (!settings_dirty_ && (screen_ == Screen::MainMenu || screen_ == Screen::Complete || save_progress()))
+                if (!settings_dirty_
+                    && (screen_ == Screen::MainMenu || (screen_ == Screen::Complete && !pending_completion_save_)
+                        || save_progress()))
                     services.request_quit();
             }
             if (screen_ != source_screen)

@@ -1018,7 +1018,8 @@ namespace
         seed.load_level_session(config, std::move(session));
         seed.debug_set_player_position(threshold);
         const auto progress = profile / "progress.toml";
-        RelayGame::write_saved_game(progress, seed.capture_saved_game(23, false));
+        const auto start = seed.capture_saved_game(23, false);
+        RelayGame::write_saved_game(progress, start);
 
         auto& renderer = services.renderer();
         const RelayCore::FrameInfo frame{.delta_seconds = 1.0 / 60.0};
@@ -1083,6 +1084,31 @@ namespace
         require(menu()->GetElementById("main-actions")->IsVisible(), "Keypad Enter did not click the focused button");
         game.on_shutdown(services);
         require(read_file(progress) == completed_save, "Menu or Continue rewrote the completed progress");
+
+        RelayGame::write_saved_game(progress, start);
+        game.on_startup(services);
+        game.begin_episode(true, services);
+        const auto blocker = profile / "progress.toml.tmp";
+        std::filesystem::create_directory(blocker);
+        game.on_update(frame, services);
+        auto* completion = menu();
+        require(completion->GetElementById("complete-actions")->IsVisible(), "Completion menu unavailable");
+        auto* quit = completion->GetElementById("quit");
+        require(quit && quit->IsVisible(), "Quit action unavailable at completion");
+        quit->Click();
+        game.on_update(frame, services);
+        require(
+            services.is_running() && !RelayGame::load_saved_game(progress).world.mission.completed,
+            "Quit discarded an unsaved completion instead of retaining the prior checkpoint"
+        );
+        std::filesystem::remove(blocker);
+        quit->Click();
+        game.on_update(frame, services);
+        require(
+            !services.is_running() && RelayGame::load_saved_game(progress).world.mission.completed,
+            "Quit must save the pending completion before stopping the game"
+        );
+        game.on_shutdown(services);
     }
 
     void test_retry_unreadable_save(
@@ -1313,8 +1339,8 @@ namespace
                 "Continue or shutdown emitted a false runtime completion"
             );
             test_resume_after_failed_level_exit(services, directory.path() / "failed_exit");
-            test_countercurrent_completion_save(services, directory.path() / "countercurrent");
             test_retry_unreadable_save(services, directory.path() / "unreadable_progress", initial);
+            test_countercurrent_completion_save(services, directory.path() / "countercurrent");
             std::cout << "campaign_route=passed (" << maps.size() << " chapters, " << maps.size() - 1
                       << " transitions, disk continue, carried player state, "
                          "final completion)\n";
