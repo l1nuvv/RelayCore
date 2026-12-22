@@ -249,8 +249,14 @@ namespace RelayCore::render
         }
         if (captures_input())
         {
-            if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_KP_ENTER && event.key.repeat)
-                return;
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.repeat)
+            {
+                const auto* focus = state_->context->GetFocusElement();
+                if (event.key.scancode == SDL_SCANCODE_KP_ENTER
+                    || (focus && focus->GetTagName() == "button"
+                        && (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE)))
+                    return;
+            }
             state_->menu_draws_valid = false;
             if (event.type == SDL_EVENT_TEXT_EDITING)
                 state_->ime.HandleEdit(event.edit);

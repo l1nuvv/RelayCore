@@ -160,10 +160,11 @@ int main(int argc, char** argv)
             require(element != nullptr, "Missing authored player UI control");
             return element;
         };
-        const auto key = [&](SDL_Scancode scan, SDL_Keycode code) {
+        const auto key = [&](SDL_Scancode scan, SDL_Keycode code, bool repeat = false) {
             SDL_Event event{};
             event.type = SDL_EVENT_KEY_DOWN;
             event.key.scancode = scan;
+            event.key.repeat = repeat;
             event.key.key = code;
             renderer.process_event(event);
             game.on_event(event, services);
@@ -326,6 +327,19 @@ int main(int argc, char** argv)
         require(delegate->frame_rate_limit() == 60, "Pause settings lost the frame limit");
         (void) draw("settings");
         require(control("volume")->IsVisible(true), "Keyboard did not open settings");
+        const auto settings_visible = [&] {
+            game.on_ui(services);
+            Rml::GetContext("player")->Update();
+            return control("volume")->IsVisible(true);
+        };
+        key(SDL_SCANCODE_RETURN, SDLK_RETURN, true);
+        require(settings_visible(), "Holding Enter closed settings again");
+        key(SDL_SCANCODE_SPACE, SDLK_SPACE);
+        require(!settings_visible(), "A fresh Space press did not close settings");
+        key(SDL_SCANCODE_SPACE, SDLK_SPACE, true);
+        require(!settings_visible(), "Holding Space reopened settings");
+        key(SDL_SCANCODE_SPACE, SDLK_SPACE);
+        require(settings_visible(), "A second Space press did not reopen settings");
         change("volume", "0.35");
         change("fov", "82");
         change("sensitivity", "2.5");
