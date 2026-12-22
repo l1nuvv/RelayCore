@@ -6,6 +6,7 @@
 #include "relaycore/world/blockout_loader_transform.h"
 #include "relaycore/world/blockout_loader_validation.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <stdexcept>
 #include <string>
@@ -178,6 +179,36 @@ namespace RelayCore::detail
             );
         }
 
+        void order_mission_steps(BlockoutLevel& level)
+        {
+            // Section expansion groups entities by type. Only mission objectives execute in file order.
+            std::vector<std::size_t> slots;
+            for (std::size_t i = 0; i < level.entities.size(); ++i)
+                if (level.entities[i].classname == "mission_step")
+                    slots.push_back(i);
+
+            const auto position = [](const AuthoredSourceLocation& source) {
+                return source.has_placement() ? std::pair{source.placement_line, source.placement_column}
+                                              : std::pair{source.line, source.column};
+            };
+            if (std::ranges::is_sorted(slots, {}, [&](std::size_t i) { return position(level.entity_sources[i]); }))
+                return;
+
+            // Keep every other entity's index stable and move source metadata with its objective.
+            std::vector<std::pair<EntitySpawnData, AuthoredSourceLocation>> steps;
+            steps.reserve(slots.size());
+            for (const auto i : slots)
+                steps.emplace_back(std::move(level.entities[i]), std::move(level.entity_sources[i]));
+            std::stable_sort(steps.begin(), steps.end(), [&](const auto& a, const auto& b) {
+                return position(a.second) < position(b.second);
+            });
+            for (std::size_t n = 0; n < slots.size(); ++n)
+            {
+                level.entities[slots[n]] = std::move(steps[n].first);
+                level.entity_sources[slots[n]] = std::move(steps[n].second);
+            }
+        }
+
         void build_level_from_document(
             const toml::table& data,
             BlockoutLevel& level,
@@ -268,6 +299,7 @@ namespace RelayCore::detail
             {
                 throw std::runtime_error("Internal loader error: entity source metadata is out of sync with entities");
             }
+            order_mission_steps(level);
             {
                 RELAYCORE_PROFILE_ZONE_N("BlockoutLoader::validate");
                 validate_loaded_blockout_level(level);

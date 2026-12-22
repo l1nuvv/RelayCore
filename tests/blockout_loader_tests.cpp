@@ -519,6 +519,62 @@ origin = [30,0,6]
     }
 }
 
+TEST_CASE("mission objectives follow document order across direct, grouped and instanced entries")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto path = temp.path() / "mixed_objectives.toml";
+    {
+        std::ofstream out{path};
+        REQUIRE(out.is_open());
+        out << R"([[module_template]]
+name = "two_zones"
+entities = [
+  { classname = "mission_step", kind = "zone", origin = [1,0,0] },
+  { classname = "mission_step", kind = "zone", origin = [2,0,0] },
+]
+[[entity_group]]
+classname = "mission_step"
+kind = "zone"
+entries = [{origin = [0,0,0]}]
+[[module_instance]]
+template = "two_zones"
+[[entity]]
+classname = "info_player_start"
+[[entity]]
+classname = "mission_step"
+kind = "zone"
+origin = [3,0,0]
+[[module_instance]]
+template = "two_zones"
+offset = [3,0,0]
+[[entity_group]]
+classname = "mission_step"
+kind = "zone"
+entries = [{origin = [6,0,0]}, {origin = [7,0,0]}]
+[[entity]]
+classname = "mission_step"
+kind = "zone"
+origin = [8,0,0]
+)";
+    }
+    const auto level = RelayCore::load_blockout_level(path);
+    REQUIRE(level.entities.size() == 10);
+    REQUIRE(level.entity_sources.size() == level.entities.size());
+    CHECK(level.entities[4].classname == "info_player_start"); // Non-mission runtime indices stay unchanged.
+    std::vector<int> order;
+    std::vector<std::uint32_t> placement_lines;
+    for (std::size_t i = 0; i < level.entities.size(); ++i)
+    {
+        if (level.entities[i].classname != "mission_step")
+            continue;
+        order.push_back(static_cast<int>(level.entities[i].origin.x));
+        placement_lines.push_back(level.entity_sources[i].placement_line);
+    }
+    CHECK(order == std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7, 8});
+    CHECK(placement_lines == std::vector<std::uint32_t>{0, 11, 11, 0, 19, 19, 0, 0, 0});
+}
+
 TEST_CASE("blockout loader supports module template instances")
 {
     RelayCore::test::ScopedTempDirectory temp;
