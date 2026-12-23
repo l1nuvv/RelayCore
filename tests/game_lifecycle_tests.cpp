@@ -124,8 +124,10 @@ namespace
             require(runtime.build_hud_presentation().relay == RelayState::Blocked, "Missing denial");
             require(runtime.build_hud_presentation().relay_charge == 1, "Denial spent charge");
             require(!runtime.enemies()[1].displaced, "Rejected swap changed the second enemy");
-            require(!runtime.relay_exchange().active() && !runtime.relay_exchange().sound_pending,
-                    "Rejected swap started success feedback");
+            require(
+                !runtime.relay_exchange().active() && !runtime.relay_exchange().sound_pending,
+                "Rejected swap started success feedback"
+            );
         } else
             require(runtime.debug_player_position().x == 12, "Fresh press failed after recharge");
         services.window().set_relative_mouse_mode(capture);
@@ -1094,16 +1096,10 @@ namespace
         threshold.y = bounds.mins.y + .01F;
         RelayGame::GameWorldRuntime seed;
         seed.load_level_session(config, std::move(session));
-        seed.debug_set_player_position(threshold);
-        const auto progress = profile / "progress.toml";
-        const auto start = seed.capture_saved_game(23, false);
-        RelayGame::write_saved_game(progress, start);
-
-        auto& renderer = services.renderer();
+        const auto authored_start = seed.capture_saved_game(0, false);
         const RelayCore::FrameInfo frame{.delta_seconds = 1.0 / 60.0};
-        RelayGame::DemoGame game{profile};
-        game.on_startup(services);
-        const auto menu = [&] {
+        auto& renderer = services.renderer();
+        const auto draw_menu = [&](RelayGame::DemoGame& game) {
             renderer.begin_frame();
             game.on_render(frame, services);
             require(
@@ -1113,6 +1109,82 @@ namespace
             game.on_ui(services);
             renderer.end_ui();
             return Rml::GetContext("player")->GetDocument("menu");
+        };
+        for (const char* attempt : {"first-attempt", "second-attempt"})
+        {
+            const auto attempt_profile = profile / attempt;
+            RelayGame::DemoGame fresh{attempt_profile};
+            fresh.on_startup(services);
+            auto* scenario = dynamic_cast<Rml::ElementFormControl*>(draw_menu(fresh)->GetElementById("scenario"));
+            require(scenario != nullptr, "Countercurrent scenario selector unavailable");
+            scenario->SetValue("levels/countercurrent.toml");
+            scenario->DispatchEvent("change", {});
+            fresh.on_update({}, services);
+            auto* start_menu = draw_menu(fresh);
+            require(
+                start_menu->GetElementById("description")->GetInnerRML() == "Доберитесь до верхней двери.",
+                "Countercurrent opening brief changed"
+            );
+            start_menu->GetElementById("new-game")->Click();
+            fresh.on_update({}, services);
+            require(!fresh.has_custom_ui(), "Countercurrent did not start through the main menu");
+            const auto actual = RelayGame::load_saved_game(attempt_profile / "progress.toml");
+            require(
+                actual.level_fingerprint == authored_start.level_fingerprint
+                    && actual.player.position == authored_start.player.position
+                    && actual.player.view_angles == authored_start.player.view_angles,
+                "Countercurrent fresh attempt changed the authored start"
+            );
+            require(
+                actual.world.player_combat.health == 100 && actual.world.player_combat.shots_fired == 0
+                    && actual.world.selected_weapon == authored_start.world.selected_weapon
+                    && actual.world.inventory_item_ids == authored_start.world.inventory_item_ids
+                    && actual.played_seconds == 0 && !actual.world.mission.completed,
+                "Countercurrent fresh attempt retained player progress"
+            );
+            require(
+                actual.enemies.size() == authored_start.enemies.size(),
+                "Countercurrent starting enemy count differs"
+            );
+            for (size_t i = 0; i < actual.enemies.size(); ++i)
+            {
+                const auto& before = authored_start.enemies[i];
+                const auto& after = actual.enemies[i];
+                require(
+                    before.entity_index == after.entity_index && before.position == after.position
+                        && before.health == after.health && before.mode == after.mode,
+                    "Countercurrent fresh attempt retained enemy progress"
+                );
+            }
+            renderer.begin_frame();
+            fresh.on_render(frame, services);
+            require(
+                renderer.begin_ui(frame, services.audio_system(), false),
+                "Countercurrent starting HUD unavailable"
+            );
+            fresh.on_ui(services);
+            renderer.end_ui();
+            auto* hud = Rml::GetContext("player")->GetDocument("hud");
+            require(
+                hud->GetElementById("health")->GetInnerRML().find("100") != Rml::String::npos,
+                "Countercurrent starting HUD does not show full health"
+            );
+            const auto* relay = hud->GetElementById("relay");
+            require(
+                relay->IsVisible() && !relay->IsClassSet("charging"),
+                "Countercurrent starts without a ready relay"
+            );
+            fresh.on_shutdown(services);
+        }
+        seed.debug_set_player_position(threshold);
+        const auto progress = profile / "progress.toml";
+        const auto start = seed.capture_saved_game(23, false);
+        RelayGame::write_saved_game(progress, start);
+
+        RelayGame::DemoGame game{profile};
+        game.on_startup(services);
+        const auto menu = [&] {
+            return draw_menu(game);
         };
         require(
             menu()->GetElementById("save-summary")->GetInnerRML().starts_with("Сохранено: этап 1"),
