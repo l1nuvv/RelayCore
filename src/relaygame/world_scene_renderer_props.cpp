@@ -305,7 +305,12 @@ namespace RelayGame
             24
         );
         for (auto& v : head.vertices)
-            v.color = RelayCore::render::visual_rgb_for_pipeline(v.color, pipeline);
+        {
+            if (v.material_kind != luminous)
+            {
+                v.color = RelayCore::render::visual_rgb_for_pipeline(v.color, pipeline);
+            }
+        }
         emitter_.initialize(std::move(head));
 
         // Soft-edged, camera-facing ribbons use the existing radial opacity falloff.
