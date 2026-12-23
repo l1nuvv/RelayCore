@@ -151,6 +151,26 @@ def cassette(m):
     S("C-19", (0, .12, -.237), .28, m)
 
 
+def shooter_side_cover(x, surface):
+    # Folded wheel cover: shallow at the nose, a single raked service shoulder aft.
+    # The underside bridges the existing wheels rather than sitting in their rims.
+    rear_height = .825 if x > 0 else .49
+    back = -.385 if x > 0 else -.34
+    outline = [(back, .365), (.34, .365), (.34, .40), (.22, .415),
+               (.08, .415), (-.16, rear_height), (back+.07, rear_height), (back, rear_height-.085)]
+    ring = len(outline)
+    vertices = [(end, -depth, height) for end in (x-.08, x+.08) for depth, height in outline]
+    sides = [((i+1) % ring, i, ring+i, ring+(i+1) % ring) for i in range(ring)]
+    obj = h.mesh_object("Raked service wheel cover", vertices,
+                        [tuple(range(ring)), tuple(reversed(range(ring, 2*ring))), *sides], surface)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.bevel(bm, geom=[*bm.verts, *bm.edges], offset=.012, segments=2,
+                    profile=.5, affect="EDGES", clamp_overlap=True)
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
 def shooter(m, destroyed=False):
     # Shared enemy hit envelope is .84 x .95 x .84 metres.
     B("Mobile emitter chassis", (0, .32, -.02), (.58, .32, .54), m["paint"], .065)
@@ -158,7 +178,7 @@ def shooter(m, destroyed=False):
         for z in (-.24, .24):
             R("Traction wheel", (x-.065, .19, z), (x+.065, .19, z), .17, m["dark"], 40)
             R("Wheel hub", (x-.07, .19, z), (x+.07, .19, z), .063, m["steel"])
-        B("Wheel guard", (x, .38, 0), (.16, .08, .69), m["paint"], .025)
+        shooter_side_cover(x, m["paint"])
     R("Emitter rotation bearing", (0, .46, 0), (0, .59, 0), .19, m["steel"], 40)
     B("Emitter recoil cradle", (0, .67, .02), (.31, .24, .45), m["steel"], .035)
     R("Ranged emitter barrel", (0, .75, -.09), (0, .75, .34), .092, m["dark"], 40)
