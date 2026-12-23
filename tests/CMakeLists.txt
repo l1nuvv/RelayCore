@@ -53,6 +53,10 @@ add_test(NAME relaycore.tooling.runtime_asset_list_changes
         "-DCOMPARE=$<TARGET_FILE:relaycore_asset_compare>"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/runtime_asset_list_changes_test.cmake")
 add_dependencies(relaycore_tests relaycore_asset_compare)
+add_test(NAME relaycore.tooling.collision_receipt_reuse
+    COMMAND "${CMAKE_COMMAND}" "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}"
+        "-DRULE=${PROJECT_SOURCE_DIR}/cmake/check_collision_assets.cmake"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/collision_receipt_reuse_test.cmake")
 if(CMAKE_GENERATOR MATCHES "^Ninja")
     add_test(NAME relaycore.tooling.scene_material_dependencies
         COMMAND "${CMAKE_COMMAND}" "-DSHADER_PRODUCTS=${RELAYCORE_SPIRV_DIRECTORY}"
