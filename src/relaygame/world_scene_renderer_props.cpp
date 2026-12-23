@@ -1,10 +1,12 @@
 #include "relaycore/render/authored_color.h"
+#include "relaycore/world/surface_material_utils.h"
 #include "relaygame/world_scene_renderer.h"
 
 #include <cmath>
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
 #include <optional>
+#include <random>
 
 namespace RelayGame
 {
@@ -123,6 +125,9 @@ namespace RelayGame
             {
                 const auto& bottom = *rings.begin();
                 const auto& top = *(rings.end() - 1);
+                // A closed profile already wraps around the bore of the guard ring.
+                if (bottom.height == top.height && bottom.radius == top.radius && bottom.offset_z == top.offset_z)
+                    return;
                 for (int side = 0; side < sides; ++side)
                 {
                     triangle(
@@ -189,6 +194,228 @@ namespace RelayGame
             }
         }
     } // namespace
+
+    void WorldSceneRenderer::initialize_discharge(const RelayCore::render::ColorPipelineMode pipeline)
+    {
+        using RelayCore::SurfaceMaterial;
+        constexpr auto metal = static_cast<float>(SurfaceMaterial::Metal);
+        const auto luminous = static_cast<float>(RelayCore::surface_material_count() + 2);
+        const glm::vec3 iron{.19F, .23F, .25F}, brass{.72F, .44F, .2F}, enamel{.72F, .76F, .69F},
+            paint{.12F, .27F, .3F};
+        CpuColorMeshData head;
+        // The mounting flange, porcelain sheds and copper terminal share a vertical axis.
+        const auto turned = [&](glm::vec3 origin,
+                                float r,
+                                float h,
+                                glm::vec3 color,
+                                float material = static_cast<float>(SurfaceMaterial::Metal)) {
+            auto first = head.vertices.size();
+            loft(
+                head,
+                {{0, {r * .85F, r * .85F}}, {h * .16F, {r, r}}, {h * .86F, {r, r}}, {h, {r * .85F, r * .85F}}},
+                color,
+                material,
+                false,
+                24
+            );
+            for (; first < head.vertices.size(); ++first)
+                head.vertices[first].position += origin;
+        };
+        // Twin bus bars run from the HV wall to the contactor above the terminal.
+        box(head, {0, 1.91F, 0}, {.63F, .69F, .57F}, paint);
+        for (float z : {-.16F, .16F})
+        {
+            box(head, {2.81F, 2.12F, z}, {5.08F, .072F, .083F}, brass);
+            for (float x : {1.F, 2.5F, 4.F, 5.16F})
+            {
+                turned({x, 2.15F, z}, .056F, .43F, iron);
+                for (int i = 0; i < 3; ++i)
+                    turned({x, 2.2F + .096F * i, z}, .102F, .055F, enamel, static_cast<float>(SurfaceMaterial::Tile));
+                box(head, {x, 2.59F, z}, {.24F, .18F, .32F}, iron);
+            }
+        }
+        for (float x : {-.52F, .52F})
+        {
+            box(head, {x, 2.57F, 0}, {.16F, .22F, 2.2F}, iron);
+            for (float z : {-.42F, .42F})
+            {
+                glm::vec3 post{x, 0, z};
+                turned(post + glm::vec3{0, 1.52F, 0}, .056F, .98F, brass);
+                for (int i = 0; i < 6; ++i)
+                    turned(
+                        post + glm::vec3{0, 1.67F + .117F * i, 0},
+                        .135F,
+                        .076F,
+                        enamel,
+                        static_cast<float>(SurfaceMaterial::Tile)
+                    );
+                for (float y : {1.56F, 2.36F})
+                    turned(post + glm::vec3{0, y, 0}, .14F, .11F, iron);
+            }
+        }
+        turned({0, 1.44F, 0}, .84F, .15F, iron);
+        turned({0, 1.08F, 0}, .72F, .38F, paint);
+        turned({0, 1.31F, 0}, .735F, .052F, brass);
+        turned({0, 1, 0}, .78F, .12F, iron);
+        for (int i = 0; i < 24; ++i)
+        {
+            const auto a = glm::two_pi<float>() * i / 24;
+            const glm::vec3 axis{std::cos(a), 0, std::sin(a)};
+            turned(axis * .678F + glm::vec3{0, .96F, 0}, .035F, .068F, brass);
+            if (i % 3 == 0)
+                turned(axis * .47F + glm::vec3{0, .92F, 0}, .058F, .088F, {1.6F, .55F, .08F}, luminous);
+        }
+        // Graded guard ring and lower electrode supports.
+        for (int i = 0; i < 3; ++i)
+        {
+            const float angle = glm::two_pi<float>() * i / 3;
+            const glm::vec3 axis{std::cos(angle), 0, std::sin(angle)};
+            turned(axis * .59F + glm::vec3{0, .52F, 0}, .034F, .49F, brass);
+            turned(axis * .59F + glm::vec3{0, .78F, 0}, .071F, .22F, iron);
+        }
+        loft(
+            head,
+            {{.48F, {.59F, .59F}},
+             {.506F, {.635F, .635F}},
+             {.56F, {.635F, .635F}},
+             {.586F, {.59F, .59F}},
+             {.56F, {.55F, .55F}},
+             {.506F, {.55F, .55F}},
+             {.48F, {.59F, .59F}}},
+            brass,
+            metal,
+            false,
+            36
+        );
+        turned({0, .18F, 0}, .145F, .84F, iron);
+        for (int i = 0; i < 7; ++i)
+            turned(
+                {0, .28F + .099F * i, 0},
+                .245F + .016F * i,
+                .056F,
+                enamel,
+                static_cast<float>(SurfaceMaterial::Tile)
+            );
+        loft(
+            head,
+            {{0, {.034F, .034F}}, {.13F, {.105F, .105F}}, {.16F, {.19F, .19F}}, {.26F, {.19F, .19F}}},
+            brass,
+            metal,
+            false,
+            24
+        );
+        for (auto& v : head.vertices)
+            v.color = RelayCore::render::visual_rgb_for_pipeline(v.color, pipeline);
+        emitter_.initialize(std::move(head));
+
+        // Soft-edged, camera-facing ribbons use the existing radial opacity falloff.
+        const auto ribbon = [&](auto& mesh, glm::vec3 color) {
+            CpuColorMeshData data;
+            const auto soft = luminous - 1;
+            const glm::vec3 a{-.5F, -.5F, 0}, b{.5F, -.5F, 0}, c{.5F, .5F, 0}, e{-.5F, .5F, 0};
+            triangle(data, a, b, c, color, soft);
+            triangle(data, a, c, e, color, soft);
+            mesh.initialize(std::move(data));
+        };
+        ribbon(sweep_, {2.F, 1.15F, .24F});
+        ribbon(focus_, {2.6F, .27F, .08F});
+        ribbon(halo_, {.38F, .87F, 2.35F});
+
+        // Projector reticle. Only the outer edge denotes the damage boundary.
+        const auto radial = [](float angle) {
+            return glm::vec3{std::cos(angle), 0, std::sin(angle)};
+        };
+        CpuColorMeshData scan, lock, burn;
+        const auto sector = [&](CpuColorMeshData& mesh,
+                                float angle,
+                                float span,
+                                float outside,
+                                float width,
+                                glm::vec3 color,
+                                float shader) {
+            const auto a = radial(angle), b = radial(angle + span);
+            triangle(mesh, a * outside, a * (outside - width), b * outside, color, shader);
+            triangle(mesh, b * outside, a * (outside - width), b * (outside - width), color, shader);
+        };
+        constexpr float pitch = glm::two_pi<float>() / 144;
+        for (int i = 0; i < 144; ++i)
+        {
+            const auto angle = i * pitch;
+            if (i % 12 < 7)
+                sector(scan, angle, pitch, Discharge::radius, .029F, {2.1F, 1.08F, .28F}, luminous);
+            sector(lock, angle, pitch, Discharge::radius, .035F, {2.2F, .19F, .035F}, luminous);
+            if (i % 3 == 0)
+                sector(
+                    lock,
+                    angle,
+                    pitch * .48F,
+                    Discharge::radius - .058F,
+                    i % 12 == 0 ? .17F : .054F,
+                    {1.8F, .48F, .14F},
+                    luminous
+                );
+            const auto ash = [&](float a) {
+                return radial(a) * (.19F + .026F * std::sin(9 * a) + .017F * std::sin(15 * a));
+            };
+            triangle(burn, {}, ash(angle + pitch), ash(angle), {.11F, .09F, .075F}, metal);
+            burn.vertices.back().color = {.29F, .26F, .21F};
+            burn.vertices[burn.vertices.size() - 2].color = burn.vertices.back().color;
+            if (i % 4 == 0)
+                sector(burn, angle, pitch, .27F + .09F * std::sin(41 * angle), .024F, {.17F, .16F, .15F}, metal);
+        }
+        tracking_.initialize(std::move(scan));
+        locked_.initialize(std::move(lock));
+        scorch_.initialize(std::move(burn));
+
+        // Each immutable channel runs from y=0 to y=1. Distort in metres across its axis.
+        std::minstd_rand rng{29};
+        const auto noise = [&]() {
+            return float(rng()) / float(rng.max()) * 2 - 1;
+        };
+        for (auto& mesh : arcs_)
+        {
+            CpuColorMeshData arc;
+            const auto filament = [&](glm::vec3 a, glm::vec3 b, float width, glm::vec3 color) {
+                for (int axis : {0, 2})
+                {
+                    glm::vec3 w{};
+                    w[axis] = width;
+                    triangle(arc, a - w, a + w, b + w, color, luminous);
+                    triangle(arc, a - w, b + w, b - w, color, luminous);
+                    triangle(arc, a - w, b + w, a + w, color, luminous);
+                    triangle(arc, a - w, b - w, b + w, color, luminous);
+                }
+            };
+            std::array<glm::vec3, 65> points{};
+            points.back().y = 1;
+            for (int stride = 32; stride; stride /= 2)
+                for (int i = stride; i < 64; i += stride * 2)
+                    points[i] = (points[i - stride] + points[i + stride]) * .5F
+                                + glm::vec3{noise(), 0, noise()} * (.021F * std::pow(float(stride), .76F));
+            for (int i = 1; i <= 64; ++i)
+            {
+                auto a = points[i - 1], b = points[i];
+                filament(a, b, .017F + .006F * noise(), {2.65F, 3.05F, 4.5F});
+                if (i % 6 != 2)
+                    continue;
+                auto direction = radial(3.14F * noise()) * .084F;
+                for (int j = 0; j < 11 && a.y > .018F; ++j)
+                {
+                    const auto end = a + direction + glm::vec3{noise() * .08F, -.014F, noise() * .08F};
+                    filament(a, end, .009F - .00068F * j, {.56F, 1.06F, 2.6F});
+                    if (j == 3)
+                        filament(
+                            end,
+                            end + glm::vec3{noise() * .22F, -.024F, noise() * .22F},
+                            .003F,
+                            {.48F, .77F, 1.8F}
+                        );
+                    a = end;
+                }
+            }
+            mesh.initialize(std::move(arc));
+        }
+    }
 
     void WorldSceneRenderer::initialize_prop_meshes(const RelayCore::render::ColorPipelineMode pipeline)
     {

@@ -232,7 +232,7 @@ namespace RelayGame
             bool hostile,
             bool pellet = false
         );
-        void render_discharge(const Discharge& discharge);
+        void render_discharge(const Discharge& discharge, const RelayCore::render::PerspectiveCamera& camera);
         void render_effect_streak(
             glm::vec3 start,
             glm::vec3 end,
@@ -298,7 +298,10 @@ namespace RelayGame
         RelayCore::render::StaticColorMesh inspector_trigger_mesh_{};
         RelayCore::render::StaticColorMesh inspector_solid_mesh_{};
         RelayCore::render::StaticColorMesh inspector_hit_mesh_{};
-        RelayCore::render::StaticColorMesh arc_mesh_{};
+        RelayCore::render::StaticColorMesh sweep_, focus_, halo_;
+        void initialize_discharge(RelayCore::render::ColorPipelineMode pipeline);
+        RelayCore::render::StaticColorMesh emitter_, tracking_, locked_, scorch_;
+        std::array<RelayCore::render::StaticColorMesh, 5> arcs_;
         RelayCore::render::StaticColorMesh player_shot_mesh_{};
         RelayCore::render::StaticColorMesh dust_mesh_{};
         RelayCore::render::StaticColorMesh casing_mesh_{};

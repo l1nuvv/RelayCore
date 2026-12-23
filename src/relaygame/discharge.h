@@ -11,6 +11,7 @@ namespace RelayGame
             Locked,
             Recovering
         };
+        static constexpr glm::vec3 electrode{1.65F, 4.52F, -.55F};
         static constexpr float radius = 1.7F;
         static constexpr double tracking_seconds = .6;
         static constexpr double delay_seconds = 1.2;

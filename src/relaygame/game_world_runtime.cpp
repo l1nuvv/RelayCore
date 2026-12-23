@@ -248,28 +248,33 @@ namespace RelayGame
             camera.apply_projection_config(*projection);
         player_controller_.apply_camera(camera);
         services.audio_system().preload_one_shots(player_sounds_);
-        const std::array combat_cues{audio_cues_.contactor,
-                                     audio_cues_.drive_start,
-                                     audio_cues_.guardian_lift,
-                                     audio_cues_.guardian_slam,
-                                     audio_cues_.pressure_release,
-                                     audio_cues_.clutch,
-                                     audio_cues_.brake,
-                                     audio_cues_.bolts,
-                                     audio_cues_.weapon_fire,
-                                     audio_cues_.shotgun_fire,
-                                     audio_cues_.weapon_hit,
-                                     audio_cues_.impact_glass,
-                                     audio_cues_.impact_crate,
-                                     audio_cues_.pump_back,
-                                     audio_cues_.pump_forward,
-                                     audio_cues_.impact_hard,
-                                     audio_cues_.impact_metal,
-                                     audio_cues_.threat_windup,
-                                     audio_cues_.rover_attack,
-                                     audio_cues_.turret_fire,
-                                     audio_cues_.turret_destroyed,
-                                     audio_cues_.player_hurt};
+        const std::array combat_cues{
+            audio_cues_.discharge_track,
+            audio_cues_.discharge_lock,
+            audio_cues_.discharge_strike,
+            audio_cues_.contactor,
+            audio_cues_.drive_start,
+            audio_cues_.guardian_lift,
+            audio_cues_.guardian_slam,
+            audio_cues_.pressure_release,
+            audio_cues_.clutch,
+            audio_cues_.brake,
+            audio_cues_.bolts,
+            audio_cues_.weapon_fire,
+            audio_cues_.shotgun_fire,
+            audio_cues_.weapon_hit,
+            audio_cues_.impact_glass,
+            audio_cues_.impact_crate,
+            audio_cues_.pump_back,
+            audio_cues_.pump_forward,
+            audio_cues_.impact_hard,
+            audio_cues_.impact_metal,
+            audio_cues_.threat_windup,
+            audio_cues_.rover_attack,
+            audio_cues_.turret_fire,
+            audio_cues_.turret_destroyed,
+            audio_cues_.player_hurt
+        };
         for (const auto& cue : combat_cues)
             if (!cue.empty())
                 services.audio_system().preload_one_shots(std::span{&cue, 1});
@@ -1213,9 +1218,14 @@ namespace RelayGame
             if (discharge_.phase == Discharge::Phase::Recovering)
             {
                 if (combat_state_.player.alive || dead_at_start)
-                    play_gameplay_audio(services, audio_cues_.bolts, discharge_.center);
+                    play_gameplay_audio(services, audio_cues_.discharge_strike, discharge_.center);
             } else
-                play_gameplay_audio(services, audio_cues_.contactor, discharge_.center);
+                play_gameplay_audio(
+                    services,
+                    discharge_.phase == Discharge::Phase::Tracking ? audio_cues_.discharge_track
+                                                                   : audio_cues_.discharge_lock,
+                    Discharge::electrode
+                );
         };
         tick_combat_state(sim_delta_seconds);
         if (combat_state_.player.alive && selected_weapon_ == PlayerWeapon::Shotgun)
@@ -1415,7 +1425,7 @@ namespace RelayGame
                 enemy.hit_feedback = {};
             services.audio_system().stop_one_shots();
             if (discharge_.phase == Discharge::Phase::Recovering && discharge_.age == 0)
-                play_gameplay_audio(services, audio_cues_.bolts, discharge_.center);
+                play_gameplay_audio(services, audio_cues_.discharge_strike, discharge_.center);
             play_gameplay_audio(services, audio_cues_.player_hurt);
             push_transient_hud_event(
                 "Вы погибли. Возврат ко входу; выполненные задачи сохраняются.",

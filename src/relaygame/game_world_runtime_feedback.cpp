@@ -85,13 +85,16 @@ namespace RelayGame
         audio_cues_.threat_windup = gameplay_audio.threat_windup.empty()
                                         ? std::filesystem::path{}
                                         : RelayCore::core::asset_path(gameplay_audio.threat_windup);
-        if (containment_ || swap_cooldown_)
+        if (swap_cooldown_)
         {
-            audio_cues_.contactor = RelayCore::core::asset_path("audio/combat/contactor.wav");
-            audio_cues_.bolts = RelayCore::core::asset_path("audio/combat/bolts.wav");
+            audio_cues_.discharge_track = RelayCore::core::asset_path("audio/combat/discharge_track.wav");
+            audio_cues_.discharge_lock = RelayCore::core::asset_path("audio/combat/discharge_lock.wav");
+            audio_cues_.discharge_strike = RelayCore::core::asset_path("audio/combat/discharge_strike.wav");
         }
         if (containment_)
         {
+            audio_cues_.contactor = RelayCore::core::asset_path("audio/combat/contactor.wav");
+            audio_cues_.bolts = RelayCore::core::asset_path("audio/combat/bolts.wav");
             audio_cues_.drive_start = RelayCore::core::asset_path("audio/combat/drive_start.wav");
             audio_cues_.guardian_lift = RelayCore::core::asset_path("audio/combat/guardian_lift.wav");
             audio_cues_.guardian_slam = RelayCore::core::asset_path("audio/combat/guardian_slam.wav");

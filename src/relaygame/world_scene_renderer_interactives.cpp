@@ -848,73 +848,126 @@ namespace RelayGame
         );
     }
 
-    void WorldSceneRenderer::render_discharge(const Discharge& discharge)
+    void WorldSceneRenderer::render_discharge(const Discharge& d, const RelayCore::render::PerspectiveCamera& camera)
     {
         using Phase = Discharge::Phase;
-        const auto age = static_cast<float>(discharge.age);
-        const bool tracking = discharge.phase == Phase::Tracking;
-        const bool spent = discharge.phase == Phase::Recovering;
-        if (discharge.phase == Phase::Idle)
+        using RelayCore::render::RenderPass;
+        const auto submit = [&](const auto& mesh, const glm::mat4& model, RenderPass pass = RenderPass::Overlay) {
+            record_render_draw(pass, mesh_triangle_count(mesh));
+            render_queue_.push(mesh, model, pass, nullptr, false);
+        };
+        const auto source = Discharge::electrode;
+        const glm::vec3 up{0, 1, 0};
+        submit(emitter_, glm::translate(glm::mat4{1}, source), RenderPass::Opaque);
+        if (d.phase == Phase::Idle)
             return;
-
-        const auto base = discharge.center + glm::vec3{0, spent ? .031F : .05F, 0};
-        const auto& rim = spent ? dust_mesh_ : tracking ? player_shot_mesh_ : turret_shot_mesh_;
-        constexpr int segments = 48;
-        constexpr float step = glm::two_pi<float>() / segments;
-        const float progress = age / static_cast<float>(Discharge::delay_seconds);
-        for (int i = 0; i < segments; ++i)
+        const float t = static_cast<float>(d.age);
+        const auto floor = d.center + up * .019F;
+        const auto origin = glm::translate(glm::mat4{1}, floor);
+        const auto arc = [&](glm::vec3 a, glm::vec3 b, float spread, int seed) {
+            const auto axis = glm::normalize(b - a);
+            const auto x = glm::normalize(glm::cross(axis, std::abs(axis.y) > .9F ? glm::vec3{1, 0, 0} : up));
+            glm::mat4 model{1};
+            model[0] = glm::vec4{x * spread, 0};
+            model[1] = glm::vec4{b - a, 0};
+            model[2] = glm::vec4{glm::cross(x, axis) * spread, 0};
+            model[3] = glm::vec4{a, 1};
+            submit(arcs_[seed % arcs_.size()], model);
+        };
+        const auto ribbon = [&](glm::vec3 a, glm::vec3 b, float width, const auto& mesh) {
+            const auto middle = (a + b) * .5F;
+            const auto eye = camera.position() - middle;
+            const auto side = glm::cross(b - a, eye);
+            if (glm::dot(side, side) < .00001F)
+                return;
+            const glm::mat4 model{
+                glm::vec4{glm::normalize(side) * width, 0},
+                glm::vec4{b - a, 0},
+                glm::vec4{glm::normalize(glm::cross(side, b - a)), 0},
+                glm::vec4{middle, 1}
+            };
+            transparent_submissions_.push_back(
+                {&mesh, model, glm::dot(-eye, camera.forward()), mesh_triangle_count(mesh)}
+            );
+        };
+        const int frame = static_cast<int>(t * 48);
+        if (d.phase != Phase::Recovering)
         {
-            const float angle = step * static_cast<float>(i) + (tracking ? age : 0.F);
-            const glm::vec3 direction{std::cos(angle), 0, std::sin(angle)};
-            const auto edge = base + direction * Discharge::radius;
-            if (!tracking || i % 6 < 4)
+            const bool locked = d.phase == Phase::Locked;
+            const float charge = locked ? t / static_cast<float>(Discharge::delay_seconds) : 0;
+            submit(locked ? locked_ : tracking_, glm::rotate(origin, locked ? 0.F : t * 1.2F, up));
+            const float spin = locked ? 0.F : t * 1.2F;
+            for (int i = 0; i < 6; ++i)
             {
-                const auto next =
-                    base + glm::vec3{std::cos(angle + step), 0, std::sin(angle + step)} * Discharge::radius;
-                render_effect_streak(edge, next, spent ? .032F : .065F, rim);
+                const float angle = spin + glm::two_pi<float>() * i / 6;
+                const glm::vec3 rim = floor + glm::vec3{std::cos(angle), 0, std::sin(angle)} * Discharge::radius;
+                if (i % 2 == 0)
+                {
+                    if (locked)
+                    {
+                        // A short pulse at engagement and a travelling focus remain visible above the floor.
+                        const float pulse = std::exp(-11.F * t);
+                        ribbon(rim, source, .125F + .28F * pulse, focus_);
+                        const auto travel = (source - rim) * .16F;
+                        const auto spot = glm::mix(source, rim, .36F + .64F * charge);
+                        ribbon(spot - travel, spot + travel, .34F, focus_);
+                    } else
+                        ribbon(rim, source, .135F, sweep_);
+                }
+                if (locked && (frame / 3 + i) % 3 == 0)
+                {
+                    const auto tip = glm::mix(rim, source, .058F + .15F * charge);
+                    arc(rim, tip, .34F, i + frame);
+                    ribbon(rim - up * .1F, tip, .18F, halo_);
+                }
             }
-            if (i % 4 == 0 && !spent)
+            if (locked)
             {
-                // Keep the closing segments in view when aiming up at the gallery.
-                const float height = tracking ? 1.23F : 1.42F - .38F * progress;
-                const auto tip = edge + glm::vec3{0, height, 0};
-                render_effect_streak(edge, tip, .014F, rim);
-                const auto tangent = glm::vec3{-direction.z, 0, direction.x};
-                const float span = tracking ? .13F : .30F;
-                render_effect_streak(tip - tangent * span, tip + tangent * span, .025F, rim);
-                if (!tracking)
-                    render_effect_streak(edge, edge - direction * (.12F + progress * 1.45F), .025F, rim);
+                const float reach = .18F + charge * .82F;
+                ribbon(source - up * (reach + .18F), source + up * .16F, .53F, halo_);
+                arc(source - up * reach, source, .34F, frame);
+                active_local_lights_.push_back({source - up * .1F, glm::vec3{.38F, .61F, 1.3F} * (1 + charge), 1.65F});
             }
+            active_local_lights_.push_back(
+                {floor + up * .36F, locked ? glm::vec3{1.45F + charge, .24F, .04F} : glm::vec3{.6F, .36F, .09F}, 1.7F}
+            );
+            return;
         }
-        if (!spent)
+        if (t > .07F)
+            submit(scorch_, origin);
+        if (t < .24F)
         {
-            const auto color = tracking ? glm::vec3{1.6F, .56F, .08F} : glm::vec3{3.F + progress, .12F, .035F};
-            active_local_lights_.push_back({base + glm::vec3{0, .8F, 0}, color, 2.6F});
-            return;
+            const float flash = std::exp(-13 * t) + .47F * std::exp(-52 * std::abs(t - .081F));
+            ribbon(floor - up * .38F, source + up * .2F, .42F + .5F * flash, halo_);
+            arc(floor, source, .42F + flash, frame);
+            if (t < .12F)
+                arc(floor, source, .75F, frame + 2);
+            active_local_lights_.push_back({floor + up * .66F, glm::vec3{2.6F, 3.6F, 5.1F} * flash, 3.3F});
+            active_local_lights_.push_back({source - up * .45F, glm::vec3{2.1F, 2.6F, 4.F} * flash, 2.8F});
         }
-
-        if (age < .42F)
-            render_spark_burst(base, {0, 1, 0}, age, .42F, RelayCore::SurfaceMaterial::Metal, 2.F);
-        if (age >= .2F)
-            return;
-        const float fade = 1 - age * 5;
-        active_local_lights_.push_back({base + glm::vec3{0, 1, 0}, glm::vec3{2, 5, 9} * fade, 4.F});
-        const float seed = std::floor(age * 30);
-        auto previous = base;
-        for (int i = 1; i <= 18; ++i)
+        if (t < .46F)
         {
-            const float phase = seed * 7 + static_cast<float>(i) * 13.7F;
-            const auto offset = glm::vec3{std::sin(phase), 0, std::cos(phase * 3)} * (i == 18 ? 0.F : .19F);
-            const auto point =
-                base + offset + glm::vec3{0, (7.15F - discharge.center.y) * static_cast<float>(i) / 18, 0};
-            render_effect_streak(previous, point, .075F * fade, arc_mesh_);
-            if (i % 4 == 2)
-            {
-                const auto fork = point + offset * 2.F - glm::vec3{0, .28F, 0};
-                render_effect_streak(point, fork, .028F * fade, arc_mesh_);
-                render_effect_streak(fork, fork + offset * .7F - glm::vec3{0, .34F, 0}, .016F * fade, arc_mesh_);
-            }
-            previous = point;
+            render_spark_burst(floor, up, t, .46F, RelayCore::SurfaceMaterial::Metal, 2.45F);
+            const float angle = frame * 2.4F;
+            arc(floor + up * .05F, floor + glm::vec3{std::sin(angle), .12F, std::cos(angle)} * (1 - t * 2), .21F, frame
+            );
+        }
+        if (t < .85F)
+        {
+            const float size = .87F * std::sin(t * 3.69F);
+            const auto center = floor + glm::vec3{.25F * t, .12F + t * .82F, 0};
+            const glm::mat4 puff{
+                glm::vec4{camera.right() * size, 0},
+                glm::vec4{camera.up() * size, 0},
+                glm::vec4{-camera.forward() * size, 0},
+                glm::vec4{center, 1}
+            };
+            transparent_submissions_.push_back(
+                {&steam_mesh_,
+                 puff,
+                 glm::dot(center - camera.position(), camera.forward()),
+                 mesh_triangle_count(steam_mesh_)}
+            );
         }
     }
 

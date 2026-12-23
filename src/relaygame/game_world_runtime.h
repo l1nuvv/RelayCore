@@ -316,6 +316,7 @@ namespace RelayGame
             std::filesystem::path clutch{};
             std::filesystem::path brake{};
             std::filesystem::path bolts{};
+            std::filesystem::path discharge_track, discharge_lock, discharge_strike;
 
             std::filesystem::path rover_attack{};
             std::filesystem::path turret_fire{};

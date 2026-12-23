@@ -439,7 +439,13 @@ namespace RelayGame
               &inspector_trigger_mesh_,
               &inspector_solid_mesh_,
               &inspector_hit_mesh_,
-              &arc_mesh_,
+              &sweep_,
+              &focus_,
+              &halo_,
+              &emitter_,
+              &tracking_,
+              &locked_,
+              &scorch_,
               &player_shot_mesh_,
               &pellet_mesh_,
               &turret_shot_mesh_,
@@ -454,6 +460,8 @@ namespace RelayGame
               &dust_mesh_,
               &casing_mesh_})
             add_mesh(*mesh);
+        for (const auto& mesh : arcs_)
+            add_mesh(mesh);
         for (const auto& mesh : containment_meshes_)
             add_mesh(mesh);
         for (const auto& mesh : decal_meshes_)
@@ -757,12 +765,10 @@ namespace RelayGame
         tint(inspector_trigger_mesh_data, {2.28F, 0.92F, 0.58F}, 0.08F);
         tint(inspector_solid_mesh_data, {1.18F, 1.55F, 2.18F}, 0.08F);
         tint(inspector_hit_mesh_data, {2.60F, 2.60F, 2.60F}, 0.16F);
-        auto arc = RelayCore::render::make_color_box_mesh_data();
-        tint(arc, {.52F, 1.85F, 3.6F}, .12F);
         tint(player_shot_mesh_data, {2.4F, 1.9F, 0.85F}, 0.20F);
         tint(pellet_mesh_data, {1.6F, 1.5F, 1.3F}, 0.10F);
         tint(turret_shot_mesh_data, {2.5F, 0.75F, 0.35F}, 0.10F);
-        for (auto* mesh : {&arc, &player_shot_mesh_data, &pellet_mesh_data, &turret_shot_mesh_data})
+        for (auto* mesh : {&player_shot_mesh_data, &pellet_mesh_data, &turret_shot_mesh_data})
             for (auto& vertex : mesh->vertices)
                 vertex.material_kind = static_cast<float>(RelayCore::surface_material_count() + 2);
 
@@ -797,7 +803,10 @@ namespace RelayGame
             }
         }
         dust_mesh_.initialize(fragment);
-        arc_mesh_.initialize(arc);
+        if (std::ranges::any_of(scene_data.props, [](const auto& prop) {
+                return prop.model.filename() == "countercurrent_hall.rcmodel";
+            }))
+            initialize_discharge(scene_data.color_pipeline_mode);
         player_shot_mesh_.initialize(player_shot_mesh_data);
         pellet_mesh_.initialize(pellet_mesh_data);
         for (std::size_t material = 0; material < bullet_impact_meshes_.size(); ++material)
@@ -943,7 +952,14 @@ namespace RelayGame
         inspector_trigger_mesh_ = RelayCore::render::StaticColorMesh{};
         inspector_solid_mesh_ = RelayCore::render::StaticColorMesh{};
         inspector_hit_mesh_ = RelayCore::render::StaticColorMesh{};
-        arc_mesh_ = {};
+        sweep_ = {};
+        focus_ = {};
+        halo_ = {};
+        emitter_ = {};
+        tracking_ = {};
+        locked_ = {};
+        scorch_ = {};
+        arcs_ = {};
         player_shot_mesh_ = RelayCore::render::StaticColorMesh{};
         dust_mesh_ = {};
         casing_mesh_ = {};
@@ -1269,6 +1285,9 @@ namespace RelayGame
             render_inspector_pick(camera, scene_time_seconds, inspector);
         }
 
+        active_local_lights_.clear();
+        if (emitter_.cpu_data())
+            render_discharge(discharge, camera);
         std::ranges::stable_sort(transparent_submissions_, [](const auto& lhs, const auto& rhs) {
             return lhs.depth > rhs.depth;
         });
@@ -1278,8 +1297,7 @@ namespace RelayGame
             render_queue_.push(*submission.mesh, submission.model, RelayCore::render::RenderPass::Transparent);
         }
 
-        active_local_lights_.clear();
-        if (!local_lights_.empty() || discharge.phase != Discharge::Phase::Idle)
+        if (!local_lights_.empty() || !active_local_lights_.empty())
         {
             auto& sorted_lights = active_local_lights_;
             sorted_lights.reserve(local_lights_.size());
@@ -1312,7 +1330,6 @@ namespace RelayGame
                     && std::fmod(effect.age, 3.2F) < 0.08F)
                     sorted_lights.push_back({effect.origin, {1.6F, 0.85F, 0.35F}, 2.1F});
             const auto& camera_position = camera.position();
-            render_discharge(discharge);
             std::ranges::sort(sorted_lights, [&camera_position](const auto& lhs, const auto& rhs) {
                 const float lhs_score = local_light_score(lhs, camera_position);
                 const float rhs_score = local_light_score(rhs, camera_position);

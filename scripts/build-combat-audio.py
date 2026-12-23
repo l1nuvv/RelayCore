@@ -119,14 +119,50 @@ def build_containment():
           (.43*n+.48*tone(t, 96))*decay(-15*t)+(.19*tone(t, 401)+.11*tone(t, 817))*decay(-6*t))
 
 
+def build_discharge():
+    # One contactor per phase. Keep the switch transient independent of the coil envelope.
+    def coil(duration, locked):
+        def sample(t, noise):
+            u = t / duration
+            switch = (.42 * noise + .32 * tone(t, 242) + .24 * tone(t, 910)) * math.exp(-58 * t)
+            winding = tone(t, 100) + .5 * tone(t, 200) + .4 * tone(t, 400 + 110 * u)
+            servo = tone(t, 620 - 215 * u) * math.sin(math.pi * u)
+            if not locked:
+                return switch + .082 * servo + .06 * winding + .025 * noise
+            corona = max(0, tone(t, 13 + 6 * u) + .46 * tone(t, 37)) ** 5
+            return switch + (.063 + .073 * u) * winding + u * (.08 * noise * corona + .08 * tone(t, 790 + 224 * u))
+        return sample
+
+    low = 0
+    tail = []
+
+    def strike(t, noise):
+        nonlocal low
+        low += .16 * (noise - low)
+        leader = sum(math.exp(-92 * (t - s)) for s in (0, .024, .076, .129, .21, .34) if t >= s)
+        snap = (.73 * noise + .31 * tone(t, 1260)) * leader * math.exp(-6 * t)
+        body = (.67 * tone(t, 132 - 80 * min(t, .6)) + 1.4 * low) * math.exp(-8 * t)
+        echo = sum(tail[-delay] * gain for delay, gain in ((2891, .29), (4079, .22), (6269, .2)) if len(tail) >= delay)
+        tail.append(snap + body + echo)
+        return math.tanh(1.7 * tail[-1])
+
+    write("discharge_track.wav", .6, coil(.6, False))
+    write("discharge_lock.wav", 1.2, coil(1.2, True))
+    write("discharge_strike.wav", 1.35, strike)
+
+
 if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--impacts-only", action="store_true")
     parser.add_argument("--containment-only", action="store_true")
+    parser.add_argument("--discharge-only", action="store_true")
     args = parser.parse_args()
     ROOT.mkdir(parents=True, exist_ok=True)
+    if args.discharge_only:
+        build_discharge()
+        raise SystemExit(0)
     if args.containment_only:
         build_containment()
         raise SystemExit(0)
@@ -135,6 +171,7 @@ if __name__ == "__main__":
         print("Generated 2 impact cues in", ROOT)
         raise SystemExit(0)
     build_containment()
+    build_discharge()
     build_mechanics()
     # Dry report, metal impact, rising motor, heavy discharge, servo strike,
     # falling motor with debris, and a low body impact have distinct envelopes.
@@ -146,4 +183,4 @@ if __name__ == "__main__":
     write("rover_attack.wav", .20, lambda t, n: (.26*n + .22*tone(t, 420)) * math.exp(-22*t))
     write("destroyed.wav", .55, lambda t, n: .34*n*math.exp(-9*t) + .20*math.sin(2*math.pi*(480*t-330*t*t))*math.exp(-5*t))
     write("player_hurt.wav", .20, lambda t, n: (.35*tone(t, 62) + .13*n) * math.exp(-22*t))
-    print("Generated 24 combat cues in", ROOT)
+    print("Generated 27 combat cues in", ROOT)
