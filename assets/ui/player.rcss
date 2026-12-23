@@ -33,6 +33,18 @@ button, input, select { tab-index: auto; }
 #focus-ring { display: none; width: 16px; height: 16px; margin-left: -8px; margin-top: -8px; }
 #reticle.focused #focus-ring { display: block; border-color: #e5b05c; }
 #reticle.ready #focus-ring { border-color: #9edca1; }
+#relay { position: absolute; left: 0; top: 0; }
+.bracket { position: absolute; top: -13dp; width: 4dp; height: 22dp; border-top: 2dp #dfddcc; border-bottom: 2dp #dfddcc; }
+#relay-left { padding-right: 3dp; margin-left: -3dp; }
+#relay-right { padding-left: 3dp; }
+.charge { position: absolute; bottom: 0; width: 3dp; background-color: #dfddcc; }
+#relay-fill-left { left: 0; }
+#relay-fill-right { right: 0; }
+#relay.locked .charge { background-color: #9edca1; }
+#relay.charging .bracket { background-color: #0c1411bf; border-color: #928974; }
+#relay.charging .charge { background-color: #ffca70; }
+#relay-denied { position: absolute; left: -2dp; top: -13dp; width: 3dp; height: 26dp; background-color: #ff9879; transform: rotate(42deg); }
+#relay-action { position: absolute; left: -56dp; top: 32dp; width: 112dp; padding: 3dp 0; text-align: center; font-size: 14dp; color: #def5d6; background-color: #0c1411cc; }
 #hit { position: absolute; width: 24px; height: 24px; margin-left: -12px; margin-top: -17px; font-size: 28px; text-align: center; }
 #damage-direction { position: absolute; left: 50%; top: 50%; width: 28dp; height: 24dp; margin-left: -14dp; margin-top: -86dp; opacity: 0; transform-origin: 50% 86dp; }
 #damage-direction .edge { position: absolute; left: 12dp; top: 0; width: 3dp; height: 22dp; background-color: #c6372d; transform-origin: 50% 0%; }

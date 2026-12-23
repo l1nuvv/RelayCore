@@ -791,6 +791,34 @@ title = "Finish"
         renderer.player_ui().set_hud({.visible = true, .health = 100, .max_health = 100});
         RelayCore::render::HudPresentation combat_hud{.visible = true, .health = 100, .max_health = 100};
         auto* hud_document = Rml::GetContext("player")->GetDocument("hud");
+        using RelayCore::render::PlayerUiScreen;
+        using RelayCore::render::RelayState;
+        auto& relay_ui = renderer.player_ui();
+        Rml::GetContext("player")->Update();
+        auto* relay = hud_document->GetElementById("relay");
+        require(relay && !relay->IsVisible(), "Relay visible without equipment");
+        combat_hud.relay = RelayState::Available;
+        combat_hud.relay_charge = 1;
+        relay_ui.set_hud(combat_hud);
+        Rml::GetContext("player")->Update();
+        require(relay->IsVisible() && hud_document->GetElementById("relay-action")->IsVisible(), "Missing swap hint");
+        for (auto screen : {PlayerUiScreen::Menu, PlayerUiScreen::Hidden})
+        {
+            relay_ui.set_screen(screen);
+            Rml::GetContext("player")->Update();
+            require(!hud_document->IsVisible(), "Gameplay HUD visible in menu or editor");
+            relay_ui.set_screen(PlayerUiScreen::Hud);
+        }
+        combat_hud.relay = RelayState::Charging;
+        combat_hud.relay_charge = .5F;
+        relay_ui.set_hud(combat_hud);
+        Rml::GetContext("player")->Update();
+        require(!hud_document->GetElementById("relay-action")->IsVisible(), "Stale swap hint");
+        require(relay->IsClassSet("charging"), "Missing charge state");
+        combat_hud.relay = RelayState::Hidden;
+        relay_ui.set_hud(combat_hud);
+        Rml::GetContext("player")->Update();
+        require(!relay->IsVisible(), "Stale relay after map change");
         const auto hud_property = [&](const char* id, const char* property) {
             return hud_document->GetElementById(id)->GetLocalProperty(property)->Get<float>();
         };

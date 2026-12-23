@@ -94,6 +94,7 @@ namespace RelayGame
         deferred_level_exits_.clear();
         runtime_state_ = {};
         runtime_state_.level_path = session.level_path.string();
+        swap_denial_remaining_ = 0;
         swap_cooldown_ = session.level_path.filename() == "countercurrent.toml" ? std::optional{0.0} : std::nullopt;
         runtime_state_.level_entry = std::move(session.level_entry);
         runtime_state_.level_name = level_name_from_path(runtime_state_.level_path);
@@ -282,6 +283,7 @@ namespace RelayGame
     {
         player_controller_.set_session_capture(services.window(), !paused);
         paused_ = paused;
+        swap_denial_remaining_ = 0;
         clear_pending_gameplay_actions();
         player_controller_.set_input_ownership({true, true});
         services.audio_system().set_paused(paused);
@@ -1168,6 +1170,8 @@ namespace RelayGame
         {
             if (try_swap(*actions.swap_target))
                 services.renderer().reset_render_history();
+            else
+                swap_denial_remaining_ = 0.2F;
             actions.swap_target.reset();
         }
 

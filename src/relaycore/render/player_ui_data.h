@@ -13,7 +13,16 @@ namespace RelayCore::render
         bool health_bar = false, damage = false;
         std::string text;
     };
+    enum class RelayState {
+        Hidden,
+        Idle,
+        Available,
+        Blocked,
+        Charging
+    };
     struct HudPresentation {
+        RelayState relay = RelayState::Hidden;
+        float relay_charge = 0;
         bool visible = false, alive = true, interaction_ready = false;
         float health = 0, max_health = 0, hurt = 0, hit = 0, reticle_radius = 0;
         float damage_alert = 0, damage_direction_degrees = 0;

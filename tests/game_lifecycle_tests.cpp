@@ -85,7 +85,10 @@ namespace
         require(runtime.debug_player_position().x == 6, "Swap press lost before fixed step");
         require(runtime.player_combat_state().weapon_cooldown_remaining_seconds == 0, "Swap fired the weapon");
         require(runtime.query_swap().available(), "Second target must remain under the crosshair");
+        using RelayCore::render::RelayState;
+        require(runtime.build_hud_presentation().relay == RelayState::Charging, "Missing recharge");
         runtime.set_paused(true, services);
+        require(runtime.build_hud_presentation().relay == RelayState::Hidden, "Relay visible on pause");
         for (int i = 0; i < 250; ++i)
             runtime.update(frame, services);
         runtime.set_paused(false, services);
@@ -107,6 +110,8 @@ namespace
         {
             require(runtime.debug_player_position().x == 6, "Swap ignored a returning enemy");
             require(runtime.query_swap().failure == RelayGame::SwapFailure::EnemyBlocked, "Expected occupied landing");
+            require(runtime.build_hud_presentation().relay == RelayState::Blocked, "Missing denial");
+            require(runtime.build_hud_presentation().relay_charge == 1, "Denial spent charge");
             require(!runtime.enemies()[1].displaced, "Rejected swap changed the second enemy");
         } else
             require(runtime.debug_player_position().x == 12, "Fresh press failed after recharge");

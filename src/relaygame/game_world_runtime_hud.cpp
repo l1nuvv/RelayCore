@@ -17,6 +17,23 @@ namespace RelayGame
         HudPresentation hud;
         hud.visible = player.max_health > 0;
         hud.alive = player.alive;
+        if (swap_cooldown_ && player.alive && !paused_)
+        {
+            using RelayCore::render::RelayState;
+            hud.relay_charge = static_cast<float>(1.0 - *swap_cooldown_ / swap_recharge_seconds);
+            if (*swap_cooldown_ > 0)
+                hud.relay = RelayState::Charging;
+            else
+            {
+                const auto selection = query_swap();
+                if (selection.available())
+                    hud.relay = RelayState::Available;
+                else if (swap_denial_remaining_ > 0 || selection.target || selection.failure == SwapFailure::Lunging)
+                    hud.relay = RelayState::Blocked;
+                else
+                    hud.relay = RelayState::Idle;
+            }
+        }
         hud.health = player.health;
         hud.max_health = player.max_health;
         hud.hurt = std::clamp(player.hurt_flash_remaining_seconds / 0.30F, 0.0F, 1.0F);

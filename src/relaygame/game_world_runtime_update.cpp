@@ -55,11 +55,14 @@ namespace RelayGame
         combat_state_.turret_shots_last_frame = 0;
         player_controller_.flush_pending_look();
         const FrameGameplayActions captured_actions = capture_frame_gameplay_actions();
+        swap_denial_remaining_ = std::max(0.F, swap_denial_remaining_ - delta_seconds);
         if (player_controller_.consume_swap_pressed() && swap_cooldown_ == 0.0)
         {
             const auto selection = query_swap();
             if (selection.available())
                 frame_actions_.swap_target = selection.target;
+            else
+                swap_denial_remaining_ = 0.2F;
         }
         // Latch discrete sim actions until a fixed step consumes them.
         frame_actions_.use_pressed = frame_actions_.use_pressed || captured_actions.use_pressed;

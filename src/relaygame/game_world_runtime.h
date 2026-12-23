@@ -512,6 +512,8 @@ namespace RelayGame
         std::vector<RelayCore::physics::WorldCollider> query_doors_;
         float camera_motion_ = 0.6F;
         bool paused_ = false;
+        static constexpr double swap_recharge_seconds = 4.0;
+        float swap_denial_remaining_ = 0;
         std::optional<double> swap_cooldown_; // Only Countercurrent equips the relay.
         std::array<std::filesystem::path, 16> player_sounds_{};
         std::size_t step_variant_ = 0;

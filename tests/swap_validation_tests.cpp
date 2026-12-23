@@ -1,4 +1,5 @@
 #include "relaycore/core/paths.h"
+#include "relaycore/render/player_ui_data.h"
 #include "relaygame/game_world_runtime.h"
 
 #include <algorithm>
@@ -121,20 +122,29 @@ TEST_CASE("swap uses fresh feet, clears motion and preserves the weapon cycle")
     CHECK_FALSE(room.game.debug_apply_player_fire(eye, {0, 0, 1}).fired);
 }
 
+using RelayCore::render::RelayState;
+
 TEST_CASE("swap requires a new charge after four seconds of simulation")
 {
     SwapRoom room;
     room.session.enemies.push_back({.state = {.entity_index = 2, .position = {12, 0, 0}}});
     room.load();
+    CHECK(room.game.build_hud_presentation().relay == RelayState::Available);
     REQUIRE(room.game.try_swap({1}));
+    CHECK(room.game.build_hud_presentation().relay_charge == 0);
     REQUIRE(room.game.query_swap(SwapTargetId{2}).available());
-    for (int tick = 0; tick < 479; ++tick)
+    for (int tick = 0; tick < 240; ++tick)
+        room.game.debug_tick_combat(1.F / 120);
+    CHECK(room.game.build_hud_presentation().relay == RelayState::Charging);
+    CHECK(room.game.build_hud_presentation().relay_charge == doctest::Approx(.5));
+    for (int tick = 240; tick < 479; ++tick)
         room.game.debug_tick_combat(1.F / 120);
     CHECK_FALSE(room.game.try_swap({2}));
     CHECK_FALSE(room.game.enemies()[1].displaced);
     CHECK(room.game.enemies()[1].state.mode == EnemyMode::Idle);
     CHECK(room.game.debug_player_position().x == 6);
     room.game.debug_tick_combat(1.F / 120);
+    CHECK(room.game.build_hud_presentation().relay == RelayState::Available);
     CHECK(room.game.try_swap({2}));
     CHECK(room.game.debug_player_position().x == 12);
     CHECK(room.game.enemies()[0].state.last_seen.x == 6);
@@ -263,6 +273,7 @@ TEST_CASE("swap execution is unavailable outside the exact countercurrent map")
     SwapRoom room;
     room.session.level_path = "other_countercurrent.toml";
     room.load();
+    CHECK(room.game.build_hud_presentation().relay == RelayState::Hidden);
     REQUIRE(room.game.query_swap().available());
     CHECK_FALSE(room.game.try_swap({1}));
     CHECK(room.game.debug_player_position() == glm::vec3{});
@@ -313,6 +324,7 @@ TEST_CASE("swap follows the nearest actual hit and breaks shared edges by author
         std::ranges::reverse(enemies);
     }
     room.load({6, .7F, -.46F});
+    CHECK(room.game.build_hud_presentation().relay == RelayState::Idle);
     rejected(room.game.query_swap(), SwapFailure::NoTarget);
     enemies[0].state.position.z = -enemy_collision.radius;
     enemies[1].state.position = {6, 0, enemy_collision.radius};
@@ -344,6 +356,7 @@ TEST_CASE("swap revalidates the same live target through windup lunge recovery a
         if (mode == EnemyMode::Lunging)
         {
             rejected(result, SwapFailure::Lunging);
+            CHECK(room.game.build_hud_presentation().relay == RelayState::Blocked);
             CHECK_FALSE(result.target);
         } else
             CHECK(result.available());
@@ -363,13 +376,16 @@ TEST_CASE("swap revalidates the same live target through windup lunge recovery a
     CHECK(room.game.debug_player_position() == save.player.position);
     CHECK(room.game.enemies()[1].state.position == save.enemies[1].position);
     CHECK(room.game.query_swap().target == SwapTargetId{2});
+    CHECK(room.game.build_hud_presentation().relay == RelayState::Available);
     save.enemies[1].health = 0;
     room.game.restore_saved_game(save);
     rejected(room.game.query_swap(), SwapFailure::NoTarget);
+    CHECK(room.game.build_hud_presentation().relay == RelayState::Idle);
     save.world.player_combat.alive = false;
     save.world.player_combat.health = 0;
     room.game.restore_saved_game(save);
     rejected(room.game.query_swap(), SwapFailure::PlayerUnavailable);
+    CHECK(room.game.build_hud_presentation().relay == RelayState::Hidden);
 }
 
 TEST_CASE("swap cannot see through walls glass railings or an obstacle flush with the target")
@@ -404,6 +420,7 @@ TEST_CASE("swap cannot see through walls glass railings or an obstacle flush wit
     const auto hit = room.game.query_swap();
     rejected(hit, SwapFailure::Occluded);
     CHECK_FALSE(hit.target);
+    CHECK(room.game.build_hud_presentation().relay == RelayState::Idle);
 }
 
 TEST_CASE("swap checks the current door leaf even for walk-through doors and a closing ceiling")
