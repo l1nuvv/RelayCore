@@ -1,5 +1,5 @@
-#include "relaycore/render/texture2d.h"
 #include "relaycore/render/shared_texture_images.h"
+#include "relaycore/render/texture2d.h"
 
 #include <cstdint>
 #include <doctest/doctest.h>
@@ -73,7 +73,9 @@ TEST_CASE("texture validation rejects invalid owned and borrowed replacements")
 
 TEST_CASE("shared GPU texture lookup does not retain CPU pixels or retired images")
 {
-    struct Image { int upload = 0; };
+    struct Image {
+        int upload = 0;
+    };
     SharedTextureImages<Image> cache;
     Texture2D texture;
     texture.initialize_rgba(CpuRgbaTextureData{1, 1, {1, 2, 3, 255}}, TextureEncoding::linear);
@@ -84,7 +86,7 @@ TEST_CASE("shared GPU texture lookup does not retain CPU pixels or retired image
     };
     auto first = cache.acquire(texture, upload);
     auto second = cache.acquire(texture, upload);
-    CHECK(first == second);
+    CHECK(first.get() == second.get());
     CHECK(uploads == 1);
 
     // Replacing an authored texture does not disturb materials still using its
@@ -92,7 +94,7 @@ TEST_CASE("shared GPU texture lookup does not retain CPU pixels or retired image
     texture.initialize_rgba(CpuRgbaTextureData{1, 1, {4, 5, 6, 255}}, TextureEncoding::linear);
     CHECK(source.expired());
     auto replacement = cache.acquire(texture, upload);
-    CHECK(replacement != first);
+    CHECK(replacement.get() != first.get());
     CHECK(replacement->upload == 2);
     first.reset();
     CHECK(second->upload == 1);
@@ -100,12 +102,18 @@ TEST_CASE("shared GPU texture lookup does not retain CPU pixels or retired image
     second.reset();
     CHECK(retired.expired());
     cache.collect();
-    CHECK(cache.acquire(texture, upload) == replacement);
+    CHECK(cache.acquire(texture, upload).get() == replacement.get());
 
     replacement.reset();
     cache.collect();
-    CHECK_THROWS_AS(cache.acquire(texture, [](auto&, const auto&, auto) {
-        throw std::runtime_error("upload failed");
-    }), std::runtime_error);
+    CHECK_THROWS_AS(
+        cache.acquire(
+            texture,
+            [](auto&, const auto&, auto) {
+                throw std::runtime_error("upload failed");
+            }
+        ),
+        std::runtime_error
+    );
     CHECK(cache.acquire(texture, upload)->upload == 3);
 }
