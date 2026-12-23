@@ -2,7 +2,7 @@
 #include "relaycore/render/render_authoring_config.h"
 #include "relaycore/world/blockout_loader.h"
 #include "relaygame/world_irradiance.h"
-#include "relaygame/world_scene_renderer.h"
+#include "relaygame/world_scene_data.h"
 
 #include <algorithm>
 #include <chrono>

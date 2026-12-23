@@ -1,6 +1,6 @@
 #pragma once
 
-#include "relaygame/world_scene_renderer.h"
+#include "relaygame/world_scene_data.h"
 
 #include <filesystem>
 #include <fstream>

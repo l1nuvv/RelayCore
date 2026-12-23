@@ -30,7 +30,6 @@ set(RELAYCORE_DEMO_SOURCES
         game_world_runtime_update.cpp
         level_session_builder.cpp
         enemy_runtime.cpp
-        static_props.cpp
         level_editor.cpp
         level_editor_object_list.cpp
         level_editor_document.cpp
@@ -40,11 +39,9 @@ set(RELAYCORE_DEMO_SOURCES
         player_controller_config.cpp
         player_controller_motion.cpp
         world_audio_zones.cpp
-        world_environment.cpp
         world_scene_renderer_environment.cpp
         world_inspector.cpp
         world_scene_renderer.cpp
-        world_irradiance.cpp
         world_scene_renderer_interactives.cpp
         world_scene_renderer_props.cpp
 )
@@ -76,9 +73,29 @@ set(RELAYCORE_DEMO_HEADERS
         world_audio_zones.h
         world_inspector.h
         world_scene_renderer.h
+        world_scene_data.h
         world_irradiance.h
         scientist_pose.h
 )
+
+# CPU scene preparation is shared by the game and the offline bakers. Gameplay
+# and frame submission changes must not force those tools to relink.
+add_library(relaygame_scene_data STATIC
+    world_scene_data.cpp
+    world_irradiance.cpp
+    static_props.cpp
+    world_environment.cpp)
+add_library(RelayGame::scene_data ALIAS relaygame_scene_data)
+target_include_directories(relaygame_scene_data PUBLIC ${PROJECT_SOURCE_DIR}/src)
+target_compile_features(relaygame_scene_data PUBLIC cxx_std_20)
+target_link_libraries(relaygame_scene_data PUBLIC RelayCore::engine
+    PRIVATE RelayCore::project_options RelayCore::warnings)
+if(RELAYCORE_ENABLE_TRACY)
+    target_link_libraries(relaygame_scene_data PUBLIC Tracy::TracyClient)
+    target_compile_definitions(relaygame_scene_data PUBLIC TRACY_ENABLE)
+endif()
+relaycore_apply_standard_target_settings(relaygame_scene_data)
+set_target_properties(relaygame_scene_data PROPERTIES FOLDER "game")
 
 add_library(relaygame_runtime STATIC)
 add_library(RelayGame::runtime ALIAS relaygame_runtime)
@@ -112,6 +129,7 @@ target_link_libraries(
         relaygame_runtime
         PUBLIC
         RelayCore::engine
+        RelayGame::scene_data
         PRIVATE
         ${RELAYCORE_IMGUI_TARGET}
         RelayCore::project_options
@@ -137,7 +155,7 @@ relaycore_apply_standard_target_settings(relaygame_runtime)
 set_target_properties(relaygame_runtime PROPERTIES FOLDER "game")
 
 add_executable(relaycore_irradiance_bake ${PROJECT_SOURCE_DIR}/tools/irradiance_bake_main.cpp)
-target_link_libraries(relaycore_irradiance_bake PRIVATE RelayGame::runtime)
+target_link_libraries(relaycore_irradiance_bake PRIVATE RelayGame::scene_data)
 relaycore_apply_standard_target_settings(relaycore_irradiance_bake)
 set_target_properties(relaycore_irradiance_bake PROPERTIES FOLDER "tools")
 add_custom_command(TARGET relaycore_irradiance_bake POST_BUILD
@@ -146,7 +164,7 @@ add_custom_command(TARGET relaycore_irradiance_bake POST_BUILD
 include(${PROJECT_SOURCE_DIR}/cmake/RelayCoreIrradianceAssets.cmake)
 
 add_executable(relaycore_reflection_bake ${PROJECT_SOURCE_DIR}/tools/reflection_bake_main.cpp)
-target_link_libraries(relaycore_reflection_bake PRIVATE RelayGame::runtime)
+target_link_libraries(relaycore_reflection_bake PRIVATE RelayGame::scene_data)
 relaycore_apply_standard_target_settings(relaycore_reflection_bake)
 set_target_properties(relaycore_reflection_bake PROPERTIES
     FOLDER "tools" RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/tools/reflection-bake")

@@ -98,6 +98,14 @@ if(CMAKE_GENERATOR MATCHES "^Ninja")
             "-DGLM_INCLUDE_DIRS=$<TARGET_PROPERTY:glm::glm,INTERFACE_INCLUDE_DIRECTORIES>"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/model_import_dependencies_test.cmake")
     set_tests_properties(relaycore.tooling.model_import_dependencies PROPERTIES TIMEOUT 120)
+    add_test(NAME relaycore.tooling.scene_baker_link
+        COMMAND "${CMAKE_COMMAND}" "-DBUILD_ROOT=${PROJECT_BINARY_DIR}"
+            "-DNINJA_EXECUTABLE=${CMAKE_MAKE_PROGRAM}" "-DCONFIG=$<CONFIG>"
+            "-DBAKER=$<TARGET_FILE:relaycore_irradiance_bake>"
+            "-DREFLECTION_BAKER=$<TARGET_FILE:relaycore_reflection_bake>"
+            "-DGAME_RUNTIME=$<TARGET_FILE:relaygame_runtime>"
+            "-DSCENE_DATA=$<TARGET_FILE:relaygame_scene_data>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/scene_baker_link_test.cmake")
     add_test(NAME relaycore.tooling.probe_cache_recovery
         COMMAND "${CMAKE_COMMAND}"
             "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}" "-DPROJECT_ROOT=${PROJECT_SOURCE_DIR}"

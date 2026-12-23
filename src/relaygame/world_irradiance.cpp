@@ -4,7 +4,7 @@
 #include "relaycore/core/profiling.h"
 #include "relaycore/render/authored_color.h"
 #include "relaycore/render/model_asset.h"
-#include "relaygame/world_scene_renderer.h"
+#include "relaygame/world_scene_data.h"
 
 #include <algorithm>
 #include <array>
