@@ -94,6 +94,7 @@ namespace RelayCore::render
             VulkanDepthFormats depth_formats = {}
         );
         ~VulkanMeshRenderer() noexcept;
+        // Returns after the prepared resources have finished uploading.
         void prepare_resources(std::span<const RenderItem> items);
         // Includes retired materials until their final GPU use completes.
         [[nodiscard]] auto material_descriptor_usage() const noexcept -> VulkanMaterialDescriptorUsage;

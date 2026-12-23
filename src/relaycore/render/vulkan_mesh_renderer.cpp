@@ -1254,7 +1254,8 @@ namespace RelayCore::render
             std::weak_ptr<const void> source;
             std::weak_ptr<const void> normal_source;
             std::weak_ptr<const void> mr_source, occlusion_source, emissive_source;
-            std::shared_ptr<const VulkanTexture> texture, normal_texture, mr_texture, occlusion_texture, emissive_texture;
+            std::shared_ptr<const VulkanTexture> texture, normal_texture, mr_texture, occlusion_texture,
+                emissive_texture;
             VulkanBuffer surface_data;
             std::optional<uint32_t> table_index;
             MaterialDescriptorPool* pool = nullptr;
@@ -5644,6 +5645,9 @@ namespace RelayCore::render
         state_->wait();
         state_->collect_expired_resources();
         state_->prepare(items);
+        // Finish explicit scene preparation before publishing a renderer or level.
+        // Lazy uploads during rendering still use the queue timeline dependency.
+        state_->uploads.wait(state_->uploads.dependency().value);
         state_->uploads.collect();
     }
 

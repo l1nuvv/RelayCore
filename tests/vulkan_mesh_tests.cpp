@@ -397,8 +397,11 @@ namespace
             require(renderer.capture_prepared_image().pixels == lazy.pixels, "Second scene slot changed pixels");
             const auto lazy_stats = statistics();
             renderer.prepare_resources(scene.resource_items());
-            // Measure resident resources after the preparation uploads have retired their staging buffers.
-            require(vkDeviceWaitIdle(device.handle()) == VK_SUCCESS, "Could not finish resource preparation uploads");
+            const auto prepared_uploads = renderer.resource_usage();
+            require(
+                prepared_uploads.staging_bytes == 0 && prepared_uploads.upload_batches == 0,
+                "Explicit resource preparation returned with pending uploads"
+            );
             renderer.prepare_resources({});
             const auto prepared = statistics();
             std::cout << "pressure_resources: cycle=" << cycle << "; lazy_bytes=" << lazy_stats.allocationBytes
@@ -695,8 +698,10 @@ namespace
             }
             // Populate both frame slots at identical size and draw capacity.
             auto image = renderer.render_image(items, camera, width, height);
-            require(renderer.render_image(items, camera, width, height).pixels == image.pixels,
-                    "Texture sharing fixture is not deterministic");
+            require(
+                renderer.render_image(items, camera, width, height).pixels == image.pixels,
+                "Texture sharing fixture is not deterministic"
+            );
             renderer.prepare_resources(items);
             return std::pair{std::move(image), allocation_count(device)};
         };
@@ -724,8 +729,10 @@ namespace
         }
         const auto extra_materials = renderer.material_descriptor_usage().materials - base_materials;
         require(extra_materials == 12, "Animated atlas fixture did not produce distinct material variants");
-        require(allocation_count(device) == base_allocations + extra_materials,
-                "Animated emissive factors allocated additional atlas images");
+        require(
+            allocation_count(device) == base_allocations + extra_materials,
+            "Animated emissive factors allocated additional atlas images"
+        );
         std::cout << "shared_material_images: six RGBA images -> one; animated atlas has no duplicate images\n";
     }
 
@@ -6542,8 +6549,7 @@ int main(int argc, char** argv)
             {
                 check_material_descriptors(renderer, device);
                 check_shared_material_images(renderer, device);
-            }
-            else
+            } else
             {
                 check_resource_preparation(renderer, device, authoring);
                 check_actor_hit_resources(renderer, device, authoring);
