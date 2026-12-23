@@ -7,6 +7,8 @@
 #include <cmath>
 #include <glm/ext/matrix_transform.hpp>
 #include <limits>
+#include <optional>
+#include <string_view>
 #include <sstream>
 #include <stdexcept>
 
@@ -15,6 +17,14 @@ namespace RelayGame
     auto build_static_props(const RelayCore::BlockoutLevel& level) -> std::vector<StaticProp>
     {
         std::vector<StaticProp> props;
+        // Resolve and validate the asset root once for this authored batch.
+        // No process-global cache: the next build still observes an override.
+        std::optional<std::filesystem::path> asset_root;
+        const auto asset_path = [&](std::string_view relative) {
+            if (!asset_root)
+                asset_root = RelayCore::core::asset_root_path();
+            return *asset_root / std::filesystem::path(relative);
+        };
         for (std::size_t i = 0; i < level.entities.size(); ++i)
         {
             const auto& entity = level.entities[i];
@@ -47,14 +57,14 @@ namespace RelayGame
                     throw std::runtime_error(label + ".casts_shadow requires true or false");
                 prop.casts_shadow = found->second == "true";
             }
-            prop.model = RelayCore::core::asset_path(required("model"));
+            prop.model = asset_path(required("model"));
             if (prop.model.extension() == ".rcmodel")
             {
                 if (entity.properties.contains("texture"))
                     throw std::runtime_error(label + ": .rcmodel owns its materials; remove texture");
             } else
             {
-                prop.texture = RelayCore::core::asset_path(required("texture"));
+                prop.texture = asset_path(required("texture"));
                 if (prop.model.extension() != ".obj" || prop.texture.extension() != ".bmp")
                     throw std::runtime_error(label + ": expected .rcmodel or triangulated .obj with .bmp texture");
             }
@@ -109,7 +119,7 @@ namespace RelayGame
                         + ": collision_asset requires collision/<name>.rccollision, a native model and no "
                           "collision_mins/maxs/material"
                     );
-                prop.collision_product = RelayCore::core::asset_path(reference);
+                prop.collision_product = asset_path(reference);
             }
             props.push_back(std::move(prop));
         }
