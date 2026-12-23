@@ -45,15 +45,25 @@ namespace RelayCore::render
             const auto last = glm::ivec2{
                 glm::floor(glm::clamp(upper + .00001F, 0.0F, 1.0F) * glm::vec2{light_tile_columns, light_tile_rows})
             };
-            for (int y = std::min(first.y, int(light_tile_rows) - 1); y <= std::min(last.y, int(light_tile_rows) - 1);
-                 ++y)
-                for (int x = std::min(first.x, int(light_tile_columns) - 1);
-                     x <= std::min(last.x, int(light_tile_columns) - 1);
-                     ++x)
-                {
-                    const auto tile = uint32_t(y) * light_tile_columns + uint32_t(x);
-                    masks[tile / 4][tile % 4] |= uint32_t{1} << light;
-                }
+            static_assert(light_tile_columns % 4 == 0);
+            const int x_begin = std::min(first.x, int(light_tile_columns) - 1);
+            const int x_end = std::min(last.x, int(light_tile_columns) - 1) + 1;
+            const int y_begin = std::min(first.y, int(light_tile_rows) - 1);
+            const int y_end = std::min(last.y, int(light_tile_rows) - 1) + 1;
+            const auto bit = uint32_t{1} << light;
+            for (int y = y_begin; y < y_end; ++y)
+            {
+                // A packed vector holds four adjacent tiles of this row. Only
+                // the two partial ends need scalar updates.
+                auto* row = masks.data() + uint32_t(y) * (light_tile_columns / 4);
+                int x = x_begin;
+                for (; x < x_end && x % 4 != 0; ++x)
+                    row[x / 4][x % 4] |= bit;
+                for (; x + 4 <= x_end; x += 4)
+                    static_cast<void>(row[x / 4] |= bit);
+                for (; x < x_end; ++x)
+                    row[x / 4][x % 4] |= bit;
+            }
         }
         // Near-plane lights cover every tile; apply their bits in a single pass.
         if (full_screen_mask != 0)
