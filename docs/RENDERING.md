@@ -1,6 +1,6 @@
 # RelayCore — материалы, освещение и вывод изображения
 
-Текущие настройки, authoring и проверки material/HDR/probe paths. GPU ownership и device contract — [ARCHITECTURE](ARCHITECTURE.md), capture/profiling — [DEVELOPMENT](DEVELOPMENT.md#vulkan-capture-и-validation), VK14 milestones/evidence — [renderer-план](RENDERER_MODERNIZATION_PLAN.md).
+Текущие настройки, authoring и проверки material/HDR/probe paths. GPU ownership и device contract — [ARCHITECTURE](ARCHITECTURE.md), capture/profiling — [DEVELOPMENT](DEVELOPMENT.md#vulkan-capture-и-validation), VK14 — [roadmap](PLAYABLE_SLICE_ROADMAP.md#vk14) и [датированные проверки](renderer/).
 
 ## Освещение материалов и сглаживание
 

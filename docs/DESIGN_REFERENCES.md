@@ -1,6 +1,6 @@
 # RelayCore design and engineering references
 
-Read for gameplay/system/level design or architecture decisions that need design rationale. This is background knowledge, not a mandatory reading list or an implementation queue.
+Use this optional reading list when an actual gameplay, level-design or architecture decision needs additional design knowledge. The project-specific decisions and constraints are owned by the [game concept](GAMEPLAY_PLAN.md), [art direction](ART_DIRECTION.md), [architecture](ARCHITECTURE.md) and [roadmap](PLAYABLE_SLICE_ROADMAP.md).
 
 ## Design and engineering knowledge
 
@@ -11,9 +11,9 @@ Read for gameplay/system/level design or architecture decisions that need design
 - Level design references: Benjamin Bauer, *A Practical Guide to Level Design*; Christopher W. Totten, *An Architectural Approach to Level Design*; Scott Rogers, *Level Up! The Guide to Great Video Game Design*.
 - Engine and tools references: Jason Gregory, *Game Engine Architecture* (foundations/core systems and graphics/motion/sound); Robert Nystrom, *Game Programming Patterns*; David Lightbown, *Designing the User Experience of Game Development Tools*.
 - Mathematics, graphics, and collision references: Eric Lengyel, *Foundations of Game Engine Development*, Volumes 1 and 2; Steve Marschner and Peter Shirley, *Fundamentals of Computer Graphics*; Tomas Akenine-Moller et al., *Real-Time Rendering*; Matt Pharr, Wenzel Jakob, and Greg Humphreys, *Physically Based Rendering*; Christer Ericson, *Real-Time Collision Detection*.
-- Start gameplay design from the intended player experience and observable player decisions. Evaluate mechanics together with resources, feedback loops, enemy behavior, and level layout; verify their interactions through a working slice and focused playtests.
-- Treat control response, acceleration, camera motion, action timing, and audiovisual feedback as part of gameplay behavior. Physical correctness alone does not establish good game feel.
-- Establish routes, sightlines, cover, landmarks, encounter pacing, and learning opportunities during blockout. Validate spatial readability and combat behavior before adding visual detail.
+- Apply game and systems design to the actual player decision, resource changes, feedback loops, enemy behavior and level layout. For the experimental countercurrent mechanic, the relevant evidence is the actual encounter and the player's observed choices on the prototype map rather than the mechanic in isolation.
+- Apply game-feel references to control response, camera motion, action timing and audiovisual feedback. Review them in movement and combat alongside collision and runtime correctness.
+- Apply level-design references to routes, sightlines, cover, landmarks, encounter pacing and learning opportunities during blockout. For equipment placement and environmental storytelling use the functional zones in the [art direction](ART_DIRECTION.md#пространство-и-постановка-сцены).
 - Use explicit ownership, update order, coordinate conventions, units, and numerical assumptions in technical work. Choose architecture and patterns to solve demonstrated problems at the project's current scale.
 - When a principle materially affects a decision, briefly explain the concrete benefit and tradeoff. Validate with the appropriate code checks, runtime observation, playtests, or measurements. Do not invent quotations, page references, or edition-specific claims; verify exact attribution when needed.
 - When design principles conflict, prefer the option that reduces demonstrated change cost in this codebase. Explain the concrete benefit and tradeoff.

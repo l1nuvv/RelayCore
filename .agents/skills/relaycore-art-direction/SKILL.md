@@ -7,7 +7,7 @@ description: Choose or review RelayCore visual style, prop design, materials, si
 
 Use [art direction](../../../docs/ART_DIRECTION.md) for owner priorities and the affected category. Inspect its [visual board](../../../docs/ART_DIRECTION.md#visual-reference-board) for composition, palette, materials or prop design. Use the specific UI, terminology or instrument sections for screen and signage decisions.
 
-The setting combines twentieth-century scientific industry, analog labs, urban Art Deco and overt ritual or infernal imagery. Late-1980s/1990s equipment is one strand. Statues, skulls, candles, blood, sigils and pentagrams can tell a story, serve a ritual or remain unexplained. Preserve this range while keeping routes and interactions legible.
+Start from the [room and equipment function](../../../docs/GAMEPLAY_PLAN.md#логика-помещений-и-предметов). Check the relevant [model family](../../../docs/ART_DIRECTION.md#семейства-моделей) and [in-game acceptance](../../../docs/ART_DIRECTION.md#художественная-приёмка).
 
 ## Make the decision in the gameplay view
 

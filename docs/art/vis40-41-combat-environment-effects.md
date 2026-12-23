@@ -180,7 +180,7 @@ Concrete owners and implications:
 ### Corrections to the supplied brief
 
 - Replace its Vulkan 1.3 compatibility requirement with the current
-  [Vulkan 1.4 contract](../RENDERER_MODERNIZATION_PLAN.md), retaining optional-feature
+  [Vulkan 1.4 contract](../PLAYABLE_SLICE_ROADMAP.md#vk14), retaining optional-feature
   fallbacks. Do not restore retired 1.3 paths.
 - Reuse implemented VIS-40 effects and surface audio instead of treating them as
   missing. G-019 acceptance does not establish the separate VIS-40 moving-player

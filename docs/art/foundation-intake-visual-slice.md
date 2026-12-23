@@ -167,7 +167,7 @@ ctest --test-dir build/msvc-debug -R '^graphics\.(hdr_pipeline|point_shadow_rece
 Broader verification is not fully green. `graphics.vulkan_mesh` passes mesh/pass
 and the four power comparisons, then fails at `pressure_transfer-0`
 (`mask_diff=0.0880556`, `color_diff=0.979167`). This other map's baseline mismatch
-was already recorded under D5 in `docs/PROJECT_PLAN.md`; this repair does not
+was already recorded under D5 in `docs/history/project-planning-2026-09-29--10-10.md`; this repair does not
 change its map/model inputs or its samples. The manual existing
 `relaycore_vulkan_mesh_tests --shadows-only` selection stops at the historical
 directional sample `shadows-legacy_gamma-0-baseline` (`color_diff=0.0352778`,

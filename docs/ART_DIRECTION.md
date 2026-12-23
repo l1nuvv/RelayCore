@@ -1,207 +1,65 @@
-# RelayCore — Art Direction
+# RelayCore — художественное направление
 
-This is the project's visual direction reference. It guides requested art work; it does not authorize new content, gameplay, renderer features, dependencies, or pipeline changes. The active development queue remains `docs/PLAYABLE_SLICE_ROADMAP.md`.
+Руководство по визуальному и звуковому языку игры. Для замысла, мира и механик см. [концепцию игры](GAMEPLAY_PLAN.md), для производства моделей и совместимости — [MODEL_ASSETS](MODEL_ASSETS.md). Очередь и критерии завершения задач находятся в [roadmap](PLAYABLE_SLICE_ROADMAP.md).
 
-For external textures, materials, HDRIs and game models, follow [asset sources and selection](ASSET_SOURCES.md). It gives agents task-specific search routes, source sites and adaptation checks; this document remains the visual authority.
+## Идентичность и авторские решения
 
-## Player-facing UI — owner direction 2026-10-09
+Основное направление, утверждённое автором 7–8 октября 2026 года: научно-промышленные интерьеры XX века, аналоговое оборудование, городской Art Deco и явная оккультная и инфернальная образность. Это старый, ещё функционирующий комплекс, в котором инженеры научились измерять и использовать часть сверхъестественных явлений. Другая часть остаётся ритуальной, мистической и необъяснённой. Оборудование конца 1980-х и 1990-х — характерная технологическая основа. Архитектура может относиться к более широкому историческому периоду.
 
-The game HUD, menus and game screens use RmlUi 6.3. Retain ImGui for editor, diagnostics and developer tools. VIS-43–46 have implemented the foundation, HUD, menus and game-screen migration; visual acceptance in play remains open. [Technical scope, evidence and pending visual acceptance](tickets/VIS-43-46.md#vis-43--переход-на-игровой-hud-и-ui) govern implementation.
-
-Use the project's twentieth-century scientific-industrial, Art Deco and occult visual vocabulary through restrained typography, spacing, colors and purposeful accents. Compose HUD for play: preserve sightlines and focus cues, keep health/interaction feedback immediately readable, and avoid repeated large objective/event cards. Menus need clear primary actions, coherent focus/selection states and agreement with HUD and facility signage. Readability of Cyrillic, long text and DPI takes priority over decorative effects. Preserve actual mechanics; do not add minimaps, ammunition displays or inventory grids without a gameplay need. Restyling ImGui widgets or draw lists does not fulfill this migration, and replacing the library alone does not fulfill its visual acceptance.
+- Half-Life 1 / Black Mesa — ориентир по устройству помещений, модульности и убедительной инфраструктуре. Deadlock — равноценный ориентир по городскому Art Deco, ритуальной символике, скульптурам, сверхъестественной технике и атмосфере.
+- Dishonored помогает с формой механизмов и сочетанием сверхъестественного с бытом, BioShock — с графикой и декором учреждений, SIGNALIS — с ретротехнологиями и дисциплиной материалов, Control — с масштабом и бюрократическим языком изоляции.
+- Символы, кровь, черепа, свечи, статуи, пентаграммы и ритуальные пространства уместны как элементы исследований, обрядов или повествования. Зафиксированы утверждённые автором примеры кроваво-красной настенной пентаграммы и отдельной незавершённой доски её расшифровки красным маркером.
+- Собственные знаки, технологии, маркировка и формы RelayCore должны отличаться от узнаваемых объектов и брендинга других игр. Мудборды содержат примеры образов, часть которых не реализована — городские экстерьеры, отдельные типы существ, оружия и ритуальных эффектов. Эти образы не вводят новых персонажей, фракций, механик или обязательных функций движка.
 
 ## Visual Reference Board
 
-![Occult scientific-industrial facility style board](art/occult-facility-style-board.png)
+![Авторский мудборд научно-промышленного и оккультного комплекса](art/occult-facility-style-board.png)
 
-Additional owner-supplied boards (2026-10-07):
+Авторские доски от 7 октября 2026 года сохраняют разные стороны единой стилистики:
 
-- [Research complex / environment variants](art/2026-10-07%2019-50-31.png)
-- [Facility and anomaly spaces](art/relaycore-facility-anomaly-board.png)
-- [Industrial occult / analog equipment](art/relaycore-industrial-occult-board.png)
-- [Dark research complex / utility spaces](art/relaycore-dark-research-board.png)
-- [Environment, props and design systems](art/relaycore-design-systems-board.png)
+- [Исследовательский комплекс и варианты помещений](art/2026-10-07%2019-50-31.png)
+- [Комплекс и аномальные пространства](art/relaycore-facility-anomaly-board.png)
+- [Индустриальный оккультизм и аналоговая техника](art/relaycore-industrial-occult-board.png)
+- [Тёмный комплекс и служебные помещения](art/relaycore-dark-research-board.png)
+- [Окружение, пропсы и дизайн систем](art/relaycore-design-systems-board.png)
 
-The supplied research-complex-1 image has identical decoded pixels to
-`2026-10-07 19-50-31.png`; retain one copy. The other boards are distinct.
-Use their service infrastructure, equipment proportions and practical light
-hierarchy alongside real industrial references. Illustrated wet reflections,
-volumetrics and containment effects do not establish runtime capabilities.
+При проектировании открывайте конкретные панели мудборда и реальные снимки релевантной категории оборудования. Иллюстрации отражений, тумана и света определяют атмосферу сцены. Реализованный технический диапазон описывает [RENDERING](RENDERING.md).
 
-Use the supplied board for material relationships, analog technology, atmosphere, and functional occult integration. Its rendered lighting is a scene reference, not lighting to bake into textures. Black Mesa branding, named-game assets, and recognizable symbols are references, not RelayCore deliverables; create original project-specific signage and motifs.
+### Игровые визуальные ориентиры
 
-Gameplay readability, routes, sightlines, cover, and interaction cues take priority over decorative atmosphere. Match current asset formats, scale, shader capabilities, and export conventions; this document does not establish new technical requirements.
+Кадры ниже — результаты датированных проходов, с различным освещением и стадиями развития ассетов. Они позволяют оценивать композицию, масштаб и изобразительный язык, но не устанавливают соответствие свежего дерева конкретной картинке. B-17 — первоначальный стенд художественного направления, позднее встроенный в кампанию как `occult_lab_b17.toml`. Его цели и production evidence сохранены в [B-17 visual slice](art/b17-visual-slice.md), а текущие задачи находятся в roadmap.
 
-## Owner direction — 2026-10-08
+| Кадры | Что перенимать | На что обращать внимание в будущих проходах |
+| --- | --- | --- |
+| [B-17, VIS-13](art/b17-before-after.png) | Наблюдательный пост за стеклом, реальные питающие коммуникации, приборы и помеченные лабораторные станции. Кольцевой аппарат с латунными контактами связывает эксперимент и ритуал. | На этом проходе крупные плоскости и фигура учёного ещё условны. Нужны проверяемая детализация профилей и читаемость через стекло. |
+| [Восстановление питания, VIS-49](art/vis49-power-baselines.png) | Сдержанные грязно-белые и зелёные стены, повторяемые плитка, двери, трубопроводы, свет от оборудования. | На тёмных участках сохранять ориентиры, проёмы и видимое рабочее место. Левая колонка изображает усреднённые frozen samples, а правая — игровой кадр. |
+| [Перепуск давления, VIS-33](art/vis33-pressure-connections.png) | Пара ёмкостей, обратимые клапаны и импульсные линии физически объясняют измерение давления. Видны крепления, проводка и реальные точки подключения. | Проверять различимость небольших манометров и рукояток под игровым светом. |
+| [Предметы на опоре, VIS-36](art/vis36-pickup-runtime.png) | Дробовик, силовой предохранитель, ключ лежат на рабочих поверхностях. Подсказка и контур показывают выбор, после поднятия предмет исчезает. | Предмет должен быть различим с естественной дистанции подхода, даже при отсутствии фокуса. |
+| [Установка и guardian, G-019](art/g019-hero-assets.png) | Узнаваемый человекоподобный объект, механические удерживающие элементы, место процедуры C-19, предупреждающий луч робота. | Убедительность креплений, контраст силуэта, положение объекта в аппарате и читаемость перехода между состояниями проверять в динамике. |
+| [Боевые и средовые эффекты, VIS-40–41](art/vis40-41-effects-states.png) | Короткие вспышки, направление выстрела, локальные утечки из фланца и вращение вентилятора. | Источник действия и его прекращение должны быть видны в движении. Не оценивать эффективность по одному крупному кадру. |
+| [HUD, VIS-43–46](art/vis43-46-style-hud.png) / [меню](art/vis43-46-style-menu.png) | Узкая типографика и техническая сетка, малые золотистые акценты, сдержанные тёмные карточки. | Не перегружать поле зрения и не терять русский текст на светлом фоне. Требуется визуальная приёмка в игре. |
 
-The full owner-supplied moodboards define the art direction. Their mixture is
-intentional: twentieth-century scientific/industrial interiors and analog
-equipment coexist with urban Art Deco architecture, statues, skulls, candles,
-blood, pentagrams, sigils, ritual spaces and infernal imagery. Late-1980s/1990s
-laboratory technology is one strand of this setting, not the limit of its visual
-references or historical range. The Deadlock-like urban and occult strand has
-equal authority when choosing environment motifs and props.
+Подробности старых визуальных проходов хранятся в [art/](art/). Координируйте новый проход с конкретными уровнями, экспортёрами и текущими настройками рендера, а не с яркостью единственного скриншота.
 
-Occult elements may be overt, ritual, unsettling or unexplained, as well as
-studied and engineered. They do not each need an equipment function to justify
-their presence. Composition, construction and gameplay readability still govern
-placement and density. Consult the relevant moodboard panels before making art
-decisions; do not reduce them to generic sci-fi or laboratory references.
+## Пространство и постановка сцены
 
-This direction supersedes narrower exclusions below. The current approved
-examples are a large blood-red wall pentagram and a separate unfinished
-red-marker decipherment board; the latter depicts scientists studying the former.
+Сначала определите технологический процесс, путь обслуживания, путь игрока, зоны угроз и момент, который пространство должно объяснить. Архитектура зависит от функции помещения:
 
-## 1. Core Visual Direction
+| Помещение | Конструкция и предметы | Игровая роль |
+| --- | --- | --- |
+| Коридор, шлюз, лестница | Прямые проёмы, тяжёлые двери, несущие рамы, кабельные трассы, плинтусы, вытяжка, секторные указатели. Art Deco допускает ступенчатые карнизы, ритм пилонов и геометрический декор в общественных зонах. | Маршрут, ориентирование, обучение опасностям. Крепления и сервисные площадки не загромождают проход. |
+| Электрощитовая, насосная | Шкафы переключения, шины, изоляторы, толстые кабели, насос, фильтр, трубы, опоры, арматура, манометры и маркированные органы управления. | Ремонт и восстановление подачи. Игрок понимает источник, потребитель, разрыв цепи и результат переключения. |
+| Зал охлаждения, перепуск давления | Магистраль с ответвлениями, ёмкостями, теплообменом, клапанами и показаниями, сервисный зазор вокруг механизмов. Видимый фланец или соединение в точке утечки. | Опасность, изоляция, запуск, восстановленный маршрут. Вид и звук состояния синхронны. |
+| Лаборатория, наблюдательная | Моющиеся стены/плитка, входной знак, рабочий стол, пробирки и подготовленные образцы, CRT, журналы, окно обзора, стойка приборов и сервисная подводка. | Здесь сопоставляют воздействие, контрольные показания и образец. B-17 даёт фактический пример. |
+| Изоляция и ритуальные пространства | Толстые конструкции, рамные аппараты, решётки или окно, практические огни, аппарат удержания либо независимое ритуальное пространство. | Фокус опыта или боя. Силуэт установки, границы воздействия и путь к пульту читаются из маршрута игрока. |
 
-**Primary direction:**  
-**Twentieth-century scientific / industrial spaces + urban Art Deco + overt occult aesthetics.**
+Связывайте группы предметов так, чтобы наблюдалась система: от питающего кабеля к шкафу, от датчика к прибору, от трубопровода через арматуру к ёмкости. Исследовательский пост ориентируется на эксперимент. Стол показывает конкретную работу. Предусмотрите подводку, позу оператора, доступ к обслуживанию. Не закладывайте дополнительные действия игрока, пока они не предусмотрены игровым заданием.
 
-The research complex uses believable late-1980s to 1990s equipment within a broader twentieth-century world. Institutional and industrial construction mixes with Art Deco, religious and ritual forms represented in the supplied moodboards.
-
-Occult forces are real within the setting. Some are studied and engineered into the facility; others appear through rituals, blood, symbols, artifacts and infernal intrusions that the scientists have not fully understood.
-
-The intended shorthand is:
-
-> **Grounded twentieth-century science and industry mixed with Deadlock-like urban, ritual and infernal imagery.**
-
-The environment combines grounded twentieth-century construction with the specific urban, ritual and infernal imagery of the supplied references.
-
-## 2. High-Level References
-
-### Primary references
-
-#### Half-Life 1 / Black Mesa
-Use as the main reference for:
-- research-facility architecture;
-- industrial corridors;
-- laboratories;
-- maintenance areas;
-- concrete and painted-metal surfaces;
-- CRT terminals;
-- analog control panels;
-- server racks;
-- pipes, vents, cable trays and machinery;
-- institutional signage;
-- hazard markings;
-- functional room layouts;
-- utilitarian proportions.
-
-#### Deadlock
-Use as the main reference for the occult layer:
-- sigils;
-- ritual geometry;
-- mystical diagrams;
-- brass and copper occult devices;
-- candles and lantern-like lighting;
-- statues and symbolic objects;
-- arcane machinery;
-- occult iconography integrated into ordinary life;
-- supernatural technology treated as normal infrastructure;
-- occult-noir atmosphere.
-
-### Secondary references
-
-#### Dishonored
-Useful for coexistence of machinery and supernatural forces, industrial technology with occult undertones, brass/copper/dark wood accents, readable silhouettes.
-
-#### BioShock
-Useful for environmental graphic design, signage, industrial decorative elements, retro scientific equipment, and coherent visual identity.
-
-#### SIGNALIS
-Useful for retro-tech discipline, CRT-based interfaces, limited material vocabulary, institutional signage, analog controls.
-
-#### Control
-Useful in moderation for containment spaces, institutional architecture, bureaucratic presentation of supernatural phenomena, monumental concrete spaces.
-
-## 3. Setting Logic
-
-The world assumes that occult phenomena are real and measurable.
-
-Scientists and engineers do not treat occult practices as superstition. They study, instrument, contain, reproduce and exploit them.
-
-Examples:
-- resonance chambers;
-- ritual containment fields;
-- spectral measurement devices;
-- rune-encoded control panels;
-- spirit storage vessels;
-- occult signal amplifiers;
-- thaumaturgic test rigs;
-- ritual geometry embedded into machinery;
-- analog instruments calibrated for non-physical phenomena.
-
-A device can simultaneously contain electrical wiring, coils, vacuum tubes, CRT readouts, brass contacts, engraved sigils, geometric ritual layouts and warning labels.
-
-## 4. Architectural Language
-
-Architecture must remain practical and institutional.
-
-Preferred:
-- rectangular concrete rooms;
-- thick structural columns;
-- service corridors;
-- tiled laboratories;
-- maintenance tunnels;
-- observation rooms;
-- reinforced doors;
-- industrial staircases;
-- metal walkways;
-- exposed utilities;
-- large research halls;
-- containment chambers.
-
-Avoid arbitrary curved walls, modern showroom-style spaces and excessively futuristic silhouettes.
-
-## 5. Materials
-
-Core:
-- aged concrete;
-- painted industrial steel;
-- galvanized metal;
-- ceramic laboratory tile;
-- dirty glass;
-- rubber;
-- aged plastic;
-- black cable insulation;
-- brushed or oxidized aluminum.
-
-Occult accents:
-- aged brass;
-- oxidized copper;
-- dark wood;
-- blackened steel;
-- wax;
-- parchment / paper;
-- etched glass;
-- engraved metal;
-- unusual emissive materials.
+Для каждой точки маршрута выделите главный объект и вторичные ориентиры. Декор, повторение элементов, мелкие надписи и следы эксплуатации усиливают доминирующие формы. Участки сюжета могут быть богаче по плотности, чем промежуточные коридоры. Приоритет — читаемые проходы, укрытия, дистанции боя, цель и обратная связь. На боевой карте раньше мелкого декора проверяются blockout и физические размеры.
 
 ## 6. Color Direction
 
-Base:
-- concrete gray;
-- desaturated green;
-- dirty white;
-- industrial beige;
-- dark steel;
-- faded blue-gray;
-- muted brown.
-
-Utility accents:
-- hazard yellow;
-- safety orange;
-- red warning paint;
-- white stenciling;
-- black-and-yellow stripes.
-
-Occult accents:
-- aged brass;
-- copper;
-- deep red;
-- amber;
-- muted spectral green;
-- occasional dark violet.
+База — выцветшее лакокрасочное покрытие, бетонные серые, грязно-белые, бежевые и тёмно-стальные, серо-зелёные и приглушённые сине-серые тона. Рабочие акценты — охра, оранжевые и жёлто-чёрные предупреждения, белые трафареты и аварийный красный. Ритуальные материалы — тёмно-красные, янтарные, медные и латунные, изредка спектрально-зелёные или фиолетовые.
 
 ### Owner palette — 2026-10-11
 
@@ -230,126 +88,46 @@ Owner-supplied HEX references are sRGB graphic colors, not PBR reflectance or HD
 
 Avoid direct one-to-one application of poster backgrounds to whole 3D rooms. Treat base color, emissive color/intensity and light radiance separately. Check legibility, exposure and tone mapping in SDR and HDR. This reference adds no renderer, pipeline or gameplay requirements.
 
-## 7. Lighting
+## Материалы, освещение и атмосфера
 
-Normal facility:
-- fluorescent ceiling fixtures;
-- cool-white work lights;
-- practical wall lights;
-- emergency lamps;
-- industrial fixtures.
+- Стены и несущие конструкции — бетон, выкрашенные поверхности, металл, кирпич и плитка там, где оправдана технология помещения. Металл панелей чаще крашеный, с локальной потёртостью у захватов и петель, краями листов и крепежом. Полы различаются по функции: моющаяся плитка, бетон, рифлёный металл. Износ обусловлен нагрузкой, влагой, обслуживанием, а не универсальным шумом.
+- Стекло в наблюдательных разделениях должно сохранять обзор. Ясно отделяйте собственный цвет материала, шероховатость, отражение и источник освещения. Алюминий, пластик, резина, тёмное дерево, кожа, ткань, бумага, воск и латунь дают разный отклик; одинаковый бликующий пластик нивелирует категории.
+- Свет нормального режима исходит от реально размещённых люминесцентных, потолочных и настенных светильников. Рабочие зоны подсвечиваются локально. В аварии оставляйте достаточное освещение маршрута и опасности. Ритуальная сцена может использовать тёплые свечи, тусклый красный или единичный спектральный акцент. Соотносите тени и блики с источником, местом установки и направлением.
+- В существующих проходах применяются статические reflection/irradiance probes, scene HDR с выходом SDR, локальные и spot lights, normal/MR/AO/emissive maps, fog и отдельные эффекты качества. Конкретные настройки, различие legacy и opt-in shading, пределы отражений и HDR, ограничения производительности — в [RENDERING](RENDERING.md) и [MODEL_ASSETS](MODEL_ASSETS.md). Эмиссия текстуры прибора показывает светящуюся поверхность. Для освещения соседней геометрии применяется реальный источник. Избегайте ожидаемого от произвольного GLB прозрачного стекла, процедурных материалов Blender и отражений в реальном времени — соответствующие возможности проверяйте по действующему контракту.
+- Свет и тени остаются в сцене. Для 3D base color не bake художественного освещения, крупных теней, отражений и бликов. Проверяйте характер поверхностей под нейтральным светом и в карте. Реакция металла, окрашенных диэлектриков и матовой резины должна различаться без преувеличения.
 
-Occult areas:
-- warm amber practical light;
-- candles where justified;
-- dim red emergency illumination;
-- spectral green emissive light;
-- localized supernatural glow.
+## Семейства моделей
 
-Avoid flooding entire scenes with saturated colored light.
+Выберите назначение и место конкретного ассета. Используйте существующие формы и варианты, если они подходят. Силуэт, профиль, толщина, отрицательные пространства, стыки и функциональные детали формируют будущую модель раньше текстуры. У ассетов разный необходимый уровень детализации: близкое оружие и ритуальная установка выдерживают больше геометрии, чем повторяющиеся потолочные детали. Числа предельных полигонов определяются по сцене, повторяемости и измерению затрат рендера.
 
-## 8. Prop Language
+| Семейство и опорные ассеты | Конструкция, форма и материал | Проверка и частые ошибки |
+| --- | --- | --- |
+| Оболочка помещения, двери, окна: `b17_lining`, `concrete_arch`, `door_lift`, `door_slide`, `transfer_room_lining` | Строительный модуль привязывается к существующим стенам, проёмам и уровням пола. Рамы имеют толщину, опору и направляющие. Фаски умеренные, геометрия собирается в повторяемые пролёты. Сталь, бетон, окрашенные панели, плитка. | Избегать ступенек, щелей, наложения плоскостей, неверной толщины и несоответствия прохода collision. Сопоставить закрытую/открытую дверь и swept area. |
+| Инфраструктура: `utility_pipe`, `ventilation_unit`, `pressure_manifold`, `cooling_exchanger`, `power_pump` | Различимые магистраль, соединение, опоры, ответвления, клапан, прибор. Вентиляция имеет канал, решётку/крыльчатку, крепёж к стене. Окрашенная сталь, чёрная резина, латунные или медные импульсные линии. Мелкий крепёж на расстоянии передаётся картой или упрощённо. | Не оставлять повисших концов и декоративных труб, никуда не ведущих. Проверить обслуживаемость, конечные положения подвижных элементов и направление утечки/потока. |
+| Приборы и пульты: `instrument_rack`, `crt_terminal`, `control_console`, `panel_isolator`, `panel_start`, `surveillance_monitor` | Корпус имеет зазор между крышками, реальную глубину экрана CRT, выводы и крепление. Ручки, тумблеры, лампы, кнопки, шкалы и вентиляционные отверстия расположены по задаче оператора. Физический орган действия выделяется формой. | Достоверность единиц, ориентации фасада и проверка доступа к реальной focus точке. Архивный дисплей подписан. Мелкий технический текст не заменяет игровой cue. Исключить современные плоские сенсорные панели, бесцельные ряды кнопок и RGB-ленты. |
+| Мебель, инструменты и переносимые предметы: `lab_bench`, `lab_microscope`, `lab_multimeter`, `service_key`, `service_cylinder` | Рабочая мебель держит нагрузку, ножки и полки видимы, ящики имеют ручки и стыки. Инструмент узнаётся по рабочей части, баллон — по форме давления и маховику. Небольшие предметы сохраняют физический размер, уложены на стол/держатель; арматура не висит над опорой. | Не превращать предметы в произвольные коробки и не увеличивать их в разы ради заметности. Проверить контраст, фокус и disappearing state, а если объект служит укрытием — физическую форму. |
+| Ритуальная или экспериментальная техника: `resonance_apparatus`, `containment_ram`, `limiter_cassette`, `blood_pentagram`, `occult_research_board` | Система исследования может совмещать медные проводники, изоляторы, электроды, резонатор, латунную сменную пластину с гравировкой и процедурный рисунок. Если сцена ритуальная, мотивы свечей, статуй, крови и рисунков встраиваются в архитектуру и рассказ без обязательной инженерной функции. | Оставлять место главному символу, не населять каждый угол одинаковыми сигилами. В рабочем аппарате объяснить опору и подводки. Проверить главный силуэт, вид с подхода и контраст состояния. |
+| Охрана и противники: `security_rover*`, `security_turret*`, `mobile_shooter`, `guardian_body`, `guardian_arm` | У робота читаемы оптика, ходовая часть, бронированная оболочка и оружие; у турели — крепление, подвес, направление ствола. У guardian сочетаются видимая органика и механическое удержание. Не переносить все детали одного врага на другого. | Размер согласован с текущим collision/hit bounds, видимый центр атаки отражает реальную механику. Проверяемые состояния покоя, угрозы, атаки и поражения определяются существующим behavior. Разрушенный корпус, погасшая оптика и механическая остановка подчёркивают прекращение угрозы. Визуальные обломки могут не иметь коллизии, как разрушенный rover, поэтому нельзя от них ожидать нового укрытия. |
+| Персонажи и тело игрока: `scientist_hazmat`, VIS-38, VIS-39 | Различимая рабочая роль по одежде, защите, обуви и инструментам. Пропорции, посадка очков, ботинок и перчаток, границы ткани и материала, естественная поза. | Сверить масштаб с дверями и рабочими местами. Тело от первого лица не пересекает камеру и не перекрывает прицел. Готовая статическая фигура не предполагает разговоры или полноценную скелетную анимацию. |
+| Оружие: `pistol_frame`, `pistol_slide`, `shotgun_view_body`, `shotgun_view_pump`, `shotgun_world` | Низкотехнологичная узнаваемая конструкция, различимые ствол, подвижная затворная часть или цевьё и захваты. Окрашенная сталь, промасленный металл, дерево или тёмный полимер по исходнику. Viewmodel учитывает FOV, положение ствола, grip и жесткие части для текущих transforms. World model лежит или закреплён физически. | Модель согласуется с фактическим origin вспышки и анимацией, не скрывает точку прицеливания и сохраняет корпус/детали при полном recoil/pump. Оружие в мире проверяется на опоре и до/после подбора. |
 
-Common props:
-- metal desks;
-- laboratory benches;
-- filing cabinets;
-- storage lockers;
-- CRT monitors;
-- keyboards;
-- analog instruments;
-- server racks;
-- electrical cabinets;
-- oscilloscopes;
-- industrial carts;
-- toolboxes;
-- crates;
-- cable reels;
-- pipes;
-- ventilation units;
-- fire extinguishers;
-- warning signs;
-- intercoms;
-- phones;
-- paper documents.
+Имена моделей берутся из [content/models](../content/models/) и [assets/models](../assets/models/). Суффиксы и группировки в таблице используются как указатель семейства; точный экспорт и декларация выбираются из действующих файлов. Технические ограничения материала, геометрии, pivots, collision и staging выбираются в [MODEL_ASSETS](MODEL_ASSETS.md). Внешний источник подбирается по реальной конструкции и масштабу через [ASSET_SOURCES](ASSET_SOURCES.md).
 
-Occult hero props:
-- ritual apparatus;
-- occult measuring devices;
-- containment circles;
-- engraved brass instruments;
-- spirit vessels;
-- spectral detectors;
-- statues;
-- ritual frames;
-- sigil projectors;
-- anomalous specimens;
-- ceremonial technical equipment.
+### Пример решения для насосной
 
-## 9. Occult Integration Rules
+Допустим, с обратного пути плохо видно, какую линию запустил игрок. Сначала проследите трубу от насоса до ответвления и проверьте, можно ли увидеть существующий прибор с площадки. Если нужен дополнительный манометр, расположите его на отводе после насоса, шкалой к обслуживающему проходу. Читаемый профиль дают штуцер, обод и глубина корпуса. Деления лучше оставить на плоской шкале. Сверьте диаметр трубы и высоту считывания с соседним оборудованием.
 
-Good:
-- containment circle made from copper conductors embedded into the floor;
-- ritual diagram connected to an electrical cabinet;
-- brass sigil array mounted around a vacuum chamber;
-- CRT displaying spectral waveform data;
-- shrine-like device built from ordinary laboratory hardware;
-- rune plates used as interchangeable machine components;
-- occult diagrams printed as official technical schematics.
+Если прибор передаёт состояние задачи, свяжите показание с тем же состоянием, что и звук насоса. Проверьте его до пуска, на возврате и после Continue. Если анимации для этого состояния нет, не обещайте игроку рабочий индикатор. Утопленный прибор не должен цеплять игрока отдельной коллизией. Для выступающего ограждения проверьте реальный проход и линию огня. Так одна и та же конструкция служит ориентиром и объясняет работу помещения.
 
-Bad:
-- indiscriminate repetition that weakens focal points;
-- props whose placement obscures the route or interaction;
-- medieval altars inside ordinary laboratories;
-- arbitrary architectural mixtures that obscure the intended composition.
+## Приборная графика и обозначения
 
-The occult layer can show both systematic research and unresolved ritual or infernal phenomena.
+Используйте номера помещений, иерархию сектора и стрелку маршрута, класс допуска, инвентарный номер, геометрические пиктограммы опасности, понятные единицы и последовательности служебных процедур. Институциональная графика допускает эмаль, трафарет, бумажные инструкции и рукописные поправки. Акцент Art Deco создают ритм и геометрия рамок, табличек и типографики, без декоративных нечитаемых шрифтов. Не присваивайте подразделениям и устройствам новые сюжетные свойства без согласования концепции.
 
-## 10. Signage and Graphic Design
+Названия из исходного художественного брифа, например Applied Thaumaturgy, Spectral Materials Division, Resonance Research, Containment Engineering, Ritual Systems Laboratory, Anomalous Energy Research и Esoteric Signal Analysis — словарь возможных маркировок. Новые вывески следует сверять с фактическим отделением и каноном. Примеры предупреждений — HIGH VOLTAGE, DO NOT BREAK CONTAINMENT GEOMETRY, SPECTRAL EXPOSURE LIMIT, RESONANCE FIELD ACTIVE, RITUAL SEQUENCE IN PROGRESS, THAUMATURGIC HAZARD, DO NOT CROSS INNER CIRCLE, VERIFY SIGIL CONTINUITY BEFORE ENERGIZING.
 
-Use:
-- room numbers;
-- department names;
-- laboratory classifications;
-- warning labels;
-- directional arrows;
-- equipment IDs;
-- technical diagrams;
-- ritual procedure charts;
-- containment instructions;
-- exposure limits;
-- maintenance tags;
-- handwritten annotations.
+### Камеры и применение приборной графики (VIS-27)
 
-Example department names:
-- Applied Thaumaturgy
-- Spectral Materials Division
-- Resonance Research
-- Containment Engineering
-- Ritual Systems Laboratory
-- Anomalous Energy Research
-- Esoteric Signal Analysis
-
-Example warnings:
-- SPECTRAL EXPOSURE LIMIT
-- DO NOT BREAK CONTAINMENT GEOMETRY
-- RESONANCE FIELD ACTIVE
-- RITUAL SEQUENCE IN PROGRESS
-- HIGH VOLTAGE
-- THAUMATURGIC HAZARD
-- DO NOT CROSS INNER CIRCLE
-- VERIFY SIGIL CONTINUITY BEFORE ENERGIZING
-
-Avoid decorative fantasy fonts.
-
-## Камеры и применение приборной графики (VIS-27)
-
-Кадр наблюдения должен иметь физическую камеру в исходной оптической точке,
-с тем же направлением и полем зрения; сохранять эту pose рядом с графикой.
-Для архивного кадра явно указывать архивный статус. Размещать приборы и схемы
-по назначению на всех игровых картах, где используется соответствующее
-оборудование; не ограничивать новый язык приборов одной лабораторией.
-Не переносить чужие номера секторов вместе с общей схемой.
+Кадр наблюдения должен иметь физическую камеру в исходной оптической точке, с тем же направлением и полем зрения. Сохраняйте pose рядом с графикой. Для архивного кадра явно указывайте архивный статус. Размещайте приборы и схемы по назначению на картах, где используется соответствующее оборудование. Общая схема не должна наследовать случайный номер чужого сектора.
 
 ## Язык учреждения и терминология (VIS-28)
 
@@ -383,169 +161,26 @@ Avoid decorative fantasy fonts.
 архивный кадр. Осциллограмма обозначена как образец. Текущие состояния устройств
 принадлежат существующим лампам, кнопкам и русским игровым сообщениям.
 
-## 11. Technology Level
+## Player-facing UI — owner direction 2026-10-09
 
-Preferred:
-- CRTs;
-- physical buttons;
-- toggle switches;
-- rotary knobs;
-- analog meters;
-- monochrome or limited-color displays;
-- rack-mounted electronics;
-- thick cables;
-- wired intercoms;
-- large industrial connectors;
-- simple computers;
-- printed documents;
-- physical access panels.
+RmlUi 6.3 обслуживает игровой HUD, меню и экраны; ImGui используется в редакторе, диагностике и инструментах. HUD — спокойная периферия и фокус в центре, мгновенно читаемые здоровье, подсказка действия и результат. Визуальная иерархия интерфейса согласована с учреждением через сдержанную типографику, ритм, интервалы и точечные цветовые акценты. Выделяйте состояние дополнительным текстом, формой и контрастом. Проверяйте длинную кириллицу, DPI, фокус, hover, pressed, disabled, ошибки и видимость на светлом и тёмном фоне.
 
-Avoid:
-- modern flat touchscreens;
-- holographic UI;
-- thin consumer electronics;
-- RGB-style lighting;
-- futuristic smartphones;
-- glossy white clean-room sci-fi;
-- modern LED strips unless justified.
+Меню имеют узнаваемое основное действие, последовательную навигацию и осмысленные состояния выбора. Используйте только информацию существующих механик, в том числе необходимые обозначения эксперимента "Встречный ток" в его игровом прототипе. Миникарты, инвентарные grids и счётчики боеприпасов требуют отдельной игровой задачи. Технические детали и evidence VIS-43–46 в [карточке](tickets/VIS-43-46.md#vis-43--переход-на-игровой-hud-и-ui) и [навыке RmlUi](../.agents/skills/relaycore-rmlui/SKILL.md).
 
-## 12. Modeling Direction
+## Движение, эффекты и звук
 
-Prefer:
-- simple large forms;
-- believable construction;
-- moderate bevels;
-- clean silhouettes;
-- modular dimensions;
-- reusable pieces;
-- visually meaningful detail.
+- Движение техники отражает тип механизма. Вентилятор крутится вокруг оси, колёса — от фактического движения робота, затвор/цевьё — в направлении работы оружия, створка — по направляющим. Форма движущейся части проектируется отдельно. Удар, дистанция, направление и finite state имеют видимый переход с достаточным временем для понимания. Не добавляйте визуальный цикл, который сообщает отсутствующее игровое действие.
+- Предупреждение атаки, момент попадания и завершение угрозы должны отличаться. Короткие вспышки у дула, след выстрела, ударные частицы у контакта и компактное разрушение определяются существующими запросами и таймерами. В металл — острые искры, в твёрдые поверхности — небольшие светлые частицы. Локальный пар выходит из конкретного фланца/трубы и прекращается при изоляции. Используйте [VIS-40–41](art/vis40-41-combat-environment-effects.md) как пример.
+- В звуке используйте характер реального процесса. Клапан и дверь имеют начало/механическую фазу/остановку там, где runtime поддерживает нужный переход. Рабочие двигатели, вентиляторы, электричество и пар дают различимые пространственные петли. Смена режима не должна оставлять звук выключенного устройства. Ритуал допускает неорганические и диссонирующие оттенки, связанные с драматической функцией сцены. Музыкальное направление, актёрская озвучка и развитая оккультная звуковая система требуют отдельного продуктового решения.
+- Короткие звуки подбора и подтверждения UI локальны для игрока. Шаги зависят от поверхности (бетон/сталь/плитка), приземления и фонарь имеют свои звуки. Боевые сигналы — угроза, атака, материал контакта, поражение противника, получение урона — должны оставаться различимы на фоне вентиляции и оборудования. Согласуйте звук попадания с фактическим hit, а предупреждение с временем действия. Не покрывайте весь уровень громким монотонным гулом.
+- Фактические звуки находятся в [assets/audio](../assets/audio/) и обслуживаются runtime, в том числе `src/relaygame/world_environment.cpp`, `world_audio_zones.cpp`, `game_world_runtime_feedback.cpp` и `src/relaycore/audio/audio_system.cpp`. Для исходников и генерации шагов см. [player sounds](../assets/audio/player/README.md), `scripts/build-player-audio.py`, `build-environment-audio.py`, `build-combat-audio.py`. Для визуального и звукового восприятия в движении используйте игровой проход с реальным положением камеры/слушателя.
 
-Do not add geometry purely to make an asset look more sci-fi.
+## Художественная приёмка
 
-Prefer decals, labels, dirt, scratches, panel seams, bolts, warning graphics and surface wear for secondary detail.
+1. Зафиксировать назначение, категорию, габариты, дистанцию обзора, положение игрока, состояние и ближайшие существующие ассеты. Выбрать один или несколько визуальных референсов из этого документа и реальные примеры конструкции.
+2. Перед текстурированием проверить первичные формы, силуэт, отрицательные пространства, толщину, профили, стыки, опоры, ориентацию и способность вписаться на карту. Чётко разграничить базовые материалы. Мягкие фаски, болты или процедурный шум сами по себе не заменяют конструкцию.
+3. В Blender посмотреть готовую модель с нескольких практически значимых ракурсов, на нейтральном свете и с предполагаемого расстояния. Проверить evaluated geometry, границы, UV, normals/tangents и export. Техническая приёмка описана в [MODEL_ASSETS](MODEL_ASSETS.md).
+4. После действующих compile/staging проверить модель в реальном игровом окружении, через камеру и предусмотренные состояния. Сопоставить масштаб дверей/рост человека, collisions, связь с соседними устройствами, опору и contact, свет, тени, материал, декали, gameplay visibility, cue взаимодействия и в движении. Для боевого объекта сверить профиль, предупреждение и область атаки. Для звука — прослушать с маршрута и при изменении состояний. Визуальные дефекты привязывать к конкретной точке наблюдения.
+5. Исправить выявленные несоответствия и проверить затронутые случаи. Не добавлять шум и декорацию для повышения условной детализации. Если данных новой игровой проверки нет, сообщить это явно, сохраняя предыдущую запись проверки с её датой и настройками. Для дорогого массового элемента проверить стоимость представительной сцены по правилам профилирования.
 
-## 13. Texture Direction
-
-Preferred:
-- low-to-moderate roughness variation;
-- restrained dirt;
-- edge wear where mechanically plausible;
-- faded paint;
-- localized rust;
-- oil and grime around machinery;
-- imperfect concrete;
-- readable decals.
-
-Avoid extreme procedural grunge, uniformly dirty materials, exaggerated edge wear and random scratches.
-
-## 14. Environment Composition
-
-Priorities:
-1. clear room function;
-2. strong large shapes;
-3. readable navigation;
-4. practical lighting;
-5. repeated industrial elements;
-6. occult focal point;
-7. secondary environmental storytelling.
-
-Most spaces should be ordinary infrastructure with one or two strong supernatural focal elements.
-
-## 15. Atmosphere
-
-Desired mood:
-- scientific;
-- institutional;
-- mysterious;
-- industrial;
-- grounded;
-- slightly oppressive;
-- old but functional;
-- occult without becoming gothic fantasy.
-
-## 16. What This Style Is NOT
-
-Do not drift toward:
-- modern clean sci-fi;
-- generic spaceship interiors;
-- cyberpunk;
-- neon city aesthetics;
-- glossy futuristic panels;
-- excessive greebling;
-- medieval occult fantasy;
-- generic abandoned asylum horror;
-- steampunk;
-- generic SCP concrete corridors without identity;
-- random horror clutter.
-
-## 17. AI / Blender Agent Rules
-
-Before creating or modifying any visual asset, the agent must check:
-1. Does this belong to the supplied moodboards' twentieth-century industrial, urban or occult world?
-2. Are construction and the role of the prop or space understandable?
-3. Do the occult elements serve the composition, ritual context, research or environmental story?
-4. Does the asset reuse the established material vocabulary?
-5. Does it avoid modern clean sci-fi conventions?
-6. Is the silhouette readable?
-7. Can an existing modular asset be reused?
-8. Is the amount of detail justified by viewing distance and gameplay importance?
-9. Does it belong to the same world as the Half-Life-style industrial base and Deadlock-inspired occult layer?
-
-If several answers are no, redesign before continuing.
-
-For finished Blender models, use `.agents/skills/relaycore-blender/SKILL.md`:
-
-- Compare primary forms and negative spaces against inspected references before surface detail.
-- Resolve profiles, thickness, joints, supports and material boundaries in the geometry. Beveled primitives, extra bolts or noisy textures alone do not establish a finished model.
-- Inspect neutral multiview renders and the intended gameplay viewing distance. Keep refinement visible and justified; do not equate game-ready geometry with an unfinished blockout.
-
-## 18. Agent Prompt Shorthand
-
-> Create the asset for a grounded late-1980s/1990s scientific-industrial research facility.
-> Base visual language: Half-Life / Black Mesa industrial infrastructure with the moodboards' broader twentieth-century urban and Art Deco architecture.
-> Occult layer: Deadlock-inspired occult technology, ritual geometry, brass/copper devices, sigils and practical supernatural machinery.
-> The facility must look functional and believable first.
-> Use the moodboards' sigils, blood, candles, skulls, statues and infernal motifs alongside the grounded infrastructure; keep placement intentional and routes readable.
-> Use simple modular geometry, practical construction, restrained materials and strong readable silhouettes.
-
-## 19. First Environment Target
-
-This was the first art-validation brief. B-17 is now implemented as `occult_lab_b17.toml` and forms part of the campaign; [production evidence](art/b17-visual-slice.md) and VIS-13 record its review. The contents below explain the original brief and are not a new task to rebuild the scene.
-
-### Occult Research Laboratory — B-17
-
-Purpose:
-- validate architectural language;
-- validate materials;
-- validate lighting;
-- validate signage;
-- validate ordinary props;
-- validate occult hero props;
-- validate the AI-assisted Blender workflow.
-
-Minimum contents:
-- one corridor entrance;
-- one observation window;
-- laboratory workstations;
-- CRT terminals;
-- electrical cabinets;
-- ventilation;
-- utility pipes;
-- containment area;
-- one central ritual/scientific apparatus;
-- floor containment geometry;
-- warning signage;
-- normal fluorescent lighting;
-- localized occult emissive lighting.
-
-## 20. Final Style Rule
-
-When uncertain, prioritize:
-1. believable 1990s research facility;
-2. functional industrial design;
-3. strong modularity;
-4. Deadlock-like occult integration;
-5. atmosphere;
-6. decorative detail.
-
-If an element looks visually impressive but violates the first four priorities, it does not belong in the project.
+В оценке качества проектного объекта учитывайте одновременно его роль, принадлежность миру, читаемость и корректную доставку. Арт-ревью не заменяет игровую приёмку механики. Существующие кадры служат отправной точкой для новых решений.

@@ -80,11 +80,11 @@ and stop epsilon before contact. This keeps box trajectories identical while ret
 Rays use the same immutable static world plus live door/actor records, with original masks,
 surface materials and authored identity. No capsule, `CharacterVirtual`, dynamics or slope policy is introduced.
 
-The existing fixed-step phases are retained: movement, focus and player fire see the preceding
+The fixed-step phases retain their query semantics. Countercurrent may commit a validated swap before movement. Movement, focus and player fire see the preceding
 completed door state; use and trigger entry then request door changes, doors advance with overlap
 reopening, and enemy movement/LOS and combat threats see the advanced state. Every query view
 collects door bounds from the current fraction; actor-specific movement overlap filtering is retained.
-Door geometry is never baked into the immutable mesh world. Snapshot/continue restore gameplay
+Door geometry is never baked into the immutable mesh world. [Physics dependency/thread-safety policy](DEPENDENCY_STACK.md#4-physics--jolt-physics) applies to the static world. Snapshot/continue restore gameplay
 state while session preparation/activation owns geometry and rebinds the controller's borrowed view.
 
 `tests/native_collision_fixture.h` supplies the shared lifecycle/gameplay fixture. Its bench is

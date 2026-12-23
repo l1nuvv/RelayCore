@@ -1,6 +1,6 @@
 # Разработка RelayCore
 
-Этот файл владеет окружением, запуском, узкой верификацией и диагностикой. Текущие статусы находятся в [roadmap](PLAYABLE_SLICE_ROADMAP.md) и [renderer-плане](RENDERER_MODERNIZATION_PLAN.md).
+Этот файл владеет окружением, запуском, узкой верификацией и диагностикой. Очередь, статусы, приёмка находятся в [roadmap](PLAYABLE_SLICE_ROADMAP.md).
 
 | Задача | Раздел |
 | --- | --- |
@@ -183,8 +183,8 @@ cmake --build --preset demo-relwithdebinfo
 
 Запустите собранный `build/msvc-relwithdebinfo/src/relaygame/RelayCore.exe` и
 подключите [Tracy 0.15.0](https://github.com/wolfpld/tracy/releases/tag/v0.15.0) той же версии, что и клиент из манифеста.
-Для [H-008](tickets/H-008.md#h-008-remaining) используйте G-019 и условия
-из [roadmap](PLAYABLE_SLICE_ROADMAP.md#первая-итерация-h-008). Запишите ревизию,
+Для [H-008](tickets/H-008.md#dec17) используйте G-019 и условия
+из [roadmap](PLAYABLE_SLICE_ROADMAP.md#основная-глава). Запишите ревизию,
 версии инструментов, GPU и драйвер, разрешение, VSync, настройки и состояние кэшей.
 Отделяйте первые загрузки ресурсов от повторного прохода того же участка.
 Сравнивайте CPU/GPU зоны на одном разрешении, одном маршруте и одинаковых настройках;
@@ -591,52 +591,18 @@ CLI выводит hit distance/point/normal/surface/identity и box cast fracti
 
 ## Где объекты во время игры
 
-Файл карты TOML читается в `BlockoutLevel`: `solids` и `entities` — отдельные
-`std::vector`. `EntitySpawnData` содержит класс, позицию, углы и набор текстовых
-свойств. Это исходное описание карты, а не обновляемый на каждом кадре объект.
+[Gameplay runtime и точки интеграции](ARCHITECTURE.md#gameplay-runtime-ai-и-audio).
+[Маршруты противников и размещение pickup](EDITOR_AND_CAMPAIGN.md#chapter-enemy-routes-g-019-c).
 
-`LevelSessionBuilder` превращает описание в типизированные данные. В
-`GameWorldRuntime` живут отдельные `std::vector<RuntimeDoor>`, `RuntimeTrigger`,
-`RuntimeUsable`, объёмы опасности, противники и выходы. Реестр объектов хранит
-стабильный ID, тип и индекс элемента в соответствующем векторе. Игровые правила
-обновляют эти структуры, не перечитывая TOML каждый кадр.
-
-Рендер подготавливает меши стен и экземпляры статических native/OBJ-моделей отдельно;
-экземпляр содержит преобразование и ссылку на общий ресурс модели. При смене
-карты новая сессия сначала собирается целиком, затем заменяет старую. Для уже
-посещённых карт сохранение содержит снимки изменяемого состояния дверей,
-предметов, заданий и других игровых объектов; геометрия остаётся в файлах карт.
-
-Unit/content/graphics tests и episode profile используют staged runtime assets с native моделями и собранными SPIR-V; при ручном запуске задайте `RELAYCORE_ASSET_ROOT` на `build/<preset>/src/relaygame/assets`. CTest делает это автоматически. Изолированный mesh workload использует свой build-time SPIR-V path, но для native моделей также получает staged assets.
+Unit/content/graphics tests и episode profile используют staged runtime assets с native моделями и собранными SPIR-V; при ручном запуске задайте `RELAYCORE_ASSET_ROOT` на `build/<preset>/src/relaygame/assets`. CTest делает это автоматически. Изолированный mesh workload использует свой build-time SPIR-V path, для native моделей также получает staged assets.
 
 ### Chapter enemy routes (G-019-C)
 
-`enemy_rover` optionally names a `route`; `enemy_shooter` requires one.
-Matching `enemy_route_point` entities use the same `route` string and feet
-origins on one flat floor (1–16 points, within 8 cm of the enemy's floor).
-The game tests connections against the full rover footprint, floor support,
-and current doors; these authored encounter routes do not climb stairs or
-replace the future native Recast/Detour capability. Enemies without a route
-retain their existing direct pursuit. Missing/oversized/nonflat routes fail
-session construction with the enemy index and reason.
-
-Shooters use the existing saved enemy states: windup 0.7 s with fixed aim,
-one 12 m shot, and recovery 0.95 s. A lost target prompts a reachable firing
-position and then a search of the last-known position. Path/search/trace are
-transient and reset on restore; enemy health/position/aim/mode/timer retain
-the version-5 save contract. The editor displays shooters and route points
-and preserves their properties through save/load.
+[Authoring contract](EDITOR_AND_CAMPAIGN.md#chapter-enemy-routes-g-019-c).
 
 ### Pickup presentation (VIS-36)
 
-`gameplay_entity` with `kind = pickup` may specify a finite `pickup_surface_y`
-world height for the existing shotgun/fuse presentation. This is the visible
-support plane, separate from the interaction `origin`/`size`. The renderer rests
-the bare shotgun on its side and the fuse on its end-cap radius, 2 mm above that
-plane. When absent, the bottom of the authored visual bounds is the support.
-The field is excluded from save fingerprints, like `panel_style`; collision,
-focus bounds, reach and consumed state retain their existing owners. Bench,
-cooling, pressure and power placements use their actual authored worktop heights.
+[Authoring contract](EDITOR_AND_CAMPAIGN.md#pickup-presentation-vis-36).
 
 ## Статические модели: GLB → native product
 

@@ -5,7 +5,7 @@ description: Prepare or evaluate RelayCore playable-slice tickets, player observ
 
 # Playable slice and playtests
 
-Use the [roadmap](../../../docs/PLAYABLE_SLICE_ROADMAP.md) introduction, status and selected ticket. Follow its linked protocol in `docs/playtests/`. Preserve its player decision, success criteria and required observer conditions. Check that `docs/PLAYTEST_GUIDE.txt` matches the scenario before reusing it.
+Find the requested ID in the [roadmap](../../../docs/PLAYABLE_SLICE_ROADMAP.md). Use its acceptance criteria and linked scenario. Consult [gameplay](../../../docs/GAMEPLAY_PLAN.md) for design intent. Check the brief against the selected route. For [G-030](../../../docs/PLAYABLE_SLICE_ROADMAP.md#стенд-g-030) keep both attempts blind to the tactic.
 
 ## Prepare the scenario
 
@@ -17,4 +17,4 @@ Select affected deterministic, map or lifecycle checks with [verification](../re
 
 Give the new player only the spoiler-free brief. Keep observer routes and solutions separate. Record interventions, timings, deaths, decisions, confusion and Continue behavior required by the protocol. For supplied recordings cite source time ranges and distinguish visible actions from reported intent. Flag cuts and missing context.
 
-When updating the ticket, distinguish technical checks, author acceptance and independent human play. Use `awaiting_playtest` for pending required human acceptance. Preserve explicit roadmap decisions such as G-019 `done` and document any open independent checks separately. Agent knowledge or scripted runs cannot substitute for a new player. Continue authorized engineering work while human evidence is pending.
+When recording evidence, distinguish technical checks, author acceptance and independent human play. Update status only in the roadmap. Retain the scope of each author decision. Agent knowledge or scripted runs cannot substitute for a new player. Continue authorized engineering work while human evidence is pending.

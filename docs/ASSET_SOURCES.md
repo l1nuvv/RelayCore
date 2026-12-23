@@ -1,14 +1,14 @@
 # RelayCore asset sources and selection
 
-Read when a requested art/content task needs external textures, materials, HDRIs or models. This is an agent workflow and source directory, not a queue to download libraries or replace existing assets. Source pages were checked on 2026-10-07; availability, downloads and pricing can change.
+Use this directory when an art task needs external textures, materials, HDRIs or models. Source pages were checked on 2026-10-07; availability, downloads and pricing can change. The current asset source records include [Poly Haven](../content/third_party/polyhaven/README.md), [MakeHuman](../content/third_party/makehuman/README.md), [mutant](../content/third_party/game_ready_mutant/source.md) and [the model registry](../assets/models/README.md).
 
 ## Project intent and priorities
 
-The owner intends the engine and game to remain private. Do not make licensing audits, attribution paperwork or public-release preparation routine gates for asset selection. Keep the asset page URL and ID for retrieval, re-download and tracking local adaptations. Do not publish project files or upload private models to a service without an explicit request.
+The owner intends the engine and game to remain private. Keep the asset page URL and ID for retrieval, re-download and tracking local adaptations. Do not make attribution paperwork or public-release preparation routine gates for private asset selection. If the author later chooses external distribution, revisit source records and the permitted use of included third-party assets as part of that release decision. Do not publish project files or upload private models to a service without an explicit request.
 
 Choose sources by visual fit, useful geometry, texture quality, editable formats, adaptation cost and price. Prefer free available downloads when they satisfy the task; this catalog does not authorize purchases, subscriptions or account changes. A site's listing here does not mean it has a connected tool or automated download API.
 
-[ART_DIRECTION.md](ART_DIRECTION.md) owns style: twentieth-century scientific-industrial and urban Art Deco spaces, late-1980s/1990s analog equipment, and the owner's overt ritual/infernal motifs. The [static-model section of DEVELOPMENT.md](MODEL_ASSETS.md#статические-модели-glb--native-product) owns supported interchange and runtime materials. Use [relaycore-blender](../.agents/skills/relaycore-blender/SKILL.md) for Blender authoring and [relaycore-assets](../.agents/skills/relaycore-assets/SKILL.md) for native compilation/staging.
+Choose compatible forms and material finish using [ART_DIRECTION](ART_DIRECTION.md#семейства-моделей). [MODEL_ASSETS](MODEL_ASSETS.md#поддерживаемый-импорт) owns supported interchange and runtime materials. Use [relaycore-blender](../.agents/skills/relaycore-blender/SKILL.md) for Blender authoring and [relaycore-assets](../.agents/skills/relaycore-assets/SKILL.md) for native compilation/staging.
 
 ## Agent workflow
 
@@ -17,7 +17,7 @@ Choose sources by visual fit, useful geometry, texture quality, editable formats
 3. Select a coherent candidate, or a small compatible set. For models, inspect the downloadable format, wireframe/triangle count when available, UVs, material slots, texture dependencies and pivots. For surfaces, inspect tiling, physical coverage, pattern scale and available maps. Mark unknowns instead of inventing specifications.
 4. Download only what the authorized asset task needs. Keep the source page/ID, original filenames, selected resolution and meaningful local changes beside the durable source. Use an isolated working directory under `build/` for evaluation; adopt accepted files through the existing `scripts` / `content/models` conventions.
 5. Adapt in Blender: scale, origin, orientation, geometry density, UVs, materials and construction must fit RelayCore. Preserve useful detail. A high-poly scan may need retopology; an attractive render asset may need substantial preparation for gameplay.
-6. Inspect multiview renders and relevant close-ups, then validate the actual exported GLB and affected native product. A successful Blender import is not a runtime compatibility pass. Report the selected source, adaptation and checks actually performed.
+6. Inspect multiview renders and relevant close-ups, then validate the actual exported GLB and affected native product in its intended gameplay environment. Report the selected source, adaptation and checks actually performed.
 
 Stop searching once a candidate answers the task. Reuse accepted materials and sources across iterations. If a source is unavailable, try another appropriate site; do not let one network failure block all modeling or silently claim a download succeeded.
 
@@ -63,9 +63,9 @@ Useful queries: `1990s CRT monitor`, `analog oscilloscope`, `laboratory power su
 ## Texture and model handoff
 
 - For Blender look development, use the full material inputs that the requested render needs. Color/albedo is sRGB; normal/roughness/metalness/height are data. Check normal-map convention and physical tiling scale.
-- For game delivery, recheck the current importer in `docs/DEVELOPMENT.md`. The native v5 path supports embedded base color, tangent-space normals, metallic/roughness maps and factors (explicit lighting opt-in), AO and core emissive maps/factors. UV0, tangents, supported samplers and channel/color-space rules still apply. Glass/transparency, emissive-strength extensions, displacement, procedural shader graphs, skins and animations remain unsupported; a full downloaded PBR set does not export unchanged.
+- For game delivery use the [current RMDL importer contract](MODEL_ASSETS.md#поддерживаемый-импорт) to select the supported map set and rendering options. Check reference appearance against the actual in-game material, especially when the source model relies on transparency, complex shader graphs, displacement or other unsupported inputs.
 - A model advertised as rigged or animated does not add skeletal/animation support to RelayCore. Keep such source work separate from the accepted static runtime deliverable unless the requested milestone provides the consumer.
 - Keep collision explicitly authored and separate from the render mesh. Do not use high-density scan triangles as collision merely because the visual model is available.
 - Prefer a portable `.blend` or mesh plus textures for preparation, then export to the project's GLB/native workflow. Validate scale, normals/tangents, UVs, visible material response and representative gameplay viewing distance.
 
-For the exact Blender execution and visual review steps, use [relaycore-blender](../.agents/skills/relaycore-blender/SKILL.md). For native ownership, receipts, staging and runtime evidence, use [relaycore-assets](../.agents/skills/relaycore-assets/SKILL.md).
+For execution use [relaycore-blender](../.agents/skills/relaycore-blender/SKILL.md) and [relaycore-assets](../.agents/skills/relaycore-assets/SKILL.md). Finish with the relevant [art acceptance checks](ART_DIRECTION.md#художественная-приёмка).

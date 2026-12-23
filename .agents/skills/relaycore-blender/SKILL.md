@@ -31,7 +31,7 @@ Run one Blender job at a time on the shared desktop. Use a verified GPU for subs
 
 ## Native model delivery only
 
-Follow [supported import](../../../docs/MODEL_ASSETS.md#поддерживаемый-импорт) and the existing exporter for meter scale, origin, basis and per-model options. Inspect evaluated geometry after realization. Keep collision separate.
+Use the [model family](../../../docs/ART_DIRECTION.md#семейства-моделей) to decide what has to read at gameplay distance. Follow [supported import](../../../docs/MODEL_ASSETS.md#поддерживаемый-импорт) and the existing exporter for meter scale, origin, basis and per-model options. Inspect evaluated geometry after realization. Keep collision separate.
 
 - Use static opaque core glTF, opaque base-color texels, embedded PNG/JPEG, `TEXCOORD_0`, repeat wrapping and supported linear/trilinear or omitted filters. Bake procedural surfaces and tiling into supported maps and UVs. Avoid extensions, texture transforms, skins, animation, morphs, alpha and double-sided materials.
 - Inspect seams, grain, stretching, texel density, mirrored winding and tangent handedness. Base color and emissive RGB use sRGB. Normal, MR and AO maps are linear. Export tangents for +Y normals. Preserve UV and green-channel orientation.

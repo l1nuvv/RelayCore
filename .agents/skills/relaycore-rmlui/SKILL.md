@@ -5,7 +5,7 @@ description: Edit or debug RelayCore player HUD, menus and finale in RmlUi, incl
 
 # Player UI
 
-Start with [UI authoring and staging](../../../docs/DEVELOPMENT.md#игровой-ui-rmlui-63) and the affected screen. Player UI uses RmlUi 6.3. ImGui owns editor and developer tools. For migration or acceptance work use [VIS-43–46](../../../docs/tickets/VIS-43-46.md) and its protocol. Preserve the distinction between technical completion and human acceptance.
+Start with [UI authoring and staging](../../../docs/DEVELOPMENT.md#игровой-ui-rmlui-63) and the affected screen. Player UI uses RmlUi 6.3. ImGui owns editor and developer tools. For migration history use [VIS-43–46](../../../docs/tickets/VIS-43-46.md) and its protocol. Check the [roadmap](../../../docs/PLAYABLE_SLICE_ROADMAP.md#решение-по-плейтестам) for subsequent acceptance.
 
 ## Layout and assets
 

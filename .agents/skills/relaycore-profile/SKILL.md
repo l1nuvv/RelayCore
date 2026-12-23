@@ -5,7 +5,7 @@ description: Measure RelayCore CPU/GPU costs, investigate frame-time regressions
 
 # RelayCore profiling
 
-Use the [profiling procedure](../../../docs/DEVELOPMENT.md#профилирование), current preset, workload arguments and matching Tracy client version. Consult the selected ticket or report in `docs/profiling/` for comparison conditions.
+Use the [profiling procedure](../../../docs/DEVELOPMENT.md#профилирование), current preset, workload arguments and matching Tracy client version. For H-008 use the [current decision](../../../docs/PLAYABLE_SLICE_ROADMAP.md#основная-глава). Historical thresholds apply only to their original reports.
 
 ## Establish a baseline before edits
 

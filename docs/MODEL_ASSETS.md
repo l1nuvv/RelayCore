@@ -1,8 +1,18 @@
 # RelayCore — производство статических моделей
 
-Владелец текущего GLB → native workflow: импорт, source/export, manifest, compile/receipts, staging и reload. Collision products имеют [отдельный контракт](COLLISION_ASSETS.md); художественное направление — [ART_DIRECTION](ART_DIRECTION.md), окружение/build/tests — [DEVELOPMENT](DEVELOPMENT.md). Исторические результаты задачи ищите в её карточке, а не здесь.
+Владелец текущего GLB → native workflow: импорт, source/export, manifest, compile/receipts, staging и reload. Collision products имеют [отдельный контракт](COLLISION_ASSETS.md), художественное направление — [ART_DIRECTION](ART_DIRECTION.md), окружение/build/tests — [DEVELOPMENT](DEVELOPMENT.md).
+
+Текущий продукт — RMDL v6, loader сохраняет чтение v1–v6. Источники и экспортёры находятся в `content/models` и `scripts`, декларации — в `cmake/RelayCoreModelAssets.cmake`. Runtime получает скомпилированный `.rcmodel`. Сохранённые OBJ/BMP и atlas materials имеют отдельные поддерживаемые пути и записи происхождения в [assets/models](../assets/models/) и [assets/textures](../assets/textures/).
 
 ## Статические модели: GLB → native product
+
+### Выбор представления
+
+1. Выберите задачу объекта и семейство в [художественном направлении](ART_DIRECTION.md#семейства-моделей), ближайшие существующие модели, габариты и положение относительно уровня. Для замены существующего объекта сначала проверьте map placements, точки подбора и взаимодействия, swept bounds, material/lighting opt-in и collision declaration.
+2. Для модульных конструкций держите общий масштаб, сечения, точки стыка и габариты проёма. Для оборудования — опору, обслуживаемый фасад, реальные направления подачи, точки соединения и подвижные детали. Для массовых деталей упростите скрытые поверхности и геометрические повторы, используя возможности текущих материалов. Для close viewmodel и hero prop сохраняйте силуэт и значимые элементы профиля. Согласуйте стоимость повторений и отдельных материалов с представительными данными рендера.
+3. Авторинг в метрах. В типовом facility exporter Blender +Z вверх и фасад -Y переходят в runtime +Y вверх и фасад +Z, с origin на опоре. Существующие контракты оружия, актора и двери могут задавать иной origin или нормализацию. Для подвижной жёсткой части сохраняйте pivot и границы относительно её движения, стабильно между экспортами. Замена render mesh не переносит автоматически gameplay hitbox или collision.
+4. При GLB-выдаче проверьте конечную evaluated geometry, orientation, inputs материалов, UV0, normals, tangents, фактические размеры и отсутствие неподдерживаемых возможностей. Коллизия описывается отдельно в [COLLISION_ASSETS](COLLISION_ASSETS.md). Тип модели и её размещение определяют подходящий AABB или явно декларированный mesh product с учётом проёмов, укрытий, movement и surface response.
+5. Сохраните воспроизводимый исходник, exporter/параметры и provenance. Для внешних источников используйте [ASSET_SOURCES](ASSET_SOURCES.md). Измените декларацию продукта, если требуется. Проверяйте доставленную модель и затронутый игровой вид по [визуальной приёмке](ART_DIRECTION.md#художественная-приёмка).
 
 ### Blender: проектные навыки
 
@@ -15,8 +25,7 @@ RelayCore. Состав, исходные версии и локальные а�
 Основной путь — установленный Blender и его Python через CLI. MCP, Bun и отдельный
 Python-пакет `bpy` не требуются для моделирования, проверки геометрии и рендера.
 Задайте `$env:BLENDER_EXECUTABLE` для текущего процесса либо найдите `blender` в PATH;
-путь конкретного компьютера не хранится в проекте. Сначала проверьте `--version`.
-В этой установке инструменты проверены с Blender 5.2.2 LTS.
+путь конкретного компьютера не хранится в проекте. Сначала проверьте `--version` и записывайте использованную версию при воспроизводимом экспорте. Для конкретного ассета выбирайте уже принятый exporter и способ запекания.
 
 ```powershell
 & $env:BLENDER_EXECUTABLE --background --factory-startup --disable-autoexec `
@@ -53,7 +62,7 @@ collision и действия задаются прежними игровыми
 `relaycore_model_import` компилирует статический GLB в `.rcmodel`. Поддерживаются
 triangle primitives с POSITION/NORMAL, TEXCOORD_0 для текстур, default scene,
 иерархия и transforms узлов, повторное использование meshes, зеркальные экземпляры,
-несколько opaque материалов с base-color factor и встроенными PNG/JPEG. Factors
+несколько opaque материалов с base-color factor и встроенными PNG/JPEG размером 1–4096 по каждой стороне. Base color texture полностью непрозрачна (alpha 255). Factors
 применяются в linear space; base color хранит visual sRGB с top-left UV/image origin.
 Normal map требует экспортированных FLOAT VEC4 TANGENT и TEXCOORD_0; без tangent
 importer отказывает с инструкцией включить экспорт в Blender. Tangent xyz — единичный
@@ -78,8 +87,8 @@ animation, morphs, sparse accessors и alpha/double-sided
 AO strength в [0,1] ослабляет только непрямой свет. Неиспользуемые каналы игнорируются.
 IMG-06 adds core glTF emissive textures/factors: embedded PNG/JPEG RGB is sRGB,
 alpha is ignored, and the independent linear RGB factor is finite and in [0,1].
-The same UV0/sampler restrictions apply. RMDL v5 retains readers for v1–4 and
-stores the map and factor separately; runtime emission maps always use sRGB
+The same UV0/sampler restrictions apply. RMDL v5 introduced the separate map and factor;
+the current v6 preserves them. Runtime emission maps always use sRGB
 sampling, including the legacy color pipeline. Emission is added independently
 of direct/indirect light and AO, before fog and tone mapping. Core factor-only
 materials work; glTF extensions (including emissive-strength) remain unsupported.
@@ -107,11 +116,11 @@ Directional/local/spot используют текущие light/shadow contract
 bias и mapped normal для BRDF. Hemisphere ambient — приближение diffuse irradiance;
 environment specular использует SH/hemisphere fallback из irradiance probes либо
 статический GGX cubemap внутри bounds authored reflection probe. Динамических
-отражений нет; условия bake описаны в разделе Static reflection probes ниже.
+отражений нет; условия bake описаны в [Static reflection probes](RENDERING.md#static-reflection-probes-img-02).
 Для этой модели shading, fog и postfx вычисляются в linear space в обоих color modes,
 затем legacy кодирует RGB вручную, hardware использует sRGB attachment. Прежние материалы
 сохраняют свою цветовую обработку. SDR saturation сохраняется в default-пути;
-opt-in HDR/exposure описаны в разделе Native HDR profile ниже.
+opt-in HDR/exposure описаны в [HDR scene rendering](RENDERING.md#hdr-scene-rendering-with-sdr-output--n31).
 
 ```powershell
 cmake --build --preset demo-debug

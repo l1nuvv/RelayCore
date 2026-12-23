@@ -1,6 +1,6 @@
 # История планирования — 2026-09-29–2026-10-10
 
-Сохранённые стратегии D/N/M, исходный brief G-019 и результаты прежних циклов. Формулировки «текущий» и инструкции здесь относятся к датам записей; они не задают сегодняшнюю очередь или workflow. Для работы используйте [стратегию](../PROJECT_PLAN.md), [статусы и карточки](../PLAYABLE_SLICE_ROADMAP.md) и [AGENTS](../../AGENTS.md).
+Сохранённые стратегии D/N/M, исходный brief G-019 и результаты прежних циклов. Формулировки «текущий» и инструкции здесь относятся к датам записей; они не задают сегодняшнюю очередь или workflow. Для работы используйте [концепцию](../GAMEPLAY_PLAN.md), [статусы и карточки](../PLAYABLE_SLICE_ROADMAP.md) и [AGENTS](../../AGENTS.md).
 
 ## Development strategy — 2026-10-07
 
@@ -443,7 +443,7 @@ turret, но не принял их игровую ценность; не выд
 содержательную ситуацию. Runtime log подтверждает campaign route
 через актуальную pressure карту; [подробности и пределы вывода](../playtests/G-011-2026-09-29.md#отзыв-автора-после-прохода--2026-10-09).
 Технический pass принятия gameplay не дал. Новое направление и следующий
-приоритет — [полноценная глава](../PROJECT_PLAN.md#решение-автора--полноценная-игровая-глава-2026-10-09),
+приоритет — [полноценная глава](project-planning-2026-09-29--10-10.md#решение-автора--полноценная-игровая-глава-2026-10-09),
 G-019; локальные инициативы ниже сохраняются как история узкого pass.
 
 1. Combat/levels: сравнить combat-first и start-first на новом игроке, затем
@@ -462,7 +462,7 @@ G-019; локальные инициативы ниже сохраняются �
 
 Автор передал отзыв стороннего игрока: мелкий текст, предпочтение задач слева, непонятные и короткие «Два сектора», отсутствие причины использовать дробовик и шкафы, лёгкий/пустой «Перепуск давления», пожелание более тёмной загадочной атмосферы и висящие турели. Это человеческий отчёт об опыте; сборка, дата самого прохода, время, смерти и подсказки неизвестны. Причины ещё требуют воспроизведения. Нельзя автоматически относить замечания к последнему visual pass. Исходные наблюдения сохранены в [протоколе G-011](../playtests/G-011-2026-09-29.md#отзыв-стороннего-игрока-передан-2026-10-07).
 
-**Цель цикла:** игрок понимает ближайшую цель, осознанно выбирает оружие/позицию и видит результат действий. Владелец scope/status/evidence — [G-016](../tickets/G-016.md#g-016--доводка-существующих-сценариев-по-слепому-тесту). По последующему поручению автора итерации 1–4 технически выполнены 2026-10-07/08; итерация 5 подготовлена. Остались прослушивание, повторный слепой проход обоих сценариев и приёмка человеком; подробности в [протоколе](../playtests/G-011-2026-09-29.md#g-016--техническая-доводка-2026-10-08).
+**Цель цикла:** игрок понимает ближайшую цель, осознанно выбирает оружие/позицию и видит результат действий. Владелец scope/status/evidence — [G-016](gameplay-evidence.md#g-016). По последующему поручению автора итерации 1–4 технически выполнены 2026-10-07/08; итерация 5 подготовлена. Остались прослушивание, повторный слепой проход обоих сценариев и приёмка человеком; подробности в [протоколе](../playtests/G-011-2026-09-29.md#g-016--техническая-доводка-2026-10-08).
 
 | Порядок / объём | Изменение и границы | Проверяемый результат |
 | --- | --- | --- |
@@ -480,7 +480,7 @@ G-019; локальные инициативы ниже сохраняются �
 
 ### D4 — повторяемое производство следующего эпизода
 
-По явному поручению автора 2026-10-08 D4 начат с отложенной приёмкой G-016. Реализован «Контур охлаждения»; [G-017](../tickets/G-017.md#g-017--d4--контур-охлаждения-и-повторяемое-производство) владеет статусом, [production evidence](../playtests/G-017-2026-10-08.md) — командами, замерами и ограничениями. Человеческая приёмка D3 этим не подменена.
+По явному поручению автора 2026-10-08 D4 начат с отложенной приёмкой G-016. Реализован «Контур охлаждения»; [G-017](gameplay-evidence.md#g-017) владеет статусом, [production evidence](../playtests/G-017-2026-10-08.md) — командами, замерами и ограничениями. Человеческая приёмка D3 этим не подменена.
 
 **Goal / why now:** следующий компактный episode создаётся existing kit/tools без копирования runtime logic; это проверка зрелости content workflow. **Consumer:** небольшой технический сектор с обзором цели, боковым доступом/коротким обходом, разными дистанциями боя и заметным включением оборудования перед выходом; main mission chain может остаться последовательной. **Scope/deliverables:** blockout, reused kit, 2–3 решения, полный route и production measurements. **Non-goals:** большой editor/schema rewrite и обязательные новые AI/material/physics features. **Player/developer effect:** новый опыт и доказанное reuse. **Dependency:** локально принятый D3.
 
@@ -613,7 +613,7 @@ Asset pipeline останавливается, когда assets consumer вос
 
 Этот раздел сохраняет основания и последовательность начала цикла. E-015/E-017 и технические G-013/G-014 уже выполнены; актуальный gameplay/content приоритет определяет Development strategy выше и очередь roadmap. Формулировки о первоначальных проблемах ниже относятся к началу цикла.
 
-Автор поручил продолжить развитие игры и движка на текущем ПК, временно отложив нового игрока и другой компьютер. Эти проверки сохраняют прежние открытые критерии, но не блокируют реализацию следующего цикла. Упаковка и публикация в поручение не входят. Статусы и evidence ведутся только в [roadmap](../tickets/E-015.md#e-015--surface-aware-impact-feedback-по-потребности-n5).
+Автор поручил продолжить развитие игры и движка на текущем ПК, временно отложив нового игрока и другой компьютер. Эти проверки сохраняют прежние открытые критерии, но не блокируют реализацию следующего цикла. Упаковка и публикация в поручение не входят. Статусы и evidence ведутся только в [roadmap](engine-evidence.md#e-015).
 
 Ближайшая цель — превратить уже работающие native geometry, collision, два оружия и две угрозы в более выразительные боевые решения. Сначала улучшить обратную связь, затем проверить два способа прохождения одной встречи, после этого перенести результат в существующий эпизод. Не наращивать число кнопок, площадь карты или список engine features ради объёма.
 
@@ -648,7 +648,7 @@ Tracy G-014 выявил first-use uploads/waits в первом кадре но
 
 Ближайший инженерный результат — согласованные world queries и независимая статическая mesh-коллизия для native-контента, с сохранением принятого движения. Следующий продуктовый результат — принятый самостоятельный эпизод с двумя оружиями, затем небольшой игровой участок, использующий новые native world capabilities. Проверочная комната N1 уже существует; повторять её создание не требуется. Offline-перенос представительной Source 2/CS2-карты сохраняется как долгосрочный исследовательский трек после проверки собственных возможностей на игровом контенте.
 
-Порядок основан на [roadmap](../PLAYABLE_SLICE_ROADMAP.md), [engine reference](../ENGINE_ARCHITECTURE_REFERENCE.md), [Vulkan plan](../VULKAN_MIGRATION_PLAN.md), [dependency policy](../DEPENDENCY_STACK.md), [runtime architecture](../ARCHITECTURE.md), [development workflow](../DEVELOPMENT.md), [art direction](../ART_DIRECTION.md), [editor/campaign guide](../EDITOR_AND_CAMPAIGN.md), [release evidence](../playtests/release-1.3.2.md), [update contract](../UPDATES.md), README и протоколах плейтестов. RC-022 color baseline, visual reference, authored-values audit и overlay contract использованы как история цветового pipeline и ограничения retuning; старые OpenGL-команды из них не являются текущим workflow.
+Порядок основан на [roadmap](../PLAYABLE_SLICE_ROADMAP.md), [engine reference](../ENGINE_ARCHITECTURE_REFERENCE.md), [Vulkan plan](vulkan-migration.md), [dependency policy](../DEPENDENCY_STACK.md), [runtime architecture](../ARCHITECTURE.md), [development workflow](../DEVELOPMENT.md), [art direction](../ART_DIRECTION.md), [editor/campaign guide](../EDITOR_AND_CAMPAIGN.md), [release evidence](../playtests/release-1.3.2.md), [update contract](../UPDATES.md), README и протоколах плейтестов. RC-022 color baseline, visual reference, authored-values audit и overlay contract использованы как история цветового pipeline и ограничения retuning; старые OpenGL-команды из них не являются текущим workflow.
 
 Первоначальный план сверял model/mesh/import/build contracts, manifest, save parser, движение rover, CMake presets и отчёты E-004. Пересмотр 2026-10-04 использует текущие collision/player/combat/interaction/enemy callers, владельца `LevelSession`, static-prop authoring и записи E-005–E-009. Новая сборка и игровой проход при пересмотре не выполнялись.
 
@@ -721,7 +721,7 @@ Jolt уже выбран в [dependency policy](../DEPENDENCY_STACK.md#4-physics
 ### N1 — закончить первый native content workflow
 
 **Статус:** `done` — E-005, 2026-10-02; evidence и команды в
-[roadmap](../tickets/E-005.md#e-005--native-комната-n1).
+[roadmap](engine-evidence.md#e-005).
 
 Создать небольшую проверочную комнату существующим TOML/editor-процессом: несколько статических GLB-моделей, повторные экземпляры общей модели, разные transforms и несколько поддерживаемых материалов. Один из props должен иметь игровую функцию или помогать ориентированию; остальные проверяют повторное использование и масштаб. AABB коллизия на этом этапе остаётся явно authored.
 
@@ -745,7 +745,7 @@ bad-product rollback/recovery и standalone ZIP. F7 применяется в о
 **Статус:** `done` для выбранного native material consumer: E-006 tangent/normal map
 и E-007 roughness/metalness factors (2026-10-03). `power_cabinet` использует окрашенную
 сталь и открытый металл с GGX/Smith/Schlick, product v3 читает старые v1/v2 с прежним
-освещением. Evidence в [roadmap](../tickets/E-007.md#e-007--roughnessmetalness-n2).
+освещением. Evidence в [roadmap](engine-evidence.md#e-007).
 В исходном E-007 эти карты шкафу не требовались. Текущий importer v5 поддерживает
 MR/AO/emissive maps в объёме IMG-01–06; alpha остаётся неподдерживаемой с явным
 отказом. Отдельного TextureAsset пока нет; images встроены в model product.
@@ -776,7 +776,7 @@ SH9 sampling. Debug build, unit/content/graphics, before/after и RenderDoc пр
 
 ### N4 — произвольная статическая коллизия через Jolt
 
-**Порядок:** E-010 → E-011 → E-012 → E-013 → E-014 → G-012. Критерии и единственные фактические статусы — в [roadmap](../tickets/E-010.md#e-010--общие-world-queries-поверх-aabb-n41). E-015 — условное продолжение по surface feedback.
+**Порядок:** E-010 → E-011 → E-012 → E-013 → E-014 → G-012. Критерии и единственные фактические статусы — в [roadmap](engine-evidence.md#e-010). E-015 — условное продолжение по surface feedback.
 
 1. **N4.1 / E-010 (M):** один конкретный RelayCore-owned query contract поверх действующих AABB. Перенести world blockers combat/LOS/interaction и collision inputs игрока/rover, сохранить math и выбор actor targets. Raycast, sweep/overlap вводить под текущие callers; typed hit хранит нужные fraction/distance, normal, surface и identity. Маски отражают существующие различия запросов. Контракт не требует virtual interface или backend registry.
 2. **N4.2 / E-011 (M):** Jolt за этой границей, сначала static boxes/triangle fixture и ray/shape queries. `PhysicsWorld` принадлежит lifetime активного уровня: staged preparation в `LevelSessionBuilder`, передача владельцу игрового мира при activation. `Application` не становится владельцем collision сцены; `JPH::*` не выходят в gameplay/formats. До принятой parity backend остаётся ограничен fixture.
@@ -833,13 +833,13 @@ G-001 остаётся отдельным незавершённым измер�
 
 Запись ниже предшествует продолжению E-015/E-017/G-013/G-014. Указания «сейчас нет» и «E-015 deferred» описывают тот момент и не задают текущую очередь; следующий implementation ticket указан в roadmap.
 
-**N0 / интеграционная проверка, 2026-10-07:** прежние import blockers сняты без новых source/content правок. Переиспользованы актуальные optimized products; staging и целевые targets собраны, SHA-256 20 моделей и model/collision pairing проверены. Content/native/collision **58/58**, asset-tooling **2/2**, SDL/Vulkan lifecycle и G-012 **2/2** без пропусков; Check Map valid=true, warnings=0, новые кадры просмотрены. Graphics — `validation=false`, нового профиля нет; Debug bake не завершался. Команды, reports и границы evidence — в [карточке G-012](../tickets/G-012.md#g-012--короткий-игровой-участок-с-native-collision-n46). Безусловных implementation tickets с выполненными зависимостями сейчас нет; следующий критерий G-012 — новый игрок, E-015 остаётся условным.
+**N0 / интеграционная проверка, 2026-10-07:** прежние import blockers сняты без новых source/content правок. Переиспользованы актуальные optimized products; staging и целевые targets собраны, SHA-256 20 моделей и model/collision pairing проверены. Content/native/collision **58/58**, asset-tooling **2/2**, SDL/Vulkan lifecycle и G-012 **2/2** без пропусков; Check Map valid=true, warnings=0, новые кадры просмотрены. Graphics — `validation=false`, нового профиля нет; Debug bake не завершался. Команды, reports и границы evidence — в [карточке G-012](gameplay-evidence.md#g-012). Безусловных implementation tickets с выполненными зависимостями сейчас нет; следующий критерий G-012 — новый игрок, E-015 остаётся условным.
 
 **G-012 / N4.6 — `awaiting_playtest`.** E-010–E-014 завершены; технический consumer «Реле мастерской» выполнен 2026-10-07. Rover проходит под native-столом, общий AABB блокирует тот же путь; два оружия, turret, реле/выход, objective/save и editor/lifecycle проверены. Debug: content 36/36, editor/irradiance/physics 47/47, graphics 2/2; optimized G-012 3/3. [First-use/warm профиль](../profiling/G-012-2026-10-07.md) фиксирует CPU/GPU/query/draw/upload/present/wait costs трёх состояний на RTX 4060 Ti; непрерывный rendered маршрут человека не измерен. Следующая приёмка — [новый игрок без подсказок](../playtests/G-012-2026-10-07.md), время, смерти, выбор оружия и читаемость проёма. E-015 остаётся deferred до конкретной feedback-потребности; N4 не объявлен принятым по автотесту. G-011 передаётся новому игроку, когда автор возобновит человеческую проверку; G-011/H-008/H-009 сохраняют статусы. Архивы создавать только по прямой просьбе.
 
-E-014 выполнен 2026-10-07: мастерская назначает native product/AABB с pairing validation и undo/save/reload; overlay и ray/box queries показывают geometry, hit/normal, surface/layer и authored identity. Inspector поддерживает native mesh и pin restoration; product inspection проверяет существующие receipts и staged collision/model. Debug: 106/106 targeted checks, включая SDL/Vulkan lifecycle и выбор collision щелчком; opening/support/selected captures просмотрены. Lighting inputs и rcprobe bytes сохранены, повторный bake не запускался. Evidence и ограничения — в [карточке E-014](../tickets/E-014.md#e-014--collision-authoringdebug-и-asset-inspection-n45).
+E-014 выполнен 2026-10-07: мастерская назначает native product/AABB с pairing validation и undo/save/reload; overlay и ray/box queries показывают geometry, hit/normal, surface/layer и authored identity. Inspector поддерживает native mesh и pin restoration; product inspection проверяет существующие receipts и staged collision/model. Debug: 106/106 targeted checks, включая SDL/Vulkan lifecycle и выбор collision щелчком; opening/support/selected captures просмотрены. Lighting inputs и rcprobe bytes сохранены, повторный bake не запускался. Evidence и ограничения — в [карточке E-014](engine-evidence.md#e-014).
 
-E-012/E-013 выполнены 2026-10-07: `.rccollision` v1 с compiler/receipts/staging и явным `prop_static.collision_asset`; native geometry подключена к movement, shots, LOS и focus. Box trajectories сохранены точно на 120 Hz; mesh использует sweeps. Debug: 120 unit, 31 physics и 33 content checks прошли; финальный native/lifecycle прогон 4/4, ASan physics 31/31. Snapshot/continue, editor preview, transition, reload rollback/recovery, death/respawn и teardown проверены на shared fixture. Обычные карты остаются AABB без явного opt-in. Evidence и ограничения — в [карточке E-013](../tickets/E-013.md#e-013--mesh-world-movementquery-parity-и-lifecycle-n44), contract — в [COLLISION_ASSETS.md](../COLLISION_ASSETS.md). Человеческий проход и performance этим не закрываются.
+E-012/E-013 выполнены 2026-10-07: `.rccollision` v1 с compiler/receipts/staging и явным `prop_static.collision_asset`; native geometry подключена к movement, shots, LOS и focus. Box trajectories сохранены точно на 120 Hz; mesh использует sweeps. Debug: 120 unit, 31 physics и 33 content checks прошли; финальный native/lifecycle прогон 4/4, ASan physics 31/31. Snapshot/continue, editor preview, transition, reload rollback/recovery, death/respawn и teardown проверены на shared fixture. Обычные карты остаются AABB без явного opt-in. Evidence и ограничения — в [карточке E-013](engine-evidence.md#e-013), contract — в [COLLISION_ASSETS.md](../COLLISION_ASSETS.md). Человеческий проход и performance этим не закрываются.
 
 ### Проверка каждой итерации
 

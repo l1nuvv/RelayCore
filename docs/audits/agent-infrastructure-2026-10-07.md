@@ -42,9 +42,9 @@ P0 не выявлен. Реализованные изменения относ
 | `README.md` | Human onboarding/links, читается по необходимости | Некоторые описания возможностей исторические | Навигация, вторичный источник |
 | `docs/DEVELOPMENT.md` | Setup, tests, profiling, Vulkan capture, native asset procedures | Много dated examples и version/path assumptions; сверять с source | Основной owner процедур |
 | `docs/PLAYABLE_SLICE_ROADMAP.md` | Queue/status/selected ticket при gameplay/milestone работе | Исторические команды и текущие статусы сосуществуют | Authoritative queue; читать intro/table/ticket |
-| `docs/PROJECT_PLAN.md` | Multi-stage programme и handoff | Уже решает постоянное planning; одна ссылка на удалённый skill исправлена | Сохраняется, не вводить конкурирующий план |
+| `docs/history/project-planning-2026-09-29--10-10.md` | Multi-stage programme и handoff | Уже решает постоянное planning; одна ссылка на удалённый skill исправлена | Сохраняется, не вводить конкурирующий план |
 | `docs/ENGINE_ARCHITECTURE_REFERENCE.md` | Material architecture/capability changes | Future targets не являются текущими capabilities | Ownership/dependency boundaries |
-| `docs/VULKAN_MIGRATION_PLAN.md` | Named gate/historical parity evidence | Migration завершена; старые GL команды не текущий workflow | Conditional evidence, не стартовая очередь |
+| `docs/history/vulkan-migration.md` | Named gate/historical parity evidence | Migration завершена; старые GL команды не текущий workflow | Conditional evidence, не стартовая очередь |
 | `docs/DEPENDENCY_STACK.md` | Dependency/subsystem foundation decisions | Snapshot versions устаревают, manifest/overlays authoritative | Запрещает раннее внедрение будущего stack |
 | `docs/ART_DIRECTION.md`, `docs/art/occult-facility-style-board.png` | Visual vocabulary/style board при art work | Proposed scene не task authorization | Единственный owner визуального направления |
 | `docs/ARCHITECTURE.md` | Поиск runtime/module ownership | Проверять current code; не загружать перед каждой правкой | Краткая карта системы |

@@ -1,6 +1,22 @@
 # Архитектура RelayCore
 
-Текущие runtime owners, update/frame flow, paths и failure policies. Планы и статусы — [roadmap](PLAYABLE_SLICE_ROADMAP.md) и [renderer-план](RENDERER_MODERNIZATION_PLAN.md); запуск и диагностика — [DEVELOPMENT](DEVELOPMENT.md).
+Текущие runtime owners, update/frame flow, paths и failure policies. Очередь и приёмка находятся в [roadmap](PLAYABLE_SLICE_ROADMAP.md), запуск и диагностика — в [DEVELOPMENT](DEVELOPMENT.md).
+
+## Где реализовать изменение
+
+| Задача | Владелец и граница | Ближайшая проверка |
+| --- | --- | --- |
+| Жизненный цикл приложения, настройки, события | `src/relaycore/app`, `src/relaycore/platform`, `EngineServices`; игровые переходы через `src/relaygame/demo_game*.cpp` | window/audio lifetime, graphics.game_lifecycle |
+| Авторинг карты, связи сущностей | `src/relaycore/world/blockout_loader*` выдаёт `BlockoutLevel`; `src/relaygame/level_session_builder.cpp` строит типизированный runtime и валидирует игровые связи | level_check, content и game runtime tests |
+| Игровой цикл, управление, интеракции, боевые правила | `src/relaygame/game_world_runtime*`, `player_controller*`, `mission_runtime`, `usable_interaction`, `src/relaycore/gameplay` для переиспользуемых door/trigger/combat primitives | game/physics tests и через настоящее окружение |
+| AI, navigation, guardian, swap | `src/relaygame/enemy_runtime.cpp`, `enemy_navigation.cpp`, `containment_encounter.cpp`, `game_world_runtime_swap.cpp`, `discharge.h`; запросы через `physics::WorldQuery` | игровое состояние, траектория/LOS и combat invariants |
+| Представление уровня и ресурсов | `world_scene_renderer*` и `world_environment` в игре; `src/relaycore/render` владеет GPU и нативными CPU model/texture data | graphics, модели, bake products и фактическая сцена |
+| Collision | `src/relaycore/physics`, `world_collision`, `LevelSessionBuilder`; [контракт](COLLISION_ASSETS.md) | unit physics, lifecycle, collision products |
+| Audio | `src/relaycore/audio/audio_system*` — playback; `world_audio_zones`, `game_world_runtime_feedback` — authored zones и gameplay cues | audio lifetime/gameplay tests и в сцене с наушниками |
+| Player UI | `src/relaycore/render/player_ui*` и `vulkan_rml_renderer`; `demo_game_menu` и `game_world_runtime_hud` поставляют presentation/actions | graphics.player_ui, game lifecycle |
+| Кампания/прогресс/редактор | `demo_game_progress`, `demo_game_transition`, `save_game`, `runtime_model`, `level_editor*`; [authoring](EDITOR_AND_CAMPAIGN.md) | level transition, content/editor round trip, save/game lifecycle |
+| Asset build/install | `tools/model_import*`, `tools/collision_compile.cpp`, `tools/*_bake_main.cpp`, CMake staging; [модели](MODEL_ASSETS.md), [ошибки и пути](#runtime-paths) | tooling asset, shader, fixture tests |
+| Выпуск и обновления | `scripts/release*.ps1`, `publish-release.ps1`, `package-playtest.ps1`, `game_updates`, `tools/updater` | [release contract](UPDATES.md) |
 
 ## Player UI ownership (RmlUi 6.3)
 
@@ -57,7 +73,7 @@ main
 | `WorldSceneRenderer` | подготовленная геометрия и представление объектов карты; общие ресурсы моделей заимствуются из кэша `Renderer` |
 | `LevelEditor` | документ, история правок и подготовленная сцена редактора; документ живёт между пробными запусками |
 
-`RelayGame::runtime` собирает игровой код один раз для приложения и проверок. Движок не включает заголовки игры. Задания (`mission_runtime`), снимки сессии (`runtime_model`) и правила предметов (`usable_interaction`) принадлежат игре; геометрические запросы, ввод и базовые механизмы дверей остаются в `relaycore`.
+`RelayGame::runtime` собирает игровой код один раз для приложения и проверок. Зависимость односторонняя: `RelayGame::runtime` использует `RelayCore::engine`, движок не включает заголовки игры. Задания (`mission_runtime`), снимки сессии (`runtime_model`) и правила предметов (`usable_interaction`) принадлежат игре; геометрические запросы, ввод и базовые механизмы дверей остаются в `relaycore`.
 
 Экран задаёт режим ввода и паузы через `DemoGame::change_screen`. Обычный путь: меню → игра → пауза → игра/меню. При входе в редактор исходная сессия, сцена, время и фонарик временно сохраняются в `EditorReturnState`. Пробная сессия создаётся отдельно; F11 возвращает к документу, закрытие редактора возвращает к исходному экрану и сессии.
 
@@ -65,15 +81,29 @@ main
 
 `Renderer` уничтожается до `Window`. При shutdown сначала завершается presentation и освобождается swapchain, затем scene backend и его preview descriptors, затем RmlUi context/resources и ImGui. Vulkan device и SDL window остаются живы до освобождения этих ресурсов. CPU mesh/texture data общие и неизменяемые; backend хранит weak references к источникам и удаляет устаревшие GPU cache entries после завершения scene fence.
 
+## Gameplay runtime, AI и audio
+
+`BlockoutLevel` хранит авторские solids/entities, включая class, position, angles и properties. Builder преобразует эти данные в отдельные typed vectors дверей, триггеров, usable/pickup, опасностей, противников и выходов. `RuntimeObjectRegistry` связывает door/trigger/usable IDs с kind, storage index и authored source. Runtime/save применяет registry signature и fingerprint. При изменении исходной identity возможна несовместимость сохранения, поэтому проверять старый snapshot и точную семантику миграции.
+
+`GameWorldRuntime` владеет `PlayerController` и фиксированной симуляцией. Дискретный ввод защёлкивается до ближайшего fixed step, который потребляет действие один раз. На tick сначала обновляется combat timing, у живого игрока при наличии допустимого swap revalidate выполняется обмен, затем movement, focus, выбор оружия и fire, use/trigger, продвижение дверей, guardian и обычные enemy threats; расчёт discharge и последующее состояние здоровья/миссии входят в тот же runtime. Камера и presentation обновляются на обычном frame после fixed steps. При паузе runtime не симулируется. Не делать правила боя зависимыми от количества кадров или shader/HUD timers.
+
+`enemy_navigation` подготавливает bounded route graph из авторских точек, поддержанной геометрии и footprint. Двери и акторы остаются live blockers. `enemy_runtime` хранит здоровье, режим (включая windup/recovery), aim и pose; при восстановлении расчёт маршрута, поиск и визуальные traces пересчитываются. `containment_encounter` отдельно моделирует движение и состояния Хранителя/сдерживания. Правила размещения routes и pickup — в [EDITOR_AND_CAMPAIGN](EDITOR_AND_CAMPAIGN.md#chapter-enemy-routes-g-019-c). Текущая AI navigation ограничена авторскими маршрутами, без общей navmesh.
+
+`game_world_runtime_swap.cpp` выбирает и проверяет цель по текущему миру, включая range, свободное место для обеих сторон и support. Повторная проверка непосредственно в fixed step защищает от изменения препятствий. При успешном swap обновляются оба размещения, cooldown и история рендера. Relay вооружается только при загрузке `countercurrent.toml`. Особые правила `Discharge` принадлежат этой механике. Проверяемые условия обмена включают 16 м дальности, LOS, устойчивую опору, свободные bounds обоих тел и повторную проверку цели. Cooldown после успеха — 4 секунды.
+
+Audio backend владеет устройством, lifetime miniaudio, one-shots (включая эксклюзивные каналы источников), loop fades, отдельными пространственными loops, listener transform и master volume. Игровой runtime выбирает событие, cue, позицию и gain; шаги/приземление используют свойства поверхности, ambience zones принадлежат `world_audio_zones` (bounds, priority, targets, gain). Переходы и выход из gameplay останавливают one-shots/loops, пересоздание сессии заново применяет authored audio state. Служебные fade loops могут идти по PCM clock, чтобы загрузка не замораживала звук. Runtime работает без инициализированного audio backend. Geometry-aware acoustics остаётся дальнейшей возможностью.
+
 ## Сохранение и локальный повтор встречи
 
 [`SavedGame`](../src/relaygame/save_game.h) содержит `RuntimeLevelSnapshot`, player pose/motion, отпечаток карты, время игры, фонарик, состояния подвижных противников и плоскую историю неактивных карт. Запись использует формат 5; parser принимает 1–5. Формат 5 добавляет состояние сдерживания G-019. Выбранное оружие входит в snapshot; форматы 1–3 выбирают точное оружие, форматы 4–5 требуют допустимый выбор и наличие дробовика в инвентаре при его выборе. Применение дополнительно проверяет fingerprint, состав противников и совместимость runtime snapshot. Поэтому поддержка чтения старой версии не означает возможность продолжить любую старую карту.
 
-`DemoGame` владеет дисковым прогрессом и историей посещённых карт. `save_progress` записывает разрешённую игровую сессию; editor/preview и пробный запуск выбранного маршрута не записываются. История переходов пробного маршрута живёт только в памяти; он не создаёт и не заменяет слот кампании. Состояние смерти также сохраняется вместе с оставшимся временем до respawn: выход во время смерти не откатывает мир к предыдущему сохранению. После «Продолжить» завершается ожидание и игрок возвращается к spawn с полным здоровьем. Автосохранение срабатывает при смене задания, через 25 секунд, при паузе и выходе. Смерть сохраняет задачи, устройства и состояние врагов; это не откат к дисковому checkpoint. Текущий формат сохранения — 5.
+`DemoGame` владеет дисковым прогрессом и историей посещённых карт. `save_progress` записывает разрешённую игровую сессию; editor/preview и пробный запуск выбранного маршрута не записываются. История переходов пробного маршрута живёт только в памяти; он не создаёт и не заменяет слот кампании. Состояние смерти также сохраняется вместе с оставшимся временем до respawn: выход во время смерти не откатывает мир к предыдущему сохранению. После «Продолжить» завершается ожидание и игрок возвращается к spawn с полным здоровьем. Автосохранение срабатывает при смене задания, через 25 секунд, при паузе и выходе. Смерть сохраняет задачи, устройства и состояние врагов; это не откат к дисковому checkpoint. Для G-023 есть отдельная проверяемая миграция старого containment snapshot в `remap_pre_g023_containment_save`: ожидаемые fingerprints, registry identity и состав объектов проверяются до переноса IDs. Общий формат сохраняется.
 
 F9 создаёт `EncounterSnapshot`: полный `SavedGame` текущей карты, время сцены и состояния эффектов окружения. F10 подготавливает восстановление на копии `GameWorldRuntime`, проверяет камеру и только затем заменяет runtime. Восстанавливаются движение и взгляд игрока, здоровье/тайминги боя, rover state, двери, предметы, миссия, simulation tick, фонарик и фазы оборудования. Краткие трассеры, hit confirmation и feedback устройств от отброшенной попытки очищаются. Ошибки подготовки публикуются в iteration diagnostics и сохраняют прежнюю активную сессию.
 
 Локальный снимок принадлежит `DemoGame`, живёт только в памяти и сбрасывается при смене сессии или входе в редактор. Обработчики F9/F10 не вызываются в editor preview. Команда снимка обрабатывается до записи прогресса в этом кадре; после успешной команды синхронизируются счётчики autosave. Штатные последующие автосохранения и выход продолжают работать. Формат `progress.toml` ради локального повтора не менялся.
+
+Ограничение Countercurrent: текущие `SavedGame` и `EncounterSnapshot` не содержат cooldown обмена, discharge phase и признак перемещённого врага `displaced`. Обычная подготовка сессии начинает эти состояния заново, restore сохраняет только существующие snapshot поля и сбрасывает `displaced`. Полное восстановление экспериментальной механики потребует отдельной проверяемой совместимости, если она станет частью кампании.
 
 ## Frame flow
 
@@ -201,8 +231,8 @@ upload and descriptors. Inside its bounds, box-projected GGX IBL replaces SH
 specular; material AO attenuates indirect illumination only. Capture/staleness
 inputs are documented in [RENDERING](RENDERING.md#static-reflection-probes-img-02). Lightmaps and dynamic reflections
 remain separate capabilities. IMG-06 adds native v5 emissive
-textures/factors; the reader accepts products v1–5.
+textures/factors. Compiler now writes v6 with validated meshlet data for optional mesh-shader submission; reader accepts products v1–6. [Model contract](MODEL_ASSETS.md).
 
-Долгосрочные engine/world/render constraints находятся в `ENGINE_ARCHITECTURE_REFERENCE.md`, порядок перехода — в `VULKAN_MIGRATION_PLAN.md`, approved third-party foundations и staged vcpkg policy — в `DEPENDENCY_STACK.md`. Эти документы задают направление и границы, а фактические этапы интеграции фиксирует roadmap.
+Границы расширения возможностей описывает [engine reference](ENGINE_ARCHITECTURE_REFERENCE.md), решения по библиотекам — [dependency stack](DEPENDENCY_STACK.md). Датированные результаты migration/renderer работ находятся в [history](history/) и [renderer](renderer/).
 
 `physics::WorldQuery` обслуживает combat/LOS/focus и movement. Карты без native collision сохраняют AABB backend. Если `prop_static` явно задаёт collision product, `LevelSessionBuilder::build()` загружает отдельный `.rccollision`, проверяет pairing с моделью, применяет placement transform и создаёт immutable Jolt `PhysicsWorld` вместе с world colliders. Render triangles не становятся коллизией автоматически. `GameWorldRuntime` получает shared ownership при activation; копии prepared session разделяют immutable collision data, queries не выносят Jolt handles за границу physics. `Application` collision сценой не владеет. Контракт авторинга, компиляции и staging — в [COLLISION_ASSETS.md](COLLISION_ASSETS.md).

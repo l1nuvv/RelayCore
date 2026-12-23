@@ -28,11 +28,11 @@ Native v5 emissive texture/factor, old readers and powered/off crosshead plate; 
 
 ## VIS-47
 
-Проверены 71 source/export owner и model receipt/product/staged SHA256 в Debug/optimized; native collision pairing актуален, девять карт проходят Check Map без warnings. Правило проверки сохраняется для будущих изменений; [scope и evidence](../VISUAL_REVAMP_AUDIT.md#vis-47--vis-50--проверка-pipeline-и-документации-2026-10-09)
+Проверены 71 source/export owner и model receipt/product/staged SHA256 в Debug/optimized; native collision pairing актуален, девять карт проходят Check Map без warnings. Правило проверки сохраняется для будущих изменений; [scope и evidence](../audits/VISUAL_REVAMP_AUDIT.md#vis-47--vis-50--проверка-pipeline-и-документации-2026-10-09)
 
 ## VIS-50
 
-Уточнены lab_bench metallic/roughness opt-in, Vulkan atlas UV convention и отдельная native collision; DEVELOPMENT описывает текущий manifest и checker без упаковки. [Evidence](../VISUAL_REVAMP_AUDIT.md#vis-47--vis-50--проверка-pipeline-и-документации-2026-10-09)
+Уточнены lab_bench metallic/roughness opt-in, Vulkan atlas UV convention и отдельная native collision; DEVELOPMENT описывает текущий manifest и checker без упаковки. [Evidence](../audits/VISUAL_REVAMP_AUDIT.md#vis-47--vis-50--проверка-pipeline-и-документации-2026-10-09)
 
 ## VIS-43
 

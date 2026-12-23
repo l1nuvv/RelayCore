@@ -10,7 +10,7 @@
 Кампания завершается после сдерживания Хранителя и прохода через зал к выходу.
 
 В списке можно выбрать более позднюю главу как начало прохождения; её выход
-также ведёт дальше по этой цепочке. Полигоны, native fixtures и редакторские
+также ведёт дальше по этой цепочке. «Встречный ток» — отдельный эксперимент. «Узел связи» (`signal_exchange`), «Шлюзовая галерея» (`sluice_gallery`) и «Сервисная шахта» (`service_shaft`) доступны только как пробные маршруты. Попытка имеет время/личный лучший результат текущего процесса и отдельную историю в памяти, без записи в слот кампании. Enter при существующем прогрессе продолжает кампанию. Полигоны, native fixtures и редакторские
 образцы остаются самостоятельными. «Продолжить» восстанавливает текущую карту,
 инвентарь, оружие, здоровье и состояния посещённых карт. Внутри «Двух секторов»
 сохранён обратный переход из насосной в мастерскую; входы не совпадают с выходами.
@@ -31,7 +31,7 @@
 
 ## Создать комнату
 
-Глава **«Контур охлаждения»** доступен в меню новой игры.
+Глава **«Контур охлаждения»** доступна в меню новой игры.
 Его source — `assets/levels/cooling_loop.toml`: существующие props, две линии подхода,
 аварийная перегородка, изоляция утечки, запуск контура и служебный выход.
 После изоляции retry сохраняет мир и возвращает к сервисному пульту.
@@ -107,7 +107,7 @@ Retry entry проверяется при подготовке: вне solid/nat
 текущей карты. Отсутствующий файл, вход, ресурс, несовместимое состояние карты или
 заблокированный вход дают ошибку на паузе. Ошибка подготовки не заменяет сохранение.
 
-Формат сохранения 5 содержит активную карту, состояние сдерживания и плоский список посещённых карт; parser читает версии 1–5.
+Формат и проверка совместимости — [save contract](ARCHITECTURE.md#сохранение-и-локальный-повтор-встречи).
 Формат 1 читается с пустой историей. Изменение уже сохранённой геометрии/сущностей
 может сделать прогресс несовместимым — загрузчик сообщает об этом явно.
 После переноса пользовательской папки прежнее сохранение прохождения не найдёт карты
@@ -115,6 +115,38 @@ Retry entry проверяется при подготовке: вне solid/nat
 Игровые реакции используют существующие `UsableActionKind`, `TriggerActionKind` и
 `MissionStepKind`; отдельных runtime-классов для этих двух карт нет.
 
-Проверено: целевая Debug-сборка; 20 тестов редактора, сохранений и подготовки уровня;
+Историческая приёмка исходной связи двух секторов включала целевую Debug-сборку, 20 тестов редактора, сохранений и подготовки уровня и
 графический сценарий с переносом ключа, возвратом, перезапуском, ошибкой перехода
 и сохранением двух документов. Кадры обеих карт и редактора просмотрены.
+
+## Chapter enemy routes (G-019-C)
+
+`enemy_rover` optionally names a `route`; `enemy_shooter` requires one.
+Matching `enemy_route_point` entities use the same `route` string and feet
+origins on one flat floor (within 8 cm of the enemy's floor). The game tests
+connections against full rover footprint, floor support and current doors.
+Countercurrent may additionally declare `swap_route`, whose points become
+available after displacement; path segments can follow stair treads with
+actual movement and ground probes. A route must contain a primary point,
+and the combined primary and swap points are limited to 16. Missing,
+oversized and nonflat primary routes fail session construction with the enemy
+index and reason. Enemies without a route retain direct pursuit. These authored
+encounter routes remain a bounded alternative to a general navmesh.
+
+Shooters use the existing saved enemy states: windup 0.7 s with fixed aim,
+one 12 m shot, and recovery 0.95 s. A lost target prompts a reachable firing
+position and then a search of the last-known position. Path/search/trace are
+transient and reset on restore; enemy health/position/aim/mode/timer retain
+the version-5 save contract. The editor displays shooters and route points
+and preserves their properties through save/load.
+
+## Pickup presentation (VIS-36)
+
+`gameplay_entity` with `kind = pickup` may specify a finite `pickup_surface_y`
+world height for the existing shotgun/fuse presentation. This is the visible
+support plane, separate from the interaction `origin`/`size`. The renderer rests
+the bare shotgun on its side and the fuse on its end-cap radius, 2 mm above that
+plane. When absent, the bottom of the authored visual bounds is the support.
+The field is excluded from save fingerprints, like `panel_style`; collision,
+focus bounds, reach and consumed state retain their existing owners. Bench,
+cooling, pressure and power placements use their actual authored worktop heights.

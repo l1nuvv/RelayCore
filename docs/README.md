@@ -1,50 +1,29 @@
 # Документация RelayCore
 
-Начните с нужной строки; читать весь комплект для узкой задачи не требуется. Source/presets/tests/runtime — первичное evidence, документы объясняют контракты и сохраняют решения. Версия продукта находится в [VERSION](../VERSION).
+Игрок исследует научно-промышленный комплекс, переживает бой и решает задачу оборудованием. В «Контуре сдерживания» понять устройство зала не менее важно, чем попасть в цель. Чтобы понять игру, начните с [игрового цикла](GAMEPLAY_PLAN.md#игровой-цикл-и-прогрессия) и [кадров](ART_DIRECTION.md#игровые-визуальные-ориентиры). Для конкретного изменения выберите одну строку ниже.
+
+**[Единый roadmap](PLAYABLE_SLICE_ROADMAP.md)** определяет приоритет, зависимости и приёмку. По ID найдите строку, затем при необходимости откройте протокол. [Ближайшее решение](PLAYABLE_SLICE_ROADMAP.md#эксперимент) · [Основная глава](PLAYABLE_SLICE_ROADMAP.md#основная-глава) · [Весь цикл](PLAYABLE_SLICE_ROADMAP.md#от-прототипа-до-сопровождения).
 
 ## Выбор документа по задаче
 
-| Задача | Основной источник | Читать дополнительно при необходимости |
+| Задача | Где принимается решение | Как выполнить или проверить |
 | --- | --- | --- |
-| Запустить игру / узнать управление | [README](../README.md), [инструкция игроку](PLAYTEST_GUIDE.txt) | [Editor/campaign](EDITOR_AND_CAMPAIGN.md) для переходов и сохранений |
-| Собрать, проверить или диагностировать | [DEVELOPMENT](DEVELOPMENT.md) | [Build timing](BUILD_TIME_ANALYSIS.md), [verify skill](../.agents/skills/relaycore-verify/SKILL.md) |
-| Оптимизация всего проекта, FPS и frame pacing | [H-008: полный поэтапный план](tickets/H-008.md#h-008-remaining) | [Измерения и эксперименты](profiling/H-008-2026-10-14.md), [profile skill](../.agents/skills/relaycore-profile/SKILL.md) |
-| Gameplay/content ticket | [Roadmap: статусы и ссылки на карточки](PLAYABLE_SLICE_ROADMAP.md) | [Стратегия](PROJECT_PLAN.md), соответствующий playtest/report |
-| VK14 milestone | [Renderer plan: очередь и gates](RENDERER_MODERNIZATION_PLAN.md) | [Execution reports](renderer/), нужные runtime owners и graphics checks |
-| Текущие runtime owners / порядок кадра / paths | [ARCHITECTURE](ARCHITECTURE.md) | [DEVELOPMENT](DEVELOPMENT.md) для запуска и диагностики |
-| Новая engine capability / Source 2 boundary | [ENGINE_ARCHITECTURE_REFERENCE](ENGINE_ARCHITECTURE_REFERENCE.md) | [DEPENDENCY_STACK](DEPENDENCY_STACK.md) при выборе библиотеки |
-| Добавить или изменить зависимость | [DEPENDENCY_STACK](DEPENDENCY_STACK.md) | Точные pins: [manifest](../vcpkg.json) и repository overlays |
-| GLB/import/native product/staging | [MODEL_ASSETS](MODEL_ASSETS.md) | [Collision](COLLISION_ASSETS.md), asset declarations и receipts |
-| Material, lighting, HDR, probes | [RENDERING](RENDERING.md) | [ART_DIRECTION](ART_DIRECTION.md), выбранный renderer milestone |
-| RML/RCSS, player UI | [DEVELOPMENT: UI](DEVELOPMENT.md#игровой-ui-rmlui-63) | [Runtime ownership](ARCHITECTURE.md#player-ui-ownership-rmlui-63), [UI ticket](tickets/VIS-43-46.md) |
-| Карты, редактор, кампания, save/transition | [EDITOR_AND_CAMPAIGN](EDITOR_AND_CAMPAIGN.md) | [Полигон](DEVELOPMENT.md#испытательный-полигон), [collision contract](COLLISION_ASSETS.md) |
-| Художественное решение / внешний ресурс | [ART_DIRECTION](ART_DIRECTION.md), [ASSET_SOURCES](ASSET_SOURCES.md) | [Design references](DESIGN_REFERENCES.md), source records конкретного asset |
-| Подготовить/опубликовать выпуск или updater | [UPDATES](UPDATES.md) | Протокол выбранного выпуска в [playtests](playtests/) |
+| Запуск, ввод и маршруты | [Быстрый старт и управление](../README.md) | [Инструкция игроку без решения](PLAYTEST_GUIDE.txt) |
+| Бой, исследование, новая встреча | [Игра и мир](GAMEPLAY_PLAN.md), [граница канона](GAMEPLAY_PLAN.md#границы-лора-и-решения-автора) | [Playtest](../.agents/skills/relaycore-playtest/SKILL.md), при необходимости [дизайнерские источники](DESIGN_REFERENCES.md) |
+| Помещение, противник, предмет, звук | [Назначение в мире](GAMEPLAY_PLAN.md#логика-помещений-и-предметов), [семейство модели](ART_DIRECTION.md#семейства-моделей) | [Art direction](../.agents/skills/relaycore-art-direction/SKILL.md), [приёмка в игре](ART_DIRECTION.md#художественная-приёмка) |
+| Создать и поставить модель | [Модели и импорт](MODEL_ASSETS.md), [коллизия](COLLISION_ASSETS.md) | [Правила авторинга](AGENT_TASK_GUIDE.md#authored-content-and-assets), [Blender](../.agents/skills/relaycore-blender/SKILL.md) для формы, [Assets](../.agents/skills/relaycore-assets/SKILL.md) для поставки, [источники](ASSET_SOURCES.md) для внешних ресурсов |
+| Карта, редактор, переход, Continue | [Кампания и сохранения](EDITOR_AND_CAMPAIGN.md) | [Технический полигон](DEVELOPMENT.md#испытательный-полигон) |
+| Gameplay runtime, AI, звук, физика, границы кадра | [Владельцы кода](ARCHITECTURE.md#где-реализовать-изменение) | [Ограничения расширений](ENGINE_ARCHITECTURE_REFERENCE.md), [зависимости](DEPENDENCY_STACK.md) при смене стека |
+| HUD, меню и ввод | [Авторинг RmlUi](DEVELOPMENT.md#игровой-ui-rmlui-63) | [RmlUi](../.agents/skills/relaycore-rmlui/SKILL.md) |
+| Материал, свет, тени, отражения и HDR | [Рендеринг](RENDERING.md) | [Эталоны](../tests/graphics-baselines/README.md), [цветовые замеры](color_pipeline_baseline.md) |
+| Ошибка GPU или вывода кадра | [Владение Vulkan](ARCHITECTURE.md#graphics-backend-direction) | [Vulkan investigation](../.agents/skills/relaycore-vulkan-investigate/SKILL.md), [проверки VK14](PLAYABLE_SLICE_ROADMAP.md#vk14) |
+| Производительность | [Метод измерения](AGENT_TASK_GUIDE.md#performance), [профилирование](DEVELOPMENT.md#профилирование) | [Tracy](../.agents/skills/relaycore-profile/SKILL.md), [опыт с SSR](tickets/H-008.md#dec17) |
+| Сборка, диагностика, тесты | [Разработка](DEVELOPMENT.md) | [Выбор проверок](../.agents/skills/relaycore-verify/SKILL.md) |
+| Кандидат, выпуск, updater | [Процедура выпуска](UPDATES.md) | [Условия H-009](PLAYABLE_SLICE_ROADMAP.md#основная-глава), [протоколы](playtests/) |
 
-## Владельцы сведений
+## Где искать доказательства
 
-- **Статус задачи:** gameplay/content — roadmap; VK14 — renderer-план. В обзоре достаточно ссылки, без второй таблицы статусов.
-- **Текущий контракт:** owning runtime/asset/dependency/art документ. Индексы и handoff не переопределяют контракт.
-- **Проверка:** карточка или датированный отчёт с build/source/assets identity, командами, результатами и ограничениями. Старый зелёный запуск не проверяет новое дерево; последующий успешный запуск не стирает первоначальный failure.
-- **Workflow агента:** [AGENTS](../AGENTS.md); подробные требования по типу задачи и компактные форматы task/continuation — [Agent task guide](AGENT_TASK_GUIDE.md). Читать только нужные разделы. Skills добавляют способы выполнения, а не вторую очередь или копию общих правил.
-
-## Детали и история
-
-| Каталог / документ | Что хранится |
-| --- | --- |
-| [tickets](tickets/) | Требования, implementation details и датированные результаты отдельного G/E/H/UI ticket |
-| [renderer](renderer/) | Команды, captures, сравнения, profiling и ограничения выполненного VK14 milestone |
-| [history](history/) | Прежние стратегии D/N/M, исходный slice scope, baseline и журнал |
-| [art](art/), [art-references](art-references/) | Before/after, технические отчёты и авторские visual references |
-| [playtests](playtests/), [profiling](profiling/), [audits](audits/) | Человеческие протоколы, измерения и датированные обзоры |
-| [Combat hit feedback: оценка](audits/combat-hit-feedback-2026-10-16.md), [исходный brief](COMBAT_HIT_FEEDBACK_BRIEF.md) | Предложение доработки боевой реакции и оценка существующего локального кода; не новая очередь реализации |
-| [VULKAN_MIGRATION_PLAN](VULKAN_MIGRATION_PLAN.md) | Завершённые gates OpenGL → Vulkan; прежние GL-команды исторические |
-| [VISUAL_REVAMP_AUDIT](VISUAL_REVAMP_AUDIT.md) | Визуальные observations и исходный scope; текущие статусы берутся из roadmap |
-| [Assessment 2026-10-11](ASSESSMENT_SCOPE_2026-10-11.md), [handoff 2026-10-11](NEXT_STEPS_2026-10-11.md) | Границы исходного статического обзора и ссылки на продолжение |
-| [Graphics baselines](../tests/graphics-baselines/README.md), [RC-022 baseline](color_pipeline_baseline.md) | Authority отдельных samples и численные цветовые проверки |
-
-Пути в командах и code blocks считаются от корня репозитория, если явно не указана другая working directory.
-
-Source/export records рядом с ресурсами: [модели](../assets/models/README.md), [текстуры](../assets/textures/README.md), [графика](../content/graphics/README.md), [звук](../assets/audio/player/README.md), [third-party sources](../content/third_party/). Их provenance и adaptation evidence сохраняются независимо от task status.
-
-`Doxyfile` генерирует API-справочник из README/`src`; `docs/doxygen` — generated output, а не ещё один источник контрактов. Repo-local skills находятся в `.agents/skills`; [Blender sources](../.agents/skills/BLENDER_SOURCES.md) сохраняют их upstream pins.
+- [Карточки](tickets/) содержат специальные сценарии, матрицы и результаты. [Плейтесты](playtests/), [профили](profiling/), [проверки Vulkan](renderer/) и [аудиты](audits/) относятся к указанным версиям. Не переносите на новую сборку ни успех, ни диагноз без проверки. Архивные «следующие шаги» действовали на дату записи.
+- [История](history/) хранит [D/N/M и исходный замысел главы](history/project-planning-2026-09-29--10-10.md), [переход с GL](history/vulkan-migration.md), отчёты по [игре](history/gameplay-evidence.md), [движку](history/engine-evidence.md), [доставке](history/delivery-evidence.md) и [доводке зала](history/containment-2026-12.md). Для конкретной проверки открывайте ссылку из реестра.
+- [Рабочие кадры](art/) и [авторские ориентиры](art-references/) выполняют разные роли. Происхождение и экспорт записываются рядом с [моделями](../assets/models/README.md), [текстурами](../assets/textures/README.md), [графикой](../content/graphics/README.md), [звуком](../assets/audio/player/README.md) и [внешними источниками](../content/third_party/).
+- [AGENTS](../AGENTS.md) задаёт порядок работы. [Руководство](AGENT_TASK_GUIDE.md) уточняет отдельные ограничения. [Версии Blender Skills](../.agents/skills/BLENDER_SOURCES.md) относятся к инструментам. Doxygen генерирует справочник API. Команды выполняются от корня проекта, если не указан другой каталог.
