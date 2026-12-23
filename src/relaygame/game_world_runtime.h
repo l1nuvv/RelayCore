@@ -7,6 +7,7 @@
 #include "relaycore/render/render_diagnostics.h"
 #include "relaycore/world/blockout_level.h"
 #include "relaygame/discharge.h"
+#include "relaygame/relay_exchange_feedback.h"
 #include "relaygame/fixed_simulation_loop.h"
 #include "relaygame/gameplay_input_ownership.h"
 #include "relaygame/level_session_builder.h"
@@ -223,6 +224,11 @@ namespace RelayGame
             return discharge_;
         }
 
+        [[nodiscard]] auto relay_exchange() const noexcept -> const RelayExchangeFeedback&
+        {
+            return relay_exchange_;
+        }
+
         // A snapshot only. Pass the selected id again before acting to reject a different target.
         [[nodiscard]] auto query_swap(std::optional<SwapTargetId> expected = {}) const -> SwapValidation;
         [[nodiscard]] auto try_swap(SwapTargetId id) -> bool;
@@ -317,6 +323,7 @@ namespace RelayGame
             std::filesystem::path brake{};
             std::filesystem::path bolts{};
             std::filesystem::path discharge_track, discharge_lock, discharge_strike;
+            std::filesystem::path relay_contact, relay_arrival;
 
             std::filesystem::path rover_attack{};
             std::filesystem::path turret_fire{};
@@ -521,6 +528,7 @@ namespace RelayGame
         bool paused_ = false;
         static constexpr double swap_recharge_seconds = 4.0;
         Discharge discharge_;
+        RelayExchangeFeedback relay_exchange_;
         float swap_denial_remaining_ = 0;
         std::optional<double> swap_cooldown_; // Only Countercurrent equips the relay.
         std::array<std::filesystem::path, 16> player_sounds_{};

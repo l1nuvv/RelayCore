@@ -156,6 +156,7 @@ namespace RelayGame
         runtime_state_.level_path = session.level_path.string();
         swap_denial_remaining_ = 0;
         discharge_ = {};
+        relay_exchange_ = {};
         swap_cooldown_ = session.level_path.filename() == "countercurrent.toml" ? std::optional{0.0} : std::nullopt;
         runtime_state_.level_entry = std::move(session.level_entry);
         runtime_state_.level_name = level_name_from_path(runtime_state_.level_path);
@@ -252,6 +253,8 @@ namespace RelayGame
             audio_cues_.discharge_track,
             audio_cues_.discharge_lock,
             audio_cues_.discharge_strike,
+            audio_cues_.relay_contact,
+            audio_cues_.relay_arrival,
             audio_cues_.contactor,
             audio_cues_.drive_start,
             audio_cues_.guardian_lift,
@@ -998,6 +1001,7 @@ namespace RelayGame
         if (result.restored)
         {
             discharge_ = {};
+            relay_exchange_ = {};
             audio_state_.mission_completion_pending = false;
             for (auto& turret : combat_state_.turrets)
                 turret.hit_feedback = {};
@@ -1419,6 +1423,7 @@ namespace RelayGame
 
         if (!combat_state_.player.alive)
         {
+            relay_exchange_ = {};
             for (auto& turret : combat_state_.turrets)
                 turret.hit_feedback = {};
             for (auto& enemy : enemies_)

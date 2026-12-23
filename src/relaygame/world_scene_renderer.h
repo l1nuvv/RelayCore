@@ -10,6 +10,7 @@
 #include "relaycore/render/static_model.h"
 #include "relaygame/containment_encounter.h"
 #include "relaygame/discharge.h"
+#include "relaygame/relay_exchange_feedback.h"
 #include "relaygame/enemy_runtime.h"
 #include "relaygame/player_feedback.h"
 #include "relaygame/scientist_pose.h"
@@ -116,7 +117,8 @@ namespace RelayGame
             std::span<const RelayCore::gameplay::CombatShotTrace> pellet_traces = {},
             const ContainmentEncounter* containment = nullptr,
             std::span<const BulletImpactMark> bullet_impact_marks = {},
-            const Discharge& discharge = {}
+            const Discharge& discharge = {},
+            const RelayExchangeFeedback& relay_exchange = {}
         );
 
         void prepare_render_queue(
@@ -136,7 +138,8 @@ namespace RelayGame
             std::span<const RelayCore::gameplay::CombatShotTrace> pellet_traces = {},
             const ContainmentEncounter* containment = nullptr,
             std::span<const BulletImpactMark> bullet_impact_marks = {},
-            const Discharge& discharge = {}
+            const Discharge& discharge = {},
+            const RelayExchangeFeedback& relay_exchange = {}
         );
 
         [[nodiscard]] auto render_items() const noexcept -> std::span<const RelayCore::render::RenderItem>
@@ -300,7 +303,7 @@ namespace RelayGame
         RelayCore::render::StaticColorMesh inspector_hit_mesh_{};
         RelayCore::render::StaticColorMesh sweep_, focus_, halo_;
         void initialize_discharge(RelayCore::render::ColorPipelineMode pipeline);
-        RelayCore::render::StaticColorMesh emitter_, tracking_, locked_, scorch_;
+        RelayCore::render::StaticColorMesh emitter_, tracking_, locked_, scorch_, relay_exchange_mesh_;
         std::array<RelayCore::render::StaticColorMesh, 5> arcs_;
         RelayCore::render::StaticColorMesh player_shot_mesh_{};
         RelayCore::render::StaticColorMesh dust_mesh_{};

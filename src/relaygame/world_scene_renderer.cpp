@@ -1,4 +1,5 @@
 #include "relaygame/world_scene_renderer.h"
+#include "relaygame/relay_exchange_visual.h"
 
 #include "relaycore/core/log.h"
 #include "relaycore/core/paths.h"
@@ -446,6 +447,7 @@ namespace RelayGame
               &tracking_,
               &locked_,
               &scorch_,
+              &relay_exchange_mesh_,
               &player_shot_mesh_,
               &pellet_mesh_,
               &turret_shot_mesh_,
@@ -809,7 +811,10 @@ namespace RelayGame
         if (std::ranges::any_of(scene_data.props, [](const auto& prop) {
                 return prop.model.filename() == "countercurrent_hall.rcmodel";
             }))
+        {
             initialize_discharge(scene_data.color_pipeline_mode);
+            relay_exchange_mesh_.initialize(make_relay_exchange_mesh());
+        }
         player_shot_mesh_.initialize(player_shot_mesh_data);
         pellet_mesh_.initialize(pellet_mesh_data);
         for (std::size_t material = 0; material < bullet_impact_meshes_.size(); ++material)
@@ -962,6 +967,7 @@ namespace RelayGame
         tracking_ = {};
         locked_ = {};
         scorch_ = {};
+        relay_exchange_mesh_ = {};
         arcs_ = {};
         player_shot_mesh_ = RelayCore::render::StaticColorMesh{};
         dust_mesh_ = {};
@@ -1014,7 +1020,8 @@ namespace RelayGame
         const std::span<const RelayCore::gameplay::CombatShotTrace> pellet_traces,
         const ContainmentEncounter* containment,
         const std::span<const BulletImpactMark> bullet_impact_marks,
-        const Discharge& discharge
+        const Discharge& discharge,
+        const RelayExchangeFeedback& relay_exchange
     )
     {
         prepare_render_queue(
@@ -1034,7 +1041,8 @@ namespace RelayGame
             pellet_traces,
             containment,
             bullet_impact_marks,
-            discharge
+            discharge,
+            relay_exchange
         );
         renderer.set_local_lights(active_local_lights_);
         renderer.set_irradiance_probes(irradiance_);
@@ -1059,7 +1067,8 @@ namespace RelayGame
         const std::span<const RelayCore::gameplay::CombatShotTrace> pellet_traces,
         const ContainmentEncounter* containment,
         const std::span<const BulletImpactMark> bullet_impact_marks,
-        const Discharge& discharge
+        const Discharge& discharge,
+        const RelayExchangeFeedback& relay_exchange
     )
     {
         RELAYCORE_PROFILE_ZONE_N("WorldSceneRenderer::render");
@@ -1293,6 +1302,16 @@ namespace RelayGame
         active_local_lights_.clear();
         if (emitter_.cpu_data())
             render_discharge(discharge, camera);
+        if (relay_exchange.active() && relay_exchange_mesh_.cpu_data())
+        {
+            using RelayCore::render::RenderPass;
+            for (const auto& model : relay_exchange_models(relay_exchange))
+            {
+                record_render_draw(RenderPass::Overlay, static_cast<std::uint32_t>(relay_exchange_mesh_.index_count() / 3));
+                render_queue_.push(relay_exchange_mesh_, model, RenderPass::Overlay, nullptr, false);
+                render_queue_.items().back().casts_shadow = false;
+            }
+        }
         std::ranges::stable_sort(transparent_submissions_, [](const auto& lhs, const auto& rhs) {
             return lhs.depth > rhs.depth;
         });

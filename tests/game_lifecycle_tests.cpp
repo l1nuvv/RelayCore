@@ -87,6 +87,9 @@ namespace
         require(runtime.query_swap().available(), "Second target must remain under the crosshair");
         using RelayCore::render::RelayState;
         require(runtime.build_hud_presentation().relay == RelayState::Charging, "Missing recharge");
+        require(runtime.relay_exchange().active(), "Successful exchange missing presentation");
+        require(!runtime.relay_exchange().sound_pending, "Successful exchange sound not consumed");
+        const auto exchange_age = runtime.relay_exchange().age;
         const auto tracking = runtime.discharge();
         require(
             tracking.phase == RelayGame::Discharge::Phase::Tracking && tracking.center.x == 6,
@@ -97,6 +100,7 @@ namespace
         for (int i = 0; i < 250; ++i)
             runtime.update(frame, services);
         require(runtime.discharge().age == tracking.age, "Pause advanced the discharge");
+        require(runtime.relay_exchange().age == exchange_age, "Pause advanced the relay presentation");
         runtime.set_paused(false, services);
         require(!runtime.try_swap({2}), "Pause restored relay charge");
         button.type = SDL_EVENT_MOUSE_BUTTON_UP;
@@ -120,6 +124,8 @@ namespace
             require(runtime.build_hud_presentation().relay == RelayState::Blocked, "Missing denial");
             require(runtime.build_hud_presentation().relay_charge == 1, "Denial spent charge");
             require(!runtime.enemies()[1].displaced, "Rejected swap changed the second enemy");
+            require(!runtime.relay_exchange().active() && !runtime.relay_exchange().sound_pending,
+                    "Rejected swap started success feedback");
         } else
             require(runtime.debug_player_position().x == 12, "Fresh press failed after recharge");
         services.window().set_relative_mouse_mode(capture);

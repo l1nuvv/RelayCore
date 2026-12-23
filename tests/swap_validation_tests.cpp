@@ -109,6 +109,8 @@ TEST_CASE("swap uses fresh feet, clears motion and preserves the weapon cycle")
     REQUIRE(pump + pistol > 0);
     REQUIRE(room.game.try_swap(*selected.target));
     const auto after = room.game.capture_saved_game(0, false);
+    CHECK(room.game.relay_exchange().departure == after.enemies.front().position);
+    CHECK(room.game.relay_exchange().arrival == after.player.position);
     CHECK(after.player.position == save.enemies.front().position);
     CHECK(after.enemies.front().position == save.player.position);
     CHECK(after.player.velocity == glm::vec3{});
@@ -132,20 +134,31 @@ TEST_CASE("swap requires a new charge after four seconds of simulation")
     CHECK(room.game.build_hud_presentation().relay == RelayState::Available);
     REQUIRE(room.game.try_swap({1}));
     CHECK(room.game.build_hud_presentation().relay_charge == 0);
+    CHECK(room.game.relay_exchange().active());
+    CHECK(room.game.relay_exchange().departure == glm::vec3{});
+    CHECK(room.game.relay_exchange().arrival == glm::vec3{6, 0, 0});
+    CHECK(room.game.relay_exchange().sound_pending);
     REQUIRE(room.game.query_swap(SwapTargetId{2}).available());
     for (int tick = 0; tick < 240; ++tick)
         room.game.debug_tick_combat(1.F / 120);
     CHECK(room.game.build_hud_presentation().relay == RelayState::Charging);
     CHECK(room.game.build_hud_presentation().relay_charge == doctest::Approx(.5));
+    CHECK_FALSE(room.game.relay_exchange().active());
+    CHECK_FALSE(room.game.relay_exchange().sound_pending);
     for (int tick = 240; tick < 479; ++tick)
         room.game.debug_tick_combat(1.F / 120);
     CHECK_FALSE(room.game.try_swap({2}));
+    CHECK_FALSE(room.game.relay_exchange().active());
+    CHECK_FALSE(room.game.relay_exchange().sound_pending);
     CHECK_FALSE(room.game.enemies()[1].displaced);
     CHECK(room.game.enemies()[1].state.mode == EnemyMode::Idle);
     CHECK(room.game.debug_player_position().x == 6);
     room.game.debug_tick_combat(1.F / 120);
     CHECK(room.game.build_hud_presentation().relay == RelayState::Available);
     CHECK(room.game.try_swap({2}));
+    CHECK(room.game.relay_exchange().active());
+    CHECK(room.game.relay_exchange().departure == glm::vec3{6, 0, 0});
+    CHECK(room.game.relay_exchange().arrival == glm::vec3{12, 0, 0});
     CHECK(room.game.debug_player_position().x == 12);
     CHECK(room.game.enemies()[0].state.last_seen.x == 6);
     CHECK(room.game.enemies()[1].state.last_seen.x == 12);
@@ -729,6 +742,8 @@ TEST_CASE("countercurrent swap rebuilds a route across the stairs and resumes at
             aim(save, target.position + glm::vec3{0, .5F, 0});
             game.restore_saved_game(save);
             REQUIRE(game.try_swap({target.entity_index}));
+            CHECK(game.relay_exchange().departure == save.player.position);
+            CHECK(game.relay_exchange().arrival == target.position);
             auto enemy = original.ranged_attack ? game.enemies().front() : game.enemies().back();
             Fight fight;
             unsigned warnings = 0;
@@ -811,6 +826,8 @@ TEST_CASE("countercurrent swap queries both gallery enemies and preserves live s
     CHECK(down.destinations->enemy_feet == gallery);
     const auto forward = game.scientist_pose().forward;
     REQUIRE(game.try_swap(*down.target));
+    CHECK(game.relay_exchange().departure == gallery);
+    CHECK(game.relay_exchange().arrival == session.spawn_position);
     CHECK(game.debug_player_position() == session.spawn_position);
     CHECK(game.enemies().front().state.position == gallery);
     CHECK(game.scientist_pose().forward == forward);

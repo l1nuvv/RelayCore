@@ -32,6 +32,10 @@ namespace RelayGame
         const float step = std::max(dt, 0.0F);
         if (swap_cooldown_)
             *swap_cooldown_ = std::max(0.0, *swap_cooldown_ - step);
+        if (combat_state_.player.alive)
+            relay_exchange_.advance(step);
+        else
+            relay_exchange_ = {};
         combat_state_.shotgun_cycle_remaining_seconds =
             std::max(0.0F, combat_state_.shotgun_cycle_remaining_seconds - step);
         combat_state_.pistol_cycle_remaining_seconds =
@@ -90,6 +94,8 @@ namespace RelayGame
             audio_cues_.discharge_track = RelayCore::core::asset_path("audio/combat/discharge_track.wav");
             audio_cues_.discharge_lock = RelayCore::core::asset_path("audio/combat/discharge_lock.wav");
             audio_cues_.discharge_strike = RelayCore::core::asset_path("audio/combat/discharge_strike.wav");
+            audio_cues_.relay_contact = RelayCore::core::asset_path("audio/combat/relay_contact.wav");
+            audio_cues_.relay_arrival = RelayCore::core::asset_path("audio/combat/relay_arrival.wav");
         }
         if (containment_)
         {
@@ -546,6 +552,7 @@ namespace RelayGame
         if (containment_)
             containment_->reset_threat_after_death();
         player_controller_.initialize(position, view_angles);
+        relay_exchange_ = {};
         // Space pressed during the death wait must not jump in the new life.
         player_controller_.require_fresh_jump_press();
         player_feedback_.reset();

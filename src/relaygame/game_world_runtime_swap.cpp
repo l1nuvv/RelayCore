@@ -64,6 +64,7 @@ namespace RelayGame
         player_feedback_.reset();
         land_enemy_after_swap(enemy, result.destinations->enemy_feet);
         swap_cooldown_ = swap_recharge_seconds;
+        relay_exchange_.begin(result.destinations->enemy_feet, result.destinations->player_feet);
         return true;
     }
 

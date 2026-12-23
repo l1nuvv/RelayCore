@@ -151,6 +151,29 @@ def build_discharge():
     write("discharge_strike.wav", 1.35, strike)
 
 
+def build_relay():
+    """Two original, short layers of one successful fictional transfer."""
+    # A local mechanical contact doublet. Rounded envelopes, not a broadband report.
+    def contact(t, noise):
+        tick = sum((.16 * tone(t - onset, 710) + .09 * tone(t - onset, 1120) + .04 * noise)
+                   * math.exp(-68 * (t - onset)) for onset in (0, .038) if t >= onset)
+        return tick + .12 * tone(t, 186) * math.exp(-24 * t)
+
+    # The remote contact settles after the local doublet; audible harmonics keep it
+    # directional at range without needing excessive level or a long charge loop.
+    def arrival(t, noise):
+        if t < .028:
+            return 0
+        u = t - .028
+        envelope = min(1, u / .012) * math.exp(-12 * u)
+        phase = 2 * math.pi * (680 * u - 480 * u * u)
+        return envelope * (.32 * math.sin(phase) + .14 * math.sin(2 * phase)
+                           + .08 * tone(u, 255) + .035 * noise * math.exp(-30 * u))
+
+    write("relay_contact.wav", .19, contact)
+    write("relay_arrival.wav", .34, arrival)
+
+
 if __name__ == "__main__":
     import argparse
 
@@ -158,8 +181,12 @@ if __name__ == "__main__":
     parser.add_argument("--impacts-only", action="store_true")
     parser.add_argument("--containment-only", action="store_true")
     parser.add_argument("--discharge-only", action="store_true")
+    parser.add_argument("--relay-only", action="store_true")
     args = parser.parse_args()
     ROOT.mkdir(parents=True, exist_ok=True)
+    if args.relay_only:
+        build_relay()
+        raise SystemExit(0)
     if args.discharge_only:
         build_discharge()
         raise SystemExit(0)
@@ -172,6 +199,7 @@ if __name__ == "__main__":
         raise SystemExit(0)
     build_containment()
     build_discharge()
+    build_relay()
     build_mechanics()
     # Dry report, metal impact, rising motor, heavy discharge, servo strike,
     # falling motor with debris, and a low body impact have distinct envelopes.
@@ -183,4 +211,4 @@ if __name__ == "__main__":
     write("rover_attack.wav", .20, lambda t, n: (.26*n + .22*tone(t, 420)) * math.exp(-22*t))
     write("destroyed.wav", .55, lambda t, n: .34*n*math.exp(-9*t) + .20*math.sin(2*math.pi*(480*t-330*t*t))*math.exp(-5*t))
     write("player_hurt.wav", .20, lambda t, n: (.35*tone(t, 62) + .13*n) * math.exp(-22*t))
-    print("Generated 27 combat cues in", ROOT)
+    print("Generated 29 combat cues in", ROOT)

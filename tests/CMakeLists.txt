@@ -242,6 +242,7 @@ target_sources(
         development_sandbox_tests.cpp
         countercurrent_tests.cpp
         swap_validation_tests.cpp
+        relay_exchange_feedback_tests.cpp
         native_lab_tests.cpp
         pressure_transfer_tests.cpp
         foundation_scenario_tests.cpp

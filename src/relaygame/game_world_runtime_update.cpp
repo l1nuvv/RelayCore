@@ -174,6 +174,13 @@ namespace RelayGame
     void GameWorldRuntime::finalize_frame_update(RelayCore::EngineServices& services, const float delta_seconds)
     {
         player_controller_.apply_camera(services.camera());
+        if (relay_exchange_.consume_sound() && combat_state_.player.alive)
+        {
+            // The old source is now the remote endpoint; use the updated listener before starting it.
+            services.audio_system().set_listener(services.camera().position(), services.camera().forward());
+            play_gameplay_audio(services, audio_cues_.relay_contact);
+            play_gameplay_audio(services, audio_cues_.relay_arrival, relay_exchange_.departure + glm::vec3{0, .65F, 0});
+        }
         update_presentation(services, delta_seconds);
     }
 
