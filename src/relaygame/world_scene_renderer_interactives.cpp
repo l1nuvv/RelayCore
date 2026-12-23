@@ -848,6 +848,76 @@ namespace RelayGame
         );
     }
 
+    void WorldSceneRenderer::render_discharge(const Discharge& discharge)
+    {
+        using Phase = Discharge::Phase;
+        const auto age = static_cast<float>(discharge.age);
+        const bool tracking = discharge.phase == Phase::Tracking;
+        const bool spent = discharge.phase == Phase::Recovering;
+        if (discharge.phase == Phase::Idle)
+            return;
+
+        const auto base = discharge.center + glm::vec3{0, spent ? .031F : .05F, 0};
+        const auto& rim = spent ? dust_mesh_ : tracking ? player_shot_mesh_ : turret_shot_mesh_;
+        constexpr int segments = 48;
+        constexpr float step = glm::two_pi<float>() / segments;
+        const float progress = age / static_cast<float>(Discharge::delay_seconds);
+        for (int i = 0; i < segments; ++i)
+        {
+            const float angle = step * static_cast<float>(i) + (tracking ? age : 0.F);
+            const glm::vec3 direction{std::cos(angle), 0, std::sin(angle)};
+            const auto edge = base + direction * Discharge::radius;
+            if (!tracking || i % 6 < 4)
+            {
+                const auto next =
+                    base + glm::vec3{std::cos(angle + step), 0, std::sin(angle + step)} * Discharge::radius;
+                render_effect_streak(edge, next, spent ? .032F : .065F, rim);
+            }
+            if (i % 4 == 0 && !spent)
+            {
+                // Keep the closing segments in view when aiming up at the gallery.
+                const float height = tracking ? 1.23F : 1.42F - .38F * progress;
+                const auto tip = edge + glm::vec3{0, height, 0};
+                render_effect_streak(edge, tip, .014F, rim);
+                const auto tangent = glm::vec3{-direction.z, 0, direction.x};
+                const float span = tracking ? .13F : .30F;
+                render_effect_streak(tip - tangent * span, tip + tangent * span, .025F, rim);
+                if (!tracking)
+                    render_effect_streak(edge, edge - direction * (.12F + progress * 1.45F), .025F, rim);
+            }
+        }
+        if (!spent)
+        {
+            const auto color = tracking ? glm::vec3{1.6F, .56F, .08F} : glm::vec3{3.F + progress, .12F, .035F};
+            active_local_lights_.push_back({base + glm::vec3{0, .8F, 0}, color, 2.6F});
+            return;
+        }
+
+        if (age < .42F)
+            render_spark_burst(base, {0, 1, 0}, age, .42F, RelayCore::SurfaceMaterial::Metal, 2.F);
+        if (age >= .2F)
+            return;
+        const float fade = 1 - age * 5;
+        active_local_lights_.push_back({base + glm::vec3{0, 1, 0}, glm::vec3{2, 5, 9} * fade, 4.F});
+        const float seed = std::floor(age * 30);
+        auto previous = base;
+        for (int i = 1; i <= 18; ++i)
+        {
+            const float phase = seed * 7 + static_cast<float>(i) * 13.7F;
+            const auto offset = glm::vec3{std::sin(phase), 0, std::cos(phase * 3)} * (i == 18 ? 0.F : .19F);
+            const auto point =
+                base + offset + glm::vec3{0, (7.15F - discharge.center.y) * static_cast<float>(i) / 18, 0};
+            render_effect_streak(previous, point, .075F * fade, arc_mesh_);
+            if (i % 4 == 2)
+            {
+                const auto fork = point + offset * 2.F - glm::vec3{0, .28F, 0};
+                render_effect_streak(point, fork, .028F * fade, arc_mesh_);
+                render_effect_streak(fork, fork + offset * .7F - glm::vec3{0, .34F, 0}, .016F * fade, arc_mesh_);
+            }
+            previous = point;
+        }
+    }
+
     void WorldSceneRenderer::render_effect_streak(
         glm::vec3 start,
         glm::vec3 end,

@@ -608,6 +608,90 @@ TEST_CASE("swap requires grounded actors and stable support at both exact destin
     rejected(room.game.query_swap(), failure);
 }
 
+TEST_CASE("countercurrent discharge tracks, locks and samples each occupant once per cycle")
+{
+    using Phase = Discharge::Phase;
+    Discharge hazard;
+    RelayCore::gameplay::PlayerCombatState player;
+    std::array<RuntimeEnemy, 3> enemies{};
+    enemies[0].ranged_attack = true;
+    enemies[1].lunge_attack = true;
+    enemies[1].state.health = 32;
+    enemies[2].state.position.y = 3;
+    auto advance = [&](int ticks, glm::vec3 feet) {
+        while (ticks-- > 0)
+            hazard.step(1.0 / 120, feet, player, enemies);
+    };
+    advance(240, {0, 0, 5});
+    advance(240, {0, 3, -3});
+    CHECK(hazard.phase == Phase::Idle);
+    advance(1, {1, 0, 2});
+    CHECK(hazard.phase == Phase::Tracking);
+    advance(71, {1, 0, 1});
+    CHECK(hazard.center == glm::vec3(1, 0, 1));
+    advance(1, {});
+    REQUIRE(hazard.phase == Phase::Locked);
+    advance(143, {3, 0, 0});
+    CHECK(hazard.center == glm::vec3{});
+    CHECK(player.health == 100);
+    CHECK(enemies[0].state.health == 60);
+    const auto outside = std::nextafter(Discharge::radius, 2.F);
+    enemies[0].state.position.x = outside;
+    enemies[1].state.position.z = -Discharge::radius;
+    advance(1, {Discharge::radius, 0, 0});
+    CHECK(hazard.phase == Phase::Recovering);
+    CHECK(player.health == 68);
+    CHECK(player.last_damage_source == "Разрядник");
+    CHECK(enemies[0].state.health == 60);
+    CHECK(enemies[1].state.mode == EnemyMode::Dead);
+    CHECK(enemies[2].state.health == 60);
+    enemies[0].state.position.x = 0;
+    advance(479, {});
+    CHECK(player.health == 68);
+    CHECK(enemies[0].state.health == 60);
+    CHECK(hazard.phase == Phase::Recovering);
+    advance(1, {});
+    CHECK(hazard.phase == Phase::Tracking);
+    advance(72, {});
+    advance(144, {outside, 0, 0});
+    CHECK(player.health == 68);
+    CHECK(enemies[0].state.health == 28);
+    advance(480, {0, 0, 5});
+    CHECK(hazard.phase == Phase::Idle);
+}
+
+TEST_CASE("countercurrent discharge follows a swap only before lock")
+{
+    SwapRoom room;
+    room.load();
+    Discharge hazard;
+    RelayCore::gameplay::PlayerCombatState player;
+    auto enemies = room.session.enemies;
+    const auto step = [&](int ticks) {
+        while (ticks-- > 0)
+            hazard.step(1.0 / 120, room.game.debug_player_position(), player, enemies);
+    };
+    bool early = false;
+    SUBCASE("before lock")
+    {
+        early = true;
+    }
+    SUBCASE("after lock") {}
+    step(early ? 72 : 73);
+    REQUIRE(room.game.try_swap({1}));
+    enemies.front() = room.game.enemies().front();
+    if (early)
+        step(1);
+    const auto center = hazard.center;
+    CHECK(center.x == (early ? 6 : 0));
+    enemies.front().state.mode = EnemyMode::Windup;
+    const auto health = enemies.front().state.health;
+    step(144);
+    CHECK(hazard.center == center);
+    CHECK(player.health == (early ? 68 : 100));
+    CHECK(enemies.front().state.health == health - (early ? 0 : 32));
+}
+
 TEST_CASE("countercurrent swap rebuilds a route across the stairs and resumes attacks")
 {
     RelayCore::test::ScopedTempDirectory temp;

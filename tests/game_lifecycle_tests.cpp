@@ -87,10 +87,16 @@ namespace
         require(runtime.query_swap().available(), "Second target must remain under the crosshair");
         using RelayCore::render::RelayState;
         require(runtime.build_hud_presentation().relay == RelayState::Charging, "Missing recharge");
+        const auto tracking = runtime.discharge();
+        require(
+            tracking.phase == RelayGame::Discharge::Phase::Tracking && tracking.center.x == 6,
+            "Discharge did not follow the early swap"
+        );
         runtime.set_paused(true, services);
         require(runtime.build_hud_presentation().relay == RelayState::Hidden, "Relay visible on pause");
         for (int i = 0; i < 250; ++i)
             runtime.update(frame, services);
+        require(runtime.discharge().age == tracking.age, "Pause advanced the discharge");
         runtime.set_paused(false, services);
         require(!runtime.try_swap({2}), "Pause restored relay charge");
         button.type = SDL_EVENT_MOUSE_BUTTON_UP;
@@ -98,7 +104,8 @@ namespace
         button.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
         runtime.on_event(button, services);
         for (int i = 0; i < 250; ++i)
-            runtime.update(frame, services);
+            runtime.update({.delta_seconds = (i % 2 ? 3.0 : 1.0) / 120}, services);
+        require(runtime.player_combat_state().health == 68, "Expected exactly one discharge after resume");
         require(runtime.debug_player_position().x == 6, "Held button repeated the swap");
         button.type = SDL_EVENT_MOUSE_BUTTON_UP;
         runtime.on_event(button, services);

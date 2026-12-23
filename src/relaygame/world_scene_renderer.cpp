@@ -217,10 +217,8 @@ namespace RelayGame
             return source->has_placement() ? std::string{"instanced"} : std::string{"direct"};
         }
 
-        [[nodiscard]] auto local_light_score(
-            const RelayCore::render::LocalLight& light,
-            const glm::vec3& camera_position
-        ) -> float
+        [[nodiscard]] auto
+        local_light_score(const RelayCore::render::LocalLight& light, const glm::vec3& camera_position) -> float
         {
             RELAYCORE_PROFILE_FUNCTION();
             const glm::vec3 delta = light.position - camera_position;
@@ -441,6 +439,7 @@ namespace RelayGame
               &inspector_trigger_mesh_,
               &inspector_solid_mesh_,
               &inspector_hit_mesh_,
+              &arc_mesh_,
               &player_shot_mesh_,
               &pellet_mesh_,
               &turret_shot_mesh_,
@@ -464,7 +463,8 @@ namespace RelayGame
         for (const auto& mesh : lamp_meshes_)
             add_mesh(mesh);
         if (lamp_meshes_[0].cpu_data()
-            && std::ranges::find(environment_, EnvironmentKind::StatusStrip, &EnvironmentEffect::kind) != environment_.end())
+            && std::ranges::find(environment_, EnvironmentKind::StatusStrip, &EnvironmentEffect::kind)
+                   != environment_.end())
             for (const auto emission : {status_amber, status_green})
             {
                 resources.push(lamp_meshes_[0], glm::mat4{1});
@@ -592,9 +592,8 @@ namespace RelayGame
             for (std::size_t i = 0; i < rover_wheel_models_.size(); ++i)
                 paths[i + 1] = RelayCore::core::asset_path("models/security_rover_wheel_" + std::to_string(i) + ".obj");
             paths.back() = RelayCore::core::asset_path("models/security_rover_destroyed.obj");
-            auto rover = models.load_obj_group(
-                paths, RelayCore::core::asset_path("models/security_rover.bmp"), encoding
-            );
+            auto rover =
+                models.load_obj_group(paths, RelayCore::core::asset_path("models/security_rover.bmp"), encoding);
             enemy_model_ = std::move(rover.front());
             for (std::size_t i = 0; i < rover_wheel_models_.size(); ++i)
                 rover_wheel_models_[i] = std::move(rover[i + 1]);
@@ -758,10 +757,12 @@ namespace RelayGame
         tint(inspector_trigger_mesh_data, {2.28F, 0.92F, 0.58F}, 0.08F);
         tint(inspector_solid_mesh_data, {1.18F, 1.55F, 2.18F}, 0.08F);
         tint(inspector_hit_mesh_data, {2.60F, 2.60F, 2.60F}, 0.16F);
+        auto arc = RelayCore::render::make_color_box_mesh_data();
+        tint(arc, {.52F, 1.85F, 3.6F}, .12F);
         tint(player_shot_mesh_data, {2.4F, 1.9F, 0.85F}, 0.20F);
         tint(pellet_mesh_data, {1.6F, 1.5F, 1.3F}, 0.10F);
         tint(turret_shot_mesh_data, {2.5F, 0.75F, 0.35F}, 0.10F);
-        for (auto* mesh : {&player_shot_mesh_data, &pellet_mesh_data, &turret_shot_mesh_data})
+        for (auto* mesh : {&arc, &player_shot_mesh_data, &pellet_mesh_data, &turret_shot_mesh_data})
             for (auto& vertex : mesh->vertices)
                 vertex.material_kind = static_cast<float>(RelayCore::surface_material_count() + 2);
 
@@ -796,6 +797,7 @@ namespace RelayGame
             }
         }
         dust_mesh_.initialize(fragment);
+        arc_mesh_.initialize(arc);
         player_shot_mesh_.initialize(player_shot_mesh_data);
         pellet_mesh_.initialize(pellet_mesh_data);
         for (std::size_t material = 0; material < bullet_impact_meshes_.size(); ++material)
@@ -941,6 +943,7 @@ namespace RelayGame
         inspector_trigger_mesh_ = RelayCore::render::StaticColorMesh{};
         inspector_solid_mesh_ = RelayCore::render::StaticColorMesh{};
         inspector_hit_mesh_ = RelayCore::render::StaticColorMesh{};
+        arc_mesh_ = {};
         player_shot_mesh_ = RelayCore::render::StaticColorMesh{};
         dust_mesh_ = {};
         casing_mesh_ = {};
@@ -991,7 +994,8 @@ namespace RelayGame
         const RelayCore::gameplay::PlayerCombatState* player_combat,
         const std::span<const RelayCore::gameplay::CombatShotTrace> pellet_traces,
         const ContainmentEncounter* containment,
-        const std::span<const BulletImpactMark> bullet_impact_marks
+        const std::span<const BulletImpactMark> bullet_impact_marks,
+        const Discharge& discharge
     )
     {
         prepare_render_queue(
@@ -1010,7 +1014,8 @@ namespace RelayGame
             player_combat,
             pellet_traces,
             containment,
-            bullet_impact_marks
+            bullet_impact_marks,
+            discharge
         );
         renderer.set_local_lights(active_local_lights_);
         renderer.set_irradiance_probes(irradiance_);
@@ -1034,7 +1039,8 @@ namespace RelayGame
         const RelayCore::gameplay::PlayerCombatState* player_combat,
         const std::span<const RelayCore::gameplay::CombatShotTrace> pellet_traces,
         const ContainmentEncounter* containment,
-        const std::span<const BulletImpactMark> bullet_impact_marks
+        const std::span<const BulletImpactMark> bullet_impact_marks,
+        const Discharge& discharge
     )
     {
         RELAYCORE_PROFILE_ZONE_N("WorldSceneRenderer::render");
@@ -1085,9 +1091,8 @@ namespace RelayGame
                 {
                     ++diagnostics_.culled_chunks;
                     if (!chunk.transparent)
-                        shadow_casters_.push_opaque_shadow(
-                            chunk.mesh, glm::mat4{1.0F}, nullptr, chunk.casts_directional_shadow
-                        );
+                        shadow_casters_
+                            .push_opaque_shadow(chunk.mesh, glm::mat4{1.0F}, nullptr, chunk.casts_directional_shadow);
                     continue;
                 }
 
@@ -1274,7 +1279,7 @@ namespace RelayGame
         }
 
         active_local_lights_.clear();
-        if (!local_lights_.empty())
+        if (!local_lights_.empty() || discharge.phase != Discharge::Phase::Idle)
         {
             auto& sorted_lights = active_local_lights_;
             sorted_lights.reserve(local_lights_.size());
@@ -1307,6 +1312,7 @@ namespace RelayGame
                     && std::fmod(effect.age, 3.2F) < 0.08F)
                     sorted_lights.push_back({effect.origin, {1.6F, 0.85F, 0.35F}, 2.1F});
             const auto& camera_position = camera.position();
+            render_discharge(discharge);
             std::ranges::sort(sorted_lights, [&camera_position](const auto& lhs, const auto& rhs) {
                 const float lhs_score = local_light_score(lhs, camera_position);
                 const float rhs_score = local_light_score(rhs, camera_position);
@@ -1335,7 +1341,10 @@ namespace RelayGame
         {
             if (item.mesh != nullptr && item.pass == RelayCore::render::RenderPass::Opaque && item.casts_shadow)
                 shadow_casters_.push_opaque_shadow(
-                    *item.mesh, item.model_matrix, item.diffuse_texture, item.casts_directional_shadow
+                    *item.mesh,
+                    item.model_matrix,
+                    item.diffuse_texture,
+                    item.casts_directional_shadow
                 );
         }
     }

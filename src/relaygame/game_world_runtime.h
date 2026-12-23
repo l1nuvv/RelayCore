@@ -6,6 +6,7 @@
 #include "relaycore/render/player_ui_data.h"
 #include "relaycore/render/render_diagnostics.h"
 #include "relaycore/world/blockout_level.h"
+#include "relaygame/discharge.h"
 #include "relaygame/fixed_simulation_loop.h"
 #include "relaygame/gameplay_input_ownership.h"
 #include "relaygame/level_session_builder.h"
@@ -216,6 +217,11 @@ namespace RelayGame
         }
 
         [[nodiscard]] auto player_combat_state() const noexcept -> const RelayCore::gameplay::PlayerCombatState&;
+
+        [[nodiscard]] auto discharge() const noexcept -> const Discharge&
+        {
+            return discharge_;
+        }
 
         // A snapshot only. Pass the selected id again before acting to reject a different target.
         [[nodiscard]] auto query_swap(std::optional<SwapTargetId> expected = {}) const -> SwapValidation;
@@ -513,6 +519,7 @@ namespace RelayGame
         float camera_motion_ = 0.6F;
         bool paused_ = false;
         static constexpr double swap_recharge_seconds = 4.0;
+        Discharge discharge_;
         float swap_denial_remaining_ = 0;
         std::optional<double> swap_cooldown_; // Only Countercurrent equips the relay.
         std::array<std::filesystem::path, 16> player_sounds_{};

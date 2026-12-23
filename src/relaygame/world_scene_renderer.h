@@ -9,6 +9,7 @@
 #include "relaycore/render/render_queue.h"
 #include "relaycore/render/static_model.h"
 #include "relaygame/containment_encounter.h"
+#include "relaygame/discharge.h"
 #include "relaygame/enemy_runtime.h"
 #include "relaygame/player_feedback.h"
 #include "relaygame/scientist_pose.h"
@@ -114,7 +115,8 @@ namespace RelayGame
             const RelayCore::gameplay::PlayerCombatState* player_combat = nullptr,
             std::span<const RelayCore::gameplay::CombatShotTrace> pellet_traces = {},
             const ContainmentEncounter* containment = nullptr,
-            std::span<const BulletImpactMark> bullet_impact_marks = {}
+            std::span<const BulletImpactMark> bullet_impact_marks = {},
+            const Discharge& discharge = {}
         );
 
         void prepare_render_queue(
@@ -133,7 +135,8 @@ namespace RelayGame
             const RelayCore::gameplay::PlayerCombatState* player_combat = nullptr,
             std::span<const RelayCore::gameplay::CombatShotTrace> pellet_traces = {},
             const ContainmentEncounter* containment = nullptr,
-            std::span<const BulletImpactMark> bullet_impact_marks = {}
+            std::span<const BulletImpactMark> bullet_impact_marks = {},
+            const Discharge& discharge = {}
         );
 
         [[nodiscard]] auto render_items() const noexcept -> std::span<const RelayCore::render::RenderItem>
@@ -229,6 +232,7 @@ namespace RelayGame
             bool hostile,
             bool pellet = false
         );
+        void render_discharge(const Discharge& discharge);
         void render_effect_streak(
             glm::vec3 start,
             glm::vec3 end,
@@ -294,6 +298,7 @@ namespace RelayGame
         RelayCore::render::StaticColorMesh inspector_trigger_mesh_{};
         RelayCore::render::StaticColorMesh inspector_solid_mesh_{};
         RelayCore::render::StaticColorMesh inspector_hit_mesh_{};
+        RelayCore::render::StaticColorMesh arc_mesh_{};
         RelayCore::render::StaticColorMesh player_shot_mesh_{};
         RelayCore::render::StaticColorMesh dust_mesh_{};
         RelayCore::render::StaticColorMesh casing_mesh_{};

@@ -72,6 +72,66 @@ namespace RelayGame
         }
     } // namespace
 
+    void Discharge::step(
+        const double dt,
+        const glm::vec3 feet,
+        RelayCore::gameplay::PlayerCombatState& player,
+        const std::span<RuntimeEnemy> enemies
+    )
+    {
+        age += dt;
+        constexpr double epsilon = 1e-9;
+        if (phase == Phase::Recovering)
+        {
+            if (age + epsilon < recovery_seconds)
+                return;
+            phase = Phase::Idle;
+        }
+        if (phase == Phase::Idle)
+        {
+            // The lower bay between the stair screen, intake cabinets and gallery lip.
+            if (!player.alive || feet.y >= 2.64F || feet.x < -3.1F || feet.x > 3 || feet.z < -2.8F || feet.z > 3.46F)
+                return;
+            phase = Phase::Tracking;
+            age = 0;
+        }
+        if (phase == Phase::Tracking)
+        {
+            center = feet;
+            if (age + epsilon >= tracking_seconds)
+            {
+                phase = Phase::Locked;
+                age = 0;
+            }
+            return;
+        }
+        if (age + epsilon < delay_seconds)
+            return;
+
+        phase = Phase::Recovering;
+        age = 0;
+        const auto inside = [&](glm::vec3 position) {
+            const auto delta = position - center;
+            return (position.y >= 2.64F) == (center.y >= 2.64F)
+                   && delta.x * delta.x + delta.z * delta.z <= radius * radius;
+        };
+        constexpr float damage = 32;
+        if (player.alive && inside(feet))
+            static_cast<void>(RelayCore::gameplay::apply_player_damage(player, damage, "Разрядник", center));
+        for (auto& enemy : enemies)
+        {
+            auto& state = enemy.state;
+            if (state.mode == EnemyMode::Dead || !inside(state.position))
+                continue;
+            state.health = std::max(0.F, state.health - damage);
+            if (state.health == 0)
+            {
+                state.mode = EnemyMode::Dead;
+                state.timer = 0;
+            }
+        }
+    }
+
     void GameWorldRuntime::load_level_session(const RelayCore::core::EngineConfig& config, LevelSession session)
     {
         RELAYCORE_PROFILE_ZONE_N("GameWorldRuntime::load_level_session");
@@ -95,6 +155,7 @@ namespace RelayGame
         runtime_state_ = {};
         runtime_state_.level_path = session.level_path.string();
         swap_denial_remaining_ = 0;
+        discharge_ = {};
         swap_cooldown_ = session.level_path.filename() == "countercurrent.toml" ? std::optional{0.0} : std::nullopt;
         runtime_state_.level_entry = std::move(session.level_entry);
         runtime_state_.level_name = level_name_from_path(runtime_state_.level_path);
@@ -931,6 +992,7 @@ namespace RelayGame
         );
         if (result.restored)
         {
+            discharge_ = {};
             audio_state_.mission_completion_pending = false;
             for (auto& turret : combat_state_.turrets)
                 turret.hit_feedback = {};
@@ -1137,6 +1199,24 @@ namespace RelayGame
         RELAYCORE_PROFILE_FUNCTION();
         const float sim_delta_seconds = static_cast<float>(sim_frame.delta_seconds);
         const float pump_before = combat_state_.shotgun_cycle_remaining_seconds;
+        const auto update_discharge = [&] {
+            if (!swap_cooldown_)
+                return;
+            const auto previous = discharge_.phase;
+            auto feet = player_controller_.position();
+            if (!player_controller_.grounded() && previous != Discharge::Phase::Locked)
+                feet.y = feet.y >= 2.64F ? 3.F : 0.F;
+            const bool dead_at_start = !combat_state_.player.alive;
+            discharge_.step(sim_frame.delta_seconds, feet, combat_state_.player, enemies_);
+            if (previous == discharge_.phase || discharge_.phase == Discharge::Phase::Idle)
+                return;
+            if (discharge_.phase == Discharge::Phase::Recovering)
+            {
+                if (combat_state_.player.alive || dead_at_start)
+                    play_gameplay_audio(services, audio_cues_.bolts, discharge_.center);
+            } else
+                play_gameplay_audio(services, audio_cues_.contactor, discharge_.center);
+        };
         tick_combat_state(sim_delta_seconds);
         if (combat_state_.player.alive && selected_weapon_ == PlayerWeapon::Shotgun)
         {
@@ -1149,6 +1229,7 @@ namespace RelayGame
 
         if (!combat_state_.player.alive)
         {
+            update_discharge();
             actions.swap_target.reset();
             actions.use_pressed = false;
             actions.fire_pressed = false;
@@ -1296,6 +1377,7 @@ namespace RelayGame
             play_gameplay_audio(services, audio_cues_.threat_windup, enemy_threats.windup_position);
         if (enemy_threats.shots > 0)
             play_gameplay_audio(services, audio_cues_.turret_fire, enemy_threats.shot_position);
+        update_discharge();
         if (combat_state_.player.health < health_before_enemies)
             play_gameplay_audio(services, audio_cues_.player_hurt);
         const float player_health_before_threats = combat_state_.player.health;
@@ -1332,6 +1414,8 @@ namespace RelayGame
             for (auto& enemy : enemies_)
                 enemy.hit_feedback = {};
             services.audio_system().stop_one_shots();
+            if (discharge_.phase == Discharge::Phase::Recovering && discharge_.age == 0)
+                play_gameplay_audio(services, audio_cues_.bolts, discharge_.center);
             play_gameplay_audio(services, audio_cues_.player_hurt);
             push_transient_hud_event(
                 "Вы погибли. Возврат ко входу; выполненные задачи сохраняются.",
