@@ -30,8 +30,6 @@ namespace RelayCore::render
         Rml::ElementDocument* hud = nullptr;
         Rml::ElementDocument* menu = nullptr;
         Rml::ElementDocument* finale = nullptr;
-        float convergence = 0;
-        bool aiming = false;
         PlayerUiScreen screen = PlayerUiScreen::Hidden;
         std::vector<PlayerUiAction> actions;
         struct WorldMarkerElements {
@@ -368,8 +366,6 @@ namespace RelayCore::render
     }
     void PlayerUi::reset_hud_feedback()
     {
-        state_->convergence = 0;
-        state_->aiming = false;
         state_->health.initialized = false;
     }
     void PlayerUi::advance_hud(double seconds)
@@ -378,8 +374,6 @@ namespace RelayCore::render
         if (!h.initialized || state_->screen != PlayerUiScreen::Hud)
             return;
         const float dt = std::isfinite(seconds) && seconds > 0 ? float(std::min(seconds, 10.0)) : 0;
-        const float direction = state_->aiming ? 1.F : -1.F;
-        state_->convergence = std::clamp(state_->convergence + direction * dt * 9.F, 0.F, 1.F);
         h.shown = std::max(h.target, h.shown - h.speed * dt);
         const float drain_dt = std::max(0.0F, dt - h.hold);
         h.hold = std::max(0.0F, h.hold - dt);
@@ -474,24 +468,19 @@ namespace RelayCore::render
         set_visible("reticle", data.visible && data.alive);
         const bool equipped = data.visible && data.alive && data.relay != RelayState::Hidden;
         set_visible("relay", equipped);
-        state_->aiming = equipped && data.relay == RelayState::Available;
-        if (!equipped || data.relay == RelayState::Charging)
-            state_->convergence = 0;
-        if (equipped)
-        {
-            set_visible("relay-action", state_->aiming);
-            set_visible("relay-denied", data.relay == RelayState::Blocked);
-            auto* relay = state_->element("relay");
-            relay->SetClass("locked", state_->aiming);
-            relay->SetClass("charging", data.relay == RelayState::Charging);
-            const float t = state_->convergence;
-            const float gap = 30.F - 12.F * t * t * (3.F - 2.F * t);
-            state_->property("relay-left", "left", std::to_string(-gap - 4) + "dp");
-            state_->property("relay-right", "left", std::to_string(gap) + "dp");
-            const auto fill = std::to_string(data.relay_charge * 100) + "%";
-            state_->property("relay-fill-left", "height", fill);
-            state_->property("relay-fill-right", "height", fill);
-        }
+        state_->element("reticle")->SetClass("relay-equipped", equipped);
+        const bool available = equipped && data.relay == RelayState::Available;
+        const bool blocked = equipped && data.relay == RelayState::Blocked;
+        const bool charging = equipped && data.relay == RelayState::Charging;
+        auto* relay = state_->element("relay");
+        relay->SetClass("available", available);
+        relay->SetClass("blocked", blocked);
+        relay->SetClass("charging", charging);
+        const std::string action = available ? "ПКМ · Обмен" : blocked ? data.relay_hint : charging ? "Заряд" : "";
+        set_text("relay-action-text", action);
+        set_visible("relay-action", !action.empty());
+        if (charging)
+            state_->property("relay-fill", "width", std::to_string(data.relay_charge * 100) + "%");
         auto* reticle = state_->element("reticle");
         reticle->SetClass("ready", data.interaction_ready);
         reticle->SetClass("focused", !data.prompt.empty());

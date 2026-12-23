@@ -5,10 +5,13 @@
 <div id="right-status"><div id="practice-clock" class="label"></div><div id="inventory" class="label"></div><div id="event-card" class="card"><div id="event-text"></div></div></div>
 <div id="status" class="card"><div id="vitals"><div id="status-label" class="label">ЗДОРОВЬЕ</div><div id="health"></div></div><div id="health-track"><div id="health-ghost"></div><div id="health-main"></div><div id="health-flash"></div></div><div id="weapon"></div><div id="hint" class="secondary"></div></div>
 <div id="reticle"><div id="relay">
-    <div id="relay-left" class="bracket"><div id="relay-fill-left" class="charge"></div></div>
-    <div id="relay-right" class="bracket"><div id="relay-fill-right" class="charge"></div></div>
-    <div id="relay-denied"></div>
-    <div id="relay-action">ПКМ · Обмен</div>
+    <div id="relay-symbol">
+        <div id="relay-link"></div>
+        <div id="relay-left" class="relay-terminal"></div><div id="relay-right" class="relay-terminal"></div>
+        <div id="relay-denied"><div class="relay-cross forward"></div><div class="relay-cross back"></div></div>
+        <div id="relay-meter"><div id="relay-fill"></div></div>
+    </div>
+    <div id="relay-action"><span id="relay-action-text"></span></div>
 </div><div id="dot"></div><div id="focus-ring"></div><div id="spread"></div><div id="hit">×</div></div>
 <div id="prompt-card" class="card"><div id="prompt"></div><div id="prompt-detail" class="secondary"></div></div>
 </body></rml>

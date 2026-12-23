@@ -356,7 +356,9 @@ TEST_CASE("swap revalidates the same live target through windup lunge recovery a
         if (mode == EnemyMode::Lunging)
         {
             rejected(result, SwapFailure::Lunging);
-            CHECK(room.game.build_hud_presentation().relay == RelayState::Blocked);
+            const auto hud = room.game.build_hud_presentation();
+            CHECK(hud.relay == RelayState::Blocked);
+            CHECK(hud.relay_hint == "Подождите");
             CHECK_FALSE(result.target);
         } else
             CHECK(result.available());
@@ -420,7 +422,9 @@ TEST_CASE("swap cannot see through walls glass railings or an obstacle flush wit
     const auto hit = room.game.query_swap();
     rejected(hit, SwapFailure::Occluded);
     CHECK_FALSE(hit.target);
-    CHECK(room.game.build_hud_presentation().relay == RelayState::Idle);
+    const auto hud = room.game.build_hud_presentation();
+    CHECK(hud.relay == RelayState::Idle);
+    CHECK(hud.relay_hint.empty());
 }
 
 TEST_CASE("swap checks the current door leaf even for walk-through doors and a closing ceiling")
@@ -602,10 +606,16 @@ TEST_CASE("swap requires grounded actors and stable support at both exact destin
         save.player.velocity.y = 1;
         room.game.restore_saved_game(save);
         rejected(room.game.query_swap(), SwapFailure::PlayerAirborne);
+        CHECK(room.game.build_hud_presentation().relay_hint == "Встаньте на опору");
         return;
     }
     room.load();
     rejected(room.game.query_swap(), failure);
+    const auto hud = room.game.build_hud_presentation();
+    CHECK(hud.relay == RelayState::Blocked);
+    CHECK(hud.relay_hint == (failure == SwapFailure::PlayerUnsupported ? "Смените цель"
+                             : failure == SwapFailure::EnemyUnsupported ? "Встаньте на опору"
+                                                                        : "Подождите"));
 }
 
 TEST_CASE("countercurrent discharge tracks, locks and samples each occupant once per cycle")

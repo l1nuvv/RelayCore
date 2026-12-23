@@ -29,7 +29,35 @@ namespace RelayGame
                 if (selection.available())
                     hud.relay = RelayState::Available;
                 else if (swap_denial_remaining_ > 0 || selection.target || selection.failure == SwapFailure::Lunging)
+                {
                     hud.relay = RelayState::Blocked;
+                    // Only explain a visible candidate, or an explicit rejected attempt.
+                    // No extra target information for occluded/out-of-range candidates.
+                    switch (selection.failure)
+                    {
+                        case SwapFailure::PlayerAirborne:
+                        case SwapFailure::EnemyUnsupported:
+                            hud.relay_hint = "Встаньте на опору";
+                            break;
+                        case SwapFailure::Lunging:
+                        case SwapFailure::EnemyAirborne:
+                            hud.relay_hint = "Подождите";
+                            break;
+                        case SwapFailure::PlayerBlocked:
+                        case SwapFailure::PlayerUnsupported:
+                            hud.relay_hint = "Смените цель";
+                            break;
+                        case SwapFailure::EnemyBlocked:
+                            hud.relay_hint = "Смените позицию";
+                            break;
+                        case SwapFailure::ParticipantsOverlap:
+                            hud.relay_hint = "Отойдите";
+                            break;
+                        default:
+                            hud.relay_hint = "Наведитесь на цель";
+                            break;
+                    }
+                }
                 else
                     hud.relay = RelayState::Idle;
             }

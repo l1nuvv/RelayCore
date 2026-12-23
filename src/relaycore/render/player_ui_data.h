@@ -27,7 +27,7 @@ namespace RelayCore::render
         float health = 0, max_health = 0, hurt = 0, hit = 0, reticle_radius = 0;
         float damage_alert = 0, damage_direction_degrees = 0;
         std::string weapon, hint, objective_header, objective_title, objective_detail, inventory, prompt, prompt_detail,
-            event, practice_clock;
+            event, practice_clock, relay_hint;
         float event_strength = 0;
         HudEventTone event_tone = HudEventTone::Neutral;
         std::vector<HudWorldMarker> world_markers;

@@ -29,22 +29,34 @@ button, input, select { tab-index: auto; }
 #prompt-detail { font-size: 13dp; }
 #reticle { position: absolute; left: 50%; top: 50%; color: #d2d5c4; }
 #dot { position: absolute; width: 2px; height: 2px; margin-left: -1px; margin-top: -1px; background-color: #d2d5c4; }
+#reticle.relay-equipped #dot { border: 1px #101713; margin-left: -2px; margin-top: -2px; }
 #focus-ring, #spread { position: absolute; border: 1px #d2d5c4; border-radius: 9px; }
 #focus-ring { display: none; width: 16px; height: 16px; margin-left: -8px; margin-top: -8px; }
 #reticle.focused #focus-ring { display: block; border-color: #e5b05c; }
 #reticle.ready #focus-ring { border-color: #9edca1; }
+/* Relay contact diagram sits below the existing center and focus/spread rings. */
 #relay { position: absolute; left: 0; top: 0; }
-.bracket { position: absolute; top: -13dp; width: 4dp; height: 22dp; border-top: 2dp #dfddcc; border-bottom: 2dp #dfddcc; }
-#relay-left { padding-right: 3dp; margin-left: -3dp; }
-#relay-right { padding-left: 3dp; }
-.charge { position: absolute; bottom: 0; width: 3dp; background-color: #dfddcc; }
-#relay-fill-left { left: 0; }
-#relay-fill-right { right: 0; }
-#relay.locked .charge { background-color: #9edca1; }
-#relay.charging .bracket { background-color: #0c1411bf; border-color: #928974; }
-#relay.charging .charge { background-color: #ffca70; }
-#relay-denied { position: absolute; left: -2dp; top: -13dp; width: 3dp; height: 26dp; background-color: #ff9879; transform: rotate(42deg); }
-#relay-action { position: absolute; left: -56dp; top: 32dp; width: 112dp; padding: 3dp 0; text-align: center; font-size: 14dp; color: #def5d6; background-color: #0c1411cc; }
+#relay-symbol { position: absolute; left: -16dp; top: 20dp; width: 32dp; height: 10dp; }
+.relay-terminal { position: absolute; top: 1dp; width: 8dp; height: 8dp; box-sizing: border-box; border: 1dp #101713; background-color: #dfddcc; transition: background-color 0.08s; }
+#relay-left { left: 0; }
+#relay-right { right: 0; }
+#relay-link { display: none; position: absolute; left: 6dp; top: 3dp; width: 20dp; height: 4dp; box-sizing: border-box; border: 1dp #101713; background-color: #aee6ae; }
+#relay.available .relay-terminal { background-color: #aee6ae; }
+#relay.available #relay-link { display: block; }
+#relay.blocked .relay-terminal { background-color: #ffab91; }
+#relay-denied { display: none; position: absolute; left: 10dp; top: 0; width: 12dp; height: 10dp; }
+#relay.blocked #relay-denied { display: block; }
+.relay-cross { position: absolute; left: 4dp; top: -1dp; width: 4dp; height: 12dp; box-sizing: border-box; border: 1dp #101713; background-color: #ffab91; }
+.relay-cross.forward { transform: rotate(45deg); }
+.relay-cross.back { transform: rotate(-45deg); }
+#relay-meter { display: none; position: absolute; left: 0; top: 2dp; width: 32dp; height: 6dp; box-sizing: border-box; border: 1dp #101713; background-color: #71694e; }
+#relay-fill { position: absolute; top: 0; left: 0; width: 0%; height: 100%; background-color: #ffca70; }
+#relay.charging .relay-terminal { display: none; }
+#relay.charging #relay-meter { display: block; }
+#relay-action { display: none; position: absolute; left: -90dp; top: 34dp; width: 180dp; text-align: center; font-size: 13dp; line-height: 1.3; color: #def5d6; }
+#relay-action-text { display: inline-block; padding: 2dp 5dp; background-color: #0c1411df; }
+#relay.blocked #relay-action { color: #ffcab6; }
+#relay.charging #relay-action { color: #ffdf9b; }
 #hit { position: absolute; width: 24px; height: 24px; margin-left: -12px; margin-top: -17px; font-size: 28px; text-align: center; }
 #damage-direction { position: absolute; left: 50%; top: 50%; width: 28dp; height: 24dp; margin-left: -14dp; margin-top: -86dp; opacity: 0; transform-origin: 50% 86dp; }
 #damage-direction .edge { position: absolute; left: 12dp; top: 0; width: 3dp; height: 22dp; background-color: #c6372d; transform-origin: 50% 0%; }

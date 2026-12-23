@@ -797,11 +797,50 @@ title = "Finish"
         Rml::GetContext("player")->Update();
         auto* relay = hud_document->GetElementById("relay");
         require(relay && !relay->IsVisible(), "Relay visible without equipment");
-        combat_hud.relay = RelayState::Available;
-        combat_hud.relay_charge = 1;
-        relay_ui.set_hud(combat_hud);
-        Rml::GetContext("player")->Update();
-        require(relay->IsVisible() && hud_document->GetElementById("relay-action")->IsVisible(), "Missing swap hint");
+        const auto visible = [&](const char* id) { return hud_document->GetElementById(id)->IsVisible(); };
+        const auto action_text = [&] { return hud_document->GetElementById("relay-action-text")->GetInnerRML(); };
+        const auto present_relay = [&](RelayState mode, float charge = 1, const std::string& hint = "") {
+            combat_hud.relay = mode;
+            combat_hud.relay_charge = charge;
+            combat_hud.relay_hint = hint;
+            relay_ui.set_hud(combat_hud);
+            Rml::GetContext("player")->Update();
+        };
+        // Both existing center layouts, immediate reversals between states, and map/session teardown.
+        for (float radius : {0.F, 12.F})
+        {
+            combat_hud.reticle_radius = radius;
+            present_relay(RelayState::Idle);
+            require(visible("relay-left") && visible("relay-right"), "Missing idle contacts");
+            require(!visible("relay-link") && !visible("relay-meter") && !visible("relay-denied")
+                        && !visible("relay-action"), "Idle shows a stale active cue");
+            present_relay(RelayState::Available);
+            require(visible("relay-link") && action_text() == "ПКМ · Обмен", "Missing available connection");
+            require(!visible("relay-denied") && !visible("relay-meter"), "Mixed availability");
+            present_relay(RelayState::Blocked, 1, "Встаньте на опору");
+            require(visible("relay-denied") && !visible("relay-link") && action_text() == "Встаньте на опору",
+                    "Blocked state does not replace available state");
+            present_relay(RelayState::Available);
+            require(visible("relay-link") && !visible("relay-denied"), "Stale denial");
+            present_relay(RelayState::Idle);
+            require(!visible("relay-link") && !visible("relay-action"), "Lost candidate still shown as available");
+            for (float fraction : {0.F, .5F, .99F})
+            {
+                present_relay(RelayState::Charging, fraction);
+                require(visible("relay-meter") && !visible("relay-left") && !visible("relay-right")
+                            && !visible("relay-link") && !visible("relay-denied"), "Mixed charge state");
+                require(action_text() == "Заряд", "Stale swap action while charging");
+                require(std::abs(hud_document->GetElementById("relay-fill")->GetLocalProperty("width")->Get<float>()
+                                 - fraction * 100.F) < .01F, "Charge meter disagrees with presentation");
+            }
+            present_relay(RelayState::Available);
+            require(visible("relay-link") && !visible("relay-meter"), "Charge meter not cleared on readiness");
+            require(visible("dot") && visible("spread") == (radius > 0), "Ordinary center layout changed");
+            auto* symbol = hud_document->GetElementById("relay-symbol");
+            auto* center = hud_document->GetElementById("dot");
+            require(symbol->GetAbsoluteOffset().y - center->GetAbsoluteOffset().y > radius,
+                    "Relay glyph overlaps center layout");
+        }
         for (auto screen : {PlayerUiScreen::Menu, PlayerUiScreen::Hidden})
         {
             relay_ui.set_screen(screen);
@@ -809,16 +848,13 @@ title = "Finish"
             require(!hud_document->IsVisible(), "Gameplay HUD visible in menu or editor");
             relay_ui.set_screen(PlayerUiScreen::Hud);
         }
-        combat_hud.relay = RelayState::Charging;
-        combat_hud.relay_charge = .5F;
-        relay_ui.set_hud(combat_hud);
-        Rml::GetContext("player")->Update();
-        require(!hud_document->GetElementById("relay-action")->IsVisible(), "Stale swap hint");
-        require(relay->IsClassSet("charging"), "Missing charge state");
-        combat_hud.relay = RelayState::Hidden;
-        relay_ui.set_hud(combat_hud);
-        Rml::GetContext("player")->Update();
-        require(!relay->IsVisible(), "Stale relay after map change");
+        combat_hud.alive = false;
+        present_relay(RelayState::Available);
+        require(!visible("relay"), "Relay visible while player is dead");
+        combat_hud.alive = true;
+        combat_hud.reticle_radius = 0;
+        present_relay(RelayState::Hidden);
+        require(!visible("relay") && !visible("relay-action"), "Stale relay after map change");
         const auto hud_property = [&](const char* id, const char* property) {
             return hud_document->GetElementById(id)->GetLocalProperty(property)->Get<float>();
         };
