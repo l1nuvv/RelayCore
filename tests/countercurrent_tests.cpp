@@ -266,3 +266,35 @@ TEST_CASE("countercurrent rover takes the rear lane around the shooter")
     CHECK(strikes > 0);
     CHECK(rover->state.position.x < -1.4F);
 }
+
+TEST_CASE("countercurrent right gallery retains an encounter signal before the recessed exit")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    auto session = hall();
+    REQUIRE(session.physics_fixture);
+    const WorldQuery world{*session.physics_fixture};
+    const auto shooter = std::ranges::find(session.enemies, true, &RelayGame::RuntimeEnemy::ranged_attack);
+    const auto rover = std::ranges::find(session.enemies, true, &RelayGame::RuntimeEnemy::lunge_attack);
+    REQUIRE(shooter != session.enemies.end());
+    REQUIRE(rover != session.enemies.end());
+    const auto source = shooter->state.position + glm::vec3{0, .75F, 0};
+
+    // Compare actual positions on the authored gallery, not a simulated human route.
+    const std::array approach{
+        rover->state.position,
+        glm::vec3{3.4F, 3.01F, -4.3F},
+        glm::vec3{4.1F, 3.01F, -4.9F},
+        glm::vec3{5.1F, 3.01F, -5.35F},
+    };
+    for (const auto& feet : approach)
+    {
+        CAPTURE(feet.x);
+        CAPTURE(feet.z);
+        REQUIRE(probe_ground(world, feet, {}));
+        CHECK_FALSE(world.overlaps_box(make_player_aabb(feet, .3F, 1.8F), .001F));
+        CHECK(visible(world, source, feet + glm::vec3{0, 1.F, 0}));
+    }
+    // A sheltered endpoint still exists: no requirement to remove the remaining machine.
+    CHECK_FALSE(visible(world, source, {5.1F, 4.01F, -5.9F}));
+}

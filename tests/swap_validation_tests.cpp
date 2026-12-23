@@ -844,3 +844,60 @@ TEST_CASE("countercurrent swap queries both gallery enemies and preserves live s
     game.restore_saved_game(save);
     rejected(game.query_swap(), SwapFailure::Occluded);
 }
+
+TEST_CASE("countercurrent retains a usable exchange when either gallery machine is absent")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto session = LevelSessionBuilder{{}}.build(RelayCore::core::asset_path("levels/countercurrent.toml"));
+    REQUIRE(session.enemies.size() == 2);
+    for (std::size_t remaining : {0U, 1U})
+    {
+        CAPTURE(remaining);
+        GameWorldRuntime game;
+        game.load_level_session({}, session);
+        auto saved = game.capture_saved_game(0, false);
+        auto& removed = saved.enemies[1 - remaining];
+        removed.mode = EnemyMode::Dead;
+        removed.health = 0;
+        auto& live = saved.enemies[remaining];
+        saved.player.grounded = true;
+        aim(saved, live.position + glm::vec3{0, .5F, 0});
+        game.restore_saved_game(saved);
+        auto available = game.query_swap();
+        REQUIRE(available.available());
+        CHECK(available.target == SwapTargetId{live.entity_index});
+        REQUIRE(game.try_swap(*available.target));
+        CHECK(game.debug_player_position() == live.position);
+        CHECK(game.enemies()[1 - remaining].state.mode == EnemyMode::Dead);
+        CHECK(game.enemies()[remaining].state.mode != EnemyMode::Dead);
+    }
+}
+
+TEST_CASE("countercurrent keeps an exchange opportunity after leaving intake")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto session = LevelSessionBuilder{{}}.build(RelayCore::core::asset_path("levels/countercurrent.toml"));
+    GameWorldRuntime game;
+    game.load_level_session({}, session);
+    auto saved = game.capture_saved_game(0, false);
+    // A reachable lower-floor sample used by the existing encounter test,
+    // not a simulated playthrough or a required sequence.
+    saved.player.position = {0, .01F, .24F};
+    saved.player.grounded = true;
+    bool has_available = false;
+    for (const auto& live : saved.enemies)
+    {
+        aim(saved, live.position + glm::vec3{0, .5F, 0});
+        game.restore_saved_game(saved);
+        const auto selection = game.query_swap();
+        if (selection.available())
+        {
+            has_available = true;
+            CHECK(selection.destinations->enemy_feet == saved.player.position);
+            CHECK(game.debug_player_position() == saved.player.position);
+        }
+    }
+    CHECK(has_available);
+}

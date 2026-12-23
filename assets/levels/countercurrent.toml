@@ -119,7 +119,7 @@ success_message = "Дробовик взят. 1/2 — выбор оружия."
 
 [[entity]]
 classname = "enemy_shooter"
-origin = [-1.4,3.01,-3.67]
+origin = [0.6,3.01,-3.5]
 angles = [4,0,0]
 health = 140
 speed = 2
