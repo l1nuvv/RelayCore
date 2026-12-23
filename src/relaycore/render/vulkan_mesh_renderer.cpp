@@ -11,6 +11,7 @@
 #include "relaycore/render/render_authoring_config.h"
 #include "relaycore/render/render_resolution.h"
 #include "relaycore/render/shadow_math.h"
+#include "relaycore/render/shared_texture_images.h"
 #include "relaycore/render/vulkan_device.h"
 #include "relaycore/render/vulkan_gpu_profiler.h"
 #include "relaycore/render/vulkan_material_table.h"
@@ -1253,7 +1254,7 @@ namespace RelayCore::render
             std::weak_ptr<const void> source;
             std::weak_ptr<const void> normal_source;
             std::weak_ptr<const void> mr_source, occlusion_source, emissive_source;
-            VulkanTexture texture, normal_texture, mr_texture, occlusion_texture, emissive_texture;
+            std::shared_ptr<const VulkanTexture> texture, normal_texture, mr_texture, occlusion_texture, emissive_texture;
             VulkanBuffer surface_data;
             std::optional<uint32_t> table_index;
             MaterialDescriptorPool* pool = nullptr;
@@ -1386,6 +1387,7 @@ namespace RelayCore::render
         std::unordered_map<const CpuColorMeshData*, Mesh> meshes;
         std::vector<std::unique_ptr<MaterialDescriptorPool>> material_pools;
         std::unordered_map<MaterialKey, std::unique_ptr<Material>, MaterialKeyHash> materials;
+        SharedTextureImages<VulkanTexture> texture_images;
         std::unique_ptr<VulkanMaterialTable> material_table;
         Material* global_material = nullptr;
         bool mesh_shaders = false, mesh_pipeline_bound = false;
@@ -2438,31 +2440,31 @@ namespace RelayCore::render
             auto* result = entry->second.get();
             try
             {
-                auto uploaded = uploads.upload_rgba(*cpu, resource.encoding());
-                result->texture = std::move(uploaded.texture);
+                const auto image_for = [this](const Texture2D& source) {
+                    return texture_images.acquire(source, [this](auto& image, const auto& pixels, auto encoding) {
+                        image = std::move(uploads.upload_rgba(pixels, encoding).texture);
+                    });
+                };
+                result->texture = image_for(resource);
                 result->source = resource.resource_lifetime();
                 if (normal)
                 {
-                    auto uploaded_normal = uploads.upload_rgba(*normal->cpu_data(), TextureEncoding::linear);
-                    result->normal_texture = std::move(uploaded_normal.texture);
+                    result->normal_texture = image_for(*normal);
                     result->normal_source = normal->resource_lifetime();
                 }
                 if (mr_map)
                 {
-                    auto uploaded_map = uploads.upload_rgba(*mr_map->cpu_data(), TextureEncoding::linear);
-                    result->mr_texture = std::move(uploaded_map.texture);
+                    result->mr_texture = image_for(*mr_map);
                     result->mr_source = mr_map->resource_lifetime();
                 }
                 if (occlusion)
                 {
-                    auto uploaded_map = uploads.upload_rgba(*occlusion->cpu_data(), TextureEncoding::linear);
-                    result->occlusion_texture = std::move(uploaded_map.texture);
+                    result->occlusion_texture = image_for(*occlusion);
                     result->occlusion_source = occlusion->resource_lifetime();
                 }
                 if (emissive)
                 {
-                    auto uploaded_map = uploads.upload_rgba(*emissive->cpu_data(), TextureEncoding::srgb);
-                    result->emissive_texture = std::move(uploaded_map.texture);
+                    result->emissive_texture = image_for(*emissive);
                     result->emissive_source = emissive->resource_lifetime();
                 }
                 const auto values = factors.value_or(MetallicRoughness{1, 0});
@@ -2479,10 +2481,10 @@ namespace RelayCore::render
                 result->surface_data.write(std::as_bytes(std::span{surface_parameters}));
                 if (material_table)
                 {
-                    const auto image = [](const VulkanTexture& texture) {
+                    const auto image = [](const std::shared_ptr<const VulkanTexture>& texture) {
                         return VkDescriptorImageInfo{
-                            texture.sampler(),
-                            texture.view(),
+                            texture->sampler(),
+                            texture->view(),
                             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
                         };
                     };
@@ -2536,26 +2538,26 @@ namespace RelayCore::render
                         shadow_images[i] = {map.sampler, map.view, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL};
                     }
                     const VkDescriptorImageInfo image{
-                        result->texture.sampler(),
-                        result->texture.view(),
+                        result->texture->sampler(),
+                        result->texture->view(),
                         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
                     };
                     const auto& normal_image_texture = normal ? result->normal_texture : result->texture;
                     const VkDescriptorImageInfo normal_image{
-                        normal_image_texture.sampler(),
-                        normal_image_texture.view(),
+                        normal_image_texture->sampler(),
+                        normal_image_texture->view(),
                         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
                     };
                     const auto& mr_image_texture = mr_map ? result->mr_texture : result->texture;
                     const auto& ao_image_texture = occlusion ? result->occlusion_texture : result->texture;
                     const VkDescriptorImageInfo mr_image{
-                        mr_image_texture.sampler(),
-                        mr_image_texture.view(),
+                        mr_image_texture->sampler(),
+                        mr_image_texture->view(),
                         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
                     };
                     const VkDescriptorImageInfo ao_image{
-                        ao_image_texture.sampler(),
-                        ao_image_texture.view(),
+                        ao_image_texture->sampler(),
+                        ao_image_texture->view(),
                         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
                     };
                     const VkDescriptorBufferInfo normal_buffer{
@@ -2571,8 +2573,8 @@ namespace RelayCore::render
                     const VkDescriptorBufferInfo reflection_buffer{reflection_data.handle(), 0, reflection_data.size()};
                     const auto& emissive_image_texture = emissive ? result->emissive_texture : result->texture;
                     const VkDescriptorImageInfo emissive_image{
-                        emissive_image_texture.sampler(),
-                        emissive_image_texture.view(),
+                        emissive_image_texture->sampler(),
+                        emissive_image_texture->view(),
                         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
                     };
                     const std::array writes{
@@ -2731,6 +2733,7 @@ namespace RelayCore::render
                 if (global_material == result)
                     global_material = nullptr;
                 materials.erase(entry);
+                texture_images.collect();
                 throw;
             }
         }
@@ -2776,13 +2779,15 @@ namespace RelayCore::render
             RELAYCORE_PROFILE_ZONE_N("Vulkan material retirement collect");
             const auto completed = submissions.completed();
             const auto uploaded = uploads.completed();
-            std::erase_if(retired_materials, [this, completed, uploaded](const auto& material) {
+            const auto reclaimed = std::erase_if(retired_materials, [this, completed, uploaded](const auto& material) {
                 if (material->last_use.value > completed || material->upload_completion > uploaded)
                     return false;
                 if (material->table_index)
                     material_table->release(*material->table_index);
                 return true;
             });
+            if (reclaimed)
+                texture_images.collect();
             // Keep one reusable block; never reclaim a pool holding in-flight descriptors.
             if (!material_pools.empty())
                 std::erase_if(material_pools, [first = material_pools.front().get()](const auto& pool) {

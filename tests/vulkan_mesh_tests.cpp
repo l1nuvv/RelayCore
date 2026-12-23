@@ -664,6 +664,71 @@ namespace
         }
     }
 
+    void check_shared_material_images(VulkanMeshRenderer& renderer, const VulkanDevice& device)
+    {
+        constexpr int side = 512;
+        std::vector<uint8_t> pixels(side * side * 4, 128);
+        for (size_t i = 3; i < pixels.size(); i += 4)
+            pixels[i] = 255;
+        auto data = make_color_box_mesh_data();
+        for (auto& vertex : data.vertices)
+            vertex.color = {1, 1, 1};
+        StaticColorMesh mesh;
+        mesh.initialize(data);
+        PerspectiveCamera camera{{.position = {0, 0, 4}, .target = {0, 0, 0}}};
+        camera.set_viewport(width, height);
+        const auto run = [&](const bool shared) {
+            std::array<Texture2D, 6> textures;
+            for (size_t i = 0; i < (shared ? 1u : textures.size()); ++i)
+                textures[i].initialize_rgba(side, side, pixels, TextureEncoding::linear);
+            std::array<RenderItem, 2> items;
+            for (size_t i = 0; i < items.size(); ++i)
+            {
+                auto& item = items[i];
+                item.mesh = &mesh;
+                item.model_matrix = glm::translate(glm::mat4{1}, glm::vec3{float(i) * 1.1F - .55F, 0, 0});
+                item.diffuse_texture = &textures[shared ? 0 : i * 3];
+                item.metallic_roughness = MetallicRoughness{.4F + .2F * float(i), .5F};
+                item.metallic_roughness_map = &textures[shared ? 0 : i * 3 + 1];
+                item.occlusion_texture = &textures[shared ? 0 : i * 3 + 2];
+                item.occlusion_strength = .5F + .5F * float(i);
+            }
+            // Populate both frame slots at identical size and draw capacity.
+            auto image = renderer.render_image(items, camera, width, height);
+            require(renderer.render_image(items, camera, width, height).pixels == image.pixels,
+                    "Texture sharing fixture is not deterministic");
+            renderer.prepare_resources(items);
+            return std::pair{std::move(image), allocation_count(device)};
+        };
+        const auto separate = run(false);
+        renderer.prepare_resources({});
+        const auto shared = run(true);
+        require(separate.first.pixels == shared.first.pixels, "Shared GPU material images changed pixels");
+        require(separate.second == shared.second + 5, "Six equivalent image allocations were not reduced to one");
+        renderer.prepare_resources({});
+        // The Guardian windup changes emissive factors on a procedural surface
+        // every simulation tick. All such materials must bind the existing atlas.
+        RenderItem lamp{.mesh = &mesh};
+        const auto render_lamp = [&] {
+            const std::span<const RenderItem> items{&lamp, 1};
+            static_cast<void>(renderer.render_image(items, camera, width, height));
+            renderer.prepare_resources(items);
+        };
+        render_lamp();
+        const auto base_materials = renderer.material_descriptor_usage().materials;
+        const auto base_allocations = allocation_count(device);
+        for (int tick = 1; tick <= 12; ++tick)
+        {
+            lamp.emissive_factor = glm::vec3{.7F, .09F, .01F} * (float(tick) / 108.F);
+            render_lamp();
+        }
+        const auto extra_materials = renderer.material_descriptor_usage().materials - base_materials;
+        require(extra_materials == 12, "Animated atlas fixture did not produce distinct material variants");
+        require(allocation_count(device) == base_allocations + extra_materials,
+                "Animated emissive factors allocated additional atlas images");
+        std::cout << "shared_material_images: six RGBA images -> one; animated atlas has no duplicate images\n";
+    }
+
     void check_pipeline(VulkanMeshRenderer& renderer, const std::filesystem::path& captures, const VulkanDevice& device)
     {
         PerspectiveCamera camera{{.position = {0, 0, 3}, .target = {0, 0, 0}}};
@@ -6474,7 +6539,10 @@ int main(int argc, char** argv)
                 RendererConfig{}
             };
             if (descriptors_only)
+            {
                 check_material_descriptors(renderer, device);
+                check_shared_material_images(renderer, device);
+            }
             else
             {
                 check_resource_preparation(renderer, device, authoring);

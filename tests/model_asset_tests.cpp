@@ -3,6 +3,7 @@
 #include "relaycore/render/model_asset.h"
 #include "relaycore/render/render_authoring_config.h"
 #include "relaycore/render/static_model.h"
+#include "relaycore/render/shared_texture_images.h"
 #include "relaygame/level_editor_document.h"
 #include "relaygame/static_props.h"
 #include "relaygame/world_irradiance.h"
@@ -887,6 +888,27 @@ TEST_CASE("native scene batches share equal pixels without merging texture ident
         CHECK(shared.encoding() == TextureEncoding::linear);
         CHECK(different->materials[0].base_color.cpu_data().get() != shared.cpu_data().get());
         CHECK(different->materials[0].base_color.cpu_data()->pixels[13] == 127);
+
+        // Share GPU images across distinct native resource identities only when
+        // both immutable pixel ownership and the encoding agree.
+        const auto same_encoding = cache.load(b, TextureEncoding::srgb, &batch);
+        const auto& equivalent = same_encoding->materials[0].base_color;
+        REQUIRE(equivalent.cpu_data() == original.cpu_data());
+        REQUIRE(equivalent.resource_key() != original.resource_key());
+        SharedTextureImages<unsigned> gpu_images;
+        unsigned uploads = 0;
+        const auto upload = [&](unsigned& image, const CpuRgbaTextureData&, TextureEncoding) {
+            image = ++uploads;
+        };
+        const auto first_image = gpu_images.acquire(original, upload);
+        const auto second_image = gpu_images.acquire(equivalent, upload);
+        const auto linear_image = gpu_images.acquire(shared, upload);
+        const auto different_image = gpu_images.acquire(different->materials[0].base_color, upload);
+        CHECK(first_image == second_image);
+        CHECK(first_image != linear_image);
+        CHECK(first_image != different_image);
+        CHECK(uploads == 3);
+
         retired_source = original.resource_lifetime();
         survivor_key = shared.resource_key();
 
