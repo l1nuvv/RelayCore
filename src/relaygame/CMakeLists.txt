@@ -166,6 +166,7 @@ add_custom_target(
         COMMAND
         ${CMAKE_COMMAND}
         "-DRELAYCORE_ASSET_SOURCE=${PROJECT_SOURCE_DIR}/assets"
+        "-DRELAYCORE_AUTHORING_ONLY_MANIFEST=${PROJECT_SOURCE_DIR}/cmake/runtime-authoring-only.txt"
         "-DCOLLISION_PROJECT_ROOT=${PROJECT_SOURCE_DIR}"
         "-DCOLLISION_BUILD_ROOT=${PROJECT_BINARY_DIR}"
         "-DCOLLISION_COMPILER=$<TARGET_FILE:relaycore_collision_compile>"

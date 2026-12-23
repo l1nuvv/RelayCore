@@ -24,7 +24,16 @@ if ($builtVersion -ne (Get-Content -LiteralPath (Join-Path $projectRoot 'VERSION
 }
 
 $authoredRoot = Join-Path $projectRoot 'assets'
-$authoredAssets = @(Get-ChildItem -LiteralPath $authoredRoot -Recurse -File)
+$authoringOnly = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+foreach ($relative in (Get-Content -LiteralPath (Join-Path $projectRoot 'cmake/runtime-authoring-only.txt'))) {
+    if ($relative -cnotmatch '^(?:[A-Za-z0-9_-]+/)+[A-Za-z0-9_-]+\.png$' -or -not $authoringOnly.Add($relative)) {
+        throw "Invalid or duplicate authoring-only asset: $relative"
+    }
+}
+$authoredAssets = @(Get-ChildItem -LiteralPath $authoredRoot -Recurse -File | Where-Object {
+    $relative = $_.FullName.Substring($authoredRoot.Length + 1).Replace('\', '/')
+    -not $authoringOnly.Contains($relative)
+})
 $shaderRoot = Join-Path $projectRoot "build/$Preset/generated/shaders"
 $runtimeShaders = @(Get-Content -LiteralPath (Join-Path $shaderRoot 'runtime-shaders.txt'))
 $buildRoot = Join-Path $projectRoot "build/$Preset"

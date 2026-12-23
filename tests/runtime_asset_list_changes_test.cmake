@@ -18,7 +18,7 @@ function(stage expected_copy_calls)
         "-DRELAYCORE_ASSET_SOURCE=${root}/authored" "-DRELAYCORE_GENERATED_ASSETS=${root}/generated"
         "-DRELAYCORE_GENERATED_ASSET_MANIFEST=${root}/generated.txt" "-DRELAYCORE_ASSET_OUTPUT=${root}/runtime"
         "-DRELAYCORE_ASSET_MANIFEST=${root}/runtime.txt" "-DRELAYCORE_ASSET_COMPARE=${COMPARE}"
-        -P "${RULE}" RESULT_VARIABLE status ERROR_VARIABLE trace OUTPUT_QUIET)
+        ${ARGN} -P "${RULE}" RESULT_VARIABLE status ERROR_VARIABLE trace OUTPUT_QUIET)
     if(NOT status EQUAL 0)
         message(FATAL_ERROR "Staging failed: ${trace}")
     endif()
@@ -42,4 +42,20 @@ if(EXISTS "${root}/runtime/lobby.toml" OR NOT map STREQUAL "map" OR NOT mesh STR
     message(FATAL_ERROR "Rename, repair or preservation of unmanaged output failed")
 endif()
 stage(0)
+# Migration from a build that used to stage source sheets: remove only the
+# tracked source sheet, not nearby user files or runtime images.
+file(MAKE_DIRECTORY "${root}/authored/textures")
+file(WRITE "${root}/authored/textures/source.png" "authoring")
+file(WRITE "${root}/authored/textures/runtime.png" "runtime")
+stage(2)
+file(WRITE "${root}/runtime/textures/local.png" "private")
+file(WRITE "${root}/authoring.txt" "textures/source.png\n")
+stage(0 "-DRELAYCORE_AUTHORING_ONLY_MANIFEST=${root}/authoring.txt")
+if(EXISTS "${root}/runtime/textures/source.png"
+        OR NOT EXISTS "${root}/authored/textures/source.png"
+        OR NOT EXISTS "${root}/runtime/textures/runtime.png"
+        OR NOT EXISTS "${root}/runtime/textures/local.png")
+    message(FATAL_ERROR "Authoring-only migration or unmanaged file preservation failed")
+endif()
+stage(0 "-DRELAYCORE_AUTHORING_ONLY_MANIFEST=${root}/authoring.txt")
 file(REMOVE_RECURSE "${root}")

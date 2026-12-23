@@ -23,6 +23,22 @@ file(
 )
 list(SORT source_files)
 set(authored_files ${source_files})
+# Only explicit source-sheet paths are excluded. The authoritative authored
+# list above still prevents a generated asset from claiming the same path.
+if(DEFINED RELAYCORE_AUTHORING_ONLY_MANIFEST)
+    file(STRINGS "${RELAYCORE_AUTHORING_ONLY_MANIFEST}" authoring_only)
+    set(seen)
+    foreach(relative_path IN LISTS authoring_only)
+        if(NOT relative_path MATCHES "^([A-Za-z0-9_-]+/)+[A-Za-z0-9_-]+\\.png$"
+                OR relative_path IN_LIST seen)
+            message(FATAL_ERROR "Invalid or duplicate authoring-only asset: ${relative_path}")
+        endif()
+        list(APPEND seen "${relative_path}")
+    endforeach()
+    if(authoring_only)
+        list(REMOVE_ITEM source_files ${authoring_only})
+    endif()
+endif()
 set(generated_files)
 if(DEFINED RELAYCORE_GENERATED_ASSETS)
     if(NOT IS_DIRECTORY "${RELAYCORE_GENERATED_ASSETS}")
