@@ -326,7 +326,14 @@ TEST_CASE("sandbox shotgun pickup switching death and both save paths preserve w
     );
     CHECK(runtime.player_combat_state().kills == 0);
     CHECK(runtime.enemies()[0].state.health == doctest::Approx(22));
-    runtime.debug_tick_combat(.85F);
+    constexpr float step = 1.0F / 120;
+    for (int tick = 0; tick < 101; ++tick)
+        runtime.debug_tick_combat(step);
+    CHECK_FALSE(runtime.debug_apply_player_fire({11, .45F, 18}, {0, 0, 1}).fired);
+    CHECK(runtime.enemies()[0].state.health == doctest::Approx(22));
+    CHECK(runtime.shotgun_cycle_remaining_seconds() > 0);
+    runtime.debug_tick_combat(step);
+    CHECK(runtime.shotgun_cycle_remaining_seconds() == 0);
     REQUIRE(runtime.debug_apply_player_fire({11, .45F, 18}, {0, 0, 1}).fired);
     CHECK(runtime.player_combat_state().kills == 1);
     CHECK(runtime.shotgun_cycle_remaining_seconds() == doctest::Approx(.85F));

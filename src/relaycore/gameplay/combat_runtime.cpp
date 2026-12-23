@@ -278,7 +278,12 @@ namespace RelayCore::gameplay
     void tick_combat_state(const float dt, PlayerCombatState& player, const std::span<RuntimeTurret> turrets) noexcept
     {
         const float step = std::max(dt, 0.0F);
-        player.weapon_cooldown_remaining_seconds = std::max(0.0F, player.weapon_cooldown_remaining_seconds - step);
+        // Repeated float subtraction can leave a sub-microsecond residue at the refire tick.
+        if (step > 0)
+        {
+            const float cooldown = player.weapon_cooldown_remaining_seconds - step;
+            player.weapon_cooldown_remaining_seconds = cooldown <= 1.0e-6F ? 0.0F : cooldown;
+        }
         player.hurt_flash_remaining_seconds = std::max(0.0F, player.hurt_flash_remaining_seconds - step);
         player.hit_confirmation_remaining_seconds = std::max(0.0F, player.hit_confirmation_remaining_seconds - step);
         player.damage_direction_remaining_seconds = std::max(0.0F, player.damage_direction_remaining_seconds - step);

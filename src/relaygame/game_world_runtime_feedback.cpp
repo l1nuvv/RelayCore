@@ -36,10 +36,11 @@ namespace RelayGame
             relay_exchange_.advance(step);
         else
             relay_exchange_ = {};
-        combat_state_.shotgun_cycle_remaining_seconds =
-            std::max(0.0F, combat_state_.shotgun_cycle_remaining_seconds - step);
-        combat_state_.pistol_cycle_remaining_seconds =
-            std::max(0.0F, combat_state_.pistol_cycle_remaining_seconds - step);
+        const float cooldown = combat_state_.player.weapon_cooldown_remaining_seconds;
+        if (combat_state_.shotgun_cycle_remaining_seconds > 0)
+            combat_state_.shotgun_cycle_remaining_seconds = cooldown;
+        if (combat_state_.pistol_cycle_remaining_seconds > 0)
+            combat_state_.pistol_cycle_remaining_seconds = cooldown;
         for (auto& trace : combat_state_.pellet_traces)
             trace.remaining_seconds = std::max(0.0F, trace.remaining_seconds - step);
     }
