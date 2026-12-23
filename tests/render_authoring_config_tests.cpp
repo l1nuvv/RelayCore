@@ -6,6 +6,7 @@
 #include "relaycore/world/blockout_level.h"
 #include "relaygame/world_scene_renderer.h"
 
+#include <algorithm>
 #include <array>
 #include <doctest/doctest.h>
 #include <filesystem>
@@ -217,6 +218,51 @@ TEST_CASE("scene preparation can omit unused turret models without retaining sta
     scene.initialize(data, models, WorldSceneRenderer::TurretAssets::Preload);
     CHECK(scene.resource_items().size() == preloaded);
     CHECK_NOTHROW(scene.prepare_render_queue(camera, 0, {}, turrets, {}, -1, {}, false));
+}
+
+TEST_CASE("a live rover's visual contact pulse covers its separate wheels and expires together")
+{
+    using namespace RelayCore::render;
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    RelayCore::BlockoutLevel level;
+    auto data = RelayGame::build_prepared_world_scene_data(
+        level, load_default_render_authoring_config(), ColorPipelineMode::hardware_srgb
+    );
+    data.has_enemies = true;
+    StaticModelCache models;
+    RelayGame::WorldSceneRenderer scene;
+    scene.initialize(data, models, RelayGame::WorldSceneRenderer::TurretAssets::Unneeded);
+
+    std::array<std::filesystem::path, 5> paths;
+    paths[0] = RelayCore::core::asset_path("models/security_rover_body.obj");
+    for (std::size_t i = 1; i < paths.size(); ++i)
+        paths[i] = RelayCore::core::asset_path("models/security_rover_wheel_" + std::to_string(i - 1) + ".obj");
+    const auto parts =
+        models.load_obj_group(paths, RelayCore::core::asset_path("models/security_rover.bmp"), TextureEncoding::srgb);
+    const auto prepared = scene.resource_items();
+    const PerspectiveCamera camera;
+    std::array<RelayGame::RuntimeEnemy, 1> rover;
+    rover[0].hit_feedback.normal = {0, 1, 0};
+    for (const bool hit : {false, true, false})
+    {
+        rover[0].hit_feedback.remaining_seconds = hit ? RelayCore::gameplay::actor_hit_seconds : 0.0F;
+        scene.prepare_render_queue(camera, 0, {}, {}, {}, -1, {}, false, {}, {}, {}, rover);
+        const auto draws = scene.render_items();
+        const auto body = std::ranges::find(draws, &parts.front()->mesh, &RenderItem::mesh);
+        REQUIRE(body != draws.end());
+        CHECK((body->emissive_factor != glm::vec3{0}) == hit);
+        for (const auto& part : parts)
+        {
+            const auto item = std::ranges::find(draws, &part->mesh, &RenderItem::mesh);
+            REQUIRE(item != draws.end());
+            CHECK(item->emissive_factor == body->emissive_factor);
+            CHECK(std::ranges::any_of(prepared, [&](const RenderItem& resource) {
+                return resource.mesh == item->mesh && resource.diffuse_texture == item->diffuse_texture
+                       && resource.emissive_factor == body->emissive_factor;
+            }));
+        }
+    }
 }
 
 TEST_CASE("static prop draws follow the installed scene and color mode")

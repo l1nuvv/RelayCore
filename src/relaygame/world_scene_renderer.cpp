@@ -482,21 +482,24 @@ namespace RelayGame
             add_mesh(mesh);
         for (const auto& chunk : render_chunks_)
             add_mesh(chunk.mesh);
-        const auto add_model = [&](const auto& model) {
+        const auto add_model = [&](const auto& model, const bool hit = false) {
             if (model)
+            {
                 resources.push(model->mesh, glm::mat4{1}, RelayCore::render::RenderPass::Opaque, &model->texture);
+                if (hit)
+                    resources.items().back().emissive_factor = actor_hit_emission;
+            }
         };
         for (const auto* model :
              {&enemy_model_, &destroyed_enemy_model_, &power_fuse_model_, &turret_model_, &destroyed_turret_model_})
             add_model(*model);
         for (const auto& wheel : rover_wheel_models_)
+        {
             add_model(wheel);
-        for (const auto* model : {&enemy_model_, &turret_model_})
-            if (*model)
-            {
-                add_model(*model);
-                resources.items().back().emissive_factor = actor_hit_emission;
-            }
+            add_model(wheel, true);
+        }
+        add_model(enemy_model_, true);
+        add_model(turret_model_, true);
         const auto add_asset = [&](const auto& asset, const bool hit = false) {
             if (asset)
                 for (const auto& part : asset->parts)
@@ -1216,6 +1219,8 @@ namespace RelayGame
                             glm::rotate(wheel_transform, enemy.presentation.wheel_angles[i], glm::vec3{1, 0, 0});
                         render_queue_
                             .push(wheel->mesh, wheel_transform, RelayCore::render::RenderPass::Opaque, &wheel->texture);
+                        if (hit)
+                            render_queue_.items().back().emissive_factor = actor_hit_emission;
                         record_render_draw(
                             RelayCore::render::RenderPass::Opaque,
                             static_cast<std::uint32_t>(wheel->mesh.index_count() / 3)
