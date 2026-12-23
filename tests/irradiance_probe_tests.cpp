@@ -2,6 +2,7 @@
 #include "relaycore/render/bake_triangles.h"
 #include "relaycore/render/irradiance_probes.h"
 #include "relaycore/render/mesh.h"
+#include "relaycore/render/model_asset.h"
 #include "relaycore/world/blockout_loader.h"
 #include "relaygame/world_irradiance.h"
 #include "relaygame/world_scene_renderer.h"
@@ -121,6 +122,40 @@ TEST_CASE("irradiance products are deterministic versioned and reject malformed 
     CHECK_THROWS_WITH(write_irradiance_probes(path, volume), "irradiance SH coefficients must be finite");
     volume.settings.dimensions = {4, 4, 5};
     CHECK_THROWS_WITH(validate_irradiance_settings(volume.settings), "irradiance grid exceeds 64 probes");
+}
+
+TEST_CASE("probe preparation retains indexed geometry after releasing render-only meshlets")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    const auto path = temp.path() / "mesh.rcmodel";
+    ModelAssetData model;
+    auto& mesh = model.meshes.emplace_back().geometry;
+    mesh.vertices = {{{0, 0, 0}, {1, 0, 0}, {0, 0, 1}, 0, {0, 0}},
+                     {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, 0, {1, 0}},
+                     {{0, 1, 0}, {0, 0, 1}, {0, 0, 1}, 0, {0, 1}}};
+    mesh.indices = {0, 1, 2};
+    model.materials.push_back({{1, 1, {255, 255, 255, 255}}});
+    model.parts.push_back({0, 0, glm::mat4{1}});
+    write_model_asset(path, model);
+    REQUIRE_FALSE(read_lighting_model_asset(path).meshes[0].geometry.meshlets.clusters.empty());
+
+    RelayGame::PreparedWorldSceneData scene;
+    scene.color_pipeline_mode = ColorPipelineMode::hardware_srgb;
+    RelayGame::StaticProp first;
+    first.model = path;
+    scene.props.push_back(first);
+    first.transform[3] = {2, 3, 4, 1};
+    scene.props.push_back(first);
+    const auto baked = RelayGame::build_world_irradiance_scene(scene, RenderAuthoringConfig{});
+    REQUIRE(baked.triangles.size() == 2);
+    CHECK(baked.triangles[0].a == glm::vec3{0, 0, 0});
+    CHECK(baked.triangles[0].b == glm::vec3{1, 0, 0});
+    CHECK(baked.triangles[0].c == glm::vec3{0, 1, 0});
+    CHECK(baked.triangles[0].diffuse == glm::vec3{1.F / 3.F});
+    CHECK(baked.triangles[1].a == glm::vec3{2, 3, 4});
+    CHECK(baked.triangles[1].b == glm::vec3{3, 3, 4});
+    CHECK(baked.triangles[1].c == glm::vec3{2, 4, 4});
+    CHECK(baked.triangles[1].diffuse == baked.triangles[0].diffuse);
 }
 
 TEST_CASE("irradiance model failures follow authored prop order")

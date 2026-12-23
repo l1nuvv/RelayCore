@@ -243,6 +243,11 @@ namespace RelayGame
                     reflectance
                 );
                 model.meshes = std::move(asset.meshes);
+                // Meshlets have already been validated by the native reader.
+                // Probe triangles use only the indexed geometry; do not retain
+                // the three GPU culling arrays for every unique bake model.
+                for (auto& mesh : model.meshes)
+                    mesh.geometry.meshlets = {};
                 model.parts = std::move(asset.parts);
             } catch (...)
             {
