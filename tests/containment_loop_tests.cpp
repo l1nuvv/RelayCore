@@ -303,9 +303,15 @@ TEST_CASE("containment archive crossfire drives relocation while entrance cannot
     CHECK(glm::distance(before, route.session.enemies[2].state.position) > .5F);
     CHECK(glm::distance(rover_before, route.session.enemies[1].state.position) > 1);
     CHECK(route.player.health < 100);
+    const auto shots_before_return = route.player.shots_fired;
     route.fight = true;
     route.walk({-26, .01F, 48});
-    CHECK(route.player.alive);
+    REQUIRE(route.player.alive);
+    route.walk({-26, .01F, 51});
+    route.walk({-25.2F, .01F, 51});
+    REQUIRE(route.player.alive);
+    CHECK(route.player.shots_fired > shots_before_return);
+    CHECK(route.use("limiter_cassette") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
 }
 
 TEST_CASE("containment HUD follows inventory and both repair orders, with strike warnings first")
