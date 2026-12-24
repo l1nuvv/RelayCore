@@ -169,7 +169,7 @@ angles = [0, 0, 0]
 
 [[entity]]
 classname = "enemy_rover"
-origin = [-21, 0.01, 23]
+origin = [-20.5, 0.01, 25]
 health = 120
 speed = 2.6
 detection_range = 11
@@ -283,7 +283,7 @@ route = "archive"
 
 [[entity]]
 classname = "enemy_shooter"
-origin = [24, 0.01, 48]
+origin = [25, 4.01, 30]
 health = 140
 speed = 2.0
 detection_range = 16
@@ -291,47 +291,47 @@ route = "laboratory"
 
 [[entity]]
 classname = "enemy_route_point"
-origin = [26, 0.01, 43]
+origin = [25, 4.01, 26.5]
 route = "laboratory"
 
 [[entity]]
 classname = "enemy_route_point"
-origin = [26, 0.01, 48]
+origin = [25.5, 4.01, 32]
 route = "laboratory"
 
 [[entity]]
 classname = "enemy_route_point"
-origin = [26, 0.01, 53]
+origin = [25.5, 4.01, 38.5]
 route = "laboratory"
 
 [[entity]]
 classname = "enemy_route_point"
-origin = [22, 0.01, 53]
+origin = [22, 4.01, 39]
 route = "laboratory"
 
 [[entity]]
 classname = "enemy_route_point"
-origin = [18, 0.01, 51]
+origin = [18, 4.01, 39]
 route = "laboratory"
 
 [[entity]]
 classname = "enemy_route_point"
-origin = [14.8, 0.01, 50]
+origin = [14.8, 4.01, 39]
 route = "laboratory"
 
 [[entity]]
 classname = "enemy_route_point"
-origin = [14.8, 0.01, 46]
+origin = [14.8, 4.01, 28]
 route = "laboratory"
 
 [[entity]]
 classname = "enemy_route_point"
-origin = [17, 0.01, 44]
+origin = [18, 4.01, 26.5]
 route = "laboratory"
 
 [[entity]]
 classname = "enemy_route_point"
-origin = [22, 0.01, 44]
+origin = [22, 4.01, 26.5]
 route = "laboratory"
 
 [[entity]]

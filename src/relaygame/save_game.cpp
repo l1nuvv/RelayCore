@@ -346,9 +346,16 @@ namespace RelayGame
         return compute_level_fingerprint(level, false);
     }
 
+    // G-043 moved two initial enemy positions and the laboratory waypoints.
+    // Existing snapshots own enemy positions and retain the same object identities.
+    static constexpr std::uint64_t containment_before_encounter_pass = 4279632659466838497ULL;
+    static constexpr std::uint64_t containment_after_encounter_pass = 2138242597752017864ULL;
+
     auto matches_level_fingerprint(const RelayCore::BlockoutLevel& level, std::uint64_t expected) -> bool
     {
-        if (fingerprint_level(level) == expected)
+        const auto current = fingerprint_level(level);
+        if (current == expected
+            || (current == containment_after_encounter_pass && expected == containment_before_encounter_pass))
             return true;
         // An older version of the same map may predate its audio-only stop gate.
         const bool has_audio_gate = std::ranges::any_of(level.entities, [](const auto& entity) {
@@ -357,13 +364,11 @@ namespace RelayGame
         return has_audio_gate && compute_level_fingerprint(level, true) == expected;
     }
 
-    auto remap_pre_g023_containment_save(const LevelSession& session, const SavedGame& save)
-        -> std::optional<SavedGame>
+    auto remap_pre_g023_containment_save(const LevelSession& session, const SavedGame& save) -> std::optional<SavedGame>
     {
         // bda3ae6 → 5d450fe changed only lights, ambience and fans in the stock map.
         // The insertion shifted the authored location of containment_fire, not its gameplay identity.
         constexpr std::uint64_t predecessor_fingerprint = 5536036153648614057ULL;
-        constexpr std::uint64_t updated_fingerprint = 4279632659466838497ULL;
         constexpr std::uint32_t predecessor_panel_line = 592;
         constexpr std::uint32_t updated_panel_line = 638;
         if (save.level_fingerprint != predecessor_fingerprint || !save.world.containment
@@ -378,13 +383,16 @@ namespace RelayGame
         const auto current_fingerprint = fingerprint_level(session.level);
         if (current_fingerprint == predecessor_fingerprint)
             return std::nullopt; // The original map can still restore its original snapshot without translation.
-        if (current_fingerprint != updated_fingerprint
+        if ((current_fingerprint != containment_before_encounter_pass
+             && current_fingerprint != containment_after_encounter_pass)
             || !std::ranges::equal(
                 save.enemies,
                 session.enemies,
                 std::ranges::equal_to{},
                 &EnemyState::entity_index,
-                [](const RuntimeEnemy& enemy) { return enemy.state.entity_index; }
+                [](const RuntimeEnemy& enemy) {
+                    return enemy.state.entity_index;
+                }
             )
             || !std::ranges::equal(
                 save.world.turrets,
@@ -404,7 +412,8 @@ namespace RelayGame
             throw incompatible();
 
         auto predecessor = session.level;
-        predecessor.entity_sources[static_cast<std::size_t>(panel->authored_entity_index)].line = predecessor_panel_line;
+        predecessor.entity_sources[static_cast<std::size_t>(panel->authored_entity_index)].line =
+            predecessor_panel_line;
         RuntimeObjectRegistry legacy_registry;
         legacy_registry.build(predecessor, session.doors, session.triggers, session.usables);
         const auto before = legacy_registry.objects();
@@ -435,7 +444,7 @@ namespace RelayGame
             || !remap(remapped.world.triggers, RuntimeObjectKind::Trigger)
             || !remap(remapped.world.usables, RuntimeObjectKind::Usable) || seen.size() != before.size())
             throw incompatible();
-        remapped.level_fingerprint = updated_fingerprint;
+        remapped.level_fingerprint = current_fingerprint;
         remapped.world.registry_signature = session.runtime_registry.signature();
         return remapped;
     }

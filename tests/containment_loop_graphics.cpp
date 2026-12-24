@@ -325,9 +325,12 @@ int main(int argc, char** argv)
             };
         runtime.debug_update_mission(RelayCore::physics::make_player_aabb({0, .01F, 9}, .3F, 1.8F));
         const auto before_combat = runtime.capture_saved_game(0, false);
-        capture("enemy-health", {-21, 1.65F, 19}, {-21, .6F, 23});
-        (void) runtime.debug_apply_player_fire({-21, .6F, 19}, {0, 0, 1});
-        capture("enemy-damage", {-21, 1.65F, 19}, {-21, .6F, 23});
+        const auto rover = runtime.enemies().front().state.position + glm::vec3{0, .6F, 0};
+        const auto firing_point = rover - glm::vec3{3, 0, 0};
+        capture("enemy-health", firing_point + glm::vec3{0, 1.05F, 0}, rover);
+        if (!runtime.debug_apply_player_fire(firing_point, {1, 0, 0}).actor_contact)
+            throw std::runtime_error("Workshop shot missed the rover");
+        capture("enemy-damage", firing_point + glm::vec3{0, 1.05F, 0}, rover);
         runtime.restore_saved_game(before_combat);
         capture("standby");
         (void) runtime.debug_apply_player_fire({0, 1.65F, 20}, {0, 0, 1});

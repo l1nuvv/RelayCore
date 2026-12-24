@@ -38,7 +38,8 @@ TEST_CASE("stock containment remaps only the known pre-G023 v5 object identities
     REQUIRE(updated);
     CHECK(updated->world.registry_signature == current.runtime_registry.signature());
     const auto legacy_handles = predecessor.runtime_registry().objects();
-    const auto legacy_panel = std::ranges::find(legacy_handles, "containment_fire", &RelayGame::RuntimeObjectHandle::name);
+    const auto legacy_panel =
+        std::ranges::find(legacy_handles, "containment_fire", &RelayGame::RuntimeObjectHandle::name);
     REQUIRE(legacy_panel != legacy_handles.end());
     CHECK(legacy_panel->id != panel->id);
     CHECK(
@@ -57,6 +58,29 @@ TEST_CASE("stock containment remaps only the known pre-G023 v5 object identities
     --legacy.world.registry_signature;
     std::swap(legacy.world.doors.front().runtime_id, legacy.world.usables.front().runtime_id);
     CHECK_THROWS(static_cast<void>(RelayGame::remap_pre_g023_containment_save(current, legacy)));
+}
+
+TEST_CASE("containment encounter update restores the preceding chapter checkpoint")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const RelayCore::core::EngineConfig config;
+    RelayGame::GameWorldRuntime runtime;
+    runtime.load_level_session(
+        config,
+        RelayGame::LevelSessionBuilder{config.gameplay}.build(RelayCore::core::asset_path("levels/containment_loop.toml"
+        ))
+    );
+    auto save = runtime.capture_saved_game(42, true);
+    save.level_fingerprint = 4279632659466838497ULL;
+    save.enemies.at(0).position = {-21, .01F, 23};
+    save.enemies.at(3).position = {24, .01F, 48};
+    save.enemies.at(3).health = 90;
+    REQUIRE_NOTHROW(runtime.restore_saved_game(save));
+    CHECK(runtime.enemies()[0].state.position == save.enemies[0].position);
+    CHECK(runtime.enemies()[3].state.position == save.enemies[3].position);
+    CHECK(runtime.enemies()[3].state.health == 90);
+    CHECK(runtime.capture_saved_game(42, true).level_fingerprint != save.level_fingerprint);
 }
 
 TEST_CASE("containment room ambience follows both routes and resolves on fresh entry")
@@ -97,10 +121,15 @@ TEST_CASE("containment graybox branches stairs shortcut and final passage are wa
         RelayCore::test::ContainmentLoopRoute route;
         REQUIRE(route.session.authoring_warnings.empty());
         route.observe_and_enter_service();
+        REQUIRE(route.session.enemies.size() == 4);
+        CHECK(route.player.shots_fired == 0);
+        CHECK(route.session.enemies[0].state.mode == RelayGame::EnemyMode::Idle);
         CHECK(route.mission.status().current_step == 2);
         if (equipment_first)
         {
             route.east_stairs(true);
+            CHECK(route.session.enemies[3].state.mode == RelayGame::EnemyMode::Dead);
+            CHECK(route.enemy_windups > 0);
             CHECK(route.use("grip_service") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
             route.east_stairs(false);
             route.east_archive_return();
@@ -119,6 +148,7 @@ TEST_CASE("containment graybox branches stairs shortcut and final passage are wa
             route.west_stairs_and_bridge();
             CHECK(route.use("grip_service") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
             route.east_stairs(false);
+            CHECK(route.session.enemies[3].state.mode == RelayGame::EnemyMode::Dead);
         }
         route.walk({-8, .01F, 29});
         route.walk({-7, .01F, 29});
@@ -332,7 +362,8 @@ TEST_CASE("containment disk continue preserves a kill and the unused cassette du
     auto encounter = runtime.capture_saved_game(0, false);
     encounter.enemies.at(0).health = 1;
     runtime.restore_saved_game(encounter);
-    (void) runtime.debug_apply_player_fire({-21, .6F, 19}, {0, 0, 1});
+    const auto target = runtime.enemies().front().state.position + glm::vec3{0, .6F, 0};
+    (void) runtime.debug_apply_player_fire(target - glm::vec3{3, 0, 0}, {1, 0, 0});
     REQUIRE(runtime.enemies()[0].state.mode == RelayGame::EnemyMode::Dead);
     REQUIRE(use(runtime, "limiter_cassette") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
     REQUIRE(use(runtime, "grip_service") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
