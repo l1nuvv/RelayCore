@@ -144,10 +144,6 @@ TEST_CASE("containment graybox branches stairs shortcut and final passage are wa
             CHECK(route.enemy_windups > 0);
             CHECK(route.use("grip_service") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
             route.east_stairs(false);
-            route.east_archive_return();
-            CHECK(route.use("limiter_cassette") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
-            route.west_stairs_and_bridge();
-            route.east_stairs(false);
         } else
         {
             route.walk({-24, .01F, 14});
@@ -155,13 +151,31 @@ TEST_CASE("containment graybox branches stairs shortcut and final passage are wa
             CHECK(route.use("containment_shotgun") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
             route.walk({-24, .01F, 14});
             route.walk({-16, .01F, 14});
-            route.archive();
-            CHECK(route.use("limiter_cassette") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
-            route.west_stairs_and_bridge();
-            CHECK(route.use("grip_service") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
-            route.east_stairs(false);
-            CHECK(route.session.enemies[3].state.mode == RelayGame::EnemyMode::Dead);
         }
+        const auto before = route.player;
+        const auto incoming = route.enemy_shots;
+        if (equipment_first)
+            route.east_archive_return();
+        else
+            route.archive();
+        CHECK(route.use("limiter_cassette") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
+        const std::string approach = equipment_first ? "east return" : "workshop";
+        MESSAGE(
+            approach,
+            " to cassette: damage=",
+            route.player.damage_taken - before.damage_taken,
+            "; shots=",
+            route.player.shots_fired - before.shots_fired,
+            "; enemy shots=",
+            route.enemy_shots - incoming,
+            "; kills=",
+            route.player.kills - before.kills
+        );
+        route.west_stairs_and_bridge();
+        if (!equipment_first)
+            CHECK(route.use("grip_service") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
+        route.east_stairs(false);
+        CHECK(route.session.enemies[3].state.mode == RelayGame::EnemyMode::Dead);
         route.walk({-8, .01F, 29});
         route.walk({-7, .01F, 29});
         CHECK(route.use("limiter_socket") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
