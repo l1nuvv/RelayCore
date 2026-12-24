@@ -5,12 +5,13 @@ Windows 11, C++20, MSVC/CMake presets, Ninja, vcpkg, CLion. SDL3 and direct Vulk
 ## Evidence and scope
 
 - Work solo unless the user requests delegation. Leave model and effort to the user. Reviews and analysis are read-only. For implementation carry the requested outcome through verification and local commit. Resolve routine choices from the project, ask about material ambiguity and honor explicit approval points.
-- For direction or milestone work, find the ID in the [single roadmap](docs/PLAYABLE_SLICE_ROADMAP.md). It owns order, status, dependencies and acceptance. Follow only the relevant evidence link. Update that row and record results and gaps when executing a task. An old plan, example or pending gate gives no authorization to expand scope.
+- For direction or milestone work, find the ID in the [single roadmap](docs/PLAYABLE_SLICE_ROADMAP.md). It owns order, status, dependencies and acceptance. Follow only the relevant evidence link. Update the existing row briefly with status, result and open gates. Extend linked evidence only when it is needed to reproduce a result or assess acceptance. An old plan, example or pending gate gives no authorization to expand scope.
 - For design start with [game and world](docs/GAMEPLAY_PLAN.md). For implementation choose one owner from the [task index](docs/README.md) or go directly to the known code. Prefer current source, presets, test registrations and runtime evidence. Confirm defects before changing behavior. Keep technical checks, player observations, author decisions and measurements distinct.
 
 ## Context and tool use
 
 - Use `agent-skills:context-engineering` for substantial investigations, subsystem switches and instruction changes. Load each relevant skill once. Start with scoped `rg --files` and `rg -n`, direct callers and nearest tests. Respect ignores, address generated files by exact path, avoid recursive root scans and widen for a specific question.
+- Group independent reads and searches in one tool batch. Read only the ranges needed for the current decision. Reuse confirmed facts. Repeat a command only when its inputs changed, its output was insufficient, or the next run tests a different hypothesis. Name that reason before rerunning. Wait on the existing process handle for long commands. Inspect progress separately only when it can change an action.
 - For unclear cross-module dependencies use Graphify per [evidence and scope](docs/AGENT_TASK_GUIDE.md#evidence-and-scope). Prefer RTK for verbose summaries and Repomix for bounded joint inspection when available. Preserve failures, skips, exit codes and raw logs locally. Fall back to native tools. No routine installs, external code uploads or repository-wide bundles.
 
 ## Implementation
@@ -20,6 +21,7 @@ Use `ponytail:ponytail` for implementation, refactoring and code review. Follow 
 ## Build and verification
 
 - Reuse the configured tree. Default to one incremental targeted build and one representative runtime check. Combine checks, reuse the executable, repeat for changed inputs or unresolved evidence. Multiple graphics presets only on request. For nontrivial selection or failures use [verification](.agents/skills/relaycore-verify/SKILL.md) and the [build guide](docs/AGENT_TASK_GUIDE.md#build-and-verification).
+- Before building, identify the affected targets and required checks and verify new test calls against their declarations. Run the smallest selection that covers the change. A passing check counts through handoff while its inputs stay unchanged. After an error, diagnose the failure before retrying and carry forward unaffected passing results.
 - For prose and instructions check links, anchors and skill metadata. Validate changed tool configuration with its own tooling. Skip engine builds and baking for documentation. Inspect the diff and run `git diff --check`.
 - Create ZIPs, packages and standalone candidates only on direct packaging or release requests. Publication requires separate authorization.
 
@@ -27,4 +29,4 @@ Use `ponytail:ponytail` for implementation, refactoring and code review. Follow 
 
 - Preserve unrelated changes, including staged work. Stage only task-owned paths or hunks, inspect the staged diff and automatically make coherent local commits with concise imperative subjects. Never use `git add .`. Push or rewrite history only on request.
 - Report the result, changed paths, checks run and remaining risks. For blocked checks include the exact command, blocker and unverified behavior.
-- For a real handoff to another chat use its [continuation format](docs/AGENT_TASK_GUIDE.md#task-and-continuation-formats). Skip extra plans and reports for routine changes.
+- For a real handoff to another chat use its [continuation format](docs/AGENT_TASK_GUIDE.md#task-and-continuation-formats). For routine changes, report in chat and keep build and test logs in the local build tree. Edit project docs only when requested, when an existing documented contract changed, or when a milestone needs the roadmap or evidence update above. Avoid separate reports and duplicated evidence.
