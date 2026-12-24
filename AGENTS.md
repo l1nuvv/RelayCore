@@ -10,6 +10,7 @@ Windows 11, C++20, MSVC/CMake presets, Ninja, vcpkg, CLion. SDL3 and direct Vulk
 
 ## Context and tool use
 
+- For each task, use the [task index](docs/README.md) to automatically select and apply the relevant project skills without waiting for the user to name them. Reassess when the task changes scope. Keep the skill list in the index only.
 - Use `agent-skills:context-engineering` for substantial investigations, subsystem switches and instruction changes. Load each relevant skill once. Start with scoped `rg --files` and `rg -n`, direct callers and nearest tests. Respect ignores, address generated files by exact path, avoid recursive root scans and widen for a specific question.
 - Group independent reads and searches in one tool batch. Read only the ranges needed for the current decision. Reuse confirmed facts. Repeat a command only when its inputs changed, its output was insufficient, or the next run tests a different hypothesis. Name that reason before rerunning. Wait on the existing process handle for long commands. Inspect progress separately only when it can change an action.
 - Use native `rg` and a scoped read for known files, literal strings and small lookups. For unfamiliar C++ symbols across files, use jCodeMunch when available. Reuse the relevant local index, search by symbol and retrieve only the necessary definitions. With the compact MCP catalog, use `order` for `search_symbols` and `get_symbol_source`. Verify changed code against the working tree, and refresh only the affected scope if needed. Use Graphify for unclear cross-module relationships and Repomix only for bounded joint inspection.
@@ -17,7 +18,7 @@ Windows 11, C++20, MSVC/CMake presets, Ninja, vcpkg, CLion. SDL3 and direct Vulk
 
 ## Implementation
 
-Use `ponytail:ponytail` for implementation, refactoring and code review. Follow [implementation constraints](docs/AGENT_TASK_GUIDE.md#implementation) and [anti-slop rules](docs/AGENT_TASK_GUIDE.md#anti-slop-rules). Preserve module boundaries, explicit ownership, RAII, authored behavior, compatibility and actionable validation. Cover affected callers, fixtures and observable behavior. Use the [task index](docs/README.md) for the appropriate project skill. Measure before optimizing.
+Use `ponytail:ponytail` for implementation, refactoring and code review. Follow [implementation constraints](docs/AGENT_TASK_GUIDE.md#implementation) and [anti-slop rules](docs/AGENT_TASK_GUIDE.md#anti-slop-rules). Preserve module boundaries, explicit ownership, RAII, authored behavior, compatibility and actionable validation. Cover affected callers, fixtures and observable behavior. Measure before optimizing.
 
 ## Build and verification
 
