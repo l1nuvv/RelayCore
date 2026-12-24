@@ -350,12 +350,15 @@ namespace RelayGame
     // Existing snapshots own enemy positions and retain the same object identities.
     static constexpr std::uint64_t containment_before_encounter_pass = 4279632659466838497ULL;
     static constexpr std::uint64_t containment_after_encounter_pass = 2138242597752017864ULL;
+    static constexpr std::uint64_t containment_with_service_entrance = 1727371030823229520ULL;
 
     auto matches_level_fingerprint(const RelayCore::BlockoutLevel& level, std::uint64_t expected) -> bool
     {
         const auto current = fingerprint_level(level);
         if (current == expected
-            || (current == containment_after_encounter_pass && expected == containment_before_encounter_pass))
+            || (current == containment_after_encounter_pass && expected == containment_before_encounter_pass)
+            || (current == containment_with_service_entrance
+                && (expected == containment_before_encounter_pass || expected == containment_after_encounter_pass)))
             return true;
         // An older version of the same map may predate its audio-only stop gate.
         const bool has_audio_gate = std::ranges::any_of(level.entities, [](const auto& entity) {
@@ -384,7 +387,8 @@ namespace RelayGame
         if (current_fingerprint == predecessor_fingerprint)
             return std::nullopt; // The original map can still restore its original snapshot without translation.
         if ((current_fingerprint != containment_before_encounter_pass
-             && current_fingerprint != containment_after_encounter_pass)
+             && current_fingerprint != containment_after_encounter_pass
+             && current_fingerprint != containment_with_service_entrance)
             || !std::ranges::equal(
                 save.enemies,
                 session.enemies,

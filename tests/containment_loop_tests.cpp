@@ -81,6 +81,8 @@ TEST_CASE("containment encounter update restores the preceding chapter checkpoin
     CHECK(runtime.enemies()[3].state.position == save.enemies[3].position);
     CHECK(runtime.enemies()[3].state.health == 90);
     CHECK(runtime.capture_saved_game(42, true).level_fingerprint != save.level_fingerprint);
+    save.level_fingerprint = 2138242597752017864ULL;
+    REQUIRE_NOTHROW(runtime.restore_saved_game(save));
 }
 
 TEST_CASE("containment room ambience follows both routes and resolves on fresh entry")
@@ -120,7 +122,17 @@ TEST_CASE("containment graybox branches stairs shortcut and final passage are wa
         CAPTURE(equipment_first);
         RelayCore::test::ContainmentLoopRoute route;
         REQUIRE(route.session.authoring_warnings.empty());
-        route.observe_and_enter_service();
+        if (equipment_first)
+            route.observe_and_enter_service();
+        else
+        {
+            // Follow the left wall to the service door without approaching the window.
+            route.walk({-5.5F, .01F, 7.9F});
+            route.walk({-5.5F, .01F, 9});
+            route.walk({-8, .01F, 9});
+            route.walk({-8, .01F, 14});
+            route.walk({-16, .01F, 14});
+        }
         REQUIRE(route.session.enemies.size() == 4);
         CHECK(route.player.shots_fired == 0);
         CHECK(route.session.enemies[0].state.mode == RelayGame::EnemyMode::Idle);
