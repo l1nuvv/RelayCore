@@ -51,7 +51,8 @@ try {
     [IO.File]::WriteAllText("$fixture/assets/config/engine.toml", '# fixture')
     [IO.File]::WriteAllText("$fixture/assets/levels/power_restoration.toml", '# fixture')
     foreach ($script in @('RelayCoreModelAssets.cmake', 'compile_model_asset.cmake', 'RelayCoreCollisionAssets.cmake',
-        'compile_collision_asset.cmake', 'check_collision_assets.cmake', 'sync_runtime_assets.cmake')) {
+        'compile_collision_asset.cmake', 'check_collision_assets.cmake', 'sync_runtime_assets.cmake',
+        'runtime-authoring-only.txt')) {
         Copy-Item -LiteralPath "$projectRoot/cmake/$script" -Destination "$fixture/cmake/$script"
     }
     Copy-Item -LiteralPath $Compiler -Destination "$build/relaycore_collision_compile.exe"
