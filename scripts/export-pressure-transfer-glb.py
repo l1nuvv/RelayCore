@@ -403,6 +403,10 @@ def export(name):
         bm.to_mesh(obj.data)
         bm.free()
         obj.data.update()
+        if mat.get("authored_uv"):
+            if not obj.data.uv_layers.active:
+                raise ValueError(f"{name}: {mat.name} needs authored UVs")
+            continue
         uv = obj.data.uv_layers.active or obj.data.uv_layers.new(name="UVMap")
         # Project finalized triangles. Thin bevel polygons can have stale/unstable
         # pre-triangulation normals and collapse a UV axis into zero tangents.

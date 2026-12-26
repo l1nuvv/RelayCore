@@ -197,7 +197,9 @@ TEST_CASE("scene preparation can omit unused turret models without retaining sta
     using RelayGame::WorldSceneRenderer;
     const RelayCore::BlockoutLevel level;
     const auto data = RelayGame::build_prepared_world_scene_data(
-        level, load_default_render_authoring_config(), ColorPipelineMode::hardware_srgb
+        level,
+        load_default_render_authoring_config(),
+        ColorPipelineMode::hardware_srgb
     );
     StaticModelCache models;
     WorldSceneRenderer scene;
@@ -220,14 +222,16 @@ TEST_CASE("scene preparation can omit unused turret models without retaining sta
     CHECK_NOTHROW(scene.prepare_render_queue(camera, 0, {}, turrets, {}, -1, {}, false));
 }
 
-TEST_CASE("a live rover's visual contact pulse covers its separate wheels and expires together")
+TEST_CASE("a live rover's visual contact pulse and wheel placement follow its separate parts")
 {
     using namespace RelayCore::render;
     RelayCore::test::ScopedTempDirectory temp;
     RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
     RelayCore::BlockoutLevel level;
     auto data = RelayGame::build_prepared_world_scene_data(
-        level, load_default_render_authoring_config(), ColorPipelineMode::hardware_srgb
+        level,
+        load_default_render_authoring_config(),
+        ColorPipelineMode::hardware_srgb
     );
     data.has_enemies = true;
     StaticModelCache models;
@@ -243,24 +247,51 @@ TEST_CASE("a live rover's visual contact pulse covers its separate wheels and ex
     const auto prepared = scene.resource_items();
     const PerspectiveCamera camera;
     std::array<RelayGame::RuntimeEnemy, 1> rover;
-    rover[0].hit_feedback.normal = {0, 1, 0};
-    for (const bool hit : {false, true, false})
+    SUBCASE("tyres stay on the floor throughout a tread interval")
     {
-        rover[0].hit_feedback.remaining_seconds = hit ? RelayCore::gameplay::actor_hit_seconds : 0.0F;
-        scene.prepare_render_queue(camera, 0, {}, {}, {}, -1, {}, false, {}, {}, {}, rover);
-        const auto draws = scene.render_items();
-        const auto body = std::ranges::find(draws, &parts.front()->mesh, &RenderItem::mesh);
-        REQUIRE(body != draws.end());
-        CHECK((body->emissive_factor != glm::vec3{0}) == hit);
-        for (const auto& part : parts)
+        rover[0].state.position = {0, .75F, 0};
+        for (float angle : {0.F, .10F, .19635F})
         {
-            const auto item = std::ranges::find(draws, &part->mesh, &RenderItem::mesh);
-            REQUIRE(item != draws.end());
-            CHECK(item->emissive_factor == body->emissive_factor);
-            CHECK(std::ranges::any_of(prepared, [&](const RenderItem& resource) {
-                return resource.mesh == item->mesh && resource.diffuse_texture == item->diffuse_texture
-                       && resource.emissive_factor == body->emissive_factor;
-            }));
+            rover[0].presentation.wheel_angles.fill(angle);
+            scene.prepare_render_queue(camera, 0, {}, {}, {}, -1, {}, false, {}, {}, {}, rover);
+            const auto draws = scene.render_items();
+            for (std::size_t i = 1; i < parts.size(); ++i)
+            {
+                CAPTURE(angle);
+                CAPTURE(i);
+                const auto item = std::ranges::find(draws, &parts[i]->mesh, &RenderItem::mesh);
+                REQUIRE(item != draws.end());
+                const auto& vertices = item->mesh->cpu_data()->vertices;
+                REQUIRE_FALSE(vertices.empty());
+                const auto height = [&](const ColorVertex& vertex) {
+                    return (item->model_matrix * glm::vec4{vertex.position, 1}).y;
+                };
+                const auto contact = std::ranges::min_element(vertices, {}, height);
+                CHECK(height(*contact) == doctest::Approx(rover[0].state.position.y).epsilon(.002));
+            }
+        }
+    }
+    SUBCASE("the pulse covers the separate wheels and expires together")
+    {
+        rover[0].hit_feedback.normal = {0, 1, 0};
+        for (const bool hit : {false, true, false})
+        {
+            rover[0].hit_feedback.remaining_seconds = hit ? RelayCore::gameplay::actor_hit_seconds : 0.0F;
+            scene.prepare_render_queue(camera, 0, {}, {}, {}, -1, {}, false, {}, {}, {}, rover);
+            const auto draws = scene.render_items();
+            const auto body = std::ranges::find(draws, &parts.front()->mesh, &RenderItem::mesh);
+            REQUIRE(body != draws.end());
+            CHECK((body->emissive_factor != glm::vec3{0}) == hit);
+            for (const auto& part : parts)
+            {
+                const auto item = std::ranges::find(draws, &part->mesh, &RenderItem::mesh);
+                REQUIRE(item != draws.end());
+                CHECK(item->emissive_factor == body->emissive_factor);
+                CHECK(std::ranges::any_of(prepared, [&](const RenderItem& resource) {
+                    return resource.mesh == item->mesh && resource.diffuse_texture == item->diffuse_texture
+                           && resource.emissive_factor == body->emissive_factor;
+                }));
+            }
         }
     }
 }

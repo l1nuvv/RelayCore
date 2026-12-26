@@ -2,7 +2,9 @@
 
 from pathlib import Path
 import math
+from random import Random
 import struct
+from security_obj import write_mesh
 
 
 root = Path(__file__).resolve().parents[1] / "assets/models"
@@ -68,7 +70,7 @@ def disk_z(cx, cy, z, radius, swatch, sides=12):
 
 
 def rounded_housing(rings, swatch):
-    outline = [(math.cos(i*math.tau/16),math.sin(i*math.tau/16)) for i in range(16)]
+    outline = [(1,.58),(.68,1),(-.68,1),(-1,.58),(-1,-.58),(-.68,-1),(.68,-1),(1,-.58)]
     sections = [[(x * rx, y, z * rz) for x, z in outline] for y, rx, rz in rings]
     for lower, upper in zip(sections, sections[1:]):
         for i in range(len(outline)):
@@ -78,8 +80,8 @@ def rounded_housing(rings, swatch):
 
 def bearing_x(start, end, cy, cz, radius):
     first = len(vertices)
-    cylinder_z(0, 0, start, end, radius, 2,16)
-    disk_z(0,0,end,radius*.9,1,16)
+    cylinder_z(0, 0, start, end, radius, 2, 16)
+    disk_z(0, 0, end, radius, 1, 16)
     if end < start:
         for i in range(first,len(vertices),3):
             vertices[i],vertices[i+2] = vertices[i+2],vertices[i]
@@ -91,64 +93,81 @@ def bearing_x(start, end, cy, cz, radius):
         vertices[i] = ((z,cy+y,cz-x),uv,(nz,ny,-nx))
 
 
-# A recessed wall plate, gimbal and spherical instrument head. Front sensor stays at the warning cue.
-box((-0.37,-0.46,-0.48), (0.37,0.35,-0.40), 1)
+# The wall casting remains fixed when the head drops.
+box((-.37,-.46,-.50), (.37,.35,-.424), 1)
+box((-.348,-.436,-.425), (.348,.328,-.40), 0)
 for x in (-.29,.29):
     for y in (-.37,.26):
         cylinder_z(x,y,-.405,-.390,.028,2,8)
+        disk_z(x,y,-.390,.028,2,8)
         disk_z(x,y,-.389,.015,1,8)
-box((-0.22,-0.27,-0.40), (0.22,0.02,-0.24), 2)
-box((-0.12,-0.13,-0.28), (0.12,0.13,-0.13), 1)
-mount_vertex_count = len(vertices)
-profile = []
-for band in range(13):
-    angle = -math.pi / 2 + .015 + band * (math.pi - .03) / 12
-    profile.append((.07 + math.sin(angle) * .33, math.cos(angle) * .36, math.cos(angle) * .34))
-rounded_housing(profile, 0)
-rounded_housing([(.025,.365,.345),(.070,.365,.345)], 2)
-box((-0.46,-0.16,-0.17), (-0.37,0.18,0.19), 1)
-box((0.37,-0.16,-0.17), (0.46,0.18,0.19), 1)
+box((-.237,-.272,-.40), (.237,-.08,-.25), 1)
 for side in (-1,1):
-    bearing_x(side*.30,side*.40,.07,.02,.075)
-box((-0.22,.33,-0.14), (.22,.38,.14), 2)
-cylinder_z(0.04, 0.01, 0.31, 0.46, 0.13, 1)
-cylinder_z(0.04, 0.01, 0.45, 0.49, 0.145, 2)
-disk_z(0.04, 0.01, 0.491, 0.14, 2)
-disk_z(0.04, 0.01, 0.493, 0.092, 1)
-cylinder_z(-0.25, 0.24, 0.31, 0.39, 0.068, 1)
-disk_z(-0.25, 0.24, 0.392, 0.056, 3)
-cylinder_z(-0.25, 0.24, 0.375, 0.390, 0.077, 2,16)
-for x in (-.13,.17):
-    cylinder_z(x,.20,.26,.30,.018,1,8)
-    disk_z(x,.20,.301,.011,2,8)
-# The armour sits proud of the dark side brackets, never on their outer planes.
-box((-0.472,-0.06,-0.16), (-0.35,0.25,0.18), 2)
-box((0.35,-0.06,-0.16), (0.472,0.25,0.18), 2)
+    x = side*.29
+    box((x-.055,-.29,-.41), (x+.055,-.144,.083), 2)
+    box((x-.046,-.301,-.23), (x+.046,-.29,.025), 1)
+    x = side*.383
+    box((x-.055,-.276,-.125), (x+.055,.124,.132), 1)
+    box((x-.041,-.222,.131), (x+.041,.048,.147), 0)
+    bearing_x(side*.287,side*.462,.052,.011,.107)
+    bearing_x(side*.46,side*.48,.052,.011,.056)
+mount_vertex_count = len(vertices)
+rounded_housing([(-.133,.239,.175),(-.073,.313,.211),(.194,.313,.211),
+                 (.267,.283,.189),(.352,.213,.155)], 0)
+box((-.24,-.141,-.176), (.24,-.088,.176), 1)
+box((-.214,.346,-.156), (.214,.374,.156), 2)
+rounded_housing([(.153,.317,.214),(.177,.317,.214)], 1)
+for x in (-.139, .139):
+    box((x-.031,.372,-.133),(x+.031,.392,.134),1)
+for y in (.207,.243,.279):
+    box((.018,y,.21),(.192,y+.016,.229),1)
+box((-.196,.184,.168),(.196,.302,.212),0)
+
+# The bore matches the runtime muzzle at (0, .01, .49). Leave a recessed black throat.
+for back, front, radius, swatch in ((.202,.253,.149,1),(.249,.283,.136,2),
+                                    (.278,.452,.091,1),(.435,.49,.116,2)):
+    cylinder_z(0,.01,back,front,radius,swatch,20)
+    if front < .49:
+        disk_z(0,.01,front,radius,swatch,20)
+for z in (.31,.347,.384):
+    cylinder_z(0,.01,z,z+.016,.105,0,16)
+    disk_z(0,.01,z+.016,.105,0,16)
+def rim(t, r, z):
+    return (r*math.cos(t),.01 + r*math.sin(t),z)
+
+
+for i in range(20):
+    a, b = i*math.tau/20, (i+1)*math.tau/20
+    face((rim(a,.116,.49),rim(b,.116,.49),rim(b,.07,.49),rim(a,.07,.49)),2)
+    face((rim(a,.07,.49),rim(b,.07,.49),rim(b,.07,.454),rim(a,.07,.454)),1)
+disk_z(0,.01,.454,.07,1,20)
+
+# Armoured rangefinder, aligned with the warning light in WorldSceneRenderer.
+box((-.327,.174,-.117),(-.166,.308,.255),1)
+box((-.34,.305,-.127),(-.152,.331,.37),0)
+for z, end, r, swatch in ((.249,.347,.08,0),(.345,.373,.083,1),(.371,.39,.078,2)):
+    cylinder_z(-.25,.24,z,end,r,swatch,16)
+    disk_z(-.25,.24,end,r,swatch,16)
+disk_z(-.25,.24,.392,.056,3,16)
+assert all(max(map(abs,p)) <= .5 for p,_,_ in vertices)
 
 def write_obj(path, damaged):
-    angle = math.radians(55 if damaged else 0)
+    angle = math.radians(53 if damaged else 0)
     cosine, sine = math.cos(angle), math.sin(angle)
     def bend(position, normal):
         x, y, z = position
         nx, ny, nz = normal
-        y, z = y + 0.04, z + 0.24
-        return ((x, y * cosine - z * sine - 0.04,
-                 y * sine + z * cosine - 0.24),
+        y, z = y - .052, z - .011
+        return ((x, y * cosine - z * sine + .052,
+                 y * sine + z * cosine + .011),
                 (nx, ny * cosine - nz * sine, ny * sine + nz * cosine))
-    with path.open("w", encoding="ascii") as output:
-        output.write("# RelayCore wall sentry; local origin at collision centre, front +Z\n")
-        for index, (position, _, normal) in enumerate(vertices):
-            if damaged and index >= mount_vertex_count:
-                position, normal = bend(position, normal)
-            output.write("v " + " ".join(f"{value:.6f}" for value in position) + "\n")
-        for _, uv, _ in vertices:
-            output.write("vt " + " ".join(f"{value:.6f}" for value in uv) + "\n")
-        for index, (_, _, normal) in enumerate(vertices):
-            if damaged and index >= mount_vertex_count:
-                _, normal = bend((0, 0, 0), normal)
-            output.write("vn " + " ".join(f"{value:.6f}" for value in normal) + "\n")
-        for start in range(0, len(vertices), 3):
-            output.write("f " + " ".join(f"{i}/{i}/{i}" for i in range(start + 1, start + 4)) + "\n")
+    mesh = list(vertices)
+    if damaged:
+        for i in range(mount_vertex_count, len(mesh)):
+            position, uv, normal = mesh[i]
+            position, normal = bend(position, normal)
+            mesh[i] = (position, uv, normal)
+    write_mesh(path, mesh, "wall sentry, origin at collision centre")
 
 
 write_obj(root / "security_turret.obj", False)
@@ -159,12 +178,13 @@ row_bytes = (size * 3 + 3) & ~3
 
 
 def write_bmp(path, signal_color):
-    swatches = ((103, 110, 91), (32, 38, 35), (110, 119, 113), signal_color)
+    swatches = ((89, 106, 96), (33, 37, 36), (164, 150, 121), signal_color)
+    rng = Random(104)
     pixels = bytearray()
     for y in range(size):
         for x in range(size):
             red, green, blue = swatches[(x // 128) + 2 * (y // 128)]
-            grain = ((x * 13 + y * 7) % 11) - 5
+            grain = rng.randint(-5, 5)
             pixels.extend((blue + grain, green + grain, red + grain))
         pixels.extend(b"\0" * (row_bytes - size * 3))
     with path.open("wb") as output:

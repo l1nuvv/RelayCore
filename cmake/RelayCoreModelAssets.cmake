@@ -15,6 +15,16 @@ set(RELAYCORE_MODEL_SOURCES
     cooling_route_signage.glb
     power_route_signage.glb
     service_cylinder.glb
+    station_crt.glb
+    station_desk.glb
+    station_bench.glb
+    station_rack.glb
+    station_tile.glb
+    station_tread.glb
+    station_wall.glb
+    station_hatch.glb
+    station_ceiling.glb
+    station_light.glb
     lab_bench.glb
     power_cabinet.glb
     crt_terminal.glb
@@ -89,6 +99,8 @@ set(model_products)
 set(model_runtime_paths)
 foreach(name IN ITEMS b17_observation_camera electrical_notes_board relay_trace_recorder sluice_delta_gauge service_shaft_ladder pressure_notes_board cooling_notes_board pressure_route_signage cooling_route_signage power_route_signage lab_bench power_cabinet crt_terminal instrument_rack ventilation_unit
         resonance_apparatus facility_sign scientist_hazmat concrete_arch utility_pipe
+        station_crt station_desk station_bench station_rack station_tile station_tread
+        station_wall station_hatch station_ceiling station_light
         blood_pentagram occult_research_board
         pressure_lab_notes_board pressure_safety_notice cooling_lab_notes_board cooling_safety_notice power_lab_notes_board power_safety_notice
         lab_notes_board safety_notice lab_accessories control_console lab_microscope

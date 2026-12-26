@@ -1,5 +1,4 @@
 #include "relaygame/world_scene_renderer.h"
-#include "relaygame/relay_exchange_visual.h"
 
 #include "relaycore/core/log.h"
 #include "relaycore/core/paths.h"
@@ -9,6 +8,7 @@
 #include "relaycore/render/camera.h"
 #include "relaycore/render/renderer.h"
 #include "relaycore/world/blockout_level.h"
+#include "relaygame/relay_exchange_visual.h"
 #include "relaygame/world_irradiance.h"
 #include "relaygame/world_scene_light_order.h"
 
@@ -939,8 +939,9 @@ namespace RelayGame
                         const auto& wheel = rover_wheel_models_[i];
                         if (!wheel)
                             continue;
+                        // Mount each axle one rolling radius above the contact plane.
                         auto wheel_transform =
-                            glm::translate(transform, glm::vec3{i < 2 ? -.32F : .32F, .21F, i % 2 == 0 ? -.22F : .22F});
+                            glm::translate(transform, glm::vec3{i < 2 ? -.32F : .32F, .20F, i % 2 == 0 ? -.22F : .22F});
                         wheel_transform =
                             glm::rotate(wheel_transform, enemy.presentation.wheel_angles[i], glm::vec3{1, 0, 0});
                         render_queue_
@@ -1024,7 +1025,10 @@ namespace RelayGame
             using RelayCore::render::RenderPass;
             for (const auto& model : relay_exchange_models(relay_exchange))
             {
-                record_render_draw(RenderPass::Overlay, static_cast<std::uint32_t>(relay_exchange_mesh_.index_count() / 3));
+                record_render_draw(
+                    RenderPass::Overlay,
+                    static_cast<std::uint32_t>(relay_exchange_mesh_.index_count() / 3)
+                );
                 render_queue_.push(relay_exchange_mesh_, model, RenderPass::Overlay, nullptr, false);
                 render_queue_.items().back().casts_shadow = false;
             }

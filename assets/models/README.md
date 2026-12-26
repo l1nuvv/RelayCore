@@ -23,29 +23,22 @@ origin/size взаимодействия и save fingerprint от этого п�
 blender --background --factory-startup --disable-autoexec 'Stevens Model 520.blend' --python scripts/export-shotgun.py
 ```
 
-`security_rover.obj` — оригинальная 0.95-метровая модель охранного робота для 1.2:
-скошенный корпус, четыре колеса, парная круглая оптика и передняя защитная накладка, 684 треугольника.
-Диффузная текстура `security_rover.bmp` (512 × 512) создана отдельно для него;
-исходник — `security_rover_source.png`, геометрия —
-`scripts/build-security-rover.py`. Робот размещается в редакторе как
-`enemy_rover`, модель и текстура загружаются через кэш рендерера.
-`security_rover_body.obj` and `security_rover_wheel_0.obj` through
-`security_rover_wheel_3.obj` are generated from the same source geometry and UVs.
-The runtime pitches the body around its suspension and rotates individual wheels
-around their axles from resolved travel after collision, using a 0.20 m rolling
-radius. The complete static OBJ remains as a reference.
-`security_rover_destroyed.obj` — отдельная модель обломков: корпус завален на бок,
-верхний блок и два колеса отброшены. Она использует ту же диффузную текстуру и
-создаётся тем же скриптом. Мёртвый робот не участвует в столкновениях и бою.
+Для `enemy_rover` скрипт [build-security-rover.py](../../scripts/build-security-rover.py)
+создаёт корпус с двумя объективами и четыре колеса. Игра загружает
+`security_rover_body.obj` и `security_rover_wheel_0.obj`…`security_rover_wheel_3.obj`.
+Собранный `security_rover.obj` служит образцом (0,95 м, 2 940 треугольников).
+Колёса вращаются вокруг локальной оси X на высоте 0,20 м. Их центры расположены
+при X = ±0,32 м и Z = ±0,22 м. У обломков `security_rover_destroyed.obj`
+открыт приводной отсек, оптика сорвана. Все части используют прежнюю текстуру
+`security_rover.bmp` из `security_rover_source.png`.
 
-`security_turret.obj` — настенная турель: крепление, шаровая головка на подвесе, ствол
-и отдельный датчик. Модель нормализована под размер `gameplay_entity` с `kind = "turret"`;
-передняя сторона направлена по +Z, `angles` задаёт поворот вокруг Y. Собственная
-диффузная текстура `security_turret.bmp` содержит окрашенный металл, тёмный корпус,
-сталь и сигнальный цвет. `security_turret_destroyed.obj` сохраняет крепление
-на стене и опускает повреждённую головку со стволом; его текстура
-`security_turret_destroyed.bmp` гасит датчик. Модели и текстуры воспроизводятся скриптом
-`scripts/build-security-turret.py` без внешних зависимостей.
+Для `gameplay_entity` с `kind = "turret"` скрипт
+[build-security-turret.py](../../scripts/build-security-turret.py) создаёт
+`security_turret.obj` и `security_turret_destroyed.obj` с одноимёнными BMP.
+Размер задаёт сущность. В локальных координатах опорная плита лежит на Z = −0,50,
+срез ствола находится в (0, 0,01, 0,49). После разрушения плита остаётся на стене,
+головка поворачивается вниз на боковых шарнирах, индикатор гаснет.
+Оба генератора запускаются системным Python и используют [security_obj.py](../../scripts/security_obj.py).
 
 `power_fuse.obj` — керамический силовой картридж с металлическими контактами
 для предмета `power_fuse` на столе входного помещения. Диффузная текстура
@@ -55,6 +48,42 @@ radius. The complete static OBJ remains as a reference.
 открытым маховиком и спицами, 832 треугольника. Исходник геометрии:
 `scripts/build-service-cylinder.py`. Экземпляры стоят у стены стартовой комнаты
 в `power_restoration.toml` и `test_room.toml`.
+
+## Модули поста наблюдения
+
+Ставьте их как `prop_static` с `model = "models/station_desk.rcmodel"` или другим
+именем из таблицы. В игре +Y направлен вверх, +Z к оператору. Все размеры в метрах
+при единичном масштабе. Пол, стены и потолок крепятся к твёрдым поверхностям
+карты. Коллизия и материал для шагов остаются у этих поверхностей.
+
+| Имя | Геометрия и привязка |
+| --- | --- |
+| `station_desk` | Стол с тумбой, 1,80 × 0,853. Центр на полу, столешница на высоте 0,770. |
+| `station_crt` | ЭЛТ, системный блок и клавиатура, 0,564 × 0,748, высота 0,534. Ставить по центру столешницы. Осциллограмма статична. |
+| `station_bench` | Верстак 2,40 × 0,90. Рабочая высота 1,10, верх борта 1,312. Указать `collision_asset = "collision/station_bench.rccollision"` для проезда ровера в проём 2,00 × 1,00. |
+| `station_rack` | Стойка 0,78 × 0,829 с учётом кабелей, высота 2,05. Корпус занимает Z от −0,345 до +0,374. |
+| `station_tile`, `station_tread` | Плитка и рифлёная сталь. Квадрат 2,40 × 2,40, начало в центре основания. Видимая поверхность на 0,004 выше основания. |
+| `station_wall`, `station_hatch` | Панель 2,40 × 3,60. Начало посередине у пола, тыл на Z = 0. Выступ до 0,115, у неподвижного люка с ручкой оставить 0,32. |
+| `station_ceiling` | Секция 2,40 × 2,40 с продольным кабельным лотком. Начало в центре верхней плоскости. Нижняя точка на 0,312 ниже. |
+| `station_light` | Светильник 1,385 × 0,385. Начало в центре подвеса, нижняя точка на 0,423 ниже. Вдоль лотка поставить с `angles = [90, 0, 0]` и смещением +0,28 по X от центра секции. Освещение задаёт отдельный `render_light` под лампами. |
+
+Например, если основание пола на Y = 0, стол ставится на Y = 0,004, компьютер
+на Y = 0,774. Для расстановки мебели с коллизией используйте локальные
+`collision_mins` и `collision_maxs` в пределах корпуса, у верстака нужен
+[отдельный набор из четырёх боксов](../../content/collision/station_bench.toml).
+
+[Генератор](../../scripts/export-station-kit.py) сохраняет редактируемые
+`.blend` со встроенными текстурами и `.glb` в `content/models`.
+Команда для Blender 5.3.1 из корня проекта, для всей серии убрать `-- --model=station_crt`.
+
+```powershell
+blender --background --factory-startup --disable-autoexec --threads 2 --python-exit-code 1 --python scripts/export-station-kit.py -- --model=station_crt
+```
+
+Для фактуры использованы [Blue Metal Plate](../../content/third_party/polyhaven/containment/README.md)
+и [Concrete Wall 001](../../content/third_party/polyhaven/pressure_transfer/README.md)
+из локальной библиотеки Poly Haven. На экране показан [сигнал C2](../../content/graphics/instruments/waveform.png).
+Легенды и клавиатуру генератор печатает шрифтом [Roboto Mono](../fonts/RobotoMono-Regular.ttf).
 
 ## Лабораторный набор B-17
 

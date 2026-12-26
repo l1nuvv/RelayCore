@@ -1,5 +1,6 @@
 #include "relaycore/debug/inspector_source_reference.h"
 #include "relaycore/physics/physics_world.h"
+#include "relaycore/world/blockout_loader.h"
 #include "relaygame/enemy_runtime.h"
 #include "relaygame/level_editor_document.h"
 #include "relaygame/level_session_builder.h"
@@ -7,6 +8,7 @@
 
 #include <doctest/doctest.h>
 #include <glm/geometric.hpp>
+#include <utility>
 
 #include "native_collision_fixture.h"
 #include "scoped_temp_directory.h"
@@ -14,6 +16,32 @@
 
 using namespace RelayCore;
 using namespace RelayCore::physics;
+
+TEST_CASE("station bench clears the rover but blocks its frame and worktop at authored scale")
+{
+    test::ScopedTempDirectory temp;
+    test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto map = temp.path() / "station.toml";
+    test::write_native_collision_fixture(map);
+    auto level = load_blockout_level(map);
+    auto& bench = level.entities.at(2).properties;
+    bench.erase("scale");
+    bench["model"] = "models/station_bench.rcmodel";
+    bench["collision_asset"] = "collision/station_bench.rccollision";
+    core::EngineConfig config;
+    const auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(std::move(level), map);
+    REQUIRE(session.physics_fixture);
+    const auto& world = *session.physics_fixture;
+    constexpr auto rover = RelayGame::enemy_collision;
+    const glm::vec3 half{rover.radius, rover.height / 2, rover.radius};
+    CHECK_FALSE(world.cast_box({0, half.y + .001F, 1}, half, {0, 0, 4}));
+    for (float side : {-1.06F, 1.06F})
+        CHECK(world.cast_box({side, half.y + .001F, 1}, half, {0, 0, 4}));
+    const auto top = world.raycast({0, 2, 3}, {0, -1, 0}, 2);
+    REQUIRE(top);
+    CHECK(top->object.kind == WorldObjectKind::CollisionMesh);
+    CHECK(top->position.y == doctest::Approx(1.10F));
+}
 
 TEST_CASE("native collision inspector distinguishes opening surfaces shape hits and authored identity")
 {
