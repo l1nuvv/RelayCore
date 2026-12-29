@@ -1324,6 +1324,120 @@ namespace
         game.on_shutdown(services);
     }
 
+    auto test_intake_audio() -> int
+    {
+        if (!SDL_Init(SDL_INIT_VIDEO))
+            return 77;
+        RelayCore::test::ScopedTempDirectory temp;
+        RelayCore::log::init({.logs_directory = temp.path().string(), .enable_timestamped_log = false});
+        int result = 0;
+        try
+        {
+            auto config = RelayCore::core::load_default_engine_config();
+            config.window.width = 640;
+            config.window.height = 480;
+            config.window.vsync = false;
+            config.renderer.imgui.enabled = true;
+            config.audio.enabled = true;
+            config.gameplay.level_path = "levels/power_restoration.toml";
+            RelayCore::Window window{config.window};
+            SDL_HideWindow(window.handle());
+            RelayCore::Renderer renderer{config.renderer};
+            renderer.initialize(window);
+            renderer.set_advanced_diagnostics_visible(true);
+            RelayCore::AudioSystem audio{config.audio};
+            audio.initialize();
+            if (!audio.is_initialized())
+            {
+                std::cerr << "intake_audio=skipped: audio device unavailable\n";
+                result = 77;
+            } else
+            {
+                bool running = true;
+                RelayCore::EngineServices services{config, window, renderer, audio, running};
+                RelayGame::GameWorldRuntime runtime;
+                runtime.load_level_session(config, RelayGame::LevelSessionBuilder{config.gameplay}.build());
+                runtime.prepare_level_session_activation(services);
+                runtime.activate_level_session(services);
+                const auto tick = [&] {
+                    runtime.update({.delta_seconds = 1.0 / 60}, services);
+                    runtime.publish_diagnostics(renderer);
+                };
+                const auto let_audio_play = [&](int frames) {
+                    for (int i = 0; i < frames; ++i)
+                    {
+                        SDL_Delay(16);
+                        tick();
+                    }
+                };
+                const auto use = [&](std::string_view name) {
+                    const auto usables = runtime.usables();
+                    const auto found = std::ranges::find(usables, name, &RelayCore::gameplay::RuntimeUsable::name);
+                    require(found != usables.end(), "Missing Power Restoration control");
+                    return runtime.debug_apply_usable_interaction(static_cast<std::size_t>(found - usables.begin()));
+                };
+                tick();
+                require(
+                    audio.has_active_loop() && audio.current_loop_path().filename() == "intake_drips.wav",
+                    "Intake drips did not start"
+                );
+                std::cout << "intake_audio=drips\n" << std::flush;
+                let_audio_play(145);
+
+                for (const auto* name : {"spare_fuse", "maintenance_isolator", "bus_relay", "power_breaker"})
+                    require(use(name).primary_applied, "Could not power the intake");
+                tick();
+                require(
+                    audio.has_active_loop() && audio.current_loop_path().filename() == "ambient_airlock_hum.wav",
+                    "Power did not switch the intake to hum"
+                );
+                std::cout << "intake_audio=hum\n" << std::flush;
+                let_audio_play(115);
+
+                for (const auto* name :
+                     {"switchroom_load_exhaust",
+                      "exhaust_damper",
+                      "filter_load_pump",
+                      "filter_purge",
+                      "cooling_bypass",
+                      "cooling_control"})
+                    require(use(name).primary_applied, "Could not start cooling");
+                runtime.debug_set_player_position({7, .05F, 8});
+                tick();
+                require(
+                    runtime.mission_status().title == "Вернуться к входному залу",
+                    "Return step did not become active"
+                );
+                const auto before_return = renderer.audio_diagnostics().one_shot_count;
+                runtime.debug_set_player_position({3.5F, .05F, 7});
+                tick();
+                const auto count = renderer.audio_diagnostics().one_shot_count;
+                require(
+                    count == before_return + 1
+                        && std::filesystem::path{renderer.audio_diagnostics().last_one_shot_path}.filename()
+                               == "pipe_knocks.wav",
+                    "Return did not play the pipe cue"
+                );
+                require(runtime.mission_status().title == "Открыть выход", "Return step did not complete");
+                std::cout << "intake_audio=pipe_knocks\n" << std::flush;
+                let_audio_play(115);
+                runtime.debug_set_player_position({7, .05F, 8});
+                tick();
+                runtime.debug_set_player_position({3.5F, .05F, 7});
+                tick();
+                require(renderer.audio_diagnostics().one_shot_count == count, "Return cue replayed on re-entry");
+                std::cout << "intake_audio=passed\n";
+            }
+        } catch (const std::exception& error)
+        {
+            std::cerr << "intake_audio=failed: " << error.what() << '\n';
+            result = 1;
+        }
+        RelayCore::log::shutdown();
+        SDL_Quit();
+        return result;
+    }
+
     auto test_campaign_route() -> int
     {
         if (!SDL_Init(SDL_INIT_VIDEO))
@@ -1523,6 +1637,8 @@ int main(int argc, char** argv)
 {
     if (argc == 2 && std::string_view{argv[1]} == "--diagnostics-smoke")
         return test_diagnostics_smoke(argv[0]);
+    if (argc == 2 && std::string_view{argv[1]} == "--intake-audio")
+        return test_intake_audio();
     if (argc == 2 && std::string_view{argv[1]} == "--campaign-route")
         return test_campaign_route();
     if (argc == 2 && std::string_view{argv[1]} == "--hdr-settings")
