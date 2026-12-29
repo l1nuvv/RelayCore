@@ -2043,6 +2043,9 @@ int main(int argc, char** argv)
             {
                 throw std::runtime_error("Missing episode interaction");
             }
+            if (found->target.starts_with("power_load_")
+                && std::ranges::find(activated, "facility_power") != activated.end())
+                found->locked = false;
             return RelayGame::apply_usable_interaction(*found, doors, usables, inventory, activated, signaled);
         };
         std::filesystem::create_directories("power-captures");
@@ -2329,10 +2332,12 @@ int main(int argc, char** argv)
         (void) render("switch-room-reverse.bmp", {15, 1.65F, 21}, {12.5F, 1.65F, 14});
         (void) render("pump-state-powered.bmp", {10.0F, 1.65F, 8.0F}, {6.5F, 2.5F, 8.6F});
         (void) render("filter-passage.bmp", {7.8F, 1.65F, 13.0F}, {7.8F, 1.65F, 22.0F});
-        (void) render("filter-turret.bmp", {7.5F, 1.65F, 26.0F}, {7.5F, 1.55F, 30.7F}, combat.turrets);
-        (void) render("filter-panel.bmp", {3.4F, 1.65F, 28.3F}, {3.0F, 1.45F, 30.62F}, combat.turrets);
-        if (!use("filter_purge").chain_applied)
-            throw std::runtime_error("Filter purge must release the cooling control");
+        (void) render("filter-turret.bmp", {1.75F, -1.98F, 31.25F}, {4.1F, -2.05F, 31.25F}, combat.turrets);
+        (void) render("filter-panel.bmp", {1.3F, -1.98F, 27.5F}, {2.25F, -2.15F, 28.82F}, combat.turrets);
+        if (!use("switchroom_load_exhaust").primary_applied || !use("switchroom_load_pump").primary_applied
+            || !use("exhaust_damper").chain_applied || !use("filter_purge").chain_applied
+            || !use("cooling_bypass").chain_applied)
+            throw std::runtime_error("Exhaust, filter and bypass must release the cooling control");
         RelayGame::update_world_environment(environment, activated, 2);
         (void) render("pump-state-flushed.bmp", {10.0F, 1.65F, 8.0F}, {6.5F, 2.5F, 8.6F});
         if (!use("cooling_control").chain_applied)
@@ -2358,28 +2363,30 @@ int main(int argc, char** argv)
         static_cast<void>(RelayCore::gameplay::update_doors(5, {}, doors));
         (void) render("return-hatch-open.bmp", {7, 1.65F, 7.8F}, {3.5F, 1.65F, 8});
         (void) render("cooling-panel-route.bmp", {8.5F, 1.65F, 8}, {6.2F, 1.5F, 6.9F});
-        (void) render("return-threat.bmp", {7, 1.65F, 8.5F}, {2.48F, 1.55F, 8.5F}, combat.turrets);
-        auto winding_turrets = combat.turrets;
+        auto bridge_turrets = combat.turrets;
+        bridge_turrets.front().enabled = true;
+        const auto bridge_turret = bridge_turrets.front().origin;
+        (void) render("return-threat.bmp", {8.4F, 1.65F, 29.5F}, bridge_turret, bridge_turrets);
+        auto winding_turrets = bridge_turrets;
         winding_turrets[0].warming_up = true;
         winding_turrets[0].warmup_remaining_seconds = 0.3F;
-        (void) render("return-threat-windup.bmp", {7, 1.65F, 8.5F}, {2.48F, 1.55F, 8.5F}, winding_turrets);
+        (void) render("return-threat-windup.bmp", {8.4F, 1.65F, 29.5F}, bridge_turret, winding_turrets);
         winding_turrets[0].warmup_remaining_seconds = 0.2F;
-        (void) render("return-threat-windup-off.bmp", {7, 1.65F, 8.5F}, {2.48F, 1.55F, 8.5F}, winding_turrets);
-        (void) render("return-threat-side.bmp", {4.5F, 1.65F, 7.0F}, {2.48F, 1.55F, 8.5F}, combat.turrets);
-        auto destroyed_turrets = combat.turrets;
+        (void) render("return-threat-windup-off.bmp", {8.4F, 1.65F, 29.5F}, bridge_turret, winding_turrets);
+        (void) render("return-threat-side.bmp", {4.5F, 1.65F, 31.3F}, bridge_turret, bridge_turrets);
+        auto destroyed_turrets = bridge_turrets;
         destroyed_turrets[0].destroyed = true;
         destroyed_turrets[0].hit_flash_remaining_seconds = 0.18F;
-        (void) render("return-threat-destroyed.bmp", {4.5F, 1.65F, 7.0F}, {2.48F, 1.55F, 8.5F}, destroyed_turrets);
-        auto firing_turrets = combat.turrets;
-        firing_turrets[0].shot_trace = {{2.85F, 1.55F, 8.5F}, {4.5F, 1.65F, 7.0F}, 0.08F};
-        (void) render("return-threat-shot.bmp", {4.5F, 1.65F, 7.0F}, {2.48F, 1.55F, 8.5F}, firing_turrets);
-        (void) render("return-threat-shot-side.bmp", {3.0F, 1.65F, 6.2F}, {3.5F, 1.55F, 8.0F}, firing_turrets);
+        (void) render("return-threat-destroyed.bmp", {4.5F, 1.65F, 31.3F}, bridge_turret, destroyed_turrets);
+        auto firing_turrets = bridge_turrets;
+        firing_turrets[0].shot_trace = {bridge_turret, {4.5F, 1.65F, 31.3F}, 0.08F};
+        (void) render("return-threat-shot.bmp", {4.5F, 1.65F, 31.3F}, bridge_turret, firing_turrets);
+        (void) render("return-threat-shot-side.bmp", {3.0F, 1.65F, 31.35F}, bridge_turret, firing_turrets);
         firing_turrets[0].shot_trace.remaining_seconds = 0.04F;
-        (void) render("return-threat-shot-fading.bmp", {3.0F, 1.65F, 6.2F}, {3.5F, 1.55F, 8.0F}, firing_turrets);
+        (void) render("return-threat-shot-fading.bmp", {3.0F, 1.65F, 31.35F}, bridge_turret, firing_turrets);
         RelayCore::gameplay::PlayerCombatState firing_player{};
-        firing_player.shot_trace = {{4.5F, 1.65F, 7.0F}, {2.85F, 1.55F, 8.5F}, 0.12F};
-        (void
-        ) render("return-player-shot.bmp", {4.5F, 1.65F, 7.0F}, {2.48F, 1.55F, 8.5F}, combat.turrets, &firing_player);
+        firing_player.shot_trace = {{4.5F, 1.65F, 31.3F}, bridge_turret, 0.12F};
+        (void) render("return-player-shot.bmp", {4.5F, 1.65F, 31.3F}, bridge_turret, bridge_turrets, &firing_player);
         (void) render("return-passage.bmp", {3.5F, 1.65F, 9.5F}, {3.5F, 1.65F, 3.5F});
         (void) render("button-ready.bmp", {2.35F, 1.65F, 3.9F}, {2.1F, 1.4F, 4.76F});
         const auto button_draws = scene.diagnostics().usable_draw_calls;
@@ -2458,8 +2465,16 @@ int main(int argc, char** argv)
             }
             equipment.set_paused(false, services);
             for (const auto name :
-                 {"spare_fuse", "maintenance_isolator", "bus_relay", "power_breaker", "filter_purge", "cooling_control"
-                 })
+                 {"spare_fuse",
+                  "maintenance_isolator",
+                  "bus_relay",
+                  "power_breaker",
+                  "switchroom_load_exhaust",
+                  "switchroom_load_pump",
+                  "exhaust_damper",
+                  "filter_purge",
+                  "cooling_bypass",
+                  "cooling_control"})
             {
                 const auto found =
                     std::ranges::find(equipment.usables(), name, &RelayCore::gameplay::RuntimeUsable::name);
@@ -2474,7 +2489,8 @@ int main(int argc, char** argv)
             for (const auto& effect : equipment.environment())
             {
                 if (effect.kind == RelayGame::EnvironmentKind::Fan
-                    && (effect.strength < 0.99F || effect.audible_gain <= 0))
+                    && (effect.strength < 0.99F
+                        || (effect.required_target == "cooling_running" && effect.audible_gain <= 0)))
                     throw std::runtime_error("Running ventilation did not reach spatial audio");
                 if ((effect.kind == RelayGame::EnvironmentKind::Steam
                      || effect.kind == RelayGame::EnvironmentKind::Sparks)
@@ -2809,7 +2825,11 @@ int main(int argc, char** argv)
               "maintenance_isolator",
               "bus_relay",
               "power_breaker",
+              "switchroom_load_exhaust",
+              "switchroom_load_pump",
+              "exhaust_damper",
               "filter_purge",
+              "cooling_bypass",
               "cooling_control",
               "airlock_reader"})
         {

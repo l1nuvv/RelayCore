@@ -237,7 +237,6 @@ boxes = [
   { origin = [11.4,1.4,22.3], size = [1.15,2.8,0.9], material = "WallPanel", tint = [0.75,0.78,0.69], brightness = 1 },
   { origin = [11.4,1.65,21.82], size = [0.83,1.5,0.035], material = "metal", tint = [0.64,0.65,0.59], brightness = 1 },
   { origin = [11.700000000000001,1.5,21.78], size = [0.06,0.3,0.035], material = "concrete", tint = [1.1,0.8,0.38], brightness = 1.2 },
-  { origin = [12.8,1.4,22.3], size = [1.15,2.8,0.9], material = "WallPanel", tint = [0.75,0.78,0.69] },
   { origin = [14.3,1.4,22.3], size = [1.15,2.8,0.9], material = "WallPanel", tint = [0.75,0.78,0.69], brightness = 1 },
   { origin = [14.3,1.65,21.82], size = [0.83,1.5,0.035], material = "metal", tint = [0.64,0.65,0.59], brightness = 1 },
   { origin = [14.600000000000001,1.5,21.78], size = [0.06,0.3,0.035], material = "concrete", tint = [1.1,0.8,0.38], brightness = 1.2 },
@@ -391,6 +390,16 @@ boxes = [
   { origin = [2.25,-2.8,29], size = [0.8,1.6,0.25], material = "WallPanel", tint = [0.48,0.59,0.56] },
   { origin = [7.5,-1.8,31.4], size = [0.85,3.6,0.36], material = "Post" },
   { origin = [-3.7,-1.8,31.3], size = [0.32,3.6,0.8], material = "Post" },
+  { origin = [5.25,-1.8,27.15], size = [0.18,3.6,8.3], material = "WallPanel" },
+  { origin = [5.25,-1.8,36.9], size = [0.18,3.6,6.2], material = "WallPanel" },
+  { origin = [5.25,-0.45,32.55], size = [0.18,0.9,2.5], material = "Beam" },
+  { origin = [5.675,-1.8,34.4], size = [0.85,3.6,0.18], material = "WallPanel" },
+  { origin = [8.65,-1.8,34.4], size = [0.7,3.6,0.18], material = "WallPanel" },
+  { origin = [7.2,-0.45,34.4], size = [2.2,0.9,0.18], material = "Beam" },
+  { origin = [8.72,-2.3,32.7], size = [0.35,1.8,1.0], material = "WallPanel" },
+  { origin = [2.9,-3.53,30.65], size = [1.25,0.14,1.15], material = "Hazard", tint = [0.63,0.46,0.25] },
+  { origin = [-8.76,1.4,34.7], size = [0.38,1.5,1.15], material = "WallPanel" },
+  { origin = [6.15,0.55,31.72], size = [0.7,1.1,0.6], material = "Platform" },
 ]
 
 [[entity]]
@@ -440,6 +449,26 @@ moving_platform = true
 
 [[entity]]
 classname = "gameplay_entity"
+kind = "door"
+origin = [5.25,-3.6,32.55]
+size = [0.2,2.68,2.49]
+targetname = "filter_flushed"
+move_speed = 0.9
+move_offset = [0,0,2.62]
+activation_policy = "open_only"
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "door"
+origin = [7.2,-3.6,34.4]
+size = [2.18,2.68,0.2]
+targetname = "bypass_open"
+move_speed = 1.2
+move_offset = [2.25,0,0]
+activation_policy = "open_only"
+
+[[entity]]
+classname = "gameplay_entity"
 kind = "panel"
 origin = [10,1.5,21.76]
 size = [0.3,0.4,0.12]
@@ -454,7 +483,7 @@ label = "Вытяжка · переключить питание"
 [[entity]]
 classname = "gameplay_entity"
 kind = "panel"
-origin = [11.4,1.5,21.76]
+origin = [11.2,1.5,21.76]
 size = [0.3,0.4,0.12]
 mount_axis = "-z"
 use_radius = 1.8
@@ -467,7 +496,7 @@ label = "Мост и турель · переключить питание"
 [[entity]]
 classname = "gameplay_entity"
 kind = "panel"
-origin = [12.8,1.5,21.76]
+origin = [11.6,1.5,21.76]
 size = [0.3,0.4,0.12]
 mount_axis = "-z"
 use_radius = 1.8
@@ -589,7 +618,7 @@ targetname = "power_breaker"
 panel_style = "start"
 target = "facility_power"
 action = "activate_target"
-chain_target = "filter_purge"
+chain_target = "exhaust_damper"
 required_item = "power_fuse"
 required_item_name = "Силовой предохранитель"
 locked = true
@@ -603,6 +632,25 @@ success_message = "Резерв включён. На соседнем посту
 [[entity]]
 classname = "gameplay_entity"
 kind = "terminal"
+origin = [-8.52,1.4,34.7]
+size = [0.12,0.5,0.38]
+mount_axis = "+x"
+use_radius = 1.6
+targetname = "exhaust_damper"
+target = "damper_open"
+action = "activate_target"
+required_targets = ["power_load_exhaust"]
+chain_target = "filter_purge"
+locked = true
+signal_action = "unlock"
+single_use = true
+label = "Открыть заслонку вытяжки"
+locked_message = "Подайте резерв и включите вытяжку на одном из постов."
+success_message = "Заслонка открыта. Спуститесь по лестнице рядом и запитайте промывочный насос."
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "terminal"
 origin = [2.25,-2.15,28.82]
 size = [0.38,0.5,0.12]
 mount_axis = "-z"
@@ -611,13 +659,33 @@ targetname = "filter_purge"
 panel_style = "start"
 target = "filter_flushed"
 action = "activate_target"
-chain_target = "cooling_control"
+required_targets = ["damper_open", "power_load_exhaust", "power_load_pump"]
+chain_target = "cooling_bypass"
 locked = true
 signal_action = "unlock"
 single_use = true
 label = "Промыть фильтр"
-locked_message = "Нет питания. Включите рубильник в комнате с электрощитами."
-success_message = "Фильтр промыт. Поднимитесь к окну по лестнице возврата и запустите охлаждение в насосной."
+locked_message = "Для промывки откройте верхнюю заслонку и запитайте вытяжку и насос."
+success_message = "Фильтр промыт. Через открывшийся нижний проход идите к байпасу."
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "panel"
+origin = [8.49,-2.15,32.7]
+size = [0.12,0.5,0.38]
+mount_axis = "-x"
+use_radius = 1.6
+targetname = "cooling_bypass"
+panel_style = "isolator"
+target = "bypass_open"
+action = "activate_target"
+chain_target = "cooling_control"
+locked = true
+signal_action = "unlock"
+single_use = true
+label = "Открыть байпас охлаждения"
+locked_message = "Сначала промойте фильтр."
+success_message = "Поток восстановлен. Решётка открылась. К стартеру ведёт лестница под окном."
 
 [[entity]]
 classname = "gameplay_entity"
@@ -635,28 +703,28 @@ locked = true
 signal_action = "unlock"
 single_use = true
 label = "Включить охлаждение"
-locked_message = "Сначала включите питание и промойте фильтр в дальней комнате за насосной."
-success_message = "Слева от этого пульта открылась дверь к входному залу. За ней турель; поверните направо к выходу."
+locked_message = "Сначала промойте фильтр и откройте байпас в нижнем проходе."
+success_message = "Слева открылась служебная дверь к столу. Теперь доступна панель шлюза."
 
 [[entity]]
 classname = "gameplay_entity"
 kind = "turret"
-origin = [2.48,1.55,8.5]
+origin = [7.2,1.45,32.65]
 size = [0.78,0.92,0.78]
 angles = [90,0,0]
 targetname = "return_passage_turret"
 enabled = false
-label = "Турель служебного перехода"
+label = "Турель подъёмного моста"
 health = 75
 damage = 8
-attack_range = 5.5
+attack_range = 9.5
 fire_interval = 1.4
 warmup = 0.75
 
 [[entity]]
 classname = "gameplay_entity"
 kind = "turret"
-origin = [7.5,-2.05,31.0]
+origin = [4.1,-2.05,31.25]
 size = [0.78,0.92,0.78]
 angles = [180,0,0]
 targetname = "filtration_turret"
@@ -676,6 +744,39 @@ speed = 1.6
 detection_range = 10
 
 [[entity]]
+classname = "enemy_shooter"
+origin = [2,0.01,38.95]
+angles = [180,0,0]
+health = 90
+detection_range = 14
+route = "exhaust_gallery"
+
+[[entity_group]]
+classname = "enemy_route_point"
+route = "exhaust_gallery"
+entries = [
+  { origin = [2,0.01,38.95] },
+  { origin = [-2.35,0.01,38.95] },
+]
+
+[[entity]]
+classname = "enemy_rover"
+origin = [7.1,-3.59,36.1]
+angles = [180,0,0]
+health = 100
+speed = 1.6
+detection_range = 8
+route = "return_grille"
+
+[[entity_group]]
+classname = "enemy_route_point"
+route = "return_grille"
+entries = [
+  { origin = [7.1,-3.59,36.1] },
+  { origin = [7.1,-3.59,33.45] },
+]
+
+[[entity]]
 classname = "mission_settings"
 completion_title = "Сектор снова работает"
 completion_detail = "Питание и охлаждение восстановлены. Сектор изолирован. Допуск в исследовательский блок подтверждён."
@@ -687,9 +788,11 @@ entries = [
   { kind = "door_open", target = "maintenance_shutter", title = "Открыть дверь к резервному питанию", detail = "Идите по коридору через комнату с электрощитами. В дальней комнате нажмите настенный пульт." },
   { kind = "activate_target", target = "bus_reconnected", title = "Подключить резервное питание", detail = "За открытой дверью — робот. Пройдите к пульту на дальней стене и включите его." },
   { kind = "activate_target", target = "facility_power", title = "Восстановить питание", detail = "Вернитесь в комнату с электрощитами. Включите рубильник, который раньше был заблокирован." },
-  { kind = "activate_target", target = "filter_flushed", title = "Промыть фильтр", detail = "Из щитовой пройдите к смотровому окну. Запитайте мост для прямого перехода или обойдите по дальней галерее и спуститесь к фильтру." },
-  { kind = "activate_target", target = "cooling_running", title = "Включить охлаждение", detail = "По лестнице под окном вернитесь в коридор насосной. Нажмите пульт у боковой двери." },
-  { kind = "zone", origin = [0,0.1,1.5], size = [9.6,2.5,12], title = "Вернуться к входному залу", detail = "Слева от пульта охлаждения открылась дверь. За ней турель; поверните направо. Можно вернуться и прежним путём." },
+  { kind = "activate_target", target = "damper_open", title = "Открыть заслонку вытяжки", detail = "Запитайте вытяжку. У окна войдите на верхнюю галерею. К заслонке ведут мост и дальняя ферма." },
+  { kind = "activate_target", target = "filter_flushed", title = "Промыть фильтр", detail = "Спуститесь с западной галереи. Для промывки оставьте питание на вытяжке и насосе." },
+  { kind = "activate_target", target = "bypass_open", title = "Восстановить поток", detail = "Через открывшуюся дверь идите к байпасу на нижнем ярусе." },
+  { kind = "activate_target", target = "cooling_running", title = "Включить охлаждение", detail = "По лестнице под окном вернитесь в насосную. Нажмите пульт у боковой двери." },
+  { kind = "zone", origin = [0,0.1,1.5], size = [9.6,2.5,12], title = "Вернуться к входному залу", detail = "Служебная дверь слева от стартера ведёт к столу и пульту шлюза." },
   { kind = "door_open", target = "sector_airlock", title = "Открыть выход", detail = "В зале со столом нажмите панель слева от большой двери шлюза." },
   { kind = "zone", origin = [0,0.1,9], size = [3,2.5,2], title = "Войти в открытый шлюз", detail = "Дверь справа от нажатой панели. Пройдите через неё и у щита поверните к мастерской." },
 ]
@@ -919,6 +1022,31 @@ kind = "sparks"
 origin = [24.43,-1.88,34.13]
 angles = [-90,0,0]
 stop_target = "bus_reconnected"
+
+[[entity]]
+classname = "world_effect"
+kind = "steam"
+origin = [-6.7,1.05,36.6]
+angles = [90,0,0]
+stop_target = "power_load_exhaust"
+
+[[entity]]
+classname = "world_effect"
+kind = "fan"
+origin = [-8.83,2.4,34.7]
+angles = [90,0,0]
+required_target = "power_load_exhaust"
+
+[[entity]]
+classname = "render_light"
+origin = [8.43,-2.3,32.7]
+status_target = "bypass_open"
+fixture_width = 0.42
+fixture_depth = 0.16
+fixture_offset = 0.62
+intensity = 0.2
+radius = 1.4
+color = [0.55,0.7,0.85]
 
 [[entity]]
 classname = "world_effect"

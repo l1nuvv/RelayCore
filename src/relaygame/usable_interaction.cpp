@@ -38,6 +38,13 @@ namespace RelayGame
             return event;
         }
     } // namespace
+    auto usable_targets_met(const RuntimeUsable& usable, const std::span<const std::string> activated_targets) -> bool
+    {
+        return std::ranges::all_of(usable.required_targets, [&](const auto& target) {
+            return std::ranges::find(activated_targets, target) != activated_targets.end();
+        });
+    }
+
     auto apply_usable_interaction(
         RuntimeUsable& usable,
         std::vector<RuntimeDoor>& doors,
@@ -53,7 +60,7 @@ namespace RelayGame
             return {};
         }
 
-        if (usable.locked)
+        if (usable.locked || !usable_targets_met(usable, activated_target_ids))
         {
             return make_usable_event(usable, UseInteractionOutcome::Locked);
         }

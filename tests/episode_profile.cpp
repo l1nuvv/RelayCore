@@ -26,14 +26,14 @@ namespace
     const std::array stages{
         Stage{"menu", 0, {-2, 0.01F, -3.5F}, {-2, 1.65F, 5}, 2},
         Stage{"entrance", 0, {-2, 0.01F, -3.5F}, {-2, 1.65F, 5}},
-        Stage{"rover", 2, {19.5F, 0.01F, 34}, {21.5F, 0.65F, 34}},
-        Stage{"power_on", 3, {14.3F, 0.01F, 20.2F}, {14.3F, 1.5F, 22}},
-        Stage{"filter_turret", 4, {7.5F, 0.01F, 26}, {7.5F, 1.55F, 30.7F}},
-        Stage{"cooling_on", 5, {7, 0.01F, 6.6F}, {7, 1.4F, 5.44F}},
-        Stage{"return_turret", 6, {4.5F, 0.01F, 7}, {2.48F, 1.55F, 8.5F}},
-        Stage{"death_respawn", 0, {6.8F, 0.01F, 18}, {7.5F, 1.55F, 30.7F}},
-        Stage{"pause", 6, {3.5F, 0.01F, 3.5F}, {0, 1.5F, 5}, 2},
-        Stage{"finale_complete", 7, {0, 0.01F, 9}, {0, 1.5F, 12}, 8},
+        Stage{"rover", 2, {19.5F, -3.59F, 34}, {21.5F, -2.7F, 34}},
+        Stage{"power_on", 4, {14.3F, 0.01F, 20.2F}, {14.3F, 1.5F, 22}},
+        Stage{"filter_turret", 4, {1.75F, -3.59F, 31.25F}, {4.1F, -2.05F, 31.25F}},
+        Stage{"cooling_on", 10, {7, 0.01F, 6.6F}, {7, 1.4F, 5.44F}},
+        Stage{"bridge_turret", 4, {8.43F, 0.01F, 29.4F}, {7.2F, 1.45F, 32.65F}},
+        Stage{"death_respawn", 0, {2.9F, -3.45F, 30.65F}, {4.1F, -2.05F, 31.25F}},
+        Stage{"pause", 10, {3.5F, 0.01F, 3.5F}, {0, 1.5F, 5}, 2},
+        Stage{"finale_complete", 11, {0, 0.01F, 9}, {0, 1.5F, 12}, 8},
         Stage{"editor", 0, {-2, 0.01F, -3.5F}, {-2, 1.65F, 5}, 2},
     };
 
@@ -138,7 +138,11 @@ namespace
                 "maintenance_isolator",
                 "bus_relay",
                 "power_breaker",
+                "switchroom_load_exhaust",
+                "switchroom_load_pump",
+                "exhaust_damper",
                 "filter_purge",
+                "cooling_bypass",
                 "cooling_control",
                 "airlock_reader"
             };
@@ -152,6 +156,18 @@ namespace
                     seed.debug_apply_usable_interaction(static_cast<std::size_t>(found - seed.usables().begin()))
                 );
                 seed.debug_update_mission(RelayCore::physics::make_player_aabb({3.5F, 0.01F, 7}, 0.3F, 1.8F));
+            }
+            if (std::string_view{stage.name} == "bridge_turret")
+            {
+                const auto bridge = std::ranges::find(
+                    seed.usables(),
+                    "switchroom_load_bridge",
+                    &RelayCore::gameplay::RuntimeUsable::name
+                );
+                if (bridge == seed.usables().end()
+                    || !seed.debug_apply_usable_interaction(static_cast<std::size_t>(bridge - seed.usables().begin()))
+                            .primary_applied)
+                    throw std::runtime_error("Profile fixture bridge did not power on");
             }
             seed.debug_update_mission(RelayCore::physics::make_player_aabb(stage.position, 0.3F, 1.8F));
             auto save = seed.capture_saved_game(0, false);

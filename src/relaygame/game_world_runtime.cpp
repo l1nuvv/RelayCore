@@ -1585,8 +1585,8 @@ namespace RelayGame
         RelayCore::gameplay::update_runtime_usables(doors_, usables_);
         for (RelayCore::gameplay::RuntimeUsable& usable : usables_)
         {
-            usable.requirement_met =
-                usable.required_item.empty() || has_inventory_item(std::string_view{usable.required_item});
+            usable.requirement_met = (usable.required_item.empty() || has_inventory_item(usable.required_item))
+                                     && usable_targets_met(usable, activated_target_ids_);
             if (is_power_load(usable.target))
             {
                 usable.locked =

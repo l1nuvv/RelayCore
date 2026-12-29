@@ -4,6 +4,10 @@
 
 namespace RelayGame
 {
+    [[nodiscard]] auto
+    usable_targets_met(const RelayCore::gameplay::RuntimeUsable& usable, std::span<const std::string> activated_targets)
+        -> bool;
+
     [[nodiscard]] auto apply_usable_interaction(
         RelayCore::gameplay::RuntimeUsable& usable,
         std::vector<RelayCore::gameplay::RuntimeDoor>& doors,

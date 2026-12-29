@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cctype>
 #include <glm/common.hpp>
+#include <sstream>
 #include <stdexcept>
 #include <string_view>
 
@@ -573,6 +574,9 @@ namespace RelayCore::gameplay
                         "required_item_name",
                         descriptor_property_or(entity, "required_item_label", usable.required_item)
                     );
+                    std::istringstream targets{descriptor_property_or(entity, "required_targets", std::string{})};
+                    for (std::string target; targets >> target;)
+                        usable.required_targets.push_back(std::move(target));
                     usable.chain_target = descriptor_property_or(
                         entity,
                         "chain_target",

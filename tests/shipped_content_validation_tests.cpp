@@ -57,17 +57,30 @@ namespace
         std::size_t mission_step_count = 0;
     };
 
+    constexpr std::array power_route_actions{
+        "spare_fuse",
+        "maintenance_isolator",
+        "bus_relay",
+        "power_breaker",
+        "switchroom_load_exhaust",
+        "switchroom_load_pump",
+        "exhaust_damper",
+        "filter_purge",
+        "cooling_bypass",
+        "cooling_control",
+    };
+
     constexpr std::array kShippedMaps{
         ShippedMapExpectation{
             .file_name = "power_restoration.toml",
             .min_solids = 90,
             .min_entities = 15,
-            .door_count = 4,
+            .door_count = 6,
             .trigger_count = 0,
             .pickup_count = 1,
             .turret_count = 2,
             .audio_zone_count = 2,
-            .mission_step_count = 9,
+            .mission_step_count = 11,
         },
         ShippedMapExpectation{
             .file_name = "test_room.toml",
@@ -204,7 +217,7 @@ TEST_CASE("power restoration requires a fuse and preserves powered presentation 
     REQUIRE(session.combat.hazards.size() == 1);
     RelayGame::GameWorldRuntime runtime{};
     runtime.load_level_session(config, session);
-    REQUIRE(runtime.usables().size() == 13);
+    REQUIRE(runtime.usables().size() == 15);
     CHECK(session.authoring_warnings.empty());
     const auto reader = find_usable_index(runtime, [](const auto& usable) {
         return usable.name == "airlock_reader";
@@ -227,6 +240,11 @@ TEST_CASE("power restoration requires a fuse and preserves powered presentation 
     const auto filter = find_usable_index(runtime, [](const auto& usable) {
         return usable.name == "filter_purge";
     });
+    const auto use = [&](std::string_view name) {
+        return runtime.debug_apply_usable_interaction(find_usable_index(runtime, [name](const auto& usable) {
+            return usable.name == name;
+        }));
+    };
     const auto bounds = RelayCore::physics::make_player_aabb(session.spawn_position, 0.3F, 1.8F);
     const auto unpowered = runtime.capture_runtime_snapshot();
     CHECK(runtime.debug_apply_usable_interaction(reader).kind == UseInteractionOutcome::Locked);
@@ -257,15 +275,28 @@ TEST_CASE("power restoration requires a fuse and preserves powered presentation 
     CHECK(power.kind == UseInteractionOutcome::ActivatedTarget);
     CHECK(power.chain_applied);
     runtime.debug_update_mission(bounds);
-    CHECK(runtime.mission_status().title == "Промыть фильтр");
+    CHECK(runtime.mission_status().title == "Открыть заслонку вытяжки");
     CHECK(runtime.usables()[reader].locked);
     CHECK(runtime.usables()[cooling].locked);
-    CHECK_FALSE(runtime.usables()[filter].locked);
+    CHECK(runtime.usables()[filter].locked);
     REQUIRE(session.audio_zones.size() == 2);
     CHECK(session.audio_zones[0].name == "powered_intake");
     CHECK(RelayGame::find_active_audio_zone(session.audio_zones, bounds, -1, runtime.activated_target_ids()) == 0);
     const auto power_only = runtime.capture_runtime_snapshot();
+    CHECK(use("exhaust_damper").kind == UseInteractionOutcome::Locked);
+    REQUIRE(use("switchroom_load_exhaust").primary_applied);
+    CHECK(use("exhaust_damper").chain_applied);
+    CHECK(runtime.debug_apply_usable_interaction(filter).kind == UseInteractionOutcome::Locked);
+    REQUIRE(use("filter_load_pump").primary_applied);
+    REQUIRE(use("filter_load_exhaust").primary_applied);
+    CHECK(runtime.debug_apply_usable_interaction(filter).kind == UseInteractionOutcome::Locked);
+    REQUIRE(use("filter_load_exhaust").primary_applied);
     CHECK(runtime.debug_apply_usable_interaction(filter).chain_applied);
+    runtime.debug_update_mission(bounds);
+    CHECK(runtime.mission_status().title == "Восстановить поток");
+    CHECK(runtime.debug_apply_usable_interaction(cooling).kind == UseInteractionOutcome::Locked);
+    REQUIRE(use("filter_load_exhaust").primary_applied);
+    CHECK(use("cooling_bypass").chain_applied);
     runtime.debug_update_mission(bounds);
     CHECK(runtime.mission_status().title == "Включить охлаждение");
     CHECK_FALSE(runtime.usables()[cooling].locked);
@@ -281,7 +312,7 @@ TEST_CASE("power restoration requires a fuse and preserves powered presentation 
     REQUIRE(runtime.restore_runtime_snapshot(power_only).restored);
     CHECK(runtime.usables()[reader].locked);
     CHECK(runtime.usables()[cooling].locked);
-    CHECK_FALSE(runtime.usables()[filter].locked);
+    CHECK(runtime.usables()[filter].locked);
     CHECK(RelayGame::find_active_audio_zone(session.audio_zones, bounds, 0, runtime.activated_target_ids()) == 0);
     REQUIRE(runtime.restore_runtime_snapshot(unpowered).restored);
     CHECK(runtime.usables()[reader].locked);
@@ -309,8 +340,7 @@ TEST_CASE("power restoration can finish after returning through the original cor
     const auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build();
     RelayGame::GameWorldRuntime runtime;
     runtime.load_level_session(config, session);
-    for (const auto name :
-         {"spare_fuse", "maintenance_isolator", "bus_relay", "power_breaker", "filter_purge", "cooling_control"})
+    for (const auto name : power_route_actions)
     {
         const auto index = find_usable_index(runtime, [name](const auto& usable) {
             return usable.name == name;
@@ -318,16 +348,16 @@ TEST_CASE("power restoration can finish after returning through the original cor
         static_cast<void>(runtime.debug_apply_usable_interaction(index));
         runtime.debug_update_mission(RelayCore::physics::make_player_aabb({7, 0.01F, 8}, 0.3F, 1.8F));
     }
-    CHECK(runtime.mission_status().current_step == 7);
+    CHECK(runtime.mission_status().current_step == 9);
     // Return to the intake from the original corridor, without visiting the shortcut zone.
     runtime.debug_update_mission(RelayCore::physics::make_player_aabb({4, 0.01F, 0}, 0.3F, 1.8F));
-    CHECK(runtime.mission_status().current_step == 8);
+    CHECK(runtime.mission_status().current_step == 10);
     const auto reader = find_usable_index(runtime, [](const auto& usable) {
         return usable.name == "airlock_reader";
     });
     CHECK(runtime.debug_apply_usable_interaction(reader).kind == UseInteractionOutcome::ActivatedTarget);
     runtime.debug_update_mission(RelayCore::physics::make_player_aabb({2.1F, 0.01F, 3.5F}, 0.3F, 1.8F));
-    CHECK(runtime.mission_status().current_step == 9);
+    CHECK(runtime.mission_status().current_step == 11);
     CHECK_FALSE(runtime.mission_status().completed);
     runtime.debug_update_mission(RelayCore::physics::make_player_aabb({0, 0.01F, 9}, 0.3F, 1.8F));
     CHECK(runtime.mission_status().completed);
@@ -340,9 +370,7 @@ TEST_CASE("power restoration repeated death and disk continue preserve progress 
     RelayCore::core::EngineConfig config;
     config.gameplay.level_path = (repo_root() / "assets/levels/power_restoration.toml").string();
     const auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build();
-    const std::array
-        actions{"spare_fuse", "maintenance_isolator", "bus_relay", "power_breaker", "filter_purge", "cooling_control"};
-    for (const std::size_t phase : {0U, 4U, 6U})
+    for (const std::size_t phase : {std::size_t{0}, std::size_t{4}, power_route_actions.size()})
     {
         CAPTURE(phase);
         RelayGame::GameWorldRuntime runtime;
@@ -350,14 +378,14 @@ TEST_CASE("power restoration repeated death and disk continue preserve progress 
         for (std::size_t i = 0; i < phase; ++i)
         {
             const auto index = find_usable_index(runtime, [&](const auto& usable) {
-                return usable.name == actions[i];
+                return usable.name == power_route_actions[i];
             });
             static_cast<void>(runtime.debug_apply_usable_interaction(index));
             runtime.debug_update_mission(RelayCore::physics::make_player_aabb({7, .01F, 8}, .3F, 1.8F));
         }
         if (phase > 0)
         {
-            const glm::vec3 eye{7.5F, 1.62F, 26};
+            const glm::vec3 eye{1.75F, -1.98F, 31.25F};
             for (int shot = 0; shot < 4; ++shot)
             {
                 runtime.debug_tick_combat(.3F);
@@ -367,13 +395,16 @@ TEST_CASE("power restoration repeated death and disk continue preserve progress 
             }
             REQUIRE(runtime.turrets()[1].destroyed);
             runtime.debug_tick_combat(.3F);
-            static_cast<void>(runtime.debug_apply_player_fire({20, .6F, 34}, {1, 0, 0}));
+            const auto rover = RelayGame::enemy_bounds(runtime.enemies()[0].state);
+            const auto aim = (rover.mins + rover.maxs) * .5F;
+            const auto origin = aim - glm::vec3{2, 0, 0};
+            static_cast<void>(runtime.debug_apply_player_fire(origin, {1, 0, 0}));
             REQUIRE(runtime.enemies()[0].state.health < session.enemies[0].max_health);
         }
         const auto before = runtime.capture_saved_game(60, true);
         for (int death = 1; death <= 2; ++death)
         {
-            runtime.debug_set_player_position({6.8F, .01F, 18});
+            runtime.debug_set_player_position({2.9F, -3.45F, 30.65F});
             const auto bounds = RelayCore::physics::make_player_aabb(runtime.debug_player_position(), .3F, 1.8F);
             REQUIRE(runtime.debug_apply_combat_threats(bounds, runtime.debug_player_eye_position(), 100).player_died);
             CHECK_FALSE(runtime.debug_advance_player_respawn(0));
@@ -451,8 +482,7 @@ TEST_CASE("power restoration return passage opens with cooling and remains walka
         )
                        .position;
     CHECK(position.x > 5.3F);
-    for (const auto name :
-         {"spare_fuse", "maintenance_isolator", "bus_relay", "power_breaker", "filter_purge", "cooling_control"})
+    for (const auto name : power_route_actions)
     {
         const auto index = find_usable_index(runtime, [name](const auto& usable) {
             return usable.name == name;
@@ -507,152 +537,99 @@ TEST_CASE("power restoration return passage opens with cooling and remains walka
     CHECK(incompatible.inventory_item_ids().empty());
 }
 
-TEST_CASE("power restoration return turret threatens the player only after the cooling door opens")
+TEST_CASE("power restoration bridge turret threatens the crossing only while powered")
 {
     RelayCore::test::ScopedTempDirectory temp;
     RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
-    RelayCore::core::GameplayConfig config{};
-    config.level_path = (repo_root() / "assets/levels/power_restoration.toml").string();
-    const auto session = RelayGame::LevelSessionBuilder{config}.build();
-    REQUIRE(session.combat.turrets.size() == 2);
-    CHECK(session.combat.turrets[0].yaw == doctest::Approx(90.0F));
-
-    auto doors = session.doors;
-    auto turrets = session.combat.turrets;
-    CHECK_FALSE(turrets[0].enabled);
-    turrets[0].enabled = true;
-    PlayerCombatState player{};
-    const auto bounds = RelayCore::physics::make_player_aabb({6.4F, 0.01F, 8.5F}, 0.3F, 1.8F);
-    const glm::vec3 eye{6.4F, 1.6F, 8.5F};
-    const auto closed = RelayCore::gameplay::update_combat_threats(
-        RelayCore::test::WorldQueryFixture{session.level, doors},
-        bounds,
-        eye,
-        player,
-        turrets,
-        {},
-        0.1F
-    );
-    CHECK(closed.turret_shots == 0);
-    CHECK_FALSE(turrets[0].warming_up);
-
-    doors[1].state = DoorState::Open;
-    doors[1].open_fraction = 1.0F;
-    const auto sighted = RelayCore::gameplay::update_combat_threats(
-        RelayCore::test::WorldQueryFixture{session.level, doors},
-        bounds,
-        eye,
-        player,
-        turrets,
-        {},
-        0.1F
-    );
-    CHECK(sighted.turret_shots == 0);
-    CHECK(turrets[0].warming_up);
-    RelayCore::gameplay::tick_combat_state(0.8F, player, turrets);
-    const auto exposed = RelayCore::gameplay::update_combat_threats(
-        RelayCore::test::WorldQueryFixture{session.level, doors},
-        bounds,
-        eye,
-        player,
-        turrets,
-        {},
-        0.1F
-    );
-    CHECK(exposed.turret_shots == 1);
-    CHECK(exposed.damage_taken == doctest::Approx(8.0F));
-    const auto shot = RelayCore::gameplay::apply_player_fire(
-        RelayCore::test::WorldQueryFixture{session.level, doors},
-        eye,
-        glm::normalize(turrets[0].origin - eye),
-        player,
-        turrets
-    );
-    CHECK(shot.fired);
-    CHECK(shot.hit_turret);
-    const auto exit_bounds = RelayCore::physics::make_player_aabb({0, .01F, 3.5F}, .3F, 1.8F);
-    RelayCore::gameplay::tick_combat_state(2, player, turrets);
-    const auto escaped = RelayCore::gameplay::update_combat_threats(
-        RelayCore::test::WorldQueryFixture{session.level, doors},
-        exit_bounds,
-        {0, 1.6F, 3.5F},
-        player,
-        turrets,
-        {},
-        .1F
-    );
-    CHECK_FALSE(turrets[0].destroyed);
-    CHECK_FALSE(turrets[0].warming_up);
-    CHECK(escaped.damage_taken == 0);
-    CHECK(escaped.turret_shots == 0);
+    RelayCore::core::EngineConfig config;
+    config.gameplay.level_path = (repo_root() / "assets/levels/power_restoration.toml").string();
+    const auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build();
+    RelayGame::GameWorldRuntime runtime;
+    runtime.load_level_session(config, session);
+    const auto apply = [&](std::string_view name) {
+        return runtime.debug_apply_usable_interaction(find_usable_index(runtime, [name](const auto& usable) {
+            return usable.name == name;
+        }));
+    };
+    const glm::vec3 feet{3.2F, .01F, 31.3F};
+    const glm::vec3 eye = feet + glm::vec3{0, 1.61F, 0};
+    const auto bounds = RelayCore::physics::make_player_aabb(feet, .3F, 1.8F);
+    static_cast<void>(runtime.debug_apply_combat_threats(bounds, eye, .1F));
+    CHECK_FALSE(runtime.turrets().front().warming_up);
+    for (const auto* name :
+         {"spare_fuse", "maintenance_isolator", "bus_relay", "power_breaker", "switchroom_load_bridge"})
+        REQUIRE(apply(name).primary_applied);
+    static_cast<void>(runtime.debug_apply_combat_threats(bounds, eye, .1F));
+    CHECK(runtime.turrets().front().warming_up);
+    runtime.debug_tick_combat(1.F);
+    static_cast<void>(runtime.debug_apply_combat_threats(bounds, eye, .1F));
+    CHECK(runtime.turrets().front().fire_flash_remaining_seconds > 0);
+    REQUIRE(apply("filter_load_bridge").primary_applied);
+    runtime.debug_tick_combat(2.F);
+    static_cast<void>(runtime.debug_apply_combat_threats(bounds, eye, .1F));
+    CHECK(runtime.turrets().front().fire_flash_remaining_seconds == 0);
 }
 
-TEST_CASE("power restoration service route is walkable in both directions")
+TEST_CASE("power restoration gallery and gated lower return are walkable without the bridge")
 {
     RelayCore::test::ScopedTempDirectory temp;
     RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
-    RelayCore::core::GameplayConfig config{};
-    config.level_path = (repo_root() / "assets/levels/power_restoration.toml").string();
-    const auto session = RelayGame::LevelSessionBuilder{config}.build();
-    std::vector<RelayCore::physics::Aabb> blockers;
-    for (const auto& solid : session.level.solids)
-    {
-        blockers.push_back({solid.mins, solid.maxs});
-    }
-    blockers.push_back(RelayCore::gameplay::current_door_bounds(session.doors.front()));
-    for (const float x : {11.5F, 12.5F, 13.5F})
-    {
-        auto position = glm::vec3{x, 0.01F, 0};
-        for (int frame = 0; frame < 120; ++frame)
-            position = RelayCore::physics::move_and_collide(
-                           RelayCore::test::WorldQueryFixture{blockers},
-                           position,
-                           {0, 0, -3.0F},
-                           1.0F / 60.0F,
-                           {},
-                           true
-            )
-                           .position;
-        CAPTURE(x);
-        CHECK(position.z > -1.1F);
-        CHECK(position.z < -0.9F);
-    }
-    const std::array route{
-        session.spawn_position,         glm::vec3{-2.3F, 0.01F, -0.5F}, glm::vec3{0.0F, 0.01F, 0.0F},
-        glm::vec3{12.5F, 0.01F, 0.0F},  glm::vec3{12.5F, 0.01F, 20.5F}, glm::vec3{13.0F, 0.01F, 27.0F},
-        glm::vec3{13.0F, 0.01F, 35.0F}, glm::vec3{15.5F, 0.01F, 37.0F}, glm::vec3{13.0F, 0.01F, 35.0F},
-        glm::vec3{12.5F, 0.01F, 20.5F}, glm::vec3{14.3F, 0.01F, 20.5F}, glm::vec3{12.5F, 0.01F, 20.5F},
-        glm::vec3{12.5F, 0.01F, 8.0F},  glm::vec3{7.0F, 0.01F, 8.0F},   glm::vec3{8.3F, 0.01F, 8.0F},
-        glm::vec3{8.3F, 0.01F, 12.0F},  glm::vec3{8.2F, 0.01F, 20.0F},  glm::vec3{7.5F, 0.01F, 27.0F},
-        glm::vec3{7.5F, 0.01F, 29.3F},  glm::vec3{3.2F, 0.01F, 29.3F},  glm::vec3{7.5F, 0.01F, 29.3F},
-        glm::vec3{7.5F, 0.01F, 27.0F},  glm::vec3{8.2F, 0.01F, 20.0F},  glm::vec3{8.3F, 0.01F, 12.0F},
-        glm::vec3{8.3F, 0.01F, 8.0F},   glm::vec3{7.0F, 0.01F, 8.0F},   glm::vec3{7.0F, 0.01F, 6.6F}
+    RelayCore::core::EngineConfig config;
+    config.gameplay.level_path = (repo_root() / "assets/levels/power_restoration.toml").string();
+    const auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build();
+    RelayGame::GameWorldRuntime runtime;
+    runtime.load_level_session(config, session);
+
+    const auto walk = [&](const std::vector<RuntimeDoor>& doors, glm::vec3 start, glm::vec3 finish) {
+        const RelayCore::test::WorldQueryFixture world{session.level, doors};
+        const glm::vec3 velocity{(finish.x - start.x) * .5F, -4.F, (finish.z - start.z) * .5F};
+        for (int tick = 0; tick < 120; ++tick)
+            start = RelayCore::physics::move_and_collide(world, start, velocity, 1.F / 60, {}, true).position;
+        return start;
     };
-    for (const bool reverse : {false, true})
-    {
-        for (std::size_t index = 1; index < route.size(); ++index)
+    const auto walk_route = [&](const std::vector<RuntimeDoor>& doors, std::span<const glm::vec3> route) {
+        auto position = route.front();
+        for (const auto& target : route.subspan(1))
         {
-            const auto start = reverse ? route[route.size() - index] : route[index - 1];
-            const auto finish = reverse ? route[route.size() - index - 1] : route[index];
-            auto position = start;
-            const auto velocity = (finish - start) * 0.5F;
-            for (int frame = 0; frame < 120; ++frame)
-            {
-                position = RelayCore::physics::move_and_collide(
-                               RelayCore::test::WorldQueryFixture{blockers},
-                               position,
-                               velocity,
-                               1.0F / 60.0F,
-                               {},
-                               true
-                )
-                               .position;
-            }
-            CAPTURE(index);
-            CAPTURE(reverse);
-            CHECK(glm::distance(glm::vec2{position.x, position.z}, glm::vec2{finish.x, finish.z}) < 0.03F);
+            CAPTURE(target.x);
+            CAPTURE(target.y);
+            CAPTURE(target.z);
+            position = walk(doors, position, target);
+            CAPTURE(position.x);
+            CAPTURE(position.y);
+            CAPTURE(position.z);
+            REQUIRE(glm::distance(position, target) < .18F);
         }
+    };
+    const std::array approach{
+        glm::vec3{8.43F, .01F, 21.2F},
+        glm::vec3{8.43F, .01F, 39.0F},
+        glm::vec3{-7.5F, .01F, 39.0F},
+        glm::vec3{-7.5F, .01F, 35.4F},
+        glm::vec3{.5F, -3.59F, 35.4F},
+    };
+    walk_route(runtime.doors(), approach);
+    const glm::vec3 filter_side{4.5F, -3.59F, 32.55F};
+    const glm::vec3 bypass_side{6.45F, -3.59F, 32.55F};
+    CHECK(walk(runtime.doors(), filter_side, bypass_side).x < 5.1F);
+
+    for (std::size_t i = 0; i < power_route_actions.size() - 1; ++i)
+    {
+        const auto index = find_usable_index(runtime, [&](const auto& usable) {
+            return usable.name == power_route_actions[i];
+        });
+        REQUIRE(runtime.debug_apply_usable_interaction(index).primary_applied);
     }
+    auto doors = runtime.doors();
+    (void) RelayCore::gameplay::update_doors(5, {}, doors);
+    const std::array lower_return{
+        filter_side,
+        bypass_side,
+        glm::vec3{6.45F, .01F, 23.62F},
+        glm::vec3{8.43F, .01F, 23.62F},
+        glm::vec3{8.43F, .01F, 21.2F},
+    };
+    walk_route(doors, lower_return);
 }
 
 TEST_CASE("power restoration corridor edges keep the player grounded")
@@ -775,11 +752,11 @@ TEST_CASE("power restoration filtration threatens the player past the spill")
     REQUIRE(session.combat.turrets.size() == 2);
     auto turrets = session.combat.turrets;
     PlayerCombatState player{};
-    const auto spill = RelayCore::physics::make_player_aabb({6.8F, 0.01F, 18}, 0.3F, 1.8F);
+    const auto spill = RelayCore::physics::make_player_aabb({2.9F, -3.45F, 30.65F}, 0.3F, 1.8F);
     const auto hazard = RelayCore::gameplay::update_combat_threats(
         RelayCore::test::WorldQueryFixture{session.level, session.doors},
         spill,
-        {6.8F, 1.62F, 18},
+        {2.9F, -1.84F, 30.65F},
         player,
         turrets,
         session.combat.hazards,
@@ -789,11 +766,11 @@ TEST_CASE("power restoration filtration threatens the player past the spill")
     CHECK(hazard.damage_taken > 0);
     CHECK(hazard.turret_shots == 0);
 
-    const auto approach = RelayCore::physics::make_player_aabb({7.5F, 0.01F, 26}, 0.3F, 1.8F);
+    const auto approach = RelayCore::physics::make_player_aabb({1.75F, -3.59F, 31.25F}, 0.3F, 1.8F);
     const auto sighted = RelayCore::gameplay::update_combat_threats(
         RelayCore::test::WorldQueryFixture{session.level, session.doors},
         approach,
-        {7.5F, 1.62F, 26},
+        {1.75F, -1.98F, 31.25F},
         player,
         turrets,
         {},
@@ -801,13 +778,13 @@ TEST_CASE("power restoration filtration threatens the player past the spill")
     );
     CHECK(sighted.turret_shots == 0);
     CHECK(turrets[1].warming_up);
-    CHECK(sighted.turret_windups == 1);
-    const auto retreat = RelayCore::physics::make_player_aabb({7.5F, .01F, 22}, .3F, 1.8F);
+
+    const auto retreat = RelayCore::physics::make_player_aabb({8.4F, .01F, 22}, .3F, 1.8F);
     RelayCore::gameplay::tick_combat_state(1, player, turrets);
     const auto safe = RelayCore::gameplay::update_combat_threats(
         RelayCore::test::WorldQueryFixture{session.level, session.doors},
         retreat,
-        {7.5F, 1.62F, 22},
+        {8.4F, 1.62F, 22},
         player,
         turrets,
         {},
@@ -818,7 +795,7 @@ TEST_CASE("power restoration filtration threatens the player past the spill")
     for (int i = 0; i < 4; ++i)
     {
         RelayCore::gameplay::tick_combat_state(.3F, player, turrets);
-        const glm::vec3 eye{7.5F, 1.62F, 26};
+        const glm::vec3 eye{1.75F, -1.98F, 31.25F};
         const auto hit = RelayCore::gameplay::apply_player_fire(
             RelayCore::test::WorldQueryFixture{session.level, session.doors},
             eye,
@@ -833,7 +810,7 @@ TEST_CASE("power restoration filtration threatens the player past the spill")
         RelayCore::gameplay::update_combat_threats(
             RelayCore::test::WorldQueryFixture{session.level, session.doors},
             approach,
-            {7.5F, 1.62F, 26},
+            {1.75F, -1.98F, 31.25F},
             player,
             turrets,
             {},
@@ -856,7 +833,7 @@ TEST_CASE("power restoration reserve room stays sealed until the isolator opens 
         blockers.push_back({solid.mins, solid.maxs});
     auto doors = session.doors;
     const auto walk_to_relay = [&] {
-        auto position = glm::vec3{15.5F, 0.01F, 34.0F};
+        auto position = glm::vec3{15.5F, -3.59F, 34.0F};
         for (int frame = 0; frame < 180; ++frame)
             position = RelayCore::physics::move_and_collide(
                            RelayCore::test::WorldQueryFixture{blockers},

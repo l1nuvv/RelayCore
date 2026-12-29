@@ -140,8 +140,7 @@ namespace RelayGame
         };
     }
 
-    auto describe_default_spawn_overlap(const LevelSession& session, const DefaultSpawnOverlap& overlap)
-        -> std::string
+    auto describe_default_spawn_overlap(const LevelSession& session, const DefaultSpawnOverlap& overlap) -> std::string
     {
         const auto& position = session.spawn_position;
         const auto& object = session.world_colliders.at(overlap.world_collider_index).object;
@@ -151,7 +150,11 @@ namespace RelayGame
                                : object.index;
         return std::format(
             "Старт игрока [{}, {}, {}] пересекает {} #{}. Переместите старт на свободное место.",
-            position.x, position.y, position.z, solid ? "геометрию" : "коллайдер объекта", index + 1
+            position.x,
+            position.y,
+            position.z,
+            solid ? "геометрию" : "коллайдер объекта",
+            index + 1
         );
     }
 
@@ -241,7 +244,9 @@ namespace RelayGame
     {
         auto session = build(std::move(level), std::move(path));
         if (const auto overlap = find_default_spawn_overlap(session, config_.spawn_classname))
-            throw std::runtime_error(session.level_path.string() + ": " + describe_default_spawn_overlap(session, *overlap));
+            throw std::runtime_error(
+                session.level_path.string() + ": " + describe_default_spawn_overlap(session, *overlap)
+            );
         return session;
     }
 
@@ -312,7 +317,10 @@ namespace RelayGame
             const auto interactions =
                 RelayCore::gameplay::InteractionDescriptorBuilder{session.level}.build("mission_step");
             RelayCore::gameplay::InteractionRuntimeFactory::build(
-                interactions, session.doors, session.triggers, session.usables
+                interactions,
+                session.doors,
+                session.triggers,
+                session.usables
             );
         }
         RelayCore::gameplay::rebuild_trigger_spatial_index(session.triggers, session.trigger_spatial_index);
@@ -329,6 +337,30 @@ namespace RelayGame
         session.containment = build_containment_encounter(session.level, session.usables, session.doors);
         session.enemies = build_enemies(session.level);
         session.combat = RelayCore::gameplay::build_runtime_combat(session.level);
+        const auto has_activate_target_producer = [&](std::string_view target) {
+            const auto produces = [target](const auto& source) {
+                return source.target == target;
+            };
+            return std::ranges::any_of(
+                       session.usables,
+                       [&](const auto& usable) {
+                           return usable.action_kind == RelayCore::gameplay::UsableActionKind::ActivateTarget
+                                  && produces(usable);
+                       }
+                   )
+                   || std::ranges::any_of(session.triggers, [&](const auto& trigger) {
+                          return trigger.action_kind == RelayCore::gameplay::TriggerActionKind::ActivateTarget
+                                 && produces(trigger);
+                      });
+        };
+        for (const auto& usable : session.usables)
+            for (const auto& target : usable.required_targets)
+                if (!has_activate_target_producer(target))
+                    throw std::runtime_error(
+                        session.level_path.string() + ": " + usable.name + " requires unproduced target '" + target
+                        + "'"
+                    );
+
         for (const auto& entity : session.level.entities)
         {
             const auto type = entity.properties.find("type");
@@ -398,15 +430,7 @@ namespace RelayGame
                 {
                     continue;
                 }
-                const bool has_usable = std::ranges::any_of(session.usables, [&required](const auto& usable) {
-                    return usable.action_kind == RelayCore::gameplay::UsableActionKind::ActivateTarget
-                           && usable.target == required->second;
-                });
-                const bool has_trigger = std::ranges::any_of(session.triggers, [&required](const auto& trigger) {
-                    return trigger.action_kind == RelayCore::gameplay::TriggerActionKind::ActivateTarget
-                           && trigger.target == required->second;
-                });
-                if (required->second.empty() || (!has_usable && !has_trigger))
+                if (required->second.empty() || !has_activate_target_producer(required->second))
                 {
                     throw std::runtime_error(
                         session.level_path.string() + ": " + entity.classname + " " + key + " '" + required->second

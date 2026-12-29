@@ -63,6 +63,7 @@ namespace RelayCore::gameplay
             usable.item_name = descriptor.item_name;
             usable.required_item = descriptor.required_item;
             usable.required_item_name = descriptor.required_item_name;
+            usable.required_targets = descriptor.required_targets;
             usable.locked_message = descriptor.locked_message;
             usable.success_message = descriptor.success_message;
             usable.denied_message = descriptor.denied_message;

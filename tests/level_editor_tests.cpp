@@ -30,7 +30,7 @@ namespace
         REQUIRE(it != entities.end());
         return {true, static_cast<std::size_t>(it - entities.begin())};
     }
-}
+} // namespace
 
 TEST_CASE("editor decals attach to surfaces and survive save reload undo")
 {
@@ -63,7 +63,9 @@ TEST_CASE("editor click placement mounts the Intake marking flush to the chosen 
     document.reset(RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/foundation_intake.toml")));
     const auto selected = editor_entity(document, "world_effect", "mark", "01");
     document.select(selected);
-    const auto marking = [&]() -> const auto& { return document.level().entities.at(selected.index); };
+    const auto marking = [&]() -> const auto& {
+        return document.level().entities.at(selected.index);
+    };
     const auto original = marking();
 
     // Click the room side of the east wall: snap in the wall plane, not along its normal.
@@ -313,7 +315,8 @@ TEST_CASE("editor flattened episode preserves the full mission and authored valu
     }
     REQUIRE(session.ending.has_value());
     std::vector<std::string> inventory, activated, signaled;
-    for (const auto* name : {"power_breaker", "filter_purge", "cooling_control", "airlock_reader"})
+    for (const auto* name :
+         {"power_breaker", "exhaust_damper", "filter_purge", "cooling_bypass", "cooling_control", "airlock_reader"})
     {
         CAPTURE(name);
         auto usable = std::ranges::find(session.usables, std::string{name}, &RelayCore::gameplay::RuntimeUsable::name);
@@ -329,13 +332,19 @@ TEST_CASE("editor flattened episode preserves the full mission and authored valu
           "maintenance_isolator",
           "bus_relay",
           "power_breaker",
+          "switchroom_load_exhaust",
+          "switchroom_load_pump",
+          "exhaust_damper",
           "filter_purge",
+          "cooling_bypass",
           "cooling_control",
           "airlock_reader"})
     {
         CAPTURE(name);
         auto usable = std::ranges::find(session.usables, std::string{name}, &RelayCore::gameplay::RuntimeUsable::name);
         REQUIRE(usable != session.usables.end());
+        if (usable->target.starts_with("power_load_"))
+            usable->locked = false; // The preview fixture drives the generic interaction path.
         const auto event = RelayGame::apply_usable_interaction(
             *usable,
             session.doors,
@@ -387,8 +396,7 @@ TEST_CASE("renaming a cooling loop entry keeps mission respawns linked through p
     const RelayGame::LevelSessionBuilder builder{config};
     std::size_t retry_count = 1;
     std::string_view external_entry = "campaign_arrival";
-    SUBCASE("the shipped link is intact")
-    {}
+    SUBCASE("the shipped link is intact") {}
     SUBCASE("two local steps share the checkpoint and an external reference uses the same name")
     {
         REQUIRE(document.level().entities[first_retry + 1].classname == "mission_step");
@@ -567,7 +575,9 @@ TEST_CASE("editor preview refuses blocked starts but keeps draft saves and undo"
     document.reset(RelayCore::load_blockout_level(source));
     const RelayCore::core::GameplayConfig config{};
     const RelayGame::LevelSessionBuilder builder{config};
-    const auto preview = [&] { return builder.build_for_editor_preview(document.level(), source); };
+    const auto preview = [&] {
+        return builder.build_for_editor_preview(document.level(), source);
+    };
     const auto start = preview().spawn_position;
 
     const glm::vec3 wall{-4, .01F, -2};
@@ -716,12 +726,10 @@ TEST_CASE("editor exit destination and named entry update together through undo 
     constexpr auto modified_entry = "campaign_arrival";
     document.select(selected);
 
-    const auto check_links = [&](
-        const RelayGame::LevelSession& session,
-        const std::filesystem::path& destination,
-        const std::string& entry,
-        float entry_z
-    ) {
+    const auto check_links = [&](const RelayGame::LevelSession& session,
+                                 const std::filesystem::path& destination,
+                                 const std::string& entry,
+                                 float entry_z) {
         REQUIRE(session.exits.size() == 2);
         const auto& edited = session.exits[0];
         CHECK(edited.destination == destination);
@@ -733,7 +741,9 @@ TEST_CASE("editor exit destination and named entry update together through undo 
         CHECK(session.exits[1].entry == "campaign_arrival");
         CHECK(session.exits[1].requires_completion);
     };
-    const auto preview = [&] { return builder.build_for_editor_preview(document.level(), source); };
+    const auto preview = [&] {
+        return builder.build_for_editor_preview(document.level(), source);
+    };
     const auto revision = document.revision();
     document.set_level_exit_destination(original.at("next_map"), original.at("next_entry"));
     document.undo();
