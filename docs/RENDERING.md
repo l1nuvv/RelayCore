@@ -299,12 +299,17 @@ prefiltered into a complete roughness mip chain. Dynamic actors/doors, condition
 lights, transparent geometry, directional light, emission maps and recursive
 specular transport are excluded. It is a coarse static room snapshot.
 
-RREF v1 stores position/bounds, resolution/sample count, a canonical input signature
+RREF stores position/bounds, resolution/sample count, the baked scene signature
 and mip-major +X,-X,+Y,-Y,+Z,-Z RGBA32F radiance. The GPU uploads authored mips
-without ordinary box-filter regeneration. The baker reuses matching inputs and
-settings; runtime rejects stale products. `relaycore_reflection_assets` generates
+without ordinary box-filter regeneration. `relaycore_reflection_assets` generates
 under the native asset root; `relaycore_demo_assets` stages the product, and the
 existing `runtime-assets.txt` manifest owns its path.
+
+Version 2 of `.rcprobe` and `.rcreflection` also stores a signature of the
+authored geometry, static lights and compiled prop model contents. Runtime and
+bakers compare this signature and probe settings without rebuilding lighting
+triangles. Rebuilding the asset target upgrades version 1 products. The baker
+can keep the old radiance when the prepared scene still matches.
 
 Both probe bakers accept an optional final `[depfile]` argument. CMake waits for
 `relaycore_model_assets` before the first bake. Each invocation records the

@@ -3299,13 +3299,14 @@ int main(int argc, char** argv)
                 RelayCore::render::ColorPipelineMode::hardware_srgb
             );
             const auto rebake_started = std::chrono::steady_clock::now();
-            RelayCore::render::write_irradiance_probes(
-                probe_path,
-                RelayCore::render::bake_irradiance_probes(
-                    RelayGame::build_world_irradiance_scene(bake_scene, renderer.authoring_config()),
-                    bake_source->settings
-                )
+            const auto& authoring = renderer.authoring_config();
+            auto probe_volume = RelayCore::render::bake_irradiance_probes(
+                RelayGame::build_world_irradiance_scene(bake_scene, authoring),
+                bake_source->settings
             );
+            probe_volume.input_signature =
+                RelayGame::world_probe_input_signatures(bake_level, bake_scene.props, authoring).irradiance;
+            RelayCore::render::write_irradiance_probes(probe_path, probe_volume);
             std::cout
                 << "test_phase=native_probe_rebake; wall_ms="
                 << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - rebake_started).count()

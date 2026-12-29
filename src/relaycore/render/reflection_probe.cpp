@@ -20,8 +20,8 @@ namespace RelayCore::render
     {
         constexpr float pi = std::numbers::pi_v<float>;
         constexpr std::uint32_t magic = 0x46455252; // RREF.
-        constexpr std::uint32_t version = 1;
-        constexpr std::uint32_t bake_revision = 1;
+        constexpr std::uint32_t legacy_version = 1;
+        constexpr std::uint32_t version = 2;
         constexpr std::size_t texel_bytes = 16;
         constexpr std::size_t block_texels = 1024;
 
@@ -147,7 +147,7 @@ namespace RelayCore::render
             for (int shift = 0; shift < 32; shift += 8)
                 hash = (hash ^ static_cast<std::uint8_t>(value >> shift)) * 1099511628211ULL;
         };
-        integer(bake_revision);
+        integer(reflection_bake_revision);
         integer(s.resolution);
         integer(s.samples);
         for (int axis = 0; axis < 3; ++axis)
@@ -306,7 +306,7 @@ namespace RelayCore::render
                 integer(std::bit_cast<std::uint32_t>(v[axis]));
         };
         integer(magic);
-        integer(version);
+        integer(p.input_signature ? version : legacy_version);
         vector(p.settings.position);
         vector(p.settings.mins);
         vector(p.settings.maxs);
@@ -331,6 +331,11 @@ namespace RelayCore::render
                     static_cast<std::streamsize>(count * texel_bytes)
                 );
             }
+        if (p.input_signature)
+        {
+            integer(static_cast<std::uint32_t>(*p.input_signature));
+            integer(static_cast<std::uint32_t>(*p.input_signature >> 32));
+        }
         output.close();
         require(static_cast<bool>(output), "cannot write reflection product");
     }
@@ -345,10 +350,9 @@ namespace RelayCore::render
             const auto integer = [&]() -> std::uint32_t {
                 std::array<unsigned char, 4> bytes;
                 require(
-                    static_cast<bool>(input.read(
-                        reinterpret_cast<char*>(bytes.data()),
-                        static_cast<std::streamsize>(bytes.size())
-                    )),
+                    static_cast<bool>(
+                        input.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()))
+                    ),
                     "truncated reflection product"
                 );
                 return read_word(bytes.data());
@@ -361,7 +365,11 @@ namespace RelayCore::render
                 };
             };
             require(integer() == magic, "invalid reflection product magic");
-            require(integer() == version, "unsupported reflection product version");
+            const auto product_version = integer();
+            require(
+                product_version == legacy_version || product_version == version,
+                "unsupported reflection product version"
+            );
             ReflectionProbe p;
             p.settings.position = vector();
             p.settings.mins = vector();
@@ -371,7 +379,7 @@ namespace RelayCore::render
             p.source_signature = integer();
             p.source_signature |= static_cast<std::uint64_t>(integer()) << 32;
             validate_reflection_settings(p.settings);
-            std::size_t expected = 60;
+            std::size_t expected = product_version == version ? 68 : 60;
             for (auto size = p.settings.resolution; size; size >>= 1)
                 expected += 6 * size * size * texel_bytes;
             require(
@@ -397,6 +405,11 @@ namespace RelayCore::render
                             mip[first + i][channel] =
                                 std::bit_cast<float>(read_word(block.data() + i * texel_bytes + channel * 4));
                 }
+            }
+            if (product_version == version)
+            {
+                const auto low = integer(), high = integer();
+                p.input_signature = std::uint64_t{low} | (std::uint64_t{high} << 32);
             }
             validate_reflection_probe(p);
             return p;

@@ -43,7 +43,9 @@ intensity = 2
     $output = (& $Baker $level $Authoring $product 2>&1) -join "`n"
     Assert ($LASTEXITCODE -eq 0 -and $output.Contains('reused 8 probes')) "Matching product was rebaked: $output"
     Assert ($output -match '(?m)^irradiance stage check-product: [0-9]+ us\r?$') "Missing product check timing: $output"
-    Assert (-not $output.Contains('irradiance stage trace-probes:') -and -not $output.Contains('irradiance stage write-product:')) "Reuse unexpectedly traced or wrote probes: $output"
+    foreach ($stage in @('build-triangles', 'trace-probes', 'write-product')) {
+        Assert (-not $output.Contains("irradiance stage ${stage}:")) "Reuse unexpectedly ran ${stage}: $output"
+    }
     Assert ((Get-FileHash -LiteralPath $product).Hash -eq $hash) 'Reuse changed product bytes.'
     Assert ((Get-Item -LiteralPath $product).LastWriteTimeUtc -eq $timestamp) 'Reuse rewrote the product.'
     Set-Content -LiteralPath $level -Value $source.Replace('intensity = 2', 'intensity = 3')

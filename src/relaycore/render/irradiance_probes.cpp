@@ -19,9 +19,8 @@ namespace RelayCore::render
     {
         constexpr float pi = std::numbers::pi_v<float>;
         constexpr std::uint32_t magic = 0x42505249; // IRPB, little endian.
-        constexpr std::uint32_t version = 1;
-        // Increment when transport or sampling semantics change, independently of the file format.
-        constexpr std::uint32_t bake_revision = 1;
+        constexpr std::uint32_t legacy_version = 1;
+        constexpr std::uint32_t version = 2;
 
         void require(bool condition, const char* message)
         {
@@ -107,7 +106,7 @@ namespace RelayCore::render
             for (int axis = 0; axis < 3; ++axis)
                 integer(std::bit_cast<std::uint32_t>(v[axis]));
         };
-        integer(bake_revision);
+        integer(irradiance_bake_revision);
         vector(s.mins);
         vector(s.maxs);
         for (int axis = 0; axis < 3; ++axis)
@@ -147,9 +146,7 @@ namespace RelayCore::render
         const IrradianceProbeSettings& settings
     ) -> bool
     {
-        return volume.source_signature == irradiance_source_signature(scene, settings)
-               && volume.settings.mins == settings.mins && volume.settings.maxs == settings.maxs
-               && volume.settings.dimensions == settings.dimensions && volume.settings.rays == settings.rays;
+        return volume.source_signature == irradiance_source_signature(scene, settings) && volume.settings == settings;
     }
 
     auto bake_irradiance_probes(const IrradianceBakeScene& scene, const IrradianceProbeSettings& s)
@@ -171,9 +168,9 @@ namespace RelayCore::render
             const auto y = (index / s.dimensions.x) % s.dimensions.y;
             const auto z = index / (s.dimensions.x * s.dimensions.y);
             // Grid centres stay 15 cm inside the authored support volume, away from room shells.
-            const auto position = s.mins + glm::vec3{.15F}
-                                  + (s.maxs - s.mins - glm::vec3{.3F}) * glm::vec3{x, y, z}
-                                        / glm::vec3{s.dimensions - glm::uvec3{1}};
+            const auto position =
+                s.mins + glm::vec3{.15F}
+                + (s.maxs - s.mins - glm::vec3{.3F}) * glm::vec3{x, y, z} / glm::vec3{s.dimensions - glm::uvec3{1}};
             auto& probe = volume.probes[index];
             std::uint32_t backfaces = 0;
             for (std::uint32_t ray = 0; ray < s.rays; ++ray)
@@ -265,7 +262,7 @@ namespace RelayCore::render
         validate_irradiance_volume(volume);
         std::vector<std::uint8_t> bytes;
         append(bytes, magic);
-        append(bytes, version);
+        append(bytes, volume.input_signature ? version : legacy_version);
         append(bytes, static_cast<std::uint32_t>(volume.source_signature));
         append(bytes, static_cast<std::uint32_t>(volume.source_signature >> 32));
         append_vector(bytes, volume.settings.mins);
@@ -276,6 +273,11 @@ namespace RelayCore::render
         for (const auto& sh : volume.probes)
             for (auto value : sh)
                 append_vector(bytes, value);
+        if (volume.input_signature)
+        {
+            append(bytes, static_cast<std::uint32_t>(*volume.input_signature));
+            append(bytes, static_cast<std::uint32_t>(*volume.input_signature >> 32));
+        }
         const auto temporary = path.string() + ".tmp";
         std::ofstream out{temporary, std::ios::binary | std::ios::trunc};
         out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
@@ -290,7 +292,7 @@ namespace RelayCore::render
         require(bool(input), "cannot open irradiance product; build relaycore_irradiance_assets");
         const auto size = input.tellg();
         require(
-            size >= 56 && size <= 56 + static_cast<std::streamoff>(max_irradiance_probes * 9 * 12),
+            size >= 56 && size <= 56 + static_cast<std::streamoff>(max_irradiance_probes * 9 * 12 + 8),
             "invalid irradiance product size"
         );
         std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
@@ -311,7 +313,11 @@ namespace RelayCore::render
             return glm::vec3{x, y, z};
         };
         require(integer() == magic, "invalid irradiance product magic");
-        require(integer() == version, "unsupported irradiance product version");
+        const auto product_version = integer();
+        require(
+            product_version == legacy_version || product_version == version,
+            "unsupported irradiance product version"
+        );
         IrradianceProbeVolume volume;
         const auto low = integer(), high = integer();
         volume.source_signature = std::uint64_t{low} | (std::uint64_t{high} << 32);
@@ -325,6 +331,11 @@ namespace RelayCore::render
         for (auto& sh : volume.probes)
             for (auto& value : sh)
                 value = vector();
+        if (product_version == version)
+        {
+            const auto signature_low = integer(), signature_high = integer();
+            volume.input_signature = std::uint64_t{signature_low} | (std::uint64_t{signature_high} << 32);
+        }
         require(cursor == bytes.size(), "trailing irradiance product data");
         validate_irradiance_volume(volume);
         return volume;

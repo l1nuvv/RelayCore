@@ -1,10 +1,11 @@
 #pragma once
 
-#include "relaygame/world_scene_data.h"
+#include "relaygame/static_props.h"
 
 #include <filesystem>
 #include <fstream>
 #include <set>
+#include <span>
 #include <stdexcept>
 #include <string>
 
@@ -29,11 +30,11 @@ namespace RelayCore::tools
     inline void write_bake_depfile(
         const std::filesystem::path& path,
         const std::filesystem::path& product,
-        const RelayGame::PreparedWorldSceneData& scene
+        std::span<const RelayGame::StaticProp> props
     )
     {
         std::set<std::filesystem::path> models;
-        for (const auto& prop : scene.props)
+        for (const auto& prop : props)
             models.insert(prop.model);
         if (!path.parent_path().empty())
             std::filesystem::create_directories(path.parent_path());

@@ -1,14 +1,17 @@
+#include "relaycore/core/paths.h"
 #include "relaycore/render/reflection_probe.h"
-#include "relaycore/world/blockout_level.h"
+#include "relaycore/world/blockout_loader.h"
 #include "relaygame/world_irradiance.h"
+#include "relaygame/world_scene_data.h"
 
-#include <doctest/doctest.h>
 #include <array>
+#include <doctest/doctest.h>
 #include <fstream>
 #include <glm/geometric.hpp>
 #include <utility>
 
 #include "scoped_temp_directory.h"
+#include "scoped_test_logger.h"
 
 TEST_CASE("reflection cube captures room faces and filters roughness reproducibly")
 {
@@ -112,6 +115,27 @@ TEST_CASE("reflection authoring rejects duplicate probes, invalid bounds and uns
         auto bad = level;
         bad.entities[0].properties[key] = value;
         CHECK_THROWS_AS(static_cast<void>(RelayGame::world_reflection_source(bad)), std::runtime_error);
+    }
+}
+
+TEST_CASE("native reflection rejects stale ambient in either display mode")
+{
+    using namespace RelayCore::render;
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto level = RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/containment_loop.toml"));
+    const auto authoring = load_default_render_authoring_config();
+    auto changed = authoring;
+    changed.lighting.ambient_floor += .02F;
+    for (const auto mode : {ColorPipelineMode::legacy_gamma, ColorPipelineMode::hardware_srgb})
+    {
+        const auto prepared = RelayGame::build_prepared_world_scene_data(level, authoring, mode);
+        REQUIRE(prepared.reflection);
+        CHECK(prepared.reflection->input_signature.has_value());
+        CHECK_THROWS_WITH(
+            static_cast<void>(RelayGame::build_prepared_world_scene_data(level, changed, mode)),
+            doctest::Contains("stale reflection product")
+        );
     }
 }
 

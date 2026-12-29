@@ -312,8 +312,7 @@ namespace RelayGame
             });
         }
 
-        scene_data.irradiance = load_world_irradiance(level, scene_data, authoring_config);
-        scene_data.reflection = load_world_reflection(level, scene_data, authoring_config);
+        load_world_probes(level, scene_data, authoring_config);
         return scene_data;
     }
 

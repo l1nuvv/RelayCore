@@ -4,6 +4,8 @@
 
 namespace RelayCore::render
 {
+    constexpr std::uint32_t reflection_bake_revision = 1;
+
     struct ReflectionProbeSettings {
         glm::vec3 position{}, mins{}, maxs{};
         std::uint32_t resolution = 64;
@@ -16,6 +18,7 @@ namespace RelayCore::render
         ReflectionProbeSettings settings;
         std::uint64_t source_signature = 0;
         std::vector<std::vector<glm::vec4>> mips;
+        std::optional<std::uint64_t> input_signature{};
     };
 
     void validate_reflection_settings(const ReflectionProbeSettings& settings);

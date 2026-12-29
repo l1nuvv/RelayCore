@@ -42,34 +42,40 @@ int main(int argc, char** argv)
         });
         finish_stage("prepare-scene");
         const auto authoring = RelayCore::render::load_render_authoring_config(argv[2]);
+        const auto props = RelayGame::build_static_props(level);
+        const auto signature = RelayGame::world_probe_input_signatures(level, props, authoring).reflection;
+        if (argc >= 5)
+        {
+            finish_stage("write-depfile");
+            RelayCore::tools::write_bake_depfile(argv[4], argv[3], props);
+        }
+        const auto ambient = glm::vec3{authoring.lighting.ambient_floor};
+        finish_stage("check-product");
+        auto existing =
+            RelayCore::tools::read_bake_cache(argv[3], repair_cache, RelayCore::render::read_reflection_probe);
+        if (existing && existing->settings == source->settings && existing->input_signature == signature)
+        {
+            finish_stage("shutdown");
+            std::cout << "reused reflection cube; signature=" << existing->source_signature << '\n';
+            RelayCore::log::shutdown();
+            return 0;
+        }
+        finish_stage("build-triangles");
         const auto prepared = RelayGame::build_prepared_world_scene_data(
             level,
             authoring,
             RelayCore::render::ColorPipelineMode::hardware_srgb
         );
         const auto inputs = RelayGame::build_world_irradiance_scene(prepared, authoring);
-        if (argc >= 5)
-        {
-            finish_stage("write-depfile");
-            RelayCore::tools::write_bake_depfile(argv[4], argv[3], prepared);
-        }
-        const auto ambient = glm::vec3{authoring.lighting.ambient_floor};
-        finish_stage("check-product");
-        if (const auto existing = RelayCore::tools::read_bake_cache(
-                argv[3], repair_cache, RelayCore::render::read_reflection_probe
-            ))
-        {
-            const auto signature = RelayCore::render::reflection_source_signature(inputs, source->settings, ambient);
-            if (existing->settings == source->settings && existing->source_signature == signature)
-            {
-                finish_stage("shutdown");
-                std::cout << "reused reflection cube; signature=" << signature << '\n';
-                RelayCore::log::shutdown();
-                return 0;
-            }
-        }
+        const bool reuse = existing && existing->settings == source->settings
+                           && existing->source_signature
+                                  == RelayCore::render::reflection_source_signature(inputs, source->settings, ambient);
         finish_stage("bake-cube");
-        const auto probe = RelayCore::render::bake_reflection_probe(inputs, source->settings, ambient);
+        auto probe =
+            reuse ? std::move(*existing) : RelayCore::render::bake_reflection_probe(inputs, source->settings, ambient);
+        if (RelayGame::world_probe_input_signatures(level, props, authoring).reflection != signature)
+            throw std::runtime_error("probe models changed during bake; retry with stable inputs");
+        probe.input_signature = signature;
         finish_stage("write-product");
         std::filesystem::create_directories(std::filesystem::path{argv[3]}.parent_path());
         auto temporary = std::filesystem::path{argv[3]};
@@ -77,8 +83,9 @@ int main(int argc, char** argv)
         RelayCore::render::write_reflection_probe(temporary, probe);
         std::filesystem::rename(temporary, argv[3]);
         finish_stage("shutdown");
-        std::cout << "baked reflection cube " << probe.settings.resolution << ", " << probe.mips.size() << " GGX mips, "
-                  << inputs.triangles.size() << " static triangles; signature=" << probe.source_signature << '\n';
+        std::cout << (reuse ? "refreshed inputs for reflection cube " : "baked reflection cube ")
+                  << probe.settings.resolution << ", " << probe.mips.size() << " GGX mips, " << inputs.triangles.size()
+                  << " static triangles; signature=" << probe.source_signature << '\n';
     } catch (const std::exception& error)
     {
         std::cerr << "reflection bake: [" << stage << "] " << error.what() << '\n';

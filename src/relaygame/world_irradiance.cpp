@@ -8,18 +8,103 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <exception>
 #include <execution>
+#include <fstream>
 #include <glm/geometric.hpp>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
 namespace RelayGame
 {
+    namespace
+    {
+        struct ProbeInputHash {
+            std::uint64_t value = 14695981039346656037ULL;
+
+            void integer(std::uint64_t input)
+            {
+                for (int shift = 0; shift < 64; shift += 8)
+                    value = (value ^ static_cast<std::uint8_t>(input >> shift)) * 1099511628211ULL;
+            }
+
+            void scalar(float input)
+            {
+                integer(std::bit_cast<std::uint32_t>(input));
+            }
+
+            void vector(glm::vec3 input)
+            {
+                scalar(input.x);
+                scalar(input.y);
+                scalar(input.z);
+            }
+
+            void text(std::string_view input)
+            {
+                integer(input.size());
+                for (const auto byte : input)
+                    value = (value ^ static_cast<std::uint8_t>(byte)) * 1099511628211ULL;
+            }
+        };
+
+        auto probe_model_signature(const std::filesystem::path& path) -> std::uint64_t
+        {
+            if (path.extension() != ".rcmodel")
+                throw std::runtime_error("probe inputs require a compiled .rcmodel: " + path.string());
+            std::ifstream input(path, std::ios::binary | std::ios::ate);
+            if (!input)
+                throw std::runtime_error("cannot open probe input model: " + path.string());
+
+            const auto length = input.tellg();
+            if (length < 0 || !input.seekg(0))
+                throw std::runtime_error("cannot read probe input model size: " + path.string());
+
+            // MurmurHash64A processes little-endian words in a single pass.
+            static_assert(std::endian::native == std::endian::little);
+            constexpr std::uint64_t multiplier = 0xc6a4a7935bd1e995ULL;
+            constexpr int shift = 47;
+            std::uint64_t remaining = static_cast<std::uint64_t>(length);
+            std::uint64_t hash = remaining * multiplier;
+            std::array<char, 256 * 1024> block;
+            while (remaining)
+            {
+                const auto size = static_cast<std::size_t>(std::min<std::uint64_t>(remaining, block.size()));
+                if (!input.read(block.data(), static_cast<std::streamsize>(size)))
+                    throw std::runtime_error("cannot read probe input model: " + path.string());
+                std::size_t offset = 0;
+                for (; offset + sizeof(std::uint64_t) <= size; offset += sizeof(std::uint64_t))
+                {
+                    std::uint64_t word;
+                    std::memcpy(&word, block.data() + offset, sizeof(word));
+                    word *= multiplier;
+                    word ^= word >> shift;
+                    word *= multiplier;
+                    hash = (hash ^ word) * multiplier;
+                }
+                if (offset != size)
+                {
+                    std::uint64_t tail = 0;
+                    std::memcpy(&tail, block.data() + offset, size - offset);
+                    hash = (hash ^ tail) * multiplier;
+                }
+                remaining -= size;
+            }
+            if (input.peek() != std::char_traits<char>::eof() || input.bad())
+                throw std::runtime_error("probe input model changed while reading: " + path.string());
+            hash ^= hash >> shift;
+            hash *= multiplier;
+            return hash ^ (hash >> shift);
+        }
+    } // namespace
+
     auto world_reflection_source(const RelayCore::BlockoutLevel& level) -> std::optional<WorldReflectionSource>
     {
         std::optional<WorldReflectionSource> source;
@@ -153,7 +238,9 @@ namespace RelayGame
                     // Area-independent diffuse approximation; fine texture detail stays at runtime.
                     const auto diffuse = (to_linear(a.color) + to_linear(b.color) + to_linear(c.color)) / 3.F * factor;
                     result.triangles.push_back(
-                        {position(ai, a), position(bi, b), position(ci, c),
+                        {position(ai, a),
+                         position(bi, b),
+                         position(ci, c),
                          glm::clamp(diffuse, glm::vec3{0}, glm::vec3{1})}
                     );
                 }
@@ -309,72 +396,130 @@ namespace RelayGame
         return result;
     }
 
-    auto load_world_irradiance(
+    auto world_probe_input_signatures(
         const RelayCore::BlockoutLevel& level,
-        const PreparedWorldSceneData& scene,
+        const std::span<const StaticProp> props,
         const RelayCore::render::RenderAuthoringConfig& authoring
-    ) -> std::shared_ptr<const RelayCore::render::IrradianceProbeVolume>
+    ) -> WorldProbeInputSignatures
     {
-        const auto source = world_irradiance_source(level);
-        if (!source)
-            return {};
-        // Bake signatures always use linear preparation, independent of the current player display mode.
-        std::optional<PreparedWorldSceneData> linear_scene;
-        if (scene.color_pipeline_mode != RelayCore::render::ColorPipelineMode::hardware_srgb)
+        RELAYCORE_PROFILE_ZONE_N("Probe input signatures");
+        using namespace RelayCore::render;
+        ProbeInputHash hash;
+        // Increment when the conversion of authored inputs to bake geometry or lights changes.
+        hash.integer(1);
+        hash.integer(level.solids.size());
+        for (const auto& solid : level.solids)
         {
-            auto linear_level = level;
-            std::erase_if(linear_level.entities, [](const auto& e) {
-                return e.classname == "irradiance_volume" || e.classname == "reflection_probe";
-            });
-            linear_scene = build_prepared_world_scene_data(
-                linear_level,
-                authoring,
-                RelayCore::render::ColorPipelineMode::hardware_srgb
-            );
+            hash.vector(solid.mins);
+            hash.vector(solid.maxs);
+            hash.integer(static_cast<std::uint8_t>(solid.material));
+            hash.vector(solid.tint);
+            hash.scalar(solid.brightness);
+            const auto& material = material_authoring(authoring, solid.material);
+            hash.vector(material.base_color);
+            hash.integer(material.transparent);
+            hash.integer(material.bevel_enabled);
         }
-        const auto inputs = build_world_irradiance_scene(linear_scene ? *linear_scene : scene, authoring);
-        auto volume = RelayCore::render::read_irradiance_probes(source->product);
-        if (!RelayCore::render::irradiance_inputs_match(volume, inputs, source->settings))
-            throw std::runtime_error(
-                "stale irradiance product " + source->product.string()
-                + "; rebuild relaycore_irradiance_assets after geometry, static lights or bake settings changes"
-            );
-        return std::make_shared<const RelayCore::render::IrradianceProbeVolume>(std::move(volume));
+
+        hash.integer(props.size());
+        struct ModelSignature {
+            std::uint64_t value = 0;
+            std::exception_ptr error;
+        };
+        std::unordered_map<std::filesystem::path, ModelSignature> models;
+        std::vector<decltype(models)::value_type*> model_jobs;
+        model_jobs.reserve(props.size());
+        for (const auto& prop : props)
+        {
+            const auto [model, inserted] = models.try_emplace(prop.model);
+            if (inserted)
+                model_jobs.push_back(&*model);
+        }
+        std::for_each(std::execution::par, model_jobs.begin(), model_jobs.end(), [](auto* job) {
+            auto& [path, model] = *job;
+            try
+            {
+                model.value = probe_model_signature(path);
+            } catch (...)
+            {
+                model.error = std::current_exception();
+            }
+        });
+        for (const auto& prop : props)
+        {
+            const auto& model = models.at(prop.model);
+            if (model.error)
+                std::rethrow_exception(model.error);
+            hash.integer(model.value);
+            for (int column = 0; column < 4; ++column)
+                for (int row = 0; row < 4; ++row)
+                    hash.scalar(prop.transform[column][row]);
+        }
+
+        const auto& light = authoring.render_light;
+        hash.vector(light.default_color);
+        hash.scalar(light.default_intensity);
+        hash.scalar(light.default_radius);
+        hash.scalar(light.min_radius);
+        hash.scalar(light.max_radius);
+        hash.scalar(light.min_intensity);
+        hash.scalar(light.max_intensity);
+        hash.scalar(authoring.lighting.local_light_gain);
+        for (const auto& entity : level.entities)
+        {
+            if (entity.classname != "render_light")
+                continue;
+            const auto required = entity.properties.find("required_target");
+            if (required != entity.properties.end() && !required->second.empty())
+                continue;
+            hash.vector(entity.origin);
+            for (const auto key : {"color", "intensity", "radius"})
+            {
+                const auto property = entity.properties.find(key);
+                hash.integer(property != entity.properties.end());
+                if (property != entity.properties.end())
+                    hash.text(property->second);
+            }
+        }
+        hash.integer(irradiance_bake_revision);
+        const auto irradiance = hash.value;
+        hash.integer(reflection_bake_revision);
+        hash.scalar(authoring.lighting.ambient_floor);
+        return {irradiance, hash.value};
     }
 
-    auto load_world_reflection(
+    void load_world_probes(
         const RelayCore::BlockoutLevel& level,
-        const PreparedWorldSceneData& scene,
+        PreparedWorldSceneData& scene,
         const RelayCore::render::RenderAuthoringConfig& authoring
-    ) -> std::shared_ptr<const RelayCore::render::ReflectionProbe>
+    )
     {
-        const auto source = world_reflection_source(level);
-        if (!source)
-            return {};
-        std::optional<PreparedWorldSceneData> linear_scene;
-        if (scene.color_pipeline_mode != RelayCore::render::ColorPipelineMode::hardware_srgb)
+        using namespace RelayCore::render;
+        const auto irradiance_source = world_irradiance_source(level);
+        const auto reflection_source = world_reflection_source(level);
+        if (!irradiance_source && !reflection_source)
+            return;
+
+        const auto signatures = world_probe_input_signatures(level, scene.props, authoring);
+        if (irradiance_source)
         {
-            auto linear_level = level;
-            std::erase_if(linear_level.entities, [](const auto& e) {
-                return e.classname == "irradiance_volume" || e.classname == "reflection_probe";
-            });
-            linear_scene = build_prepared_world_scene_data(
-                linear_level,
-                authoring,
-                RelayCore::render::ColorPipelineMode::hardware_srgb
-            );
+            auto volume = read_irradiance_probes(irradiance_source->product);
+            if (volume.settings != irradiance_source->settings || volume.input_signature != signatures.irradiance)
+                throw std::runtime_error(
+                    "stale irradiance product " + irradiance_source->product.string()
+                    + "; rebuild relaycore_irradiance_assets to refresh the baked inputs"
+                );
+            scene.irradiance = std::make_shared<const IrradianceProbeVolume>(std::move(volume));
         }
-        const auto inputs = build_world_irradiance_scene(linear_scene ? *linear_scene : scene, authoring);
-        auto probe = RelayCore::render::read_reflection_probe(source->product);
-        const auto ambient = glm::vec3{authoring.lighting.ambient_floor};
-        if (probe.settings != source->settings
-            || probe.source_signature
-                   != RelayCore::render::reflection_source_signature(inputs, source->settings, ambient))
-            throw std::runtime_error(
-                "stale reflection product " + source->product.string()
-                + "; rebuild relaycore_reflection_assets after geometry, static lights, materials or bake settings "
-                  "changes"
-            );
-        return std::make_shared<const RelayCore::render::ReflectionProbe>(std::move(probe));
+        if (reflection_source)
+        {
+            auto probe = read_reflection_probe(reflection_source->product);
+            if (probe.settings != reflection_source->settings || probe.input_signature != signatures.reflection)
+                throw std::runtime_error(
+                    "stale reflection product " + reflection_source->product.string()
+                    + "; rebuild relaycore_reflection_assets to refresh the baked inputs"
+                );
+            scene.reflection = std::make_shared<const ReflectionProbe>(std::move(probe));
+        }
     }
 } // namespace RelayGame

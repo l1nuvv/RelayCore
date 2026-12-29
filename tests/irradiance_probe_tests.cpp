@@ -101,6 +101,7 @@ TEST_CASE("irradiance products are deterministic versioned and reject malformed 
     write_irradiance_probes(path, volume);
     const auto loaded = read_irradiance_probes(path);
     CHECK(loaded.source_signature == volume.source_signature);
+    CHECK_FALSE(loaded.input_signature.has_value());
     CHECK(loaded.probes == volume.probes);
     const auto bytes = [](const auto& file) {
         std::ifstream input{file, std::ios::binary};
@@ -112,10 +113,12 @@ TEST_CASE("irradiance products are deterministic versioned and reject malformed 
     {
         std::fstream output{path, std::ios::binary | std::ios::in | std::ios::out};
         output.seekp(4);
-        output.put(2);
+        output.put(3);
     }
     CHECK_THROWS_WITH(static_cast<void>(read_irradiance_probes(path)), "unsupported irradiance product version");
+    volume.input_signature = 0xff0123456789abcdULL;
     write_irradiance_probes(path, volume);
+    CHECK(read_irradiance_probes(path).input_signature == volume.input_signature);
     std::filesystem::resize_file(path, std::filesystem::file_size(path) - 1);
     CHECK_THROWS_WITH(static_cast<void>(read_irradiance_probes(path)), "truncated irradiance product");
     volume.probes[0][0].x = std::numeric_limits<float>::quiet_NaN();
@@ -130,9 +133,11 @@ TEST_CASE("probe preparation retains indexed geometry after releasing render-onl
     const auto path = temp.path() / "mesh.rcmodel";
     ModelAssetData model;
     auto& mesh = model.meshes.emplace_back().geometry;
-    mesh.vertices = {{{0, 0, 0}, {1, 0, 0}, {0, 0, 1}, 0, {0, 0}},
-                     {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, 0, {1, 0}},
-                     {{0, 1, 0}, {0, 0, 1}, {0, 0, 1}, 0, {0, 1}}};
+    mesh.vertices = {
+        {{0, 0, 0}, {1, 0, 0}, {0, 0, 1}, 0, {0, 0}},
+        {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, 0, {1, 0}},
+        {{0, 1, 0}, {0, 0, 1}, {0, 0, 1}, 0, {0, 1}}
+    };
     mesh.indices = {0, 1, 2};
     model.materials.push_back({{1, 1, {255, 255, 255, 255}}});
     model.parts.push_back({0, 0, glm::mat4{1}});
@@ -156,6 +161,19 @@ TEST_CASE("probe preparation retains indexed geometry after releasing render-onl
     CHECK(baked.triangles[1].b == glm::vec3{3, 3, 4});
     CHECK(baked.triangles[1].c == glm::vec3{2, 4, 4});
     CHECK(baked.triangles[1].diffuse == baked.triangles[0].diffuse);
+
+    const RelayCore::BlockoutLevel level;
+    const RenderAuthoringConfig authoring;
+    const auto signature = RelayGame::world_probe_input_signatures(level, scene.props, authoring);
+    const auto original_size = std::filesystem::file_size(path);
+    const auto original_timestamp = std::filesystem::last_write_time(path);
+    model.materials[0].base_color.pixels[0] = 128;
+    write_model_asset(path, model);
+    std::filesystem::last_write_time(path, original_timestamp);
+    REQUIRE(std::filesystem::file_size(path) == original_size);
+    const auto changed = RelayGame::world_probe_input_signatures(level, scene.props, authoring);
+    CHECK(changed.irradiance != signature.irradiance);
+    CHECK(changed.reflection != signature.reflection);
 }
 
 TEST_CASE("irradiance model failures follow authored prop order")

@@ -5,17 +5,21 @@
 #include <array>
 #include <filesystem>
 #include <glm/vec3.hpp>
+#include <optional>
 #include <vector>
 
 namespace RelayCore::render
 {
     constexpr std::size_t max_irradiance_probes = 64;
+    // Increment when transport or sampling semantics change, independently of the file format.
+    constexpr std::uint32_t irradiance_bake_revision = 1;
     using IrradianceSH = std::array<glm::vec3, 9>;
 
     struct IrradianceProbeSettings {
         glm::vec3 mins{}, maxs{};
         glm::uvec3 dimensions{2};
         std::uint32_t rays = 1024;
+        auto operator==(const IrradianceProbeSettings&) const -> bool = default;
     };
 
     struct IrradianceTriangle {
@@ -33,6 +37,7 @@ namespace RelayCore::render
         IrradianceProbeSettings settings;
         std::uint64_t source_signature = 0;
         std::vector<IrradianceSH> probes;
+        std::optional<std::uint64_t> input_signature{};
     };
 
     void validate_irradiance_settings(const IrradianceProbeSettings& settings);
