@@ -5,8 +5,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
 #include <glm/gtc/matrix_transform.hpp>
+#include <utility>
 
 namespace RelayGame
 {
@@ -24,7 +24,14 @@ namespace RelayGame
             mesh.indices.insert(mesh.indices.end(), {first, first + 1, first + 2, first + 2, first + 1, first});
         }
         void rect(
-            CpuColorMeshData& mesh, float x, float y, float w, float h, glm::vec3 color, float material = 22, float z = 0
+            CpuColorMeshData& mesh,
+            float x,
+            float y,
+            float w,
+            float h,
+            glm::vec3 color,
+            float material = 22,
+            float z = 0
         )
         {
             face(
@@ -113,7 +120,8 @@ namespace RelayGame
             }
         fan_frame_mesh_.initialize(frame);
         fan_rotor_mesh_.initialize(rotor);
-        if (std::ranges::find(environment_, EnvironmentKind::LineRepeater, &EnvironmentEffect::kind) != environment_.end())
+        if (std::ranges::find(environment_, EnvironmentKind::LineRepeater, &EnvironmentEffect::kind)
+            != environment_.end())
         {
             // Enamel fascia: two engraved line numbers and a horizontal rest mark below the pivot.
             auto plate = RelayCore::render::make_color_box_mesh_data();
@@ -143,7 +151,8 @@ namespace RelayGame
             line_repeater_plate_ = {};
             line_repeater_arm_ = {};
         }
-        if (std::ranges::find(environment_, EnvironmentKind::DoorLouvers, &EnvironmentEffect::kind) != environment_.end())
+        if (std::ranges::find(environment_, EnvironmentKind::DoorLouvers, &EnvironmentEffect::kind)
+            != environment_.end())
         {
             // Boxed vent with a recessed duct and spacing bars behind the moving blades.
             CpuColorMeshData housing, blade;
@@ -259,8 +268,11 @@ namespace RelayGame
                     break;
                 case EnvironmentKind::DoorLouvers:
                 {
-                    const auto door = std::ranges::find(doors, effect.door_entity,
-                                                        &RelayCore::gameplay::RuntimeDoor::authored_entity_index);
+                    const auto door = std::ranges::find(
+                        doors,
+                        effect.door_entity,
+                        &RelayCore::gameplay::RuntimeDoor::authored_entity_index
+                    );
                     const float travel = door == doors.end() ? 0.F : door->open_fraction;
                     draw(louver_housing_, model);
                     for (int i = 0; i < 4; ++i)
@@ -280,6 +292,8 @@ namespace RelayGame
                 }
                 case EnvironmentKind::Decal:
                 {
+                    if ((!effect.required_target.empty() || !effect.stop_target.empty()) && !effect.active)
+                        break;
                     const std::size_t index = effect.mark == "arrow" ? 0
                                               : effect.mark == "warning"
                                                   ? 1

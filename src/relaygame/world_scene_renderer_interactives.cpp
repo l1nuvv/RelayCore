@@ -487,6 +487,22 @@ namespace RelayGame
         {
             const RelayCore::physics::Aabb bounds = RelayCore::gameplay::current_door_bounds(door);
             const auto size = bounds.maxs - bounds.mins;
+            const bool visible = aabb_intersects_planes(frustum_planes_, bounds.mins, bounds.maxs);
+            if (visible)
+                ++diagnostics_.door_draw_calls;
+            if (door.moving_platform)
+            {
+                // The deck is one solid. A flattened door model brings face trim into the tread.
+                const auto deck = make_centered_box_model_matrix((bounds.mins + bounds.maxs) * .5F, size * .5F);
+                if (visible)
+                {
+                    record_render_draw(RelayCore::render::RenderPass::Opaque, mesh_triangle_count(door_guide_mesh_));
+                    render_queue_.push(door_guide_mesh_, deck, RelayCore::render::RenderPass::Opaque);
+                } else
+                    shadow_casters_.push(door_guide_mesh_, deck);
+                continue;
+            }
+
             const bool faces_x = size.x < size.z;
             const bool lift =
                 std::abs(door.open_offset.y) >= std::max(std::abs(door.open_offset.x), std::abs(door.open_offset.z));
@@ -494,13 +510,7 @@ namespace RelayGame
             if (faces_x)
                 model = glm::rotate(model, -glm::half_pi<float>(), glm::vec3{0, 1, 0});
             model = glm::scale(model, faces_x ? glm::vec3{size.z, size.y, size.x} : size);
-            const bool visible = aabb_intersects_planes(frustum_planes_, bounds.mins, bounds.maxs);
-            if (visible)
-                ++diagnostics_.door_draw_calls;
             queue_interactive_model(*door_models_[lift ? 0 : 1], model, visible);
-
-            if (door.moving_platform)
-                continue;
 
             // Frame returns sit beyond both depth faces of the entire swept leaf.
             // The opening and the moving collision AABB remain exactly authored.

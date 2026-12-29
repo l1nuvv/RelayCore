@@ -609,6 +609,16 @@ TEST_CASE("power restoration gallery and gated lower return are walkable without
         glm::vec3{.5F, -3.59F, 35.4F},
     };
     walk_route(runtime.doors(), approach);
+    const std::array reserve_stair{glm::vec3{12.95F, .01F, 21.6F}, glm::vec3{12.95F, -3.59F, 30.25F}};
+    walk_route(runtime.doors(), reserve_stair);
+
+    auto deployed = runtime.doors();
+    const auto bridge = std::ranges::find(deployed, "power_load_bridge", &RuntimeDoor::name);
+    REQUIRE(bridge != deployed.end());
+    bridge->state = DoorState::Open;
+    bridge->open_fraction = 1.F;
+    const std::array crossing{glm::vec3{7.5F, .01F, 31.3F}, glm::vec3{-7.5F, .01F, 31.3F}};
+    walk_route(deployed, crossing);
     const glm::vec3 filter_side{4.5F, -3.59F, 32.55F};
     const glm::vec3 bypass_side{6.45F, -3.59F, 32.55F};
     CHECK(walk(runtime.doors(), filter_side, bypass_side).x < 5.1F);
@@ -683,6 +693,22 @@ TEST_CASE("power restoration shares two load cells and resumes occupied bridge r
     const auto bridge = std::ranges::find(session.doors, "power_load_bridge", &RuntimeDoor::name);
     REQUIRE(bridge != session.doors.end());
     const auto bridge_index = static_cast<std::size_t>(bridge - session.doors.begin());
+    auto lowered_bridge = *bridge;
+    lowered_bridge.open_fraction = 1.F;
+    const auto deck_bounds = RelayCore::gameplay::current_door_bounds(lowered_bridge);
+    const RelayCore::physics::Aabb swept{deck_bounds.mins, bridge->closed_bounds.maxs};
+    for (const auto& solid : session.level.solids)
+        CHECK_FALSE(RelayCore::physics::overlaps(swept, {solid.mins, solid.maxs}, .001F));
+
+    for (const auto& turret : runtime.turrets())
+    {
+        CAPTURE(turret.name);
+        CHECK(std::ranges::any_of(session.level.solids, [&](const auto& solid) {
+            return std::abs(solid.maxs.y - turret.bounds.mins.y) < .02F && solid.mins.x <= turret.bounds.mins.x
+                   && solid.maxs.x >= turret.bounds.maxs.x && solid.mins.z <= turret.bounds.mins.z
+                   && solid.maxs.z >= turret.bounds.maxs.z;
+        }));
+    }
     const auto bridge_turret = std::ranges::find(runtime.turrets(), "return_passage_turret", &RuntimeTurret::name);
     REQUIRE(bridge_turret != runtime.turrets().end());
     const auto turret_index = static_cast<std::size_t>(bridge_turret - runtime.turrets().begin());
@@ -709,7 +735,7 @@ TEST_CASE("power restoration shares two load cells and resumes occupied bridge r
         REQUIRE(runtime.restore_runtime_snapshot(snapshot).restored);
     };
     const glm::vec3 landing{7.5F, .01F, 31.3F};
-    const glm::vec3 deck{0, .01F, 31.3F};
+    const glm::vec3 deck{0, deck_bounds.maxs.y + .01F, 31.3F};
     step_bridge(2.F, landing);
     CHECK(runtime.doors()[bridge_index].state == DoorState::Open);
     CHECK(RelayCore::gameplay::is_door_blocking(runtime.doors()[bridge_index]));

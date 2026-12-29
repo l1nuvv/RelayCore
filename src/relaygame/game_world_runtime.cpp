@@ -711,6 +711,14 @@ namespace RelayGame
             else if (std::ranges::find(activated_target_ids_, load) != activated_target_ids_.end())
                 status += " · " + std::string{name};
         }
+        if (target == bridge_load && retracting)
+            status = "Ячейка освободится после подъёма. " + status;
+        else if (std::ranges::find(activated_target_ids_, target) != activated_target_ids_.end())
+            status = "Под током · отключить. " + status;
+        else if (occupied >= power_load_capacity)
+            status = "Нет свободной ячейки · отключите одну ветвь. " + status;
+        else
+            status = "Обесточено · включить. " + status;
         return status;
     }
 
