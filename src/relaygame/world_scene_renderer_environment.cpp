@@ -151,8 +151,10 @@ namespace RelayGame
             line_repeater_plate_ = {};
             line_repeater_arm_ = {};
         }
-        if (std::ranges::find(environment_, EnvironmentKind::DoorLouvers, &EnvironmentEffect::kind)
-            != environment_.end())
+        const auto has_effect = [&](EnvironmentKind kind) {
+            return std::ranges::find(environment_, kind, &EnvironmentEffect::kind) != environment_.end();
+        };
+        if (has_effect(EnvironmentKind::DoorLouvers) || has_effect(EnvironmentKind::Damper))
         {
             // Boxed vent with a recessed duct and spacing bars behind the moving blades.
             CpuColorMeshData housing, blade;
@@ -186,6 +188,134 @@ namespace RelayGame
             louver_housing_ = {};
             louver_blade_ = {};
         }
+        // Turn each profile around local Z. The sloped sections form rolled edges and shoulders.
+        const auto turn = [&](CpuColorMeshData& mesh,
+                              glm::vec3 center,
+                              std::initializer_list<glm::vec2> profile,
+                              glm::vec3 rgb,
+                              int segments = 40) {
+            constexpr float steel = static_cast<float>(RelayCore::SurfaceMaterial::Metal);
+            const auto finish = color(rgb);
+            for (int i = 0; i < segments; ++i)
+            {
+                const auto point = [&](glm::vec2 section, int step) {
+                    const float angle = glm::radians(360.F * step / segments);
+                    return center + glm::vec3{section.x * std::cos(angle), section.x * std::sin(angle), section.y};
+                };
+                for (auto section = profile.begin() + 1; section != profile.end(); ++section)
+                {
+                    const auto prev = section[-1];
+                    const auto a = point(prev, i), b = point(prev, i + 1);
+                    const auto c = point(*section, i + 1), d = point(*section, i);
+                    if (prev.x > 0)
+                        face(mesh, a, b, c, finish, steel);
+                    if (section->x > 0)
+                        face(mesh, a, c, d, finish, steel);
+                }
+            }
+        };
+        constexpr glm::vec3 graphite{.14F, .17F, .17F}, nickel{.56F, .57F, .51F}, brass{.68F, .48F, .24F};
+        if (has_effect(EnvironmentKind::Dial))
+        {
+            CpuColorMeshData bezel, needle;
+            turn(bezel, {}, {{.5F, 0}, {.5F, .13F}, {.47F, .16F}, {.418F, .16F}, {.418F, .105F}, {0, .105F}}, graphite);
+            turn(bezel, {}, {{.49F, .133F}, {.466F, .165F}, {.445F, .165F}, {.431F, .148F}}, nickel);
+            turn(bezel, {}, {{.411F, .112F}, {0, .112F}}, {.88F, .84F, .70F});
+            for (int tick = 0; tick <= 40; ++tick)
+            {
+                const float angle = glm::radians(210.F - 6.F * tick);
+                const glm::vec3 ray{std::cos(angle), std::sin(angle), 0};
+                const glm::vec3 width = glm::vec3{-ray.y, ray.x, 0} * (tick % 5 ? .004F : .011F);
+                const auto inner = ray * (tick % 5 ? .33F : .275F) + glm::vec3{0, 0, .116F};
+                const auto outer = ray * .37F + glm::vec3{0, 0, .116F};
+                const auto ink = color(tick >= 35 ? glm::vec3{.54F, .13F, .06F} : graphite);
+                face(bezel, inner - width, outer - width, outer + width, ink, 22);
+                face(bezel, inner - width, outer + width, inner + width, ink, 22);
+            }
+            face(needle, {-.1F, -.032F, .13F}, {.36F, 0, .13F}, {-.1F, .032F, .13F}, color({.48F, .06F, .04F}), 22);
+            turn(needle, {}, {{.05F, .132F}, {.04F, .15F}, {0, .15F}}, brass, 16);
+            dial_case_.initialize(std::move(bezel));
+            dial_needle_.initialize(std::move(needle));
+        }
+        if (has_effect(EnvironmentKind::FilterVessel))
+        {
+            CpuColorMeshData vessel;
+            turn(
+                vessel,
+                {},
+                {{.42F, 0},
+                 {.46F, .12F},
+                 {.46F, 1.56F},
+                 {.43F, 1.65F},
+                 {.31F, 1.73F},
+                 {.14F, 1.77F},
+                 {.14F, 2.12F},
+                 {0, 2.12F}},
+                {.28F, .42F, .40F}
+            );
+            for (float height : {.16F, 1.49F})
+            {
+                turn(
+                    vessel,
+                    {0, 0, height},
+                    {{.45F, -.09F}, {.54F, -.09F}, {.55F, -.07F}, {.55F, .06F}, {.53F, .08F}, {.45F, .08F}},
+                    nickel
+                );
+                turn(vessel, {0, 0, height}, {{.551F, -.018F}, {.551F, .012F}}, graphite);
+                for (int bolt = 0; bolt < 12; ++bolt)
+                {
+                    const float angle = glm::radians(30.F * bolt);
+                    turn(
+                        vessel,
+                        {.5F * std::cos(angle), .5F * std::sin(angle), height},
+                        {{.034F, .08F}, {.034F, .12F}, {0, .12F}},
+                        graphite,
+                        6
+                    );
+                }
+            }
+            for (float height : {.49F, 1.18F, 1.96F})
+            {
+                const float radius = height > 1.8F ? .15F : .47F;
+                turn(vessel, {0, 0, height}, {{radius, -.026F}, {radius, .026F}}, brass);
+            }
+            filter_vessel_.initialize(std::move(vessel));
+        }
+        if (has_effect(EnvironmentKind::Lever))
+        {
+            CpuColorMeshData lever;
+            turn(lever, {}, {{.075F, 0}, {.075F, .06F}, {.029F, .09F}, {.029F, .47F}}, nickel);
+            turn(
+                lever,
+                {},
+                {{.029F, .36F}, {.079F, .38F}, {.088F, .57F}, {.064F, .61F}, {0, .61F}},
+                {.73F, .43F, .10F}
+            );
+            lever_.initialize(std::move(lever));
+        }
+        if (has_effect(EnvironmentKind::Handwheel))
+        {
+            CpuColorMeshData wheel;
+            const glm::vec3 enamel{.60F, .21F, .09F};
+            turn(wheel, {}, {{.08F, 0}, {.08F, .18F}, {.055F, .215F}, {0, .215F}}, nickel);
+            turn(
+                wheel,
+                {},
+                {{.32F, .13F},
+                 {.35F, .105F},
+                 {.39F, .12F},
+                 {.40F, .16F},
+                 {.38F, .193F},
+                 {.34F, .193F},
+                 {.32F, .16F},
+                 {.32F, .13F}},
+                enamel
+            );
+            rect(wheel, 0, 0, .68F, .046F, color(enamel), 1, .15F);
+            rect(wheel, 0, 0, .046F, .68F, color(enamel), 1, .15F);
+            turn(wheel, {0, .36F, .18F}, {{.031F, 0}, {.031F, .14F}, {0, .14F}}, brass, 12);
+            handwheel_.initialize(std::move(wheel));
+        }
         CpuColorMeshData steam;
         const float steam_material = static_cast<float>(RelayCore::surface_material_count() + 1);
         const float emissive_material = steam_material + 1;
@@ -217,6 +347,34 @@ namespace RelayGame
                 }
                 rect(decal, 0, 0.05F, 0.055F, 0.22F, paint);
                 rect(decal, 0, -0.17F, 0.06F, 0.06F, paint);
+            } else if (decal_marks[i] == "exhaust")
+            {
+                for (int blade = 0; blade < 5; ++blade)
+                {
+                    const float a = blade * 1.256637F;
+                    const glm::vec3 u{std::cos(a), std::sin(a), 0}, v{-u.y, u.x, 0};
+                    face(decal, {}, .39F * u, .23F * u + .27F * v, paint, 22);
+                }
+            } else if (decal_marks[i] == "bridge")
+            {
+                rect(decal, 0, 0, .86F, .09F, paint);
+                for (float x : {-.29F, .29F})
+                {
+                    rect(decal, x, 0, .08F, .57F, paint);
+                    rect(decal, x, -.29F, .19F, .06F, paint);
+                }
+            } else if (decal_marks[i] == "pump")
+            {
+                for (int j = 0; j < 24; ++j)
+                {
+                    const float a = j * .2617994F, b = a + .2617994F;
+                    const glm::vec3 u{std::cos(a), std::sin(a), 0}, v{std::cos(b), std::sin(b), 0};
+                    face(decal, .19F * u, .28F * u, .28F * v, paint, 22);
+                    face(decal, .19F * u, .28F * v, .19F * v, paint, 22);
+                }
+                rect(decal, .22F, .23F, .44F, .10F, paint);
+                rect(decal, 0, -.31F, .54F, .09F, paint);
+                face(decal, {-.08F, -.12F, 0}, {.13F, 0, 0}, {-.08F, .12F, 0}, paint, 22);
             } else
             {
                 // Seven-segment stencils keep sector numbers legible without an image/font dependency.
@@ -266,14 +424,32 @@ namespace RelayGame
                     draw(fan_frame_mesh_, model);
                     draw(fan_rotor_mesh_, glm::rotate(model, effect.phase, {0, 0, 1}));
                     break;
+                case EnvironmentKind::Dial:
+                    draw(dial_case_, model);
+                    draw(dial_needle_, glm::rotate(model, glm::radians(210.F - 240.F * effect.strength), {0, 0, 1}));
+                    break;
+                case EnvironmentKind::FilterVessel:
+                    draw(filter_vessel_, model);
+                    break;
+                case EnvironmentKind::Lever:
+                    draw(lever_, glm::rotate(model, glm::radians(48.F - 96.F * effect.strength), {1, 0, 0}));
+                    break;
+                case EnvironmentKind::Handwheel:
+                    draw(handwheel_, glm::rotate(model, glm::radians(-135.F * effect.strength), {0, 0, 1}));
+                    break;
+                case EnvironmentKind::Damper:
                 case EnvironmentKind::DoorLouvers:
                 {
-                    const auto door = std::ranges::find(
-                        doors,
-                        effect.door_entity,
-                        &RelayCore::gameplay::RuntimeDoor::authored_entity_index
-                    );
-                    const float travel = door == doors.end() ? 0.F : door->open_fraction;
+                    float travel = effect.strength;
+                    if (effect.kind == EnvironmentKind::DoorLouvers)
+                    {
+                        const auto door = std::ranges::find(
+                            doors,
+                            effect.door_entity,
+                            &RelayCore::gameplay::RuntimeDoor::authored_entity_index
+                        );
+                        travel = door == doors.end() ? 0.F : door->open_fraction;
+                    }
                     draw(louver_housing_, model);
                     for (int i = 0; i < 4; ++i)
                     {
@@ -294,11 +470,7 @@ namespace RelayGame
                 {
                     if ((!effect.required_target.empty() || !effect.stop_target.empty()) && !effect.active)
                         break;
-                    const std::size_t index = effect.mark == "arrow" ? 0
-                                              : effect.mark == "warning"
-                                                  ? 1
-                                                  : static_cast<std::size_t>(effect.mark[1] - '1' + 2);
-                    draw(decal_meshes_[index], model);
+                    draw(decal_meshes_[effect.decal_index], model);
                     break;
                 }
                 case EnvironmentKind::Lamp:

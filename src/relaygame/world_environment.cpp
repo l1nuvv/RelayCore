@@ -70,7 +70,17 @@ namespace RelayGame
                     effect.kind = EnvironmentKind::Decal;
                 else if (kind == "line_repeater")
                     effect.kind = EnvironmentKind::LineRepeater;
-                else if (kind == "door_louvers")
+                else if (kind == "filter_vessel")
+                    effect.kind = EnvironmentKind::FilterVessel;
+                else if (kind == "dial" || kind == "damper" || kind == "handwheel" || kind == "lever")
+                {
+                    if (effect.required_target.empty())
+                        throw std::runtime_error("world_effect." + kind + " needs required_target");
+                    effect.kind = kind == "dial"     ? EnvironmentKind::Dial
+                                  : kind == "damper" ? EnvironmentKind::Damper
+                                  : kind == "lever"  ? EnvironmentKind::Lever
+                                                     : EnvironmentKind::Handwheel;
+                } else if (kind == "door_louvers")
                 {
                     if (!doors)
                         doors = RelayCore::gameplay::InteractionDescriptorBuilder{level}.build().doors;
@@ -82,13 +92,18 @@ namespace RelayGame
                     effect.door_entity = linked->authored_entity_index;
                 } else
                     throw std::runtime_error(
-                        "world_effect.kind must be fan, steam, sparks, decal, line_repeater or door_louvers: " + kind
+                        "world_effect.kind must be fan, steam, sparks, decal, line_repeater, dial, damper, lever, "
+                        "handwheel, "
+                        "filter_vessel or door_louvers: "
+                        + kind
                     );
                 if (entity.properties.contains("audio_forward_offset"))
                 {
                     effect.audio_forward_offset = number("audio_forward_offset", 0);
                     if (effect.audio_forward_offset < 0 || environment_sound(effect.kind)[0] == '\0')
-                        throw std::runtime_error("world_effect.audio_forward_offset needs a sound and a nonnegative distance");
+                        throw std::runtime_error(
+                            "world_effect.audio_forward_offset needs a sound and a nonnegative distance"
+                        );
                     const auto position = environment_sound_origin(effect);
                     if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z))
                         throw std::runtime_error("world_effect.audio_forward_offset exceeds finite coordinates");
@@ -97,9 +112,13 @@ namespace RelayGame
                 if (effect.kind == EnvironmentKind::LineRepeater
                     && (effect.required_target.empty() || (effect.mark != "01" && effect.mark != "02")))
                     throw std::runtime_error("world_effect.line_repeater needs required_target and mark 01 or 02");
-                if (effect.kind == EnvironmentKind::Decal && effect.mark != "arrow" && effect.mark != "warning"
-                    && effect.mark != "01" && effect.mark != "02" && effect.mark != "03")
-                    throw std::runtime_error("world_effect.mark must be arrow, warning, 01, 02 or 03");
+                if (effect.kind == EnvironmentKind::Decal)
+                {
+                    const auto mark = std::ranges::find(decal_marks, effect.mark);
+                    if (mark == decal_marks.end())
+                        throw std::runtime_error("Unknown world_effect.mark: " + effect.mark);
+                    effect.decal_index = static_cast<std::size_t>(mark - decal_marks.begin());
+                }
             }
             if (entity.classname == "render_light" && entity.properties.contains("status_target"))
             {
@@ -146,7 +165,9 @@ namespace RelayGame
                 // A slow breathing length rather than blinking the room illumination.
                 effect.phase = .50F - .25F * std::cos(effect.age * 2.0943951F);
                 effect.strength = std::clamp(effect.strength + (active ? dt : -dt), 0.F, 1.F);
-            } else if (effect.kind == EnvironmentKind::LineRepeater)
+            } else if (effect.kind == EnvironmentKind::LineRepeater || effect.kind == EnvironmentKind::Damper
+                       || effect.kind == EnvironmentKind::Dial || effect.kind == EnvironmentKind::Handwheel
+                       || effect.kind == EnvironmentKind::Lever)
             {
                 effect.strength = std::clamp(effect.strength + (target > 0 ? dt : -dt) * 1.5F, 0.F, 1.F);
             } else if (effect.kind == EnvironmentKind::Fan || effect.kind == EnvironmentKind::Steam)

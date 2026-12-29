@@ -2158,6 +2158,51 @@ int main(int argc, char** argv)
             }
             return capture(renderer, std::filesystem::path{"power-captures"} / name);
         };
+        if (argc > 1 && std::string_view{argv[1]} == "--equipment-views")
+        {
+            const auto inspect = [&](const std::string& state) {
+                RelayGame::settle_restored_world_environment(environment, activated);
+                const auto view = [&](const char* room, glm::vec3 eye, glm::vec3 aim) {
+                    (void) render((state + "-" + room + ".bmp").c_str(), eye, aim, combat.turrets);
+                };
+                view("switch", {11.55F, 1.63F, 18.25F}, {11.9F, 1.65F, 22});
+                view("hall", {-5.0F, 1.65F, 31.3F}, {-8.7F, 1.75F, 32.7F});
+                view("filter", {1.42F, -1.97F, 25.5F}, {2.47F, -2.05F, 28.7F});
+                view("bypass", {6.12F, -1.97F, 32.55F}, {8.5F, -1.85F, 32.7F});
+            };
+            (void) render("stair.bmp", {12.98F, 1.62F, 22.55F}, {13, -1.16F, 30});
+            (void) render("basement.bmp", {13, -1.97F, 34.52F}, {15, -1.86F, 31.15F});
+            (void) render("upper-turret.bmp", {8.2F, 1.62F, 29.6F}, {7.2F, 1.1F, 32.65F}, combat.turrets);
+            (void) render("lower-turret.bmp", {1.1F, -1.97F, 32.7F}, {4.1F, -2.4F, 31.25F}, combat.turrets);
+            inspect("idle");
+            for (const auto* name :
+                 {"spare_fuse",
+                  "maintenance_isolator",
+                  "bus_relay",
+                  "power_breaker",
+                  "switchroom_load_exhaust",
+                  "switchroom_load_pump",
+                  "exhaust_damper",
+                  "filter_purge",
+                  "cooling_bypass"})
+                if (!use(name).primary_applied)
+                    throw std::runtime_error(std::string{"Equipment capture failed at "} + name);
+            for (auto& panel : usables)
+                if (panel.target.starts_with("power_load_"))
+                {
+                    panel.locked = false;
+                    panel.latched_on = std::ranges::find(activated, panel.target) != activated.end();
+                }
+            (void) RelayCore::gameplay::update_doors(3, {}, doors);
+            inspect("running");
+            auto deck = std::ranges::find(doors, "power_load_bridge", &RelayCore::gameplay::RuntimeDoor::name);
+            if (deck == doors.end())
+                throw std::runtime_error("Missing deck");
+            deck->open_fraction = 1;
+            (void) render("deck.bmp", {8.24F, 1.62F, 30.57F}, {-7, 1, 31.4F}, combat.turrets);
+            scene.shutdown();
+            return 0;
+        }
         if (config.renderer.shadow_enabled && config.renderer.shadow_light_intensity > 0.0F)
         {
             RelayGame::PreparedWorldSceneData caster_data{};

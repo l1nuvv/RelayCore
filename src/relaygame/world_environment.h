@@ -2,10 +2,15 @@
 
 #include "relaycore/world/blockout_level.h"
 
+#include <array>
 #include <span>
+#include <string_view>
 
 namespace RelayGame
 {
+    inline constexpr std::array<std::string_view, 8>
+        decal_marks{"arrow", "warning", "01", "02", "03", "exhaust", "bridge", "pump"};
+
     enum class EnvironmentKind {
         Fan,
         Steam,
@@ -14,7 +19,12 @@ namespace RelayGame
         Lamp,
         StatusStrip,
         LineRepeater,
-        DoorLouvers
+        DoorLouvers,
+        Damper,
+        Dial,
+        FilterVessel,
+        Lever,
+        Handwheel
     };
 
     struct EnvironmentEffect {
@@ -33,12 +43,13 @@ namespace RelayGame
         int light_index = -1;
         float elapsed = 0;
         float age = 0;
+        std::size_t decal_index = 0;
         float strength = 0;
         float phase = 0;
         float audible_gain = 0;
         bool active = false;
         float audio_forward_offset = 0; // Metres along the effect direction, audio only.
-        int door_entity = -1; // DoorLouvers read the linked door's actual travel, not the command to move.
+        int door_entity = -1;           // DoorLouvers read the linked door's actual travel, not the command to move.
     };
 
     [[nodiscard]] auto build_world_environment(const RelayCore::BlockoutLevel& level) -> std::vector<EnvironmentEffect>;
@@ -48,7 +59,8 @@ namespace RelayGame
         float dt
     );
     void settle_restored_world_environment(
-        std::span<EnvironmentEffect> effects, std::span<const std::string> activated_targets
+        std::span<EnvironmentEffect> effects,
+        std::span<const std::string> activated_targets
     );
     [[nodiscard]] auto fan_motor_pitch(const EnvironmentEffect& fan) noexcept -> float;
     [[nodiscard]] auto environment_sound(EnvironmentKind kind) -> const char*;

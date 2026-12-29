@@ -492,14 +492,25 @@ namespace RelayGame
                 ++diagnostics_.door_draw_calls;
             if (door.moving_platform)
             {
-                // The deck is one solid. A flattened door model brings face trim into the tread.
-                const auto deck = make_centered_box_model_matrix((bounds.mins + bounds.maxs) * .5F, size * .5F);
-                if (visible)
-                {
-                    record_render_draw(RelayCore::render::RenderPass::Opaque, mesh_triangle_count(door_guide_mesh_));
-                    render_queue_.push(door_guide_mesh_, deck, RelayCore::render::RenderPass::Opaque);
-                } else
-                    shadow_casters_.push(door_guide_mesh_, deck);
+                const auto center = (bounds.mins + bounds.maxs) * .5F;
+                const auto member = [&](glm::vec3 offset, glm::vec3 extent) {
+                    const auto transform = make_centered_box_model_matrix(center + offset, extent * .5F);
+                    if (visible)
+                    {
+                        record_render_draw(
+                            RelayCore::render::RenderPass::Opaque,
+                            mesh_triangle_count(door_guide_mesh_)
+                        );
+                        render_queue_.push(door_guide_mesh_, transform, RelayCore::render::RenderPass::Opaque);
+                    } else
+                        shadow_casters_.push(door_guide_mesh_, transform);
+                };
+                // Keep the top flush with the collision plane and recess the ribs into the deck envelope.
+                member({0, size.y * .3F, 0}, {size.x, size.y * .4F, size.z});
+                for (float side : {-1.F, 1.F})
+                    member({0, -size.y * .2F, side * (size.z * .5F - .11F)}, {size.x, size.y * .6F, .12F});
+                for (int rib = 0; rib < 9; ++rib)
+                    member({(rib - 4) * size.x / 9.F, -size.y * .2F, 0}, {.09F, size.y * .6F, size.z - .34F});
                 continue;
             }
 

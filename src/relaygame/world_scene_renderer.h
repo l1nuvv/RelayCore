@@ -10,9 +10,9 @@
 #include "relaycore/render/static_model.h"
 #include "relaygame/containment_encounter.h"
 #include "relaygame/discharge.h"
-#include "relaygame/relay_exchange_feedback.h"
 #include "relaygame/enemy_runtime.h"
 #include "relaygame/player_feedback.h"
+#include "relaygame/relay_exchange_feedback.h"
 #include "relaygame/scientist_pose.h"
 #include "relaygame/static_props.h"
 #include "relaygame/weapon_presentation.h"
@@ -301,8 +301,9 @@ namespace RelayGame
         RelayCore::render::StaticColorMesh fan_frame_mesh_, fan_rotor_mesh_, steam_mesh_;
         RelayCore::render::StaticColorMesh line_repeater_plate_, line_repeater_arm_;
         RelayCore::render::StaticColorMesh louver_housing_, louver_blade_;
+        RelayCore::render::StaticColorMesh dial_case_, dial_needle_, filter_vessel_, lever_, handwheel_;
         std::array<RelayCore::render::StaticColorMesh, 3> containment_meshes_;
-        std::array<RelayCore::render::StaticColorMesh, 5> decal_meshes_;
+        std::array<RelayCore::render::StaticColorMesh, decal_marks.size()> decal_meshes_;
         std::array<RelayCore::render::StaticColorMesh, 16> lamp_meshes_;
         struct EnvironmentPuff {
             glm::vec3 position;

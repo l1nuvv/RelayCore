@@ -175,6 +175,11 @@ namespace RelayGame
               &line_repeater_arm_,
               &louver_housing_,
               &louver_blade_,
+              &dial_case_,
+              &dial_needle_,
+              &filter_vessel_,
+              &lever_,
+              &handwheel_,
               &steam_mesh_,
               &dust_mesh_,
               &casing_mesh_})
@@ -707,6 +712,11 @@ namespace RelayGame
         line_repeater_arm_ = {};
         louver_housing_ = {};
         louver_blade_ = {};
+        dial_case_ = {};
+        dial_needle_ = {};
+        filter_vessel_ = {};
+        lever_ = {};
+        handwheel_ = {};
         steam_mesh_ = {};
         for (auto& mesh : containment_meshes_)
             mesh = {};
