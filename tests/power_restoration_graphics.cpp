@@ -223,6 +223,7 @@ int main(int argc, char** argv)
     const bool combat_sequence = argc == 3 && std::string_view{argv[1]} == "--combat-sequence";
     const bool effect_views = combat_sequence || (argc > 1 && std::string_view{argv[1]}.starts_with("--effect-views"));
     const bool effect_sdr = combat_sequence || (effect_views && std::string_view{argv[1]} == "--effect-views-sdr");
+    const bool equipment_hdr = argc > 1 && std::string_view{argv[1]} == "--equipment-views-hdr";
     const bool body_views = argc > 1 && std::string_view{argv[1]}.starts_with("--body-views");
     const bool character_views = argc > 1 && std::string_view{argv[1]}.starts_with("--character-views");
     const bool profile_views = argc > 1 && std::string_view{argv[1]} == "--profile-views";
@@ -266,7 +267,8 @@ int main(int argc, char** argv)
     const bool no_shadows = std::ranges::any_of(arguments, [](const char* value) {
         return std::string_view{value} == "--no-shadows";
     });
-    const bool hdr = (effect_views && !effect_sdr) || (body_views && std::string_view{argv[1]} != "--body-views-sdr")
+    const bool hdr = equipment_hdr || (effect_views && !effect_sdr)
+                     || (body_views && std::string_view{argv[1]} != "--body-views-sdr")
                      || (art_review && !art_legacy && !lighting_sdr)
                      || (argc > 1
                          && (std::string_view{argv[1]} == "--hdr" || std::string_view{argv[1]} == "--impact-marks-hdr"
@@ -2158,7 +2160,7 @@ int main(int argc, char** argv)
             }
             return capture(renderer, std::filesystem::path{"power-captures"} / name);
         };
-        if (argc > 1 && std::string_view{argv[1]} == "--equipment-views")
+        if (equipment_hdr || (argc > 1 && std::string_view{argv[1]} == "--equipment-views"))
         {
             const auto inspect = [&](const std::string& state) {
                 RelayGame::settle_restored_world_environment(environment, activated);

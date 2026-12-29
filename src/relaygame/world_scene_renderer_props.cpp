@@ -584,6 +584,9 @@ namespace RelayGame
         {
             v.uv = (project(v) - lo) / (hi - lo);
             v.color *= linear ? 1.38F : 1.17F;
+            // Controls still carry authored sRGB here. The uploader decodes them after baking.
+            if (linear && (housing || grip))
+                v.color = glm::min(v.color, glm::vec3{1.F});
         }
         constexpr int side = 256;
         RelayCore::render::CpuRgbaTextureData base{side, side}, mr{side, side};
