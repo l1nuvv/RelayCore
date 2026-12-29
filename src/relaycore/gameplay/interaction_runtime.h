@@ -33,6 +33,7 @@ namespace RelayCore::gameplay
         float open_fraction = 0.0F;
         float move_speed = 1.5F;
         bool blocks_when_closed = true;
+        bool moving_platform = false;
         DoorActivationPolicy activation_policy = DoorActivationPolicy::Toggle;
         DoorState state = DoorState::Closed;
     };
@@ -109,6 +110,7 @@ namespace RelayCore::gameplay
         bool has_visual_bounds = false;
         bool enabled = true;
         bool consumed = false;
+        bool latched_on = false;
         bool tracks_target_door = false;
         bool vent_on_cycle = false;
         UsableVisualKind visual_kind = UsableVisualKind::None;

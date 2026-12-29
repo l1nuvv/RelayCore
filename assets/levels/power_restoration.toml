@@ -237,6 +237,7 @@ boxes = [
   { origin = [11.4,1.4,22.3], size = [1.15,2.8,0.9], material = "WallPanel", tint = [0.75,0.78,0.69], brightness = 1 },
   { origin = [11.4,1.65,21.82], size = [0.83,1.5,0.035], material = "metal", tint = [0.64,0.65,0.59], brightness = 1 },
   { origin = [11.700000000000001,1.5,21.78], size = [0.06,0.3,0.035], material = "concrete", tint = [1.1,0.8,0.38], brightness = 1.2 },
+  { origin = [12.8,1.4,22.3], size = [1.15,2.8,0.9], material = "WallPanel", tint = [0.75,0.78,0.69] },
   { origin = [14.3,1.4,22.3], size = [1.15,2.8,0.9], material = "WallPanel", tint = [0.75,0.78,0.69], brightness = 1 },
   { origin = [14.3,1.65,21.82], size = [0.83,1.5,0.035], material = "metal", tint = [0.64,0.65,0.59], brightness = 1 },
   { origin = [14.600000000000001,1.5,21.78], size = [0.06,0.3,0.035], material = "concrete", tint = [1.1,0.8,0.38], brightness = 1.2 },
@@ -344,10 +345,7 @@ boxes = [
   { origin = [8.3,-0.12,26], size = [1.4,0.24,6], material = "Platform", tint = [0.48,0.59,0.56] },
   { origin = [7.35,-0.12,34.5], size = [3.3,0.24,11], material = "Platform", tint = [0.48,0.59,0.56] },
   { origin = [6.45,-0.12,23.6], size = [2.3,0.24,1.2], material = "Platform", tint = [0.48,0.59,0.56] },
-  { origin = [-0.15,-0.12,31.3], size = [11.7,0.24,2.6], material = "Platform", tint = [0.65,0.58,0.39] },
   { origin = [-0.15,-0.12,38.7], size = [11.7,0.24,2.6], material = "Platform", tint = [0.48,0.59,0.56] },
-  { origin = [-0.15,0.5,30.07], size = [11.7,1,0.12], material = "Glass", tint = [0.55,0.64,0.6] },
-  { origin = [-0.15,0.5,32.53], size = [11.7,1,0.12], material = "Glass", tint = [0.55,0.64,0.6] },
   { origin = [-0.15,0.55,37.48], size = [11.7,1.1,0.16], material = "WallPanel", tint = [0.48,0.59,0.56] },
   { origin = [-3.1,0.85,38.05], size = [0.45,1.7,0.7], material = "Post" },
   { origin = [2.9,0.85,38.05], size = [0.45,1.7,0.7], material = "Post" },
@@ -389,6 +387,7 @@ boxes = [
   { origin = [3.9,-1.52,28.75], size = [1.1,0.2,0.98], material = "WallPanel", tint = [0.48,0.59,0.56] },
   { origin = [3.9,-1.43,29.92], size = [0.3,0.3,1.3], material = "Metal", tint = [0.48,0.59,0.56] },
   { origin = [2,-2.78,28.75], size = [2.42,0.34,0.34], material = "Metal", tint = [0.48,0.59,0.56] },
+  { origin = [0.9,-2.8,29], size = [1.7,1.6,0.25], material = "WallPanel", tint = [0.48,0.59,0.56] },
   { origin = [2.25,-2.8,29], size = [0.8,1.6,0.25], material = "WallPanel", tint = [0.48,0.59,0.56] },
   { origin = [7.5,-1.8,31.4], size = [0.85,3.6,0.36], material = "Post" },
   { origin = [-3.7,-1.8,31.3], size = [0.32,3.6,0.8], material = "Post" },
@@ -428,6 +427,94 @@ targetname = "maintenance_shutter"
 move_speed = 0.75
 move_offset = [0,3.2,0]
 activation_policy = "open_only"
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "door"
+origin = [-0.15,3.26,31.3]
+size = [11.7,0.24,2.6]
+targetname = "power_load_bridge"
+move_speed = 0.55
+move_offset = [0,-3.5,0]
+moving_platform = true
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "panel"
+origin = [10,1.5,21.76]
+size = [0.3,0.4,0.12]
+mount_axis = "-z"
+use_radius = 1.8
+targetname = "switchroom_load_exhaust"
+target = "power_load_exhaust"
+action = "activate_target"
+locked = true
+label = "Вытяжка · переключить питание"
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "panel"
+origin = [11.4,1.5,21.76]
+size = [0.3,0.4,0.12]
+mount_axis = "-z"
+use_radius = 1.8
+targetname = "switchroom_load_bridge"
+target = "power_load_bridge"
+action = "activate_target"
+locked = true
+label = "Мост и турель · переключить питание"
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "panel"
+origin = [12.8,1.5,21.76]
+size = [0.3,0.4,0.12]
+mount_axis = "-z"
+use_radius = 1.8
+targetname = "switchroom_load_pump"
+target = "power_load_pump"
+action = "activate_target"
+locked = true
+label = "Промывочный насос · переключить питание"
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "panel"
+origin = [0.4,-2.15,28.82]
+size = [0.3,0.4,0.12]
+mount_axis = "-z"
+use_radius = 1.8
+targetname = "filter_load_exhaust"
+target = "power_load_exhaust"
+action = "activate_target"
+locked = true
+label = "Вытяжка · переключить питание"
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "panel"
+origin = [0.9,-2.15,28.82]
+size = [0.3,0.4,0.12]
+mount_axis = "-z"
+use_radius = 1.8
+targetname = "filter_load_bridge"
+target = "power_load_bridge"
+action = "activate_target"
+locked = true
+label = "Мост и турель · переключить питание"
+
+[[entity]]
+classname = "gameplay_entity"
+kind = "panel"
+origin = [1.4,-2.15,28.82]
+size = [0.3,0.4,0.12]
+mount_axis = "-z"
+use_radius = 1.8
+targetname = "filter_load_pump"
+target = "power_load_pump"
+action = "activate_target"
+locked = true
+label = "Промывочный насос · переключить питание"
 
 [[entity]]
 classname = "gameplay_entity"
@@ -511,7 +598,7 @@ single_use = true
 label = "Восстановить питание сектора"
 locked_message = "Сначала подключите резервное питание: пройдите дальше через комнату с электрощитами."
 denied_message = "Нужен предохранитель. Запасной лежит на столе во входном помещении."
-success_message = "Питание включено. Из щитовой пройдите к смотровому окну. Фильтр на нижнем ярусе."
+success_message = "Резерв включён. На соседнем посту доступны две ячейки на три ветви."
 
 [[entity]]
 classname = "gameplay_entity"
@@ -558,6 +645,7 @@ origin = [2.48,1.55,8.5]
 size = [0.78,0.92,0.78]
 angles = [90,0,0]
 targetname = "return_passage_turret"
+enabled = false
 label = "Турель служебного перехода"
 health = 75
 damage = 8
@@ -599,7 +687,7 @@ entries = [
   { kind = "door_open", target = "maintenance_shutter", title = "Открыть дверь к резервному питанию", detail = "Идите по коридору через комнату с электрощитами. В дальней комнате нажмите настенный пульт." },
   { kind = "activate_target", target = "bus_reconnected", title = "Подключить резервное питание", detail = "За открытой дверью — робот. Пройдите к пульту на дальней стене и включите его." },
   { kind = "activate_target", target = "facility_power", title = "Восстановить питание", detail = "Вернитесь в комнату с электрощитами. Включите рубильник, который раньше был заблокирован." },
-  { kind = "activate_target", target = "filter_flushed", title = "Промыть фильтр", detail = "Из щитовой пройдите к смотровому окну. Перейдите зал по мосту или дальней галерее и спуститесь к фильтру." },
+  { kind = "activate_target", target = "filter_flushed", title = "Промыть фильтр", detail = "Из щитовой пройдите к смотровому окну. Запитайте мост для прямого перехода или обойдите по дальней галерее и спуститесь к фильтру." },
   { kind = "activate_target", target = "cooling_running", title = "Включить охлаждение", detail = "По лестнице под окном вернитесь в коридор насосной. Нажмите пульт у боковой двери." },
   { kind = "zone", origin = [0,0.1,1.5], size = [9.6,2.5,12], title = "Вернуться к входному залу", detail = "Слева от пульта охлаждения открылась дверь. За ней турель; поверните направо. Можно вернуться и прежним путём." },
   { kind = "door_open", target = "sector_airlock", title = "Открыть выход", detail = "В зале со столом нажмите панель слева от большой двери шлюза." },
@@ -753,6 +841,28 @@ state = "damaged"
 color = [0.34,0.31,0.22]
 radius = 4.5
 intensity = 0.8
+
+[[entity]]
+classname = "render_light"
+origin = [-4.3,2.9,38.7]
+status_target = "power_load_exhaust"
+fixture_width = 0.74
+fixture_depth = 0.18
+fixture_offset = 0.52
+color = [0.55,0.7,0.85]
+radius = 1.8
+intensity = 0.2
+
+[[entity]]
+classname = "render_light"
+origin = [3.9,-1.52,28.73]
+status_target = "power_load_pump"
+fixture_width = 0.62
+fixture_depth = 0.16
+fixture_offset = 0.13
+color = [0.55,0.7,0.85]
+radius = 1.8
+intensity = 0.2
 
 [[entity]]
 classname = "audio_zone"

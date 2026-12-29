@@ -27,6 +27,7 @@ namespace RelayCore::gameplay
                 .open_fraction = 0.0F,
                 .move_speed = descriptor.move_speed,
                 .blocks_when_closed = descriptor.blocks_when_closed,
+                .moving_platform = descriptor.moving_platform,
                 .activation_policy = descriptor.activation_policy,
                 .state = DoorState::Closed,
             });

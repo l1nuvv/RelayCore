@@ -62,11 +62,8 @@ namespace RelayCore::gameplay
             }
         }
 
-        auto activate_door_target(
-            const std::string_view target,
-            std::vector<RuntimeDoor>& doors,
-            const bool direct_use
-        ) -> bool
+        auto activate_door_target(const std::string_view target, std::vector<RuntimeDoor>& doors, const bool direct_use)
+            -> bool
         {
             bool activated = false;
             for (RuntimeDoor& door : doors)
@@ -115,7 +112,7 @@ namespace RelayCore::gameplay
     auto is_door_blocking(const RuntimeDoor& door) -> bool
     {
         RELAYCORE_PROFILE_FUNCTION();
-        return door.blocks_when_closed && door.open_fraction < 0.95F;
+        return door.moving_platform || (door.blocks_when_closed && door.open_fraction < 0.95F);
     }
 
     auto is_door_active(const RuntimeDoor& door) -> bool
@@ -148,7 +145,8 @@ namespace RelayCore::gameplay
                 {
                     continue;
                 }
-                if (actor_bounds && door.state == DoorState::Closing && door_overlaps_actor(door, *actor_bounds))
+                if (!door.moving_platform && actor_bounds && door.state == DoorState::Closing
+                    && door_overlaps_actor(door, *actor_bounds))
                 {
                     continue;
                 }
@@ -258,6 +256,23 @@ namespace RelayCore::gameplay
 
         for (RuntimeDoor& door : doors)
         {
+            if (door.moving_platform && (door.state == DoorState::Opening || door.state == DoorState::Closing))
+            {
+                // A rider's feet touch the deck without overlapping its current collider.
+                const auto bounds = current_door_bounds(door);
+                const auto remaining =
+                    door.open_offset * ((door.state == DoorState::Opening ? 1.0F : 0.0F) - door.open_fraction);
+                const auto sweep = physics::Aabb{
+                    glm::min(bounds.mins, bounds.mins + remaining),
+                    glm::max(bounds.maxs, bounds.maxs + remaining),
+                };
+                if (detail::aabb_overlaps(sweep, actor_bounds))
+                {
+                    ++active_doors;
+                    continue;
+                }
+            }
+
             switch (door.state)
             {
                 case DoorState::Closed:
@@ -277,11 +292,12 @@ namespace RelayCore::gameplay
                     ++active_doors;
                     break;
 
-                case DoorState::Closing: {
+                case DoorState::Closing:
+                {
                     const float before_close = door.open_fraction;
                     door.open_fraction = glm::clamp(door.open_fraction - (door.move_speed * dt), 0.0F, 1.0F);
                     ++active_doors;
-                    if (door_overlaps_actor(door, actor_bounds))
+                    if (!door.moving_platform && door_overlaps_actor(door, actor_bounds))
                     {
                         // Reverse without publishing the obstructed step to the next movement tick.
                         door.open_fraction = before_close;

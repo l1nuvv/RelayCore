@@ -499,6 +499,9 @@ namespace RelayGame
                 ++diagnostics_.door_draw_calls;
             queue_interactive_model(*door_models_[lift ? 0 : 1], model, visible);
 
+            if (door.moving_platform)
+                continue;
+
             // Frame returns sit beyond both depth faces of the entire swept leaf.
             // The opening and the moving collision AABB remain exactly authored.
             const auto sweep_min = glm::min(door.closed_bounds.mins, door.closed_bounds.mins + door.open_offset);
@@ -587,8 +590,8 @@ namespace RelayGame
                 model[2] = glm::vec4{normal, 0};
                 model[3] = glm::vec4{(usable.visual_bounds.mins + usable.visual_bounds.maxs) * 0.5F, 1};
                 const bool feedback = usable.feedback_remaining_seconds > 0.0F;
-                const bool success =
-                    usable.consumed || (feedback && usable.feedback_style == UsableFeedbackStyle::Success);
+                const bool success = usable.consumed || usable.latched_on
+                                     || (feedback && usable.feedback_style == UsableFeedbackStyle::Success);
                 const bool warning = feedback && usable.feedback_style == UsableFeedbackStyle::Warning;
                 const auto& actuator = success                                      ? panel_success_mesh_
                                        : warning                                    ? panel_warning_mesh_

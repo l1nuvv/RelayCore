@@ -59,6 +59,7 @@ namespace RelayCore::gameplay
         glm::vec3 open_offset{0.0F, 2.10F, 0.0F};
         float move_speed = 1.5F;
         bool blocks_when_closed = true;
+        bool moving_platform = false;
         DoorActivationPolicy activation_policy = DoorActivationPolicy::Toggle;
     };
 

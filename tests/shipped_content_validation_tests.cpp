@@ -62,7 +62,7 @@ namespace
             .file_name = "power_restoration.toml",
             .min_solids = 90,
             .min_entities = 15,
-            .door_count = 3,
+            .door_count = 4,
             .trigger_count = 0,
             .pickup_count = 1,
             .turret_count = 2,
@@ -204,7 +204,7 @@ TEST_CASE("power restoration requires a fuse and preserves powered presentation 
     REQUIRE(session.combat.hazards.size() == 1);
     RelayGame::GameWorldRuntime runtime{};
     runtime.load_level_session(config, session);
-    REQUIRE(runtime.usables().size() == 7);
+    REQUIRE(runtime.usables().size() == 13);
     CHECK(session.authoring_warnings.empty());
     const auto reader = find_usable_index(runtime, [](const auto& usable) {
         return usable.name == "airlock_reader";
@@ -519,6 +519,8 @@ TEST_CASE("power restoration return turret threatens the player only after the c
 
     auto doors = session.doors;
     auto turrets = session.combat.turrets;
+    CHECK_FALSE(turrets[0].enabled);
+    turrets[0].enabled = true;
     PlayerCombatState player{};
     const auto bounds = RelayCore::physics::make_player_aabb({6.4F, 0.01F, 8.5F}, 0.3F, 1.8F);
     const glm::vec3 eye{6.4F, 1.6F, 8.5F};
@@ -682,6 +684,84 @@ TEST_CASE("power restoration corridor edges keep the player grounded")
         CHECK(state.grounded);
         CHECK(state.position.y >= -0.001F);
     }
+}
+
+TEST_CASE("power restoration shares two load cells and resumes occupied bridge retraction")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    RelayCore::core::EngineConfig config{};
+    config.gameplay.level_path = (repo_root() / "assets/levels/power_restoration.toml").string();
+    const auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build();
+    RelayGame::GameWorldRuntime runtime{};
+    runtime.load_level_session(config, session);
+    const auto usable = [&](std::string_view name) {
+        return find_usable_index(runtime, [name](const auto& item) {
+            return item.name == name;
+        });
+    };
+    const auto apply = [&](std::string_view name) {
+        return runtime.debug_apply_usable_interaction(usable(name));
+    };
+    const auto bridge = std::ranges::find(session.doors, "power_load_bridge", &RuntimeDoor::name);
+    REQUIRE(bridge != session.doors.end());
+    const auto bridge_index = static_cast<std::size_t>(bridge - session.doors.begin());
+    const auto bridge_turret = std::ranges::find(runtime.turrets(), "return_passage_turret", &RuntimeTurret::name);
+    REQUIRE(bridge_turret != runtime.turrets().end());
+    const auto turret_index = static_cast<std::size_t>(bridge_turret - runtime.turrets().begin());
+    CHECK_FALSE(runtime.turrets()[turret_index].enabled);
+    CHECK(apply("filter_load_pump").kind == UseInteractionOutcome::Locked);
+    for (const auto* name : {"spare_fuse", "maintenance_isolator", "bus_relay", "power_breaker"})
+        REQUIRE(apply(name).primary_applied);
+
+    REQUIRE(apply("switchroom_load_exhaust").primary_applied);
+    REQUIRE(apply("switchroom_load_bridge").primary_applied);
+    CHECK(runtime.turrets()[turret_index].enabled);
+    CHECK(runtime.usables()[usable("filter_load_bridge")].latched_on);
+    const auto full = runtime.activated_target_ids();
+    CHECK(apply("filter_load_pump").kind == UseInteractionOutcome::Locked);
+    CHECK(runtime.activated_target_ids() == full);
+
+    const auto step_bridge = [&](float dt, glm::vec3 position) {
+        const auto bounds = RelayCore::physics::make_player_aabb(position, .3F, 1.8F);
+        auto doors = runtime.doors();
+        (void) RelayCore::gameplay::update_doors(dt, bounds, doors);
+        auto snapshot = runtime.capture_runtime_snapshot();
+        snapshot.doors[bridge_index].state = doors[bridge_index].state;
+        snapshot.doors[bridge_index].open_fraction = doors[bridge_index].open_fraction;
+        REQUIRE(runtime.restore_runtime_snapshot(snapshot).restored);
+    };
+    const glm::vec3 landing{7.5F, .01F, 31.3F};
+    const glm::vec3 deck{0, .01F, 31.3F};
+    step_bridge(2.F, landing);
+    CHECK(runtime.doors()[bridge_index].state == DoorState::Open);
+    CHECK(RelayCore::gameplay::is_door_blocking(runtime.doors()[bridge_index]));
+    REQUIRE(apply("filter_load_bridge").primary_applied);
+    CHECK_FALSE(runtime.turrets()[turret_index].enabled);
+    step_bridge(2.F, deck);
+    CHECK(runtime.doors()[bridge_index].state == DoorState::Closing);
+    CHECK(runtime.doors()[bridge_index].open_fraction == 1.F);
+    CHECK(apply("switchroom_load_pump").kind == UseInteractionOutcome::Locked);
+
+    runtime.debug_set_player_position(deck);
+    const auto path = temp.path() / "bridge-progress.toml";
+    RelayGame::write_saved_game(path, runtime.capture_saved_game(10, false));
+    runtime.load_level_session(config, session);
+    runtime.restore_saved_game(RelayGame::load_saved_game(path));
+    CHECK(runtime.debug_player_position() == deck);
+    CHECK_FALSE(runtime.turrets()[turret_index].enabled);
+    CHECK(runtime.usables()[usable("filter_load_exhaust")].latched_on);
+    step_bridge(2.F, runtime.debug_player_position());
+    CHECK(runtime.doors()[bridge_index].state == DoorState::Closing);
+    CHECK(runtime.doors()[bridge_index].open_fraction == 1.F);
+    step_bridge(.5F, landing);
+    CHECK(runtime.doors()[bridge_index].state == DoorState::Closing);
+    CHECK(runtime.doors()[bridge_index].open_fraction < 1.F);
+    CHECK(apply("filter_load_pump").kind == UseInteractionOutcome::Locked);
+    step_bridge(2.F, landing);
+    CHECK(runtime.doors()[bridge_index].state == DoorState::Closed);
+    REQUIRE(apply("filter_load_pump").primary_applied);
+    CHECK(runtime.usables()[usable("switchroom_load_pump")].latched_on);
 }
 
 TEST_CASE("power restoration filtration threatens the player past the spill")

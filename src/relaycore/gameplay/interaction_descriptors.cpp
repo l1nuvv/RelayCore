@@ -417,12 +417,12 @@ namespace RelayCore::gameplay
         return build({});
     }
 
-    auto InteractionDescriptorBuilder::build(const std::string_view excluded_classname) const -> InteractionDescriptorSet
+    auto InteractionDescriptorBuilder::build(const std::string_view excluded_classname) const
+        -> InteractionDescriptorSet
     {
         const auto kind_of = [excluded_classname](const EntitySpawnData& entity) {
-            return !excluded_classname.empty() && entity.classname == excluded_classname
-                       ? DescriptorEntityKind::Unknown
-                       : parse_entity_kind(entity);
+            return !excluded_classname.empty() && entity.classname == excluded_classname ? DescriptorEntityKind::Unknown
+                                                                                         : parse_entity_kind(entity);
         };
         InteractionDescriptorSet descriptors{};
         descriptors.doors.reserve(level_.entities.size());
@@ -468,6 +468,7 @@ namespace RelayCore::gameplay
             door.open_offset = parse_move_offset(entity, open_offset);
             door.move_speed = std::max(descriptor_parse_float_property(entity, "move_speed").value_or(1.5F), 0.01F);
             door.blocks_when_closed = descriptor_parse_bool_property(entity, "blocks_when_closed", true);
+            door.moving_platform = descriptor_parse_bool_property(entity, "moving_platform", false);
             door.activation_policy = parse_activation_policy(entity);
             descriptors.doors.push_back(std::move(door));
         }

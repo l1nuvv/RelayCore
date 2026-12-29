@@ -7,13 +7,13 @@
 #include "relaycore/render/render_diagnostics.h"
 #include "relaycore/world/blockout_level.h"
 #include "relaygame/discharge.h"
-#include "relaygame/relay_exchange_feedback.h"
 #include "relaygame/fixed_simulation_loop.h"
 #include "relaygame/gameplay_input_ownership.h"
 #include "relaygame/level_session_builder.h"
 #include "relaygame/mission_runtime.h"
 #include "relaygame/player_controller.h"
 #include "relaygame/player_feedback.h"
+#include "relaygame/relay_exchange_feedback.h"
 #include "relaygame/runtime_model.h"
 #include "relaygame/save_game.h"
 #include "relaygame/scientist_pose.h"
@@ -409,6 +409,7 @@ namespace RelayGame
         );
 
         void refresh_runtime_usables_and_focus();
+        [[nodiscard]] auto power_load_status(std::string_view target) const -> std::string;
 
         void refresh_interaction_focus();
 

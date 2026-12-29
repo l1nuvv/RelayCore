@@ -17,6 +17,7 @@
 #include "relaygame/world_inspector.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <stdexcept>
@@ -26,6 +27,29 @@ namespace RelayGame
 {
     namespace
     {
+        constexpr std::string_view bridge_load = "power_load_bridge";
+        constexpr std::array<std::pair<std::string_view, std::string_view>, 3> power_loads{{
+            {"power_load_exhaust", "вытяжка"},
+            {bridge_load, "мост"},
+            {"power_load_pump", "насос"},
+        }};
+        constexpr int power_load_capacity = 2;
+
+        auto is_power_load(std::string_view target) -> bool
+        {
+            return std::ranges::any_of(power_loads, [&](const auto& load) {
+                return load.first == target;
+            });
+        }
+
+        auto occupied_power_loads(std::span<const std::string> active, bool bridge_retracting) -> int
+        {
+            return static_cast<int>(std::ranges::count_if(power_loads, [&](const auto& load) {
+                return std::ranges::find(active, load.first) != active.end()
+                       || (load.first == bridge_load && bridge_retracting);
+            }));
+        }
+
         [[nodiscard]] auto level_name_from_path(const std::string& level_path) -> std::string
         {
             RELAYCORE_PROFILE_FUNCTION();
@@ -669,9 +693,83 @@ namespace RelayGame
         return signaled_target_ids_;
     }
 
+    auto GameWorldRuntime::power_load_status(std::string_view target) const -> std::string
+    {
+        if (!is_power_load(target))
+            return {};
+        if (std::ranges::find(activated_target_ids_, "facility_power") == activated_target_ids_.end())
+            return "Включите резерв в щитовой.";
+
+        const auto bridge = std::ranges::find(doors_, bridge_load, &RelayCore::gameplay::RuntimeDoor::name);
+        const bool retracting = bridge != doors_.end() && bridge->state == RelayCore::gameplay::DoorState::Closing;
+        const int occupied = occupied_power_loads(activated_target_ids_, retracting);
+        std::string status = "Ячейки: " + std::to_string(occupied) + "/" + std::to_string(power_load_capacity);
+        for (const auto& [load, name] : power_loads)
+        {
+            if (load == bridge_load && retracting)
+                status += " · мост ждёт подъёма или поднимается";
+            else if (std::ranges::find(activated_target_ids_, load) != activated_target_ids_.end())
+                status += " · " + std::string{name};
+        }
+        return status;
+    }
+
     auto GameWorldRuntime::apply_runtime_usable_interaction(RelayCore::gameplay::RuntimeUsable& usable)
         -> RelayCore::gameplay::InteractionEvent
     {
+        using namespace RelayCore::gameplay;
+        if (is_power_load(usable.target))
+        {
+            InteractionEvent event{
+                .kind = UseInteractionOutcome::Locked,
+                .source_kind = InteractionEventSourceKind::Usable,
+                .source_name = usable.name,
+                .source_label = usable.label,
+                .target = usable.target,
+            };
+            const auto bridge = std::ranges::find(doors_, bridge_load, &RuntimeDoor::name);
+            if (bridge == doors_.end() || !usable.enabled || usable.consumed)
+                return {};
+
+            const bool is_bridge = usable.target == bridge_load;
+            const bool retracting = bridge->state == DoorState::Closing;
+            const auto active = std::ranges::find(activated_target_ids_, usable.target);
+            const bool turning_on = active == activated_target_ids_.end();
+            if (std::ranges::find(activated_target_ids_, "facility_power") == activated_target_ids_.end()
+                || (turning_on && !(is_bridge && retracting)
+                    && occupied_power_loads(activated_target_ids_, retracting) >= power_load_capacity))
+            {
+                usable.locked_message = power_load_status(usable.target);
+                return event;
+            }
+
+            if (turning_on)
+                activated_target_ids_.push_back(usable.target);
+            else
+                activated_target_ids_.erase(active);
+            if (is_bridge)
+            {
+                bridge->state = turning_on ? DoorState::Opening : DoorState::Closing;
+                const auto turret =
+                    std::ranges::find(combat_state_.turrets, "return_passage_turret", &RuntimeTurret::name);
+                if (turret != combat_state_.turrets.end())
+                {
+                    turret->enabled = turning_on && !turret->destroyed;
+                    if (!turret->enabled)
+                    {
+                        turret->warming_up = false;
+                        turret->warmup_remaining_seconds = 0;
+                        turret->fire_flash_remaining_seconds = 0;
+                    }
+                }
+            }
+
+            usable.success_message = power_load_status(usable.target);
+            event.kind = UseInteractionOutcome::ActivatedTarget;
+            event.primary_applied = true;
+            return event;
+        }
+
         const auto event = RelayGame::apply_usable_interaction(
             usable,
             doors_,
@@ -1489,6 +1587,13 @@ namespace RelayGame
         {
             usable.requirement_met =
                 usable.required_item.empty() || has_inventory_item(std::string_view{usable.required_item});
+            if (is_power_load(usable.target))
+            {
+                usable.locked =
+                    std::ranges::find(activated_target_ids_, "facility_power") == activated_target_ids_.end();
+                usable.latched_on =
+                    std::ranges::find(activated_target_ids_, usable.target) != activated_target_ids_.end();
+            }
         }
         if (containment_)
             containment_->sync_usables(usables_, activated_target_ids_, inventory_item_ids_);
