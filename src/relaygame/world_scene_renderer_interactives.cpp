@@ -663,7 +663,10 @@ namespace RelayGame
                                           : (usable.locked || !usable.requirement_met) ? 1
                                           : focused                                    ? 2
                                                                                        : 0;
-                        submit(pilot_lights_[lamp], model);
+                        submit(
+                            pilot_lights_[lamp],
+                            presentation == P::Bridge ? glm::translate(model, {0, .21F, 0}) : model
+                        );
                         if (feedback)
                             ++diagnostics_.feedback_draw_calls;
                         if (focused)

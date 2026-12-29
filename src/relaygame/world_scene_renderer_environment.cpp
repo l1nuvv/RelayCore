@@ -232,6 +232,14 @@ namespace RelayGame
                 face(bezel, inner - width, outer - width, outer + width, ink, 22);
                 face(bezel, inner - width, outer + width, inner + width, ink, 22);
             }
+            turn(bezel, {}, {{.421F, .112F}, {.413F, .128F}, {.402F, .129F}, {.399F, .112F}}, brass, 56);
+            for (float side : {-1.F, 1.F})
+            {
+                turn(bezel, {.21F * side, -.177F, .112F}, {{.019F, 0}, {.016F, .008F}, {0, .008F}}, nickel, 10);
+                rect(bezel, .21F * side, -.177F, .022F, .005F, color(graphite), 22, .121F);
+            }
+            rect(bezel, 0, -.211F, .162F, .006F, color(graphite), 22, .115F);
+            rect(bezel, 0, -.23F, .095F, .005F, color(graphite), 22, .115F);
             face(needle, {-.1F, -.032F, .13F}, {.36F, 0, .13F}, {-.1F, .032F, .13F}, color({.48F, .06F, .04F}), 22);
             turn(needle, {}, {{.05F, .132F}, {.04F, .15F}, {0, .15F}}, brass, 16);
             dial_case_.initialize(std::move(bezel));
@@ -311,9 +319,37 @@ namespace RelayGame
                  {.32F, .13F}},
                 enamel
             );
-            rect(wheel, 0, 0, .68F, .046F, color(enamel), 1, .15F);
-            rect(wheel, 0, 0, .046F, .68F, color(enamel), 1, .15F);
-            turn(wheel, {0, .36F, .18F}, {{.031F, 0}, {.031F, .14F}, {0, .14F}}, brass, 12);
+            for (int spoke = 0; spoke < 5; ++spoke)
+            {
+                const float angle = glm::radians(18.F + 72.F * spoke);
+                const glm::vec3 radial{std::cos(angle), std::sin(angle), 0}, tangent{-radial.y, radial.x, 0};
+                const auto point = [&](int step, bool outer) {
+                    const float a = glm::radians(45.F * step);
+                    return radial * (outer ? .35F : .052F) + tangent * (std::sin(a) * (outer ? .021F : .04F))
+                           + glm::vec3{0, 0, .15F + .023F * std::cos(a)};
+                };
+                for (int i = 0; i < 8; ++i)
+                {
+                    const auto a = point(i, false), b = point(i, true), c = point(i + 1, true), d = point(i + 1, false);
+                    face(wheel, a, b, c, color(enamel), 1);
+                    face(wheel, a, c, d, color(enamel), 1);
+                }
+            }
+            turn(wheel, {}, {{.046F, .212F}, {.046F, .24F}, {.04F, .25F}, {0, .25F}}, brass, 6);
+            turn(
+                wheel,
+                {0, .36F, .18F},
+                {{.023F, 0}, {.023F, .07F}, {.034F, .07F}, {.034F, .24F}, {0, .24F}},
+                nickel,
+                16
+            );
+            turn(
+                wheel,
+                {0, .36F, .18F},
+                {{.034F, .074F}, {.044F, .083F}, {.039F, .218F}, {.033F, .233F}},
+                graphite,
+                20
+            );
             handwheel_.initialize(std::move(wheel));
         }
         CpuColorMeshData steam;
@@ -347,34 +383,92 @@ namespace RelayGame
                 }
                 rect(decal, 0, 0.05F, 0.055F, 0.22F, paint);
                 rect(decal, 0, -0.17F, 0.06F, 0.06F, paint);
-            } else if (decal_marks[i] == "exhaust")
+            } else if (decal_marks[i] == "exhaust" || decal_marks[i] == "bridge" || decal_marks[i] == "pump")
             {
-                for (int blade = 0; blade < 5; ++blade)
+                // Cast brass rim and a recessed enamel field on the station's equipment badges.
+                const auto name = decal_marks[i];
+                const glm::vec3 enamel = name == "pump"     ? glm::vec3{.09F, .235F, .212F}
+                                         : name == "bridge" ? glm::vec3{.245F, .158F, .095F}
+                                                            : glm::vec3{.105F, .181F, .23F};
+                turn(
+                    decal,
+                    {},
+                    {{.475F, -.035F}, {.475F, .009F}, {.458F, .027F}, {.425F, .027F}, {.409F, .015F}},
+                    brass,
+                    48
+                );
+                turn(decal, {}, {{.414F, .016F}, {0, .016F}}, enamel, 48);
+                const auto cream = color({.88F, .82F, .65F});
+                for (float side : {-1.F, 1.F})
+                    turn(decal, {side * .442F, 0, .027F}, {{.018F, 0}, {.015F, .01F}, {0, .01F}}, graphite, 8);
+                const auto stroke = [&](glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
+                    face(decal, a, b, c, cream, 22);
+                    face(decal, a, c, d, cream, 22);
+                };
+                if (name == "exhaust")
                 {
-                    const float a = blade * 1.256637F;
-                    const glm::vec3 u{std::cos(a), std::sin(a), 0}, v{-u.y, u.x, 0};
-                    face(decal, {}, .39F * u, .23F * u + .27F * v, paint, 22);
-                }
-            } else if (decal_marks[i] == "bridge")
-            {
-                rect(decal, 0, 0, .86F, .09F, paint);
-                for (float x : {-.29F, .29F})
+                    // The blade widens from its root to a swept, rounded tip.
+                    for (int blade = 0; blade < 5; ++blade)
+                    {
+                        const float a = glm::radians(72.F * blade);
+                        const glm::vec3 u{std::cos(a), std::sin(a), 0}, v{-u.y, u.x, 0};
+                        const auto point = [&](float t, float side) {
+                            const float width = .027F + .103F * std::sin(t * 2.46F);
+                            return (.065F + .241F * t - .046F * side * side * t) * u
+                                   + (.136F * t * t + width * side) * v + glm::vec3{0, 0, .021F};
+                        };
+                        for (int j = 0; j < 12; ++j)
+                        {
+                            const float a0 = j / 12.F, a1 = (j + 1) / 12.F;
+                            for (float k : {-1.F, 0.F})
+                                stroke(point(a0, k), point(a1, k), point(a1, k + 1), point(a0, k + 1));
+                        }
+                    }
+                    turn(decal, {}, {{.094F, .02F}, {.094F, .028F}, {0, .028F}}, enamel, 24);
+                    turn(decal, {}, {{.061F, .028F}, {.055F, .04F}, {0, .04F}}, brass, 20);
+                } else if (name == "bridge")
                 {
-                    rect(decal, x, 0, .08F, .57F, paint);
-                    rect(decal, x, -.29F, .19F, .06F, paint);
-                }
-            } else if (decal_marks[i] == "pump")
-            {
-                for (int j = 0; j < 24; ++j)
+                    for (float s : {-1.F, 1.F})
+                    {
+                        rect(decal, s * .27F, -.049F, .086F, .144F, cream, 22, .022F);
+                        rect(decal, s * .275F, .035F, .129F, .044F, cream, 22, .023F);
+                        const glm::vec3 a{s * .233F, .028F, .024F}, b{s * .035F, .229F, .024F};
+                        const glm::vec3 h{0, .074F, 0};
+                        if (s > 0)
+                            stroke(b, a, a + h, b + h);
+                        else
+                            stroke(a, b, b + h, a + h);
+                    }
+                    for (float y : {-.177F, -.262F})
+                    {
+                        const float span = y > -.2F ? .31F : .231F;
+                        const auto wave = [&](int j, float dy) {
+                            const float x = span * (j / 24.F - 1);
+                            return glm::vec3{x, y + .023F * std::cos(x * 29.F) + dy, .022F};
+                        };
+                        for (int j = 0; j < 48; ++j)
+                            stroke(wave(j, 0), wave(j + 1, 0), wave(j + 1, .036F), wave(j, .036F));
+                    }
+                } else
                 {
-                    const float a = j * .2617994F, b = a + .2617994F;
-                    const glm::vec3 u{std::cos(a), std::sin(a), 0}, v{std::cos(b), std::sin(b), 0};
-                    face(decal, .19F * u, .28F * u, .28F * v, paint, 22);
-                    face(decal, .19F * u, .28F * v, .19F * v, paint, 22);
+                    const glm::vec3 hub{-.052F, -.037F, 0};
+                    turn(
+                        decal,
+                        hub,
+                        {{.26F, .017F}, {.26F, .025F}, {.191F, .025F}, {.191F, .017F}},
+                        {.88F, .82F, .65F},
+                        40
+                    );
+                    rect(decal, .091F, .186F, .29F, .075F, cream, 22, .027F);
+                    rect(decal, .251F, .186F, .037F, .142F, cream, 22, .028F);
+                    rect(decal, -.052F, -.294F, .306F, .041F, cream, 22, .027F);
+                    const auto drop = [&](int j) {
+                        const float a = glm::radians(145.F + 250.F * j / 24.F);
+                        return hub + glm::vec3{.096F * std::cos(a), .096F * std::sin(a) - .041F, .028F};
+                    };
+                    for (int j = 0; j < 24; ++j)
+                        face(decal, hub + glm::vec3{0, .154F, .028F}, drop(j), drop(j + 1), cream, 22);
                 }
-                rect(decal, .22F, .23F, .44F, .10F, paint);
-                rect(decal, 0, -.31F, .54F, .09F, paint);
-                face(decal, {-.08F, -.12F, 0}, {.13F, 0, 0}, {-.08F, .12F, 0}, paint, 22);
             } else
             {
                 // Seven-segment stencils keep sector numbers legible without an image/font dependency.

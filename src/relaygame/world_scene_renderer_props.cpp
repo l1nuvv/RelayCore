@@ -173,6 +173,109 @@ namespace RelayGame
             }
         }
 
+        // Parts use the mounting plate width as their unit. The operator faces local +Z.
+        using Finish = RelayCore::SurfaceMaterial;
+        constexpr glm::vec3 exposed{.62F, .57F, .46F};
+        void quad(
+            CpuColorMeshData& mesh,
+            glm::vec3 a,
+            glm::vec3 b,
+            glm::vec3 c,
+            glm::vec3 d,
+            glm::vec3 tint,
+            Finish finish = Finish::Metal
+        )
+        {
+            triangle(mesh, a, b, c, tint, static_cast<float>(finish));
+            triangle(mesh, a, c, d, tint, static_cast<float>(finish));
+        }
+
+        // A rolled rim catches light around the enamel cover. Chips follow the lip, not the centre.
+        void casting(
+            CpuColorMeshData& mesh,
+            glm::vec3 center,
+            glm::vec3 size,
+            float r,
+            glm::vec3 paint,
+            Finish finish = Finish::Metal
+        )
+        {
+            const auto half = size * .5F;
+            const float bevel = std::min({.022F, r * .55F, half.z * .7F});
+            const auto edge = [&](int i, float z, float inset) {
+                i %= 20;
+                const int q = i / 5;
+                const float a = glm::half_pi<float>() * (q + (i % 5) * .25F);
+                return center
+                       + glm::vec3{
+                           (q == 0 || q == 3 ? 1.F : -1.F) * (half.x - r) + (r - inset) * std::cos(a),
+                           (q < 2 ? 1.F : -1.F) * (half.y - r) + (r - inset) * std::sin(a),
+                           z
+                       };
+            };
+            for (int i = 0; i < 20; ++i)
+            {
+                const auto a = edge(i, -half.z, 0), b = edge(i + 1, -half.z, 0);
+                const auto c = edge(i, half.z - bevel, 0), d = edge(i + 1, half.z - bevel, 0);
+                const auto e = edge(i, half.z, bevel), f = edge(i + 1, half.z, bevel);
+                quad(mesh, a, b, d, c, paint * .78F, finish);
+                quad(mesh, c, d, f, e, paint * 1.16F, finish);
+                triangle(mesh, center + glm::vec3{0, 0, half.z}, e, f, paint, static_cast<float>(finish));
+                triangle(mesh, center - glm::vec3{0, 0, half.z}, b, a, paint * .72F, static_cast<float>(finish));
+                if (finish != Finish::Metal)
+                    continue;
+                const auto outward = .0015F * glm::normalize(glm::cross(d - c, e - c));
+                const int count = static_cast<int>(glm::length(d - c) * 12.F);
+                for (int n = 0; n < count; ++n)
+                {
+                    const float wear = std::abs(std::sin(17.13F * n + 4.95F * i + size.y * 43.2F));
+                    if (wear < .56F)
+                        continue;
+                    const float t = (n + .57F * wear) / count;
+                    const auto p = glm::mix(c, d, t) + outward;
+                    const auto width = (d - c) * ((wear - .5F) * .52F / count);
+                    triangle(
+                        mesh,
+                        p,
+                        p + width,
+                        glm::mix(p, glm::mix(e, f, t) + outward, wear * .72F),
+                        exposed,
+                        static_cast<float>(finish)
+                    );
+                }
+            }
+        }
+
+        // Chamfered turned stock, including hex nuts and cross shafts.
+        void stock(
+            CpuColorMeshData& mesh,
+            glm::vec3 base,
+            float radius,
+            float length,
+            glm::vec3 tint,
+            glm::vec3 axis = {0, 0, 1},
+            int sides = 16,
+            Finish finish = Finish::Metal
+        )
+        {
+            const auto u = axis.z == 1.F ? glm::vec3{1, 0, 0} : glm::vec3{0, 0, 1};
+            const auto v = glm::cross(axis, u);
+            const auto ray = [&](int i) {
+                const float a = glm::two_pi<float>() * i / sides;
+                return u * std::cos(a) + v * std::sin(a);
+            };
+            const auto end = base + axis * length;
+            const auto shoulder = end - axis * std::min(length * .34F, radius * .16F);
+            for (int j = 0; j < sides; ++j)
+            {
+                const auto a = radius * ray(j), b = radius * ray(j + 1);
+                quad(mesh, base + a, base + b, shoulder + b, shoulder + a, tint, finish);
+                quad(mesh, shoulder + a, shoulder + b, end + b * .87F, end + a * .87F, tint * 1.18F, finish);
+                triangle(mesh, end, end + a * .87F, end + b * .87F, tint, static_cast<float>(finish));
+                triangle(mesh, base, base + b, base + a, tint * .8F, static_cast<float>(finish));
+            }
+        }
+
         void disk(CpuColorMeshData& mesh, glm::vec3 center, float radius, float depth, glm::vec3 color)
         {
             CpuColorMeshData part;
@@ -473,20 +576,8 @@ namespace RelayGame
         {
             // One local unit is the width of the mounting plate. +Z faces the operator.
             using P = PanelPresentation;
-            constexpr glm::vec3 black{.095F, .10F, .095F}, steel{.38F, .41F, .4F}, brass{.72F, .49F, .22F},
-                ivory{.88F, .8F, .63F}, ochre{.92F, .58F, .105F}, green{.18F, .30F, .24F};
-            const auto roundPart =
-                [](CpuColorMeshData& mesh, glm::vec3 center, float radius, float depth, glm::vec3 tint) {
-                    const auto first = mesh.vertices.size();
-                    disk(mesh, center, radius, depth, tint);
-                    for (auto i = first; i < mesh.vertices.size(); ++i)
-                    {
-                        auto& v = mesh.vertices[i];
-                        v.position.y = center.y + (v.position.y - center.y) / .74F;
-                        v.normal.y *= .74F;
-                        v.normal = glm::normalize(v.normal);
-                    }
-                };
+            constexpr glm::vec3 iron{.19F, .20F, .19F}, black{.095F, .10F, .095F}, steel{.38F, .41F, .4F},
+                brass{.72F, .49F, .22F}, ivory{.88F, .8F, .63F}, ochre{.92F, .58F, .105F}, green{.18F, .30F, .24F};
             for (auto style : panel_presentations_)
             {
                 if (style < P::Rotary)
@@ -495,89 +586,188 @@ namespace RelayGame
                 if (control.body.cpu_data())
                     continue;
                 CpuColorMeshData body, handle;
-                const float w = style == P::Rocker ? .46F : style == P::Starter ? .76F : 1.F;
-                const float h = style == P::Rotary ? .85F : 1.22F;
-                box(body, {0, 0, -.04F}, {w, h, .28F}, style == P::Breaker ? green : steel);
-                for (float sign : {-1.F, 1.F})
-                    for (float y : {-1.F, 1.F})
-                        roundPart(body, {sign * (w * .5F - .062F), y * (h * .5F - .062F), .1F}, .033F, .025F, black);
-                box(body, {0, .30F, .132F}, {.31F, .12F, .066F}, black);
-                if (style == P::Rotary)
+                constexpr glm::vec3 xAxis{1, 0, 0}, yAxis{0, 1, 0}, zAxis{0, 0, 1}, copper{.78F, .42F, .21F};
+                const bool rotary = style == P::Rotary;
+                const float w = rotary ? 1.68F : style == P::Rocker ? .46F : style == P::Starter ? .78F : 1.F;
+                const float h = rotary ? .88F : 1.22F;
+                const auto paint = rotary                ? glm::vec3{.35F, .44F, .47F}
+                                   : style == P::Breaker ? glm::vec3{.28F, .32F, .21F}
+                                                         : steel;
+                const auto bolt = [&](glm::vec3 at) {
+                    stock(body, at, .047F, .012F, iron, zAxis, 10);
+                    stock(body, at + .011F * zAxis, .034F, .026F, exposed, zAxis, 6);
+                };
+                if (style != P::Valve)
                 {
-                    control.pivot = {0, -.075F, .211F};
-                    roundPart(body, {0, -.075F, .1F}, .326F, .065F, brass);
-                    roundPart(body, {0, -.075F, .165F}, .30F, .05F, black);
+                    casting(body, {0, 0, -.107F}, {w + .045F, h + .045F, .19F}, .058F, iron);
+                    casting(body, {0, 0, .036F}, {w, h, .128F}, rotary ? .22F : .062F, paint);
+                    for (float side : {-1.F, 1.F})
+                    {
+                        for (float y : {-1.F, 1.F})
+                            bolt(
+                                {side * (w * .5F - (rotary ? .128F : .072F)),
+                                 y * (h * .5F - (rotary ? .119F : .073F)),
+                                 .10F}
+                            );
+                        const float x = side * w * .28F;
+                        stock(body, {x, -h * .5F - .12F, -.026F}, .047F, .17F, iron, yAxis, 12, Finish::Rubber);
+                        stock(body, {x, -h * .5F - .12F, -.192F}, .047F, .17F, iron, zAxis, 12, Finish::Rubber);
+                        stock(body, {x, -h * .5F - .07F, -.026F}, .068F, .076F, brass, yAxis, 6);
+                    }
+                }
+                casting(body, {0, style == P::Bridge ? .51F : .30F, .132F}, {.31F, .12F, .066F}, .024F, black);
+                if (rotary)
+                {
+                    control.pivot = {.399F, -.056F, .21F};
+                    stock(body, {-.389F, 0, .098F}, .368F, .057F, iron, zAxis, 32);
+                    stock(body, {.399F, -.056F, .10F}, .28F, .072F, brass, zAxis, 32);
+                    stock(body, {.399F, -.056F, .17F}, .249F, .057F, black, zAxis, 32);
                     for (int j = -3; j <= 3; ++j)
                     {
-                        const float a = j * .36F;
-                        roundPart(body, {.266F * std::sin(a), -.075F + .266F * std::cos(a), .215F}, .016F, .01F, ivory);
+                        const float a = j * .395F;
+                        stock(
+                            body,
+                            {.399F + .315F * std::sin(a), -.056F + .315F * std::cos(a), .1F},
+                            j == 0 ? .027F : .018F,
+                            .009F,
+                            ivory,
+                            zAxis,
+                            10,
+                            Finish::Matte
+                        );
                     }
-                    roundPart(handle, {}, .207F, .13F, {.19F, .16F, .14F});
-                    box(handle, {0, .015F, .16F}, {.095F, .39F, .11F}, ivory);
-                    box(handle, {0, .15F, .22F}, {.032F, .08F, .012F}, black);
-                    for (float x : {-.40F, .40F})
-                        for (int j = 0; j < 5; ++j)
-                            box(body, {x, j * .093F - .21F, .115F}, {.12F, .035F, .035F}, black);
+                    stock(handle, {}, .21F, .137F, {.18F, .134F, .11F}, zAxis, 28, Finish::Rubber);
+                    casting(handle, {0, .015F, .152F}, {.113F, .403F, .139F}, .048F, ivory, Finish::Matte);
+                    casting(handle, {0, .152F, .222F}, {.028F, .076F, .009F}, .009F, black);
                 } else if (style == P::Bridge)
                 {
-                    control.pivot = {0, -.10F, .28F};
-                    for (float x : {-.24F, .24F})
+                    control.pivot = {0, -.088F, .234F};
+                    for (float x : {-.26F, .26F})
                     {
-                        box(body, {x, -.1F, .195F}, {.085F, .84F, .19F}, black);
-                        for (int j = -5; j <= 5; ++j)
+                        casting(body, {x, -.09F, .14F}, {.136F, .94F, .088F}, .038F, iron);
+                        const auto arc = [&](int step, float r, float dx) {
+                            const float a = glm::radians((step - 18) * 4.F);
+                            return glm::vec3{x + dx, -.09F + r * std::sin(a), .155F + r * std::cos(a)};
+                        };
+                        for (int i = 0; i < 36; ++i)
                         {
-                            const float y = j * .072F;
-                            box(body, {x, y - .1F, .29F}, {.08F, .065F, .32F - 1.7F * y * y}, steel);
+                            const float r = i % 4 == 1 ? .38F : .43F;
+                            for (float dx : {-.037F, .037F})
+                            {
+                                const auto a = arc(i, .30F, dx), b = arc(i + 1, .30F, dx), c = arc(i + 1, r, dx),
+                                           d = arc(i, r, dx);
+                                if (dx < 0)
+                                    quad(body, a, d, c, b, steel);
+                                else
+                                    quad(body, a, b, c, d, steel);
+                            }
+                            const auto band = [&](int l, float r1, int k, float r2, glm::vec3 tint) {
+                                quad(
+                                    body,
+                                    arc(l, r1, -.037F),
+                                    arc(l, r1, .037F),
+                                    arc(k, r2, .037F),
+                                    arc(k, r2, -.037F),
+                                    tint
+                                );
+                            };
+                            band(i, r, i + 1, r, exposed);
+                            band(i + 1, .30F, i, .30F, iron);
+                            const float next = i == 35 ? .30F : i % 4 == 0 ? .38F : .43F;
+                            if (next != r)
+                                band(i + 1, r, i + 1, next, steel);
+                            if (i == 0)
+                                band(0, .30F, 0, r, steel);
                         }
-                        box(body, {x, -.1F, .46F}, {.105F, .11F, .065F}, brass);
+                        for (float y : {-.442F, .262F})
+                            casting(body, {x, y, .228F}, {.078F, .090F, .137F}, .013F, steel);
+                        for (float y : {-.512F, .332F})
+                            bolt({x, y, .184F});
+                        stock(body, {x - .055F, -.088F, .234F}, .123F, .11F, iron, xAxis);
                     }
-                    box(body, control.pivot, {.55F, .12F, .12F}, steel);
-                    box(handle, {0, 0, .36F}, {.095F, .095F, .74F}, steel);
-                    box(handle, {0, 0, .72F}, {.75F, .145F, .14F}, ochre);
-                    for (float x : {-.39F, .39F})
-                        box(handle, {x, 0, .72F}, {.04F, .15F, .15F}, black);
+                    stock(body, {-.383F, -.088F, .234F}, .062F, .766F, exposed, xAxis);
+                    stock(handle, {-.105F, 0, 0}, .115F, .21F, brass, xAxis);
+                    casting(handle, {0, 0, .441F}, {.105F, .088F, .772F}, .021F, steel);
+                    stock(handle, {-.398F, 0, .815F}, .096F, .796F, ochre, xAxis, 24);
+                    for (float x : {-.427F, .397F})
+                        stock(handle, {x, 0, .815F}, .098F, .03F, iron, xAxis);
                 } else if (style == P::Breaker)
                 {
-                    control.pivot = {0, -.32F, .285F};
-                    box(body, {0, -.12F, .121F}, {.85F, .69F, .05F}, black);
+                    control.pivot = {0, -.32F, .347F};
+                    casting(body, {0, -.12F, .118F}, {.86F, .715F, .047F}, .04F, black);
+                    for (float x : {-.444F, .444F})
+                        casting(body, {x, -.113F, .21F}, {.048F, .784F, .232F}, .019F, green);
                     for (float x : {-.265F, 0.F, .265F})
                     {
                         for (float y : {-.32F, .122F})
                         {
-                            roundPart(body, {x, y, .145F}, .087F, .09F, ivory);
-                            roundPart(body, {x, y, .235F}, .062F, .057F, brass);
+                            stock(body, {x, y, .139F}, .074F, .16F, ivory, zAxis, 16, Finish::Tile);
+                            for (int i = 0; i < 3; ++i)
+                                stock(body, {x, y, .154F + i * .046F}, .103F, .032F, ivory, zAxis, 20, Finish::Tile);
+                            stock(body, {x, y, .294F}, .073F, .038F, brass, zAxis, 8);
+                            for (float s : {-.054F, .054F})
+                                box(body, {x + s, y, .352F}, {.022F, .094F, .086F}, copper);
                         }
-                        box(handle, {x, .22F, 0}, {.065F, .48F, .05F}, {.75F, .38F, .17F});
-                        box(handle, {x, .43F, .08F}, {.05F, .05F, .16F}, steel);
+                        casting(handle, {x, .22F, 0}, {.078F, .501F, .055F}, .018F, copper);
+                        stock(handle, {x, 0, .027F}, .048F, .03F, brass, zAxis, 6);
+                        stock(handle, {x, .43F, 0}, .031F, .174F, steel);
                     }
-                    box(handle, {0, .43F, .18F}, {.78F, .094F, .093F}, black);
+                    stock(handle, {-.406F, .43F, .176F}, .063F, .812F, {.16F, .122F, .107F}, xAxis, 20, Finish::Rubber);
                 } else if (style == P::Valve)
                 {
-                    roundPart(body, {}, .27F, .25F, green);
-                    roundPart(body, {0, 0, .25F}, .17F, .10F, brass);
-                    // The rotating rim and spindle are driven by the bypass handwheel effect.
-                    control.pivot = {0, 0, .35F};
-                    roundPart(handle, {}, .075F, .066F, steel);
+                    stock(body, {0, 0, -.18F}, .271F, .429F, green, zAxis, 24);
+                    stock(body, {0, 0, .206F}, .20F, .125F, brass, zAxis, 8);
+                    for (float x : {-.94F, .18F})
+                    {
+                        stock(body, {x, 0, -.01F}, .133F, .76F, green, xAxis, 20);
+                        const float f = x + .334F;
+                        stock(body, {f, 0, -.01F}, .239F, .132F, green, xAxis, 24);
+                        stock(body, {f + .058F, 0, -.01F}, .242F, .015F, iron, xAxis, 24);
+                        for (int j = 0; j < 8; ++j)
+                        {
+                            const float a = j * (glm::pi<float>() * .25F);
+                            stock(
+                                body,
+                                {f - .025F, .195F * std::cos(a), .195F * std::sin(a) - .01F},
+                                .032F,
+                                .18F,
+                                exposed,
+                                xAxis,
+                                6
+                            );
+                        }
+                    }
+                    stock(body, {0, .20F, 0}, .049F, .6F, brass, yAxis);
+                    stock(body, {0, .55F, 0}, .081F, .109F, brass, yAxis, 6);
+                    control.pivot = {0, 0, .326F};
+                    stock(handle, {}, .087F, .089F, steel);
                 } else if (style == P::Emergency)
                 {
-                    box(body, {0, -.115F, .16F}, {.81F, .72F, .13F}, ochre);
+                    casting(body, {0, -.115F, .16F}, {.81F, .72F, .13F}, .12F, ochre);
                     control.pivot = {0, -.115F, .22F};
-                    roundPart(handle, {}, .125F, .14F, black);
-                    roundPart(handle, {0, 0, .14F}, .29F, .17F, {.81F, .085F, .04F});
+                    stock(handle, {}, .125F, .14F, black);
+                    stock(handle, {0, 0, .14F}, .29F, .17F, {.81F, .085F, .04F});
                 } else
                 {
                     const bool narrow = style == P::Rocker;
-                    control.pivot = {0, -.122F, .20F};
+                    control.pivot = {0, -.122F, narrow ? .266F : .20F};
                     box(body, {0, -.122F, .14F}, {narrow ? .33F : .62F, .66F, .09F}, black);
                     for (float side : {-1.F, 1.F})
-                        box(body,
-                            {side * (narrow ? .15F : .29F), -.122F, .222F},
-                            {.045F, .64F, .215F},
-                            narrow ? steel : ochre);
-                    box(handle,
+                        casting(
+                            body,
+                            {side * (narrow ? .15F : .29F), -.122F, narrow ? .18F : .222F},
+                            {.045F, .64F, narrow ? .13F : .215F},
+                            .018F,
+                            narrow ? steel : ochre
+                        );
+                    casting(
+                        handle,
                         {0, 0, .055F},
-                        {narrow ? .22F : .47F, narrow ? .55F : .30F, .14F},
-                        narrow ? ivory : green);
+                        {narrow ? .22F : .47F, narrow ? .55F : .30F, narrow ? .22F : .14F},
+                        narrow ? .043F : .054F,
+                        narrow ? ivory : green,
+                        Finish::Matte
+                    );
                     if (!narrow)
                         for (int j = -1; j <= 1; ++j)
                             box(handle, {0, j * .061F, .131F}, {.34F, .022F, .014F}, ivory);

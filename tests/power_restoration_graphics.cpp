@@ -2166,6 +2166,10 @@ int main(int argc, char** argv)
                     (void) render((state + "-" + room + ".bmp").c_str(), eye, aim, combat.turrets);
                 };
                 view("main", {14.3F, 1.56F, 20.32F}, {14.3F, 1.6F, 21.76F});
+                view("exhaust", {10.21F, 1.59F, 21.05F}, {10, 1.5F, 21.75F});
+                view("lever", {10.97F, 1.64F, 20.99F}, {11.31F, 1.5F, 21.72F});
+                view("lock", {2.32F, 1.48F, 4.F}, {2.1F, 1.4F, 4.76F});
+                view("valve", {7.47F, -1.90F, 32.49F}, {8.44F, -2.07F, 32.7F});
                 view("controls", {11.04F, 1.63F, 20.18F}, {10.82F, 1.62F, 21.76F});
                 view("switch", {11.55F, 1.63F, 18.25F}, {11.9F, 1.65F, 22});
                 view("hall", {-5.0F, 1.65F, 31.3F}, {-8.7F, 1.75F, 32.7F});
