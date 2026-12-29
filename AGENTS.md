@@ -6,7 +6,8 @@ Windows 11, C++20, MSVC/CMake presets, Ninja, vcpkg, CLion. SDL3 and direct Vulk
 
 - Work solo unless the user requests delegation. Leave model and effort to the user. Reviews and analysis are read-only. For implementation carry the requested outcome through verification and local commit. Resolve routine choices from the project, ask about material ambiguity and honor explicit approval points.
 - For direction or milestone work, find the ID in the [single roadmap](docs/PLAYABLE_SLICE_ROADMAP.md). It owns order, status, dependencies and acceptance. Follow only the relevant evidence link. Update the existing row briefly with status, result and open gates. Extend linked evidence only when it is needed to reproduce a result or assess acceptance. An old plan, example or pending gate gives no authorization to expand scope.
-- For design start with [game and world](docs/GAMEPLAY_PLAN.md). For implementation choose one owner from the [task index](docs/README.md) or go directly to the known code. Prefer current source, presets, test registrations and runtime evidence. Confirm defects before changing behavior. Keep technical checks, player observations, author decisions and measurements distinct.
+- Start mechanics and encounters with [game vision](docs/GAMEPLAY_PLAN.md). For missions and levels check [campaign beats](docs/CAMPAIGN_NARRATIVE.md). For enemies, equipment and spaces check [world rules](docs/WORLD_LORE.md), then [art direction](docs/ART_DIRECTION.md) for models and sensory cues. Keep proposals separate from [established canon](docs/GAMEPLAY_PLAN.md#установлено-игрой-и-авторскими-решениями).
+- For implementation choose one owner from the [task index](docs/README.md) or go directly to the known code. Prefer current source, presets, test registrations and runtime evidence. Confirm defects before changing behavior. Keep technical checks, player observations, author decisions and measurements distinct.
 
 ## Context and tool use
 

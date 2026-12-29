@@ -9,6 +9,7 @@
 | Задача | Где принимается решение | Как выполнить или проверить |
 | --- | --- | --- |
 | Запуск, ввод и маршруты | [Быстрый старт и управление](../README.md) | [Инструкция игроку без решения](PLAYTEST_GUIDE.txt) |
+| Сюжет, новая миссия, устройство мира | [Замысел и границы канона](GAMEPLAY_PLAN.md#границы-лора-и-решения-автора) | [Мир и реле](WORLD_LORE.md), [сценарий восьми глав](CAMPAIGN_NARRATIVE.md) — предложения автору |
 | Бой, исследование, новая встреча | [Игра и мир](GAMEPLAY_PLAN.md), [граница канона](GAMEPLAY_PLAN.md#границы-лора-и-решения-автора) | [Оружие и попадания](../.agents/skills/relaycore-combat/SKILL.md), [поведение противников](../.agents/skills/relaycore-enemy-ai/SKILL.md), [плейтест](../.agents/skills/relaycore-playtest/SKILL.md), [дизайнерские источники](DESIGN_REFERENCES.md) |
 | Помещение, противник, предмет, звук | [Назначение в мире](GAMEPLAY_PLAN.md#логика-помещений-и-предметов), [семейство модели](ART_DIRECTION.md#семейства-моделей) | [Art direction](../.agents/skills/relaycore-art-direction/SKILL.md), [приёмка в игре](ART_DIRECTION.md#художественная-приёмка) |
 | Создать и поставить модель | [Модели и импорт](MODEL_ASSETS.md), [коллизия](COLLISION_ASSETS.md) | [Правила авторинга](AGENT_TASK_GUIDE.md#authored-content-and-assets), [Blender](../.agents/skills/relaycore-blender/SKILL.md) для формы, [Assets](../.agents/skills/relaycore-assets/SKILL.md) для поставки, [источники](ASSET_SOURCES.md) для внешних ресурсов |
