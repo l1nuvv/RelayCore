@@ -21,14 +21,22 @@ namespace RelayCore::render
 {
     struct IrradianceProbeVolume;
     struct ReflectionProbe;
-}
+} // namespace RelayCore::render
 namespace RelayGame
 {
     enum class PanelPresentation : std::uint8_t {
         Door,
         Isolator,
         Start,
-        Instrument
+        Instrument,
+        Rotary,
+        Bridge,
+        Starter,
+        Breaker,
+        Rocker,
+        Valve,
+        Emergency,
+        Count
     };
 
     struct WorldLocalLight {

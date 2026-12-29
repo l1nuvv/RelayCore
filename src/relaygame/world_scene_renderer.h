@@ -250,6 +250,12 @@ namespace RelayGame
         RelayCore::render::StaticColorMesh panel_mesh_{};
         std::array<std::shared_ptr<const RelayCore::render::ModelAsset>, 2> door_models_;
         std::array<std::shared_ptr<const RelayCore::render::ModelAsset>, 4> panel_models_;
+        struct Control {
+            RelayCore::render::StaticColorMesh body, handle;
+            glm::vec3 pivot{};
+        };
+        std::array<Control, static_cast<std::size_t>(PanelPresentation::Count)> controls_;
+        std::array<RelayCore::render::StaticColorMesh, 5> pilot_lights_;
         std::vector<PanelPresentation> panel_presentations_;
         std::vector<std::optional<float>> pickup_surfaces_;
         RelayCore::render::StaticColorMesh scientist_thigh_mesh_{};

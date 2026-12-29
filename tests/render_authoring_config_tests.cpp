@@ -68,10 +68,22 @@ TEST_CASE("interactive panel presentation preserves authored roles and rejects u
         == std::
             vector{PanelPresentation::Start, PanelPresentation::Door, PanelPresentation::Isolator, PanelPresentation::Instrument}
     );
+    for (const auto [style, expected] :
+         {std::pair{"rotary", PanelPresentation::Rotary},
+          std::pair{"bridge", PanelPresentation::Bridge},
+          std::pair{"starter", PanelPresentation::Starter},
+          std::pair{"breaker", PanelPresentation::Breaker},
+          std::pair{"rocker", PanelPresentation::Rocker},
+          std::pair{"valve", PanelPresentation::Valve},
+          std::pair{"emergency", PanelPresentation::Emergency}})
+    {
+        level.entities[0].properties["panel_style"] = style;
+        CHECK(prepare().panel_presentations[0] == expected);
+    }
     level.entities[0].properties["panel_style"] = "strat";
     CHECK_THROWS_WITH_AS(
         prepare(),
-        doctest::Contains("gameplay_entity #0: panel_style must be door, isolator, start or instrument; got 'strat'"),
+        doctest::Contains("gameplay_entity #0: unknown panel_style; got 'strat'"),
         std::runtime_error
     );
 }

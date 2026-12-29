@@ -184,6 +184,13 @@ namespace RelayGame
               &dust_mesh_,
               &casing_mesh_})
             add_mesh(*mesh);
+        for (const auto& control : controls_)
+        {
+            add_mesh(control.body);
+            add_mesh(control.handle);
+        }
+        for (const auto& light : pilot_lights_)
+            add_mesh(light);
         for (const auto& mesh : arcs_)
             add_mesh(mesh);
         for (const auto& mesh : containment_meshes_)
@@ -664,6 +671,8 @@ namespace RelayGame
         door_guide_mesh_ = RelayCore::render::StaticColorMesh{};
         door_models_ = {};
         panel_models_ = {};
+        controls_ = {};
+        pilot_lights_ = {};
         panel_presentations_.clear();
         pickup_surfaces_.clear();
         panel_mesh_ = RelayCore::render::StaticColorMesh{};

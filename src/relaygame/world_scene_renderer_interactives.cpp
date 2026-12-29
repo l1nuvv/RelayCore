@@ -624,6 +624,53 @@ namespace RelayGame
                             && static_cast<std::size_t>(usable.authored_entity_index) < panel_presentations_.size()
                         ? panel_presentations_[static_cast<std::size_t>(usable.authored_entity_index)]
                         : PanelPresentation::Door;
+                using P = PanelPresentation;
+                if (presentation >= P::Rotary)
+                {
+                    const auto& control = controls_[static_cast<std::size_t>(presentation)];
+                    model[1] *= .75F;
+                    model[2] *= glm::length(glm::vec3{model[0]});
+                    auto handle = glm::translate(model, control.pivot);
+                    const auto tilt = [&](float degrees) {
+                        return glm::rotate(handle, glm::radians(degrees), {1, 0, 0});
+                    };
+                    if (presentation == P::Bridge)
+                        handle = tilt(success ? 36.F : -36.F);
+                    else if (presentation == P::Breaker)
+                        handle = tilt(success ? 0.F : 56.F);
+                    else if (presentation == P::Rotary)
+                        handle = glm::rotate(handle, glm::radians(success ? -60.F : 60.F), {0, 0, 1});
+                    else if (presentation == P::Rocker)
+                        handle = tilt(feedback ? 17.F : -17.F);
+                    else if (success && (presentation == P::Starter || presentation == P::Emergency))
+                        handle = glm::translate(handle, {0, 0, -.068F});
+                    const auto submit = [&](const auto& mesh, const glm::mat4& transform) {
+                        if (!camera_visible)
+                        {
+                            shadow_casters_.push(mesh, transform);
+                            return;
+                        }
+                        ++diagnostics_.usable_draw_calls;
+                        record_render_draw(RenderPass::Opaque, mesh_triangle_count(mesh));
+                        render_queue_.push(mesh, transform, RenderPass::Opaque);
+                    };
+                    submit(control.body, model);
+                    submit(control.handle, handle);
+                    if (camera_visible)
+                    {
+                        const auto lamp = success                                      ? 3
+                                          : warning                                    ? 4
+                                          : (usable.locked || !usable.requirement_met) ? 1
+                                          : focused                                    ? 2
+                                                                                       : 0;
+                        submit(pilot_lights_[lamp], model);
+                        if (feedback)
+                            ++diagnostics_.feedback_draw_calls;
+                        if (focused)
+                            ++diagnostics_.highlight_draw_calls;
+                    }
+                    continue;
+                }
                 const auto& housing = *panel_models_[static_cast<std::size_t>(presentation)];
                 queue_interactive_model(housing, model, camera_visible);
                 if (!camera_visible)

@@ -187,10 +187,23 @@ namespace RelayGame
                     presentation = PanelPresentation::Start;
                 else if (*style == "instrument")
                     presentation = PanelPresentation::Instrument;
+                else if (*style == "rotary")
+                    presentation = PanelPresentation::Rotary;
+                else if (*style == "bridge")
+                    presentation = PanelPresentation::Bridge;
+                else if (*style == "starter")
+                    presentation = PanelPresentation::Starter;
+                else if (*style == "breaker")
+                    presentation = PanelPresentation::Breaker;
+                else if (*style == "rocker")
+                    presentation = PanelPresentation::Rocker;
+                else if (*style == "valve")
+                    presentation = PanelPresentation::Valve;
+                else if (*style == "emergency")
+                    presentation = PanelPresentation::Emergency;
                 else
                     throw std::runtime_error(
-                        "gameplay_entity #" + std::to_string(index)
-                        + ": panel_style must be door, isolator, start or instrument; got '" + *style + "'"
+                        "gameplay_entity #" + std::to_string(index) + ": unknown panel_style; got '" + *style + "'"
                     );
             }
         }

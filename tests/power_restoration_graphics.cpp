@@ -2165,6 +2165,8 @@ int main(int argc, char** argv)
                 const auto view = [&](const char* room, glm::vec3 eye, glm::vec3 aim) {
                     (void) render((state + "-" + room + ".bmp").c_str(), eye, aim, combat.turrets);
                 };
+                view("main", {14.3F, 1.56F, 20.32F}, {14.3F, 1.6F, 21.76F});
+                view("controls", {11.04F, 1.63F, 20.18F}, {10.82F, 1.62F, 21.76F});
                 view("switch", {11.55F, 1.63F, 18.25F}, {11.9F, 1.65F, 22});
                 view("hall", {-5.0F, 1.65F, 31.3F}, {-8.7F, 1.75F, 32.7F});
                 view("filter", {1.42F, -1.97F, 25.5F}, {2.47F, -2.05F, 28.7F});

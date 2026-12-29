@@ -2,6 +2,7 @@
 #include "relaycore/world/surface_material_utils.h"
 #include "relaygame/world_scene_renderer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
@@ -469,6 +470,143 @@ namespace RelayGame
         actuator(panel_highlight_mesh_, {0.98F, 0.67F, 0.22F}, 1);
         actuator(panel_success_mesh_, {0.26F, 0.70F, 0.38F}, 2, true);
         actuator(panel_warning_mesh_, {0.86F, 0.22F, 0.10F}, 0);
+        {
+            // One local unit is the width of the mounting plate. +Z faces the operator.
+            using P = PanelPresentation;
+            constexpr glm::vec3 black{.095F, .10F, .095F}, steel{.38F, .41F, .4F}, brass{.72F, .49F, .22F},
+                ivory{.88F, .8F, .63F}, ochre{.92F, .58F, .105F}, green{.18F, .30F, .24F};
+            const auto roundPart =
+                [](CpuColorMeshData& mesh, glm::vec3 center, float radius, float depth, glm::vec3 tint) {
+                    const auto first = mesh.vertices.size();
+                    disk(mesh, center, radius, depth, tint);
+                    for (auto i = first; i < mesh.vertices.size(); ++i)
+                    {
+                        auto& v = mesh.vertices[i];
+                        v.position.y = center.y + (v.position.y - center.y) / .74F;
+                        v.normal.y *= .74F;
+                        v.normal = glm::normalize(v.normal);
+                    }
+                };
+            for (auto style : panel_presentations_)
+            {
+                if (style < P::Rotary)
+                    continue;
+                auto& control = controls_[static_cast<std::size_t>(style)];
+                if (control.body.cpu_data())
+                    continue;
+                CpuColorMeshData body, handle;
+                const float w = style == P::Rocker ? .46F : style == P::Starter ? .76F : 1.F;
+                const float h = style == P::Rotary ? .85F : 1.22F;
+                box(body, {0, 0, -.04F}, {w, h, .28F}, style == P::Breaker ? green : steel);
+                for (float sign : {-1.F, 1.F})
+                    for (float y : {-1.F, 1.F})
+                        roundPart(body, {sign * (w * .5F - .062F), y * (h * .5F - .062F), .1F}, .033F, .025F, black);
+                box(body, {0, .30F, .132F}, {.31F, .12F, .066F}, black);
+                if (style == P::Rotary)
+                {
+                    control.pivot = {0, -.075F, .211F};
+                    roundPart(body, {0, -.075F, .1F}, .326F, .065F, brass);
+                    roundPart(body, {0, -.075F, .165F}, .30F, .05F, black);
+                    for (int j = -3; j <= 3; ++j)
+                    {
+                        const float a = j * .36F;
+                        roundPart(body, {.266F * std::sin(a), -.075F + .266F * std::cos(a), .215F}, .016F, .01F, ivory);
+                    }
+                    roundPart(handle, {}, .207F, .13F, {.19F, .16F, .14F});
+                    box(handle, {0, .015F, .16F}, {.095F, .39F, .11F}, ivory);
+                    box(handle, {0, .15F, .22F}, {.032F, .08F, .012F}, black);
+                    for (float x : {-.40F, .40F})
+                        for (int j = 0; j < 5; ++j)
+                            box(body, {x, j * .093F - .21F, .115F}, {.12F, .035F, .035F}, black);
+                } else if (style == P::Bridge)
+                {
+                    control.pivot = {0, -.10F, .28F};
+                    for (float x : {-.24F, .24F})
+                    {
+                        box(body, {x, -.1F, .195F}, {.085F, .84F, .19F}, black);
+                        for (int j = -5; j <= 5; ++j)
+                        {
+                            const float y = j * .072F;
+                            box(body, {x, y - .1F, .29F}, {.08F, .065F, .32F - 1.7F * y * y}, steel);
+                        }
+                        box(body, {x, -.1F, .46F}, {.105F, .11F, .065F}, brass);
+                    }
+                    box(body, control.pivot, {.55F, .12F, .12F}, steel);
+                    box(handle, {0, 0, .36F}, {.095F, .095F, .74F}, steel);
+                    box(handle, {0, 0, .72F}, {.75F, .145F, .14F}, ochre);
+                    for (float x : {-.39F, .39F})
+                        box(handle, {x, 0, .72F}, {.04F, .15F, .15F}, black);
+                } else if (style == P::Breaker)
+                {
+                    control.pivot = {0, -.32F, .285F};
+                    box(body, {0, -.12F, .121F}, {.85F, .69F, .05F}, black);
+                    for (float x : {-.265F, 0.F, .265F})
+                    {
+                        for (float y : {-.32F, .122F})
+                        {
+                            roundPart(body, {x, y, .145F}, .087F, .09F, ivory);
+                            roundPart(body, {x, y, .235F}, .062F, .057F, brass);
+                        }
+                        box(handle, {x, .22F, 0}, {.065F, .48F, .05F}, {.75F, .38F, .17F});
+                        box(handle, {x, .43F, .08F}, {.05F, .05F, .16F}, steel);
+                    }
+                    box(handle, {0, .43F, .18F}, {.78F, .094F, .093F}, black);
+                } else if (style == P::Valve)
+                {
+                    roundPart(body, {}, .27F, .25F, green);
+                    roundPart(body, {0, 0, .25F}, .17F, .10F, brass);
+                    // The rotating rim and spindle are driven by the bypass handwheel effect.
+                    control.pivot = {0, 0, .35F};
+                    roundPart(handle, {}, .075F, .066F, steel);
+                } else if (style == P::Emergency)
+                {
+                    box(body, {0, -.115F, .16F}, {.81F, .72F, .13F}, ochre);
+                    control.pivot = {0, -.115F, .22F};
+                    roundPart(handle, {}, .125F, .14F, black);
+                    roundPart(handle, {0, 0, .14F}, .29F, .17F, {.81F, .085F, .04F});
+                } else
+                {
+                    const bool narrow = style == P::Rocker;
+                    control.pivot = {0, -.122F, .20F};
+                    box(body, {0, -.122F, .14F}, {narrow ? .33F : .62F, .66F, .09F}, black);
+                    for (float side : {-1.F, 1.F})
+                        box(body,
+                            {side * (narrow ? .15F : .29F), -.122F, .222F},
+                            {.045F, .64F, .215F},
+                            narrow ? steel : ochre);
+                    box(handle,
+                        {0, 0, .055F},
+                        {narrow ? .22F : .47F, narrow ? .55F : .30F, .14F},
+                        narrow ? ivory : green);
+                    if (!narrow)
+                        for (int j = -1; j <= 1; ++j)
+                            box(handle, {0, j * .061F, .131F}, {.34F, .022F, .014F}, ivory);
+                }
+                upload(control.body, std::move(body));
+                upload(control.handle, std::move(handle));
+            }
+            if (std::ranges::any_of(panel_presentations_, [](P style) {
+                    return style >= P::Rotary;
+                }))
+            {
+                constexpr glm::vec3 colors[] =
+                    {{.86F, .5F, .08F}, {.49F, .1F, .045F}, {1.F, .8F, .31F}, {.22F, .83F, .38F}, {1.F, .16F, .04F}};
+                for (std::size_t i = 0; i < pilot_lights_.size(); ++i)
+                {
+                    CpuColorMeshData lens;
+                    for (int slot = 0; slot < 3; ++slot)
+                    {
+                        const bool lit = slot == (i == 3 ? 2 : i == 1 || i == 4 ? 0 : 1);
+                        box(lens,
+                            {(slot - 1) * .089F, .30F, .172F},
+                            {.072F, .062F, .024F},
+                            lit ? colors[i] : black,
+                            lit ? RelayCore::SurfaceMaterial::LightStrip : RelayCore::SurfaceMaterial::Matte);
+                    }
+                    upload(pilot_lights_[i], std::move(lens));
+                }
+            }
+        }
         CpuColorMeshData turret_warning;
         // Cover the existing sensor lens, keeping the warning attached to the housing.
         disk(turret_warning, {-0.25F, 0.24F, 0.396F}, 0.058F, 0.002F, {1.0F, 0.82F, 0.24F});
