@@ -2,7 +2,7 @@
 
 Игрок исследует научно-промышленный комплекс, переживает бой и решает задачу оборудованием. В «Контуре сдерживания» понять устройство зала не менее важно, чем попасть в цель. Чтобы понять игру, начните с [игрового цикла](GAMEPLAY_PLAN.md#игровой-цикл-и-прогрессия) и [кадров](ART_DIRECTION.md#игровые-визуальные-ориентиры). Для конкретного изменения выберите одну строку ниже.
 
-**[Единый roadmap](PLAYABLE_SLICE_ROADMAP.md)** определяет приоритет, зависимости и приёмку. По ID найдите строку, затем при необходимости откройте протокол. [Ближайшее решение](PLAYABLE_SLICE_ROADMAP.md#эксперимент) · [Основная глава](PLAYABLE_SLICE_ROADMAP.md#основная-глава) · [Весь цикл](PLAYABLE_SLICE_ROADMAP.md#от-прототипа-до-сопровождения).
+**[План кампании](PLAYABLE_SLICE_ROADMAP.md)** определяет порядок работ и приёмку. [Ближайшая задача](PLAYABLE_SLICE_ROADMAP.md#ближайшая-задача) · [Порядок разработки](PLAYABLE_SLICE_ROADMAP.md#порядок-разработки).
 
 ## Выбор документа по задаче
 
@@ -17,10 +17,10 @@
 | Gameplay runtime, AI, физика, границы кадра | [Владельцы кода](ARCHITECTURE.md#где-реализовать-изменение) | [Ограничения расширений](ENGINE_ARCHITECTURE_REFERENCE.md), [зависимости](DEPENDENCY_STACK.md) при смене стека |
 | HUD, меню и ввод в интерфейсе | [Авторинг RmlUi](DEVELOPMENT.md#игровой-ui-rmlui-63) | [RmlUi](../.agents/skills/relaycore-rmlui/SKILL.md) |
 | Материал, свет, тени, отражения и HDR | [Рендеринг](RENDERING.md) | [Шейдеры Slang](../.agents/skills/relaycore-shaders/SKILL.md), [эталоны](../tests/graphics-baselines/README.md), [цветовые замеры](color_pipeline_baseline.md) |
-| Ошибка GPU или вывода кадра | [Владение Vulkan](ARCHITECTURE.md#graphics-backend-direction) | [Vulkan investigation](../.agents/skills/relaycore-vulkan-investigate/SKILL.md), [проверки VK14](PLAYABLE_SLICE_ROADMAP.md#vk14) |
+| Ошибка GPU или вывода кадра | [Владение Vulkan](ARCHITECTURE.md#graphics-backend-direction) | [Vulkan investigation](../.agents/skills/relaycore-vulkan-investigate/SKILL.md), [проверки Vulkan](renderer/) |
 | Производительность | [Метод измерения](AGENT_TASK_GUIDE.md#performance), [профилирование](DEVELOPMENT.md#профилирование) | [Tracy](../.agents/skills/relaycore-profile/SKILL.md), [опыт с SSR](tickets/H-008.md#dec17) |
 | Сборка, диагностика, тесты | [Разработка](DEVELOPMENT.md) | [Выбор проверок](../.agents/skills/relaycore-verify/SKILL.md) |
-| Кандидат, выпуск, updater | [Процедура выпуска](UPDATES.md) | [Условия H-009](PLAYABLE_SLICE_ROADMAP.md#основная-глава), [протоколы](playtests/) |
+| Кандидат, выпуск, updater | [Процедура выпуска](UPDATES.md) | [протоколы](playtests/) |
 
 ## Где искать доказательства
 

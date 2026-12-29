@@ -5,7 +5,7 @@ description: Prepare or evaluate RelayCore playable-slice tickets, player observ
 
 # Playable slice and playtests
 
-Find the requested ID in the [roadmap](../../../docs/PLAYABLE_SLICE_ROADMAP.md). Use its acceptance criteria and linked scenario. Consult [gameplay](../../../docs/GAMEPLAY_PLAN.md) for design intent. Check the brief against the selected route. For [G-030](../../../docs/PLAYABLE_SLICE_ROADMAP.md#стенд-g-030) keep both attempts blind to the tactic.
+Find the requested ID in the [roadmap](../../../docs/PLAYABLE_SLICE_ROADMAP.md). Use its acceptance criteria and linked scenario. Consult [gameplay](../../../docs/GAMEPLAY_PLAN.md) for design intent. Check the brief against the selected route. Keep the route and intended solutions out of the player brief.
 
 ## Prepare the scenario
 

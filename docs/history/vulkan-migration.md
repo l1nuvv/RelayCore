@@ -9,7 +9,7 @@ this plan is not permission to execute additional work.
 
 Basis: repository snapshot `1.3.4` supplied 2026-09-30. Current source/tests and `AGENTS.md` override stale details. Long-term engine direction is in `docs/ENGINE_ARCHITECTURE_REFERENCE.md`.
 
-Отдельное направление 2026-10-11 — [модернизация renderer](../PLAYABLE_SLICE_ROADMAP.md#vk14): снят технический baseline G-019, реализованы lifetime/scheduling VK14-03/04. С 2026-10-12 runtime требует Vulkan 1.4 без 1.3 fallback. Проверки и открытые gates записаны в плане; новые эффекты и зависимости пока не реализованы. Историческая parity migration ниже остаётся завершённой.
+Отдельное направление 2026-10-11 — [модернизация renderer](https://github.com/l1nuvv/RelayCore/blob/8c83f7c47dc89f7978b67a629daed30fe9666b43/docs/PLAYABLE_SLICE_ROADMAP.md#vk14): снят технический baseline G-019, реализованы lifetime/scheduling VK14-03/04. С 2026-10-12 runtime требует Vulkan 1.4 без 1.3 fallback. Проверки и открытые gates записаны в плане; новые эффекты и зависимости пока не реализованы. Историческая parity migration ниже остаётся завершённой.
 
 ## 1. Goal
 

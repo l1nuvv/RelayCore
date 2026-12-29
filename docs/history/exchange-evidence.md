@@ -5,7 +5,7 @@
 <a id="g-025"></a>
 ## G-025 — «Встречный ток», выбор цели и проверка позиций
 
-22 декабря 2026. [Правила](../GAMEPLAY_PLAN.md#1-что-в-руках-игрока) · [Текущий статус](../PLAYABLE_SLICE_ROADMAP.md#точка-продолжения) · [Полигон G-024](../tickets/countercurrent.md#g-024).
+22 декабря 2026. [Правила](../GAMEPLAY_PLAN.md#1-что-в-руках-игрока) · [Текущий статус](https://github.com/l1nuvv/RelayCore/blob/8c83f7c47dc89f7978b67a629daed30fe9666b43/docs/PLAYABLE_SLICE_ROADMAP.md#точка-продолжения) · [Полигон G-024](../tickets/countercurrent.md#g-024).
 
 Автор принял результат и отменил оставшиеся проверки и запуск игры. Карточка закрыта по этому решению. Плейтест ориентирования на G-024 и оценка тактики в G-030 остаются отдельными задачами.
 
@@ -41,7 +41,7 @@ ctest --test-dir build/msvc-dev --no-tests=error --output-on-failure -R '^relayc
 <a id="g-026"></a>
 ## G-026 — «Встречный ток», обмен позициями
 
-22 декабря 2026. [Правила](../GAMEPLAY_PLAN.md#1-что-в-руках-игрока) · [Статус](../PLAYABLE_SLICE_ROADMAP.md#точка-продолжения) · [Полигон](../tickets/countercurrent.md#g-024) · [Контракт выбора](../history/exchange-evidence.md#g-025).
+22 декабря 2026. [Правила](../GAMEPLAY_PLAN.md#1-что-в-руках-игрока) · [Статус](https://github.com/l1nuvv/RelayCore/blob/8c83f7c47dc89f7978b67a629daed30fe9666b43/docs/PLAYABLE_SLICE_ROADMAP.md#точка-продолжения) · [Полигон](../tickets/countercurrent.md#g-024) · [Контракт выбора](../history/exchange-evidence.md#g-025).
 
 ### Управление и границы
 
@@ -68,4 +68,4 @@ ctest --test-dir build/msvc-dev --no-tests=error --output-on-failure -R '^(valid
 
 ### Приёмка игроком
 
-22 декабря 2026 автор принял G-026. Замечания о незаметной перезарядке, ПКМ и отсутствии эффекта переноса учтены в [G-028](../PLAYABLE_SLICE_ROADMAP.md#эксперимент). Оценка тактики главы остаётся в G-030.
+22 декабря 2026 автор принял G-026. Замечания о незаметной перезарядке, ПКМ и отсутствии эффекта переноса учтены в [G-028](https://github.com/l1nuvv/RelayCore/blob/8c83f7c47dc89f7978b67a629daed30fe9666b43/docs/PLAYABLE_SLICE_ROADMAP.md#эксперимент). Оценка тактики главы остаётся в G-030.

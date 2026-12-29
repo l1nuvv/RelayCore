@@ -1,6 +1,6 @@
 # vulkan-1.4-contract-2026-10-12 — execution evidence
 
-Датированный отчёт. Действующий scope и gates — в [разделе VK14](../PLAYABLE_SLICE_ROADMAP.md#vk14); прежние 1.3/forced-profile проверки сохраняются как история, а не текущие требования. Команды, метрики и failures относятся к идентичности конкретного запуска.
+Датированный отчёт. Условия на дату отчёта — в [разделе VK14](https://github.com/l1nuvv/RelayCore/blob/8c83f7c47dc89f7978b67a629daed30fe9666b43/docs/PLAYABLE_SLICE_ROADMAP.md#vk14); прежние 1.3/forced-profile проверки сохраняются как история, а не текущие требования. Команды, метрики и failures относятся к идентичности конкретного запуска.
 
 ## Vulkan 1.4-only contract revision — 2026-10-12
 
