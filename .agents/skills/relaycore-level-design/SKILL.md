@@ -1,9 +1,19 @@
 ---
 name: relaycore-level-design
-description: Design, block out or review RelayCore rooms, encounter pacing, equipment gates, alternate routes, map exits and softlocks in authored TOML levels.
+description: Design or review RelayCore campaign scale, distinct mission mechanics, room layouts, encounter pacing, equipment gates, alternate routes, exits and softlocks in authored TOML levels.
 ---
 
 # A playable facility route
+
+## Size a campaign mission
+
+For a whole campaign map, find its [distinct mechanic](../../../docs/CAMPAIGN_NARRATIVE.md#ритм-кампании), read that mission and compare adjacent decisions. Treat the existing map as a scene to build around. Preserve its purpose and required campaign connections. A local bug fix, isolated experiment or room review does not authorize a level rebuild.
+
+- Sketch the [whole playable route](../../../docs/CAMPAIGN_NARRATIVE.md#масштаб-одной-миссии) before dressing a room. Show how the player discovers the rule, applies it independently and adapts when a condition changes. State the visible consequence, wrong move, recovery and saved state. A combat manoeuvre or inference can carry a mission without a new engine system.
+- Remove prop names from the solution. If it still amounts to the same interaction sequence as another mission, redesign the decision. Test a knowledgeable player who skips optional combat and already knows every clue. Keep clever shortcuts. Identify what meaningful play remains and what prevents a straight sprint through prompts.
+- For proposals, distinguish current TOML behaviour, planned changes and unverified runtime needs. For implementation, compare the old and new routes under equivalent conditions using [campaign acceptance](../../../docs/PLAYABLE_SLICE_ROADMAP.md#приёмка-кампании). Keep duration unmeasured until played.
+
+## Design a room
 
 Start with [one player decision](../../../docs/GAMEPLAY_PLAN.md#как-проектировать-следующую-игровую-ситуацию). Name the room's function, what changes, what the player can see before committing and where they can recover. Find the nearest authored example, such as [Cooling Loop](../../../assets/levels/cooling_loop.toml) for two approaches, equipment and retry.
 
