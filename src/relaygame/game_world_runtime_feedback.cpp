@@ -131,9 +131,18 @@ namespace RelayGame
         RelayCore::EngineServices& services
     )
     {
+        const auto previous = mission_runtime_.completed_steps().size();
         const auto milestone =
             mission_runtime_
                 .update(player_bounds, doors_, inventory_item_ids_, activated_target_ids_, signaled_target_ids_);
+        for (const auto& step : mission_runtime_.completed_steps().subspan(previous))
+            if (step.pipe_knock_origin)
+                play_gameplay_audio(
+                    services,
+                    RelayCore::core::asset_path("audio/environment/pipe_knocks.wav"),
+                    step.pipe_knock_origin
+                );
+
         if (milestone == MissionMilestone::Completed)
             audio_state_.mission_completion_pending = !audio_cues_.mission_complete.empty();
         else if (milestone == MissionMilestone::RetryPoint)

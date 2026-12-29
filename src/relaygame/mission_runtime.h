@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -31,6 +32,7 @@ namespace RelayGame
         std::string target{};
         RelayCore::physics::Aabb bounds{};
         std::string retry_entry{};
+        std::optional<glm::vec3> pipe_knock_origin{};
     };
 
     struct MissionDefinition {
@@ -64,7 +66,11 @@ namespace RelayGame
         const RelayCore::BlockoutLevel& level_;
     };
 
-    enum class MissionMilestone : std::uint8_t { None, RetryPoint, Completed };
+    enum class MissionMilestone : std::uint8_t {
+        None,
+        RetryPoint,
+        Completed
+    };
 
     class MissionRuntime {
     public:

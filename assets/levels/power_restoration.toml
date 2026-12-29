@@ -933,7 +933,7 @@ completion_detail = "Питание и охлаждение восстановл
 [[entity_group]]
 classname = "mission_step"
 entries = [
-  { kind = "pickup_item", target = "power_fuse", title = "Взять предохранитель", detail = "Возьмите предохранитель со стола и идите по коридору в щитовую." },
+  { kind = "pickup_item", target = "power_fuse", title = "Взять предохранитель со стола", detail = "Вера Сомова, аварийная смена. Верхний шлюз держим вручную. Верни питание насосам." },
   { kind = "door_open", target = "maintenance_shutter", title = "Открыть дверь к резервному питанию", detail = "В щитовой спуститесь по лестнице за шкафами. Внизу откройте штору настенным изолятором." },
   { kind = "activate_target", target = "bus_reconnected", title = "Подключить резервное питание", detail = "За открытой дверью — робот. Пройдите к пульту на дальней стене и включите его." },
   { kind = "activate_target", target = "facility_power", title = "Восстановить питание", detail = "Вернитесь в комнату с электрощитами. Включите рубильник, который раньше был заблокирован." },
@@ -941,7 +941,7 @@ entries = [
   { kind = "activate_target", target = "filter_flushed", title = "Промыть фильтр", detail = "Спуститесь по лестнице у заслонки. На нижнем посту оставьте вытяжку 01 и включите насос 03. Если включён мост 02, освободите его ячейку." },
   { kind = "activate_target", target = "bypass_open", title = "Восстановить поток", detail = "Обойдите фильтр и пройдите через открывшуюся нижнюю дверь. Байпас на правой стене у решётки." },
   { kind = "activate_target", target = "cooling_running", title = "Включить охлаждение", detail = "От байпаса поверните к лестнице под окном. Наверху выйдите через проход рядом с окном и следуйте к стартеру в насосной." },
-  { kind = "zone", origin = [0,0.1,1.5], size = [9.6,2.5,12], title = "Вернуться к входному залу", detail = "Служебная дверь слева от стартера ведёт к столу и пульту шлюза." },
+  { kind = "zone", origin = [0,0.1,1.5], size = [9.6,2.5,12], pipe_knock_origin = [4.65,2.85,2.8], title = "Вернуться к входному залу", detail = "Служебная дверь слева от стартера ведёт к столу и пульту шлюза." },
   { kind = "door_open", target = "sector_airlock", title = "Открыть выход", detail = "В зале со столом нажмите панель слева от большой двери шлюза." },
   { kind = "zone", origin = [0,0.1,9], size = [3,2.5,2], title = "Войти в открытый шлюз", detail = "Дверь справа от нажатой панели. Пройдите через неё и у щита поверните к мастерской." },
 ]
@@ -1135,6 +1135,15 @@ loop = "audio/ambient_airlock_hum.wav"
 volume = 0.14
 priority = 1
 required_target = "cooling_running"
+
+[[entity]]
+classname = "audio_zone"
+name = "intake_drips"
+origin = [0,1.8,0]
+size = [10,3.6,10]
+loop = "audio/environment/intake_drips.wav"
+volume = 0.48
+stop_target = "facility_power"
 
 [[entity]]
 classname = "world_effect"

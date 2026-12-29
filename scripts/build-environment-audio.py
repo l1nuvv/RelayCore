@@ -1,4 +1,4 @@
-"""Original mono PCM16 equipment loops and the chamber pressure-equalization one-shot.
+"""Original mono PCM16 equipment loops and environmental one-shots.
 
 Noise is filtered per source; integer-period harmonics and a seam crossfade avoid loop clicks.
 These sounds describe equipment, never player surface contacts.
@@ -77,6 +77,33 @@ def equalization():
     return samples
 
 
+def intake_impacts(pipe):
+    # Leave silence across the drip loop seam. Both knocks share one spatial voice.
+    rng = random.Random(505)
+    if pipe:
+        events = ((0.12, 1.0), (0.56, 0.83))
+        modes = ((161, 0.34, 8), (428, 0.23, 12), (1043, 0.11, 23))
+        duration = 1.6
+    else:
+        events = ((0.34, 0.9), (1.87, 0.72), (2.16, 0.42), (4.72, 1.0), (6.48, 0.65))
+        modes = ((712, 0.074, 22), (1541, 0.06, 31), (2670, 0.036, 52))
+        duration = 8.0
+    samples = [0] * round(duration * RATE)
+    for onset, gain in events:
+        start = round(onset * RATE)
+        for i in range(RATE):
+            t = i / RATE
+            impact = rng.uniform(-1, 1) * (0.31 if pipe else 0.09) * math.exp(-185 * t)
+            for frequency, amplitude, decay in modes:
+                impact += amplitude * math.exp(-decay * t) * math.sin(math.tau * frequency * t)
+            if not pipe:
+                # The small bubble rises in pitch against the fixed casing resonance.
+                impact += 0.1 * math.exp(-49 * t) * math.sin(math.tau * (960 + 8200 * t) * t)
+            envelope = min(1, t / 0.001, (1 - t) / 0.05)
+            samples[start + i] += round(32767 * gain * envelope * impact)
+    return samples
+
+
 def write_wav(name, samples):
     with wave.open(str(ROOT / f"{name}.wav"), "wb") as output:
         output.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
@@ -88,4 +115,6 @@ if __name__ == "__main__":
     for kind in ("ventilation", "steam", "electrical", "drive"):
         write_wav(kind, build(kind))
     write_wav("sluice_equalize", equalization())
-    print("Built four equipment loops and a pressure equalization one-shot")
+    write_wav("intake_drips", intake_impacts(pipe=False))
+    write_wav("pipe_knocks", intake_impacts(pipe=True))
+    print("Built five environmental loops and two one-shots")

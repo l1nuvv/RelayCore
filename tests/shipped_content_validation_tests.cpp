@@ -79,7 +79,7 @@ namespace
             .trigger_count = 0,
             .pickup_count = 1,
             .turret_count = 2,
-            .audio_zone_count = 2,
+            .audio_zone_count = 3,
             .mission_step_count = 11,
         },
         ShippedMapExpectation{
@@ -251,7 +251,13 @@ TEST_CASE("power restoration requires a fuse and preserves powered presentation 
     CHECK(runtime.debug_apply_usable_interaction(cooling).kind == UseInteractionOutcome::Locked);
     CHECK(runtime.debug_apply_usable_interaction(breaker).kind == UseInteractionOutcome::Locked);
     CHECK(runtime.activated_target_ids().empty());
-    CHECK(RelayGame::find_active_audio_zone(session.audio_zones, bounds) == -1);
+    CHECK(
+        runtime.mission_status().detail
+        == "Вера Сомова, аварийная смена. Верхний шлюз держим вручную. Верни питание насосам."
+    );
+    REQUIRE(session.audio_zones.size() == 3);
+    CHECK(session.audio_zones[2].loop_path.filename() == "intake_drips.wav");
+    CHECK(RelayGame::find_active_audio_zone(session.audio_zones, bounds) == 2);
     CHECK(runtime.debug_apply_usable_interaction(fuse).kind == UseInteractionOutcome::PickedUpItem);
     runtime.debug_update_mission(bounds);
     CHECK(runtime.mission_status().title == "Открыть дверь к резервному питанию");
@@ -279,7 +285,7 @@ TEST_CASE("power restoration requires a fuse and preserves powered presentation 
     CHECK(runtime.usables()[reader].locked);
     CHECK(runtime.usables()[cooling].locked);
     CHECK(runtime.usables()[filter].locked);
-    REQUIRE(session.audio_zones.size() == 2);
+    CHECK(RelayGame::find_active_audio_zone(session.audio_zones, bounds, 2, runtime.activated_target_ids()) == 0);
     CHECK(session.audio_zones[0].name == "powered_intake");
     CHECK(RelayGame::find_active_audio_zone(session.audio_zones, bounds, -1, runtime.activated_target_ids()) == 0);
     const auto power_only = runtime.capture_runtime_snapshot();
@@ -306,6 +312,13 @@ TEST_CASE("power restoration requires a fuse and preserves powered presentation 
     CHECK(runtime.doors()[1].state == DoorState::Opening);
     runtime.debug_update_mission(RelayCore::physics::make_player_aabb({3.5F, 0.1F, 7}, 0.3F, 1.8F));
     CHECK(runtime.mission_status().title == "Открыть выход");
+    const auto returned = runtime.completed_mission_steps();
+    REQUIRE_FALSE(returned.empty());
+    REQUIRE(returned.back().pipe_knock_origin.has_value());
+    CHECK(*returned.back().pipe_knock_origin == glm::vec3(4.65F, 2.85F, 2.8F));
+    CHECK(std::filesystem::exists(repo_root() / "assets/audio/environment/pipe_knocks.wav"));
+    runtime.debug_update_mission(bounds);
+    CHECK(runtime.completed_mission_steps().size() == returned.size());
     CHECK_FALSE(runtime.usables()[reader].locked);
     CHECK(RelayGame::find_active_audio_zone(session.audio_zones, bounds, -1, runtime.activated_target_ids()) == 0);
     const auto powered = runtime.capture_runtime_snapshot();
@@ -316,7 +329,7 @@ TEST_CASE("power restoration requires a fuse and preserves powered presentation 
     CHECK(RelayGame::find_active_audio_zone(session.audio_zones, bounds, 0, runtime.activated_target_ids()) == 0);
     REQUIRE(runtime.restore_runtime_snapshot(unpowered).restored);
     CHECK(runtime.usables()[reader].locked);
-    CHECK(RelayGame::find_active_audio_zone(session.audio_zones, bounds, 0, runtime.activated_target_ids()) == -1);
+    CHECK(RelayGame::find_active_audio_zone(session.audio_zones, bounds, 0, runtime.activated_target_ids()) == 2);
     REQUIRE(runtime.restore_runtime_snapshot(powered).restored);
     CHECK_FALSE(runtime.usables()[reader].locked);
     CHECK(RelayGame::find_active_audio_zone(session.audio_zones, bounds, -1, runtime.activated_target_ids()) == 0);

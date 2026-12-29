@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <cmath>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -211,6 +212,17 @@ namespace RelayGame
                 step.bounds = parse_zone_bounds(entity);
             }
 
+            if (find_mission_property(entity, "pipe_knock_origin"))
+            {
+                const auto origin = parse_mission_vec3_property(entity, "pipe_knock_origin");
+                if (step.kind != MissionStepKind::EnterZone || !origin || !std::isfinite(origin->x)
+                    || !std::isfinite(origin->y) || !std::isfinite(origin->z))
+                    throw std::runtime_error(
+                        "mission_step.pipe_knock_origin requires a zone and three finite coordinates"
+                    );
+                step.pipe_knock_origin = origin;
+            }
+
             definition.steps.push_back(std::move(step));
         }
 
@@ -272,7 +284,12 @@ namespace RelayGame
         auto step = current_step_index_;
         while (step < definition_.steps.size()
                && step_complete(
-                   definition_.steps[step], nullptr, doors, inventory_items, activated_targets, signaled_targets
+                   definition_.steps[step],
+                   nullptr,
+                   doors,
+                   inventory_items,
+                   activated_targets,
+                   signaled_targets
                ))
             ++step;
         return step;
