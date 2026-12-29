@@ -1,4 +1,5 @@
 #include "relaycore/core/paths.h"
+#include "relaycore/physics/collision.h"
 #include "relaygame/game_world_runtime.h"
 #include "relaygame/mission_runtime.h"
 
@@ -28,12 +29,50 @@ TEST_CASE("campaign route gates seven forward transitions and preserves eight ma
     std::vector<RelayGame::SavedGame> history;
     for (std::size_t i = 0; i < maps.size(); ++i)
     {
-        CAPTURE(maps[i]);
+        CAPTURE(std::string{maps[i]});
         const auto path = RelayCore::core::asset_path(std::string{"levels/"} + maps[i] + ".toml");
         auto session = i == 0 ? builder.build(path) : builder.build_at_entry(path, "campaign_arrival");
         REQUIRE(session.authoring_warnings.empty());
         const auto step_count = session.mission_definition.steps.size();
         const auto exits = session.exits;
+        for (const auto& exit : exits)
+        {
+            const auto destination = exit.destination.stem();
+            const bool west =
+                exit.requires_completion && (destination == "foundation_intake" || destination == "containment_loop");
+            const glm::vec3 forward =
+                west ? glm::vec3{-1, 0, 0} : glm::vec3{0, 0, exit.requires_completion ? 1.F : -1.F};
+            auto eye = (exit.bounds.mins + exit.bounds.maxs) * .5F;
+            eye.y = 1.65F;
+            const auto world = session.physics_fixture ? RelayCore::physics::WorldQuery{*session.physics_fixture}
+                                                       : RelayCore::physics::WorldQuery{session.world_colliders};
+            eye -= forward * 2.8F;
+            // A clear view through both jambs from the playable side of the threshold.
+            for (const float offset : {-.7F, 0.F, .7F})
+            {
+                const auto start = eye + offset * glm::vec3{forward.z, 0, -forward.x};
+                CHECK_FALSE(world.raycast(start, forward, 4.5F));
+                auto feet = start;
+                feet.y = .02F;
+                for (int tick = 0; tick < 180; ++tick)
+                    feet = RelayCore::physics::move_and_collide(
+                               world,
+                               feet,
+                               2.F * forward - glm::vec3{0, 1.F, 0},
+                               1.F / 120,
+                               {},
+                               true
+                    )
+                               .position;
+                CAPTURE(feet.x);
+                CAPTURE(feet.y);
+                CAPTURE(feet.z);
+                CHECK(RelayCore::physics::probe_ground(world, feet, {}));
+                CHECK(
+                    RelayCore::physics::overlaps(RelayCore::physics::make_player_aabb(feet, .3F, 1.8F), exit.bounds, 0)
+                );
+            }
+        }
         RelayGame::GameWorldRuntime runtime;
         runtime.load_level_session(config, std::move(session));
         CHECK_FALSE(runtime.active_level_exit());
@@ -107,7 +146,7 @@ TEST_CASE("Continue keeps the authored return entry as the respawn point")
     RelayGame::GameWorldRuntime intake;
     intake.load_level_session(config, builder.build_at_entry(back->destination, back->entry));
     const auto arrival = intake.debug_player_position();
-    REQUIRE(arrival.z == 3.5F);
+    REQUIRE(arrival.z == 5.35F);
     intake.debug_set_player_position({0, .01F, 2});
     const auto paused = intake.capture_saved_game(42, true);
     const auto checkpoint = temp.path() / "progress.toml";
@@ -152,4 +191,72 @@ TEST_CASE("Continue keeps the authored return entry as the respawn point")
     auto missing = saved;
     missing.level_entry = "missing-entry";
     CHECK_THROWS(static_cast<void>(builder.build_for_continue(missing)));
+}
+
+TEST_CASE("pre-airlock B17 saves retain the isolator, mission and visited workshop")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const RelayCore::core::EngineConfig config;
+    const RelayGame::LevelSessionBuilder builder{config.gameplay};
+    const auto lab = builder.build(RelayCore::core::asset_path("levels/occult_lab_b17.toml").lexically_normal());
+    const auto intake = builder.build(RelayCore::core::asset_path("levels/foundation_intake.toml").lexically_normal());
+    RelayGame::GameWorldRuntime runtime;
+    runtime.load_level_session(config, intake);
+    auto workshop = runtime.capture_saved_game(41, true);
+    workshop.level_fingerprint = 15807246144113286635ULL;
+    workshop.player.position = {2.4F, .01F, 0}; // Now occupied by an instrument rack.
+    workshop.world.inventory_item_ids = {"service_key"};
+    workshop.world.usables.at(0).consumed = true;
+
+    RelayGame::RuntimeObjectRegistry previous;
+    previous.build(lab.level, {}, {}, lab.usables);
+    runtime.load_level_session(config, lab);
+    auto old = runtime.capture_saved_game(72, true);
+    old.level_fingerprint = 9229601518091353902ULL;
+    old.world.registry_signature = previous.signature();
+    old.world.doors.clear();
+    old.world.player_combat.health = 61;
+    old.visited_levels.push_back(workshop);
+    const auto file = temp.path() / "progress.toml";
+    for (const bool isolated : {false, true})
+    {
+        if (isolated)
+        {
+            old.world.activated_target_ids = {"b17_isolated"};
+            old.world.usables.at(0).consumed = true;
+            old.world.mission = {true, true, 2};
+        }
+        RelayGame::write_saved_game(file, old);
+        const auto disk = RelayGame::load_saved_game(file);
+        runtime.restore_saved_game(disk);
+        const auto resumed = runtime.capture_saved_game(72, true);
+        REQUIRE(resumed.world.doors.size() == 1);
+        CHECK(resumed.world.doors.front().open_fraction == (isolated ? 1.F : 0.F));
+        CHECK(resumed.world.mission.completed == isolated);
+        CHECK(resumed.world.mission.current_step == (isolated ? 3 : 0));
+        CHECK(resumed.world.player_combat.health == 61);
+        CHECK(resumed.world.usables.front().consumed == isolated);
+        CHECK(resumed.player.position == old.player.position);
+        REQUIRE_NOTHROW(runtime.restore_saved_game(resumed));
+    }
+    auto invalid = old;
+    ++invalid.world.registry_signature;
+    CHECK_THROWS(runtime.restore_saved_game(invalid));
+    invalid = old;
+    ++invalid.level_fingerprint;
+    CHECK_THROWS(runtime.restore_saved_game(invalid));
+    invalid = old;
+    invalid.world.activated_target_ids.clear();
+    CHECK_THROWS(runtime.restore_saved_game(invalid));
+
+    const auto disk = RelayGame::load_saved_game(file);
+    runtime.load_level_session(config, intake);
+    runtime.restore_saved_game(disk.visited_levels.at(0));
+    const auto restored = runtime.capture_saved_game(41, true);
+    CHECK(restored.world.inventory_item_ids == workshop.world.inventory_item_ids);
+    CHECK(restored.world.usables.at(0).consumed);
+    CHECK(glm::distance(restored.player.position, workshop.player.position) < 1.F);
+    const RelayCore::physics::WorldQuery world{intake.world_colliders};
+    CHECK_FALSE(world.overlaps_box(RelayCore::physics::make_player_aabb(restored.player.position, .3F, 1.8F), .001F));
 }

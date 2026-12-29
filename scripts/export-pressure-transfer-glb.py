@@ -587,7 +587,7 @@ def equipment_bay(m):
         bay_box("Service skirting", (x, .065, 5), (.05, .13, 9.78), m["dark"])
         for z in (2.5, 5, 7.5):
             bay_box("Concrete construction joint", (x, 2.42, z), (.028, 2.70, .012), m["dark"], 0)
-    for z, segments in ((.114, ((4, 7.78),)), (9.886, ((1.30, 2.38), (6.70, 2.38)))):
+    for z, segments in ((.114, ((1.5, 2.78), (6.5, 2.78))), (9.886, ((1.30, 2.38), (6.70, 2.38)))):
         for x, width in segments:
             bay_box("End wall concrete", (x, 2.42, z), (width, 2.70, .022), m["concrete"], 0)
             bay_box("End wall protective dado", (x, .55, z), (width, 1.06, .030), m["paint"], 0)
@@ -672,13 +672,41 @@ def service_wall(name, center, length, axis, m):
         bay_box(name + " / " + part, (x, height, z), size, mat, 0)
 
 
+def sector_portal(x, z, caption, m, *, west=False):
+    """Clad a 2.20 x 2.55 m clear opening. The level owns the jambs and lintel."""
+    def part(name, pos, size, mat, bevel=.008):
+        u, y, v = pos
+        world = (x-v, y, z+u) if west else (x+u, y, z+v)
+        bay_box(name, world, size[::-1] if west else size, mat, bevel)
+
+    accent = m.get("ochre") or m["yellow"]
+    for side in (-1, 1):
+        pier = side * 1.18
+        part("Folded portal reveal", (pier, 1.275, 0), (.16, 2.55, .38), m["steel"])
+        part("Portal rub rail", (pier, 1.32, -.19), (.094, 2.48, .045), m["dark"])
+        part("Cast impact shoe", (pier, .19, -.19), (.16, .38, .10), m["paint"])
+        for y in (.61, .72, .83):
+            part("Clearance band", (pier, y, -.216), (.09, .062, .01), accent)
+        for i in range(3):
+            part("Stepped corbel", (pier+side*i*.0225, 2.35+i*.08, -.19),
+                 (.16+i*.045, .08, .09+i*.04), m["steel"])
+        part("Plate end stop", (side*1.19, 2.765, -.212), (.065, .32, .05), accent)
+    part("Rolled header", (0, 2.77, 0), (2.62, .44, .39), m["dark"])
+    part("Vitreous station plate", (0, 2.765, -.212), (2.28, .32, .04), m["ivory"])
+    label_pos = (x+.235, 2.708, z) if west else (x, 2.708, z-.235)
+    bay_label(caption, label_pos, .165, m["dark"], "+x" if west else "-z")
+    part("Expansion joint", (0, .011, 0), (2.20, .016, .36), m["steel"], 0)
+
+
 def exit_corridor(m):
     ceiling = material("bay_ceiling_ivory", (.48, .47, .42), .94)
     bay_box("Exit coated floor", (28, .007, 48), (3.78, .012, 7.78), m["floor"], 0)
     bay_box("Exit ceiling", (28, 3.787, 48), (3.78, .018, 7.78), ceiling, 0)
     for x in (26.114, 29.886):
         service_wall("Exit service wall", (x, 48), 7.78, "x", m)
-    service_wall("Technical sector end wall", (28, 51.886), 3.78, "z", m)
+    for x in (26.5, 29.5):
+        service_wall("Cooling passage wing", (x, 51.886), .78, "z", m)
+    sector_portal(28, 52, "COOLING / CH-01", m)
     for z in (46, 50):
         bay_box("Exit ceiling rib", (28, 3.72, z), (3.78, .14, .18), m["paint"])
     # Sleeve the existing opening, with plates on both sides of the raised door.
@@ -695,8 +723,6 @@ def exit_corridor(m):
         bay_label(title, (28, 3.37, z + (-.06 if facing == "-z" else .06)), .17, m["dark"], facing)
     bay_box("Exit threshold", (28, .009, 44), (3.8, .018, .22), m["steel"], 0)
     bay_box("Exit lintel reveal", (28, 3.12, 44), (3.8, .045, .28), m["steel"], 0)
-    bay_box("Sector destination plate", (28, 2.55, 51.85), (3.2, .52, .04), m["paint"])
-    bay_label("TECHNICAL SECTOR", (28, 2.46, 51.822), .23, m["ivory"], "-z")
     bay_box("Exit reader identity plate", (31.15, 1.97, 43.84), (1.45, .25, .04), m["ivory"])
     bay_label("EXIT RELEASE", (31.15, 1.91, 43.812), .12, m["dark"], "-z")
     rod("Exit reader takeoff", (31, -43.79, 1.70), (32.05, -43.79, 1.70), .025, m["steel"], 12)
@@ -760,6 +786,27 @@ def gallery(m):
     service_wall("Gallery end wall", (31.886, 22), 7.78, "x", m)
     service_wall("Gallery entry wing return", (8.114, 19.055), 1.89, "x", m)
     service_wall("Gallery portal return", (8.114, 24.945), 1.89, "x", m)
+    # Supply and return run over separate sides of the gallery. The crossover marks the reader.
+    for z, y, jacket in ((19.16, 3.18, m["red"]), (24.78, 3.18, m["paint"])):
+        rod("Gallery header", (8.11, -z, y), (31.91, -z, y), .158, jacket, 32)
+        for x in (8.21, 12.5, 16.5, 20, 23.5, 27.5, 31.77):
+            for side in (-1, 1):
+                rod("Flange ring", (x+side*.012, -z, y), (x+side*.068, -z, y), .22, m["steel"])
+            for i in range(8):
+                a = 2*pi*i/8
+                rod("Flange tie", (x-.082, -z+.19*cos(a), y+.19*sin(a)),
+                    (x+.082, -z+.19*cos(a), y+.19*sin(a)), .015, m["dark"], 6)
+        for x in (11, 15, 19, 22, 26, 30):
+            bay_box("Header cradle", (x, 2.993, z), (.16, .064, .60), m["steel"])
+            for dz in (-.25, .25):
+                rod("Suspended support", (x, -z+dz, 3.01), (x, -z+dz, 3.80), .022, m["steel"], 12)
+    rod("Relief bypass", (20, -19.16, 3.18), (20, -24.78, 3.18), .086, m["steel"])
+    for z in (20.6, 21.3, 22.7, 23.4):
+        rod("Branch coupling", (20, -z-.08, 3.18), (20, -z+.08, 3.18), .125, m["brass"])
+    bay_box("Bypass motor housing", (20, 3.11, 22), (.66, .58, 1.10), m["paint"], .028)
+    bay_box("Motor support", (20, 3.58, 22), (.17, .40, .52), m["steel"])
+    bay_box("Bypass index plate", (19.65, 3.11, 22), (.06, .35, .92), m["ivory"])
+    bay_label("BP / 02", (19.613, 3.05, 22), .145, m["dark"], "-x")
     for x in (11, 19, 26):
         bay_box("Gallery ceiling rib", (x, 3.72, 22), (.18, .14, 7.78), m["paint"])
         for z in (18.16, 25.84):

@@ -28,7 +28,7 @@ boxes = [
   { origin = [-4,1.7,1], size = [0.25,3.4,10], material = "Wall" },
   { origin = [4,1.7,1], size = [0.25,3.4,10], material = "Wall" },
   { origin = [0,1.7,-4], size = [8,3.4,0.25], material = "Wall" },
-  { origin = [0,1.7,6], size = [8,3.4,0.25], material = "Wall" },
+  { origin = [-2.55,1.7,6], size = [2.9,3.4,0.25], material = "concrete" },
   { origin = [-2.5,1.7,3], size = [3,3.4,0.25], material = "WallPanel" },
   { origin = [2.5,1.7,3], size = [3,3.4,0.25], material = "WallPanel" },
   { origin = [0,3.15,3], size = [2,0.5,0.25], material = "WallPanel" },
@@ -41,7 +41,7 @@ angles = [0,0,0]
 [[entity]]
 classname = "level_entry"
 targetname = "return"
-origin = [0,0.01,3.5]
+origin = [0,0.01,5.35]
 angles = [180,0,0]
 [[entity]]
 classname = "render_light"
@@ -96,31 +96,31 @@ label = "Открыть технический проход"
 required_item = "service_key"
 required_item_name = "Сервисный ключ"
 single_use = true
-denied_message = "Ключ насосной лежит на столе слева."
+denied_message = "Ключ насосной лежит на столе справа."
 success_message = "Допуск в сектор 02 открыт. Ключ нужен для пуска насосов; без них служебный выход заблокирован."
 [[entity]]
 classname = "mission_step"
 kind = "pickup"
 target = "service_key"
 title = "Получить ключ насосной — сектор 01"
-detail = "Нужно восстановить насосы в секторе 02 и открыть служебный выход. Ключ — на столе слева."
+detail = "Нужно восстановить насосы в секторе 02 и открыть служебный выход. Ключ — на столе справа."
 [[entity]]
 classname = "mission_step"
 kind = "door_open"
 target = "intake_door"
 title = "Открыть допуск в сектор 02"
-detail = "Используйте сервисный ключ на пульте справа от двери."
+detail = "Используйте сервисный ключ на пульте слева от двери."
 [[entity]]
 classname = "mission_step"
 kind = "zone"
 origin = [0,0,4.5]
-size = [2,2,1]
+size = [8,2.5,1]
 title = "Перейти к насосам — сектор 02"
 detail = "За дверью насосная. Ключ останется у вас; включите там пусковой пульт."
 [[entity]]
 classname = "level_exit"
-origin = [0,0,4.5]
-size = [2,2,1]
+origin = [0,0.01,6.55]
+size = [2.2,2.5,0.7]
 next_map = "levels/foundation_pump.toml"
 next_entry = "arrival"
 
@@ -146,5 +146,105 @@ mark = "01"
 [[entity]]
 classname = "level_entry"
 targetname = "campaign_arrival"
-origin = [0, 0.01, -2]
+origin = [0,0.01,-3.2]
 angles = [0, 0, 0]
+
+# Tool issue and the motor test stand have separate aisles around the glazed screen.
+[[solid_group]]
+boxes = [
+  { origin = [2.91,0.54,-0.74], size = [2.1,1.08,0.2], material = "WallPanel", tint = [0.94,0.61,0.24] },
+  { origin = [2.91,0.09,-0.74], size = [2.1,0.18,0.26], material = "metal" },
+  { origin = [2.91,1.09,-0.74], size = [2.1,0.06,0.26], material = "Trim" },
+  { origin = [2.91,1.73,-0.74], size = [2.1,1.22,0.055], material = "Glass", tint = [0.41,0.54,0.52] },
+  { origin = [2.91,2.87,-0.74], size = [2.1,1.06,0.2], material = "Beam" },
+  { origin = [1.905,1.7,-0.74], size = [0.09,3.4,0.23], material = "Post" },
+  { origin = [2.91,1.7,-0.74], size = [0.09,3.4,0.23], material = "Post" },
+  { origin = [3.915,1.7,-0.74], size = [0.09,3.4,0.23], material = "Post" },
+  { origin = [-0.82,0.009,-2.5], size = [0.095,0.018,2.6], material = "Trim", tint = [0.94,0.61,0.24] },
+  { origin = [0.82,0.009,-2.5], size = [0.095,0.018,2.6], material = "Trim", tint = [0.94,0.61,0.24] },
+]
+
+[[entity_group]]
+classname = "prop_static"
+entries = [
+  { model = "models/station_rack.rcmodel", origin = [2.4,0,0], angles = [180,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/station_rack.rcmodel", origin = [3.24,0,0], angles = [180,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/power_cabinet.rcmodel", origin = [3.25,0,2.25], angles = [270,0,0], collision_mins = [-0.6,0,-0.4], collision_maxs = [0.6,2.08,0.505], collision_material = "Metal" },
+]
+
+# Workshop side of the P-02 transfer. The pump side uses the same opening.
+[[solid_group]]
+boxes = [
+  { origin = [2.55,1.7,6], size = [2.9,3.4,0.25], material = "concrete" },
+  { origin = [0,2.975,6], size = [2.2,0.85,0.25], material = "Beam" },
+]
+
+# Interlocked return shutter on the receiving face.
+[[solid_group]]
+boxes = [
+  { origin = [0,1.35,-3.745], size = [2.2,2.7,0.22], material = "metal" },
+  { origin = [0,1.16,-3.59], size = [2.36,0.14,0.08], material = "Beam" },
+  { origin = [0,2.95,-3.79], size = [2.56,0.48,0.16], material = "metal" },
+]
+
+[[entity_group]]
+classname = "prop_static"
+entries = [
+  { model = "models/door_lift.rcmodel", origin = [0,1.35,-3.685], scale = [2.18,2.7,0.23] },
+]
+
+# Through the transfer opening — foundation_pump, static receiving side.
+[[solid_group]]
+boxes = [
+  { origin = [0,-0.125,11], size = [6,0.25,10], material = "Concrete" },
+  { origin = [0,3.5,11], size = [6,0.25,10], material = "Ceiling" },
+  { origin = [-3,1.7,8], size = [0.25,3.4,4], material = "WallPanel" },
+  { origin = [3,1.7,11], size = [0.25,3.4,10], material = "WallPanel" },
+  { origin = [-2,1.7,16], size = [2,3.4,0.25], material = "Wall" },
+  { origin = [2,1.7,16], size = [2,3.4,0.25], material = "Wall" },
+  { origin = [0,3.15,16], size = [2,0.5,0.25], material = "Wall" },
+  { origin = [1.6,1.1,12.6], size = [1.6,2.2,1.6], material = "metal" },
+  { origin = [1.6,1.2,15.7644], size = [0.8,2.4,0.4], material = "metal" },
+  { origin = [-5.2,1,11.5], size = [0.15,2,1.3], material = "metal" },
+  { origin = [-2.34,0.54,14.13], size = [1.04,1.08,0.2], material = "WallPanel", tint = [0.26,0.67,0.76] },
+  { origin = [-2.34,0.09,14.13], size = [1.04,0.18,0.26], material = "metal" },
+  { origin = [-2.34,1.09,14.13], size = [1.04,0.06,0.26], material = "Trim" },
+  { origin = [-2.34,1.73,14.13], size = [1.04,1.22,0.055], material = "Glass", tint = [0.41,0.54,0.52] },
+  { origin = [-2.34,2.87,14.13], size = [1.04,1.06,0.2], material = "Beam" },
+  { origin = [-2.815,1.7,14.13], size = [0.09,3.4,0.23], material = "Post" },
+  { origin = [-2.34,1.7,14.13], size = [0.09,3.4,0.23], material = "Post" },
+  { origin = [-1.865,1.7,14.13], size = [0.09,3.4,0.23], material = "Post" },
+  { origin = [-0.82,0.009,8.65], size = [0.095,0.018,2.05], material = "Trim", tint = [0.26,0.67,0.76] },
+  { origin = [0.82,0.009,8.65], size = [0.095,0.018,2.05], material = "Trim", tint = [0.26,0.67,0.76] },
+  { origin = [-3,1.7,14.5], size = [0.25,3.4,3], material = "WallPanel" },
+  { origin = [-4.2,-0.125,11.5], size = [2.4,0.25,3.5], material = "Metal" },
+  { origin = [-4.2,3.5,11.5], size = [2.4,0.25,3.5], material = "Ceiling" },
+  { origin = [-5.4,1.7,11.5], size = [0.25,3.4,3.5], material = "WallPanel" },
+  { origin = [-4.2,1.7,9.875], size = [2.4,3.4,0.25], material = "WallPanel" },
+  { origin = [-4.2,1.7,13.125], size = [2.4,3.4,0.25], material = "WallPanel" },
+]
+
+[[entity_group]]
+classname = "prop_static"
+entries = [
+  { origin = [-2.4,0,14.4], model = "models/service_cylinder.obj", texture = "models/service_cylinder.bmp", collision_mins = [-0.25,0,-0.25], collision_maxs = [0.25,1.52,0.25], collision_material = "Metal" },
+  { model = "models/foundation_pump_machine.rcmodel", origin = [1.6,0,12.6] },
+  { model = "models/foundation_pump_room.rcmodel", origin = [0,0,10] },
+  { model = "models/pressure_notes_board.rcmodel", origin = [-2.858,1.35,9], angles = [90,0,0], scale = [0.85,0.85,0.85] },
+  { model = "models/utility_pipe.rcmodel", origin = [-2.6,2.5,10], angles = [90,0,0] },
+  { model = "models/utility_pipe.rcmodel", origin = [-2.6,2.5,13], angles = [90,0,0] },
+  { model = "models/station_rack.rcmodel", origin = [-2.35,0,13.5], angles = [180,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/station_rack.rcmodel", origin = [2.23,0,8.35], angles = [270,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/station_tread.rcmodel", origin = [-4.075,0.002,11.5], scale = [1,1,1.25] },
+  { model = "models/station_ceiling.rcmodel", origin = [-4.075,3.375,11.5], scale = [1,1,1.25] },
+  { model = "models/station_light.rcmodel", origin = [-3.82,3.375,11.5], angles = [90,0,0] },
+  { model = "models/door_lift.rcmodel", origin = [0,1.45,16], scale = [2,2.9,0.2], collision_mins = [-0.5,-0.5,-0.5], collision_maxs = [0.5,0.5,0.5], collision_material = "Metal" },
+  { model = "models/panel_door.rcmodel", origin = [-1.4,1.3,15.885], scale = [0.3,0.5,0.15], angles = [180,0,0] },
+]
+
+[[entity_group]]
+classname = "render_light"
+entries = [
+  { origin = [0,2.9,11], fixture_width = 1.09, fixture_depth = 0.26, fixture_offset = 0.0265, color = [0.55,0.7,0.85], radius = 7, intensity = 1.5 },
+  { origin = [-3.82,2.88,11.5], color = [0.64,0.82,0.9], radius = 3.7, intensity = 1.15 },
+]

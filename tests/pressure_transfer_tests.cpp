@@ -107,7 +107,7 @@ TEST_CASE("pressure transfer wall equipment and lights meet their supporting sur
         CHECK(supported(rear));
         ++mounted;
     }
-    CHECK(mounted == 14);
+    CHECK(mounted == 17); // Includes the three pipe runs visible inside the cooling aisle.
     for (const auto& turret : route.session.combat.turrets)
     {
         CHECK(turret.yaw == 180);
@@ -307,13 +307,13 @@ TEST_CASE("pressure transfer native bench admits rover and low shots but blocks 
     PressureRoute route{{}};
     REQUIRE(route.session.physics_fixture);
     const auto& world = *route.session.physics_fixture;
-    CHECK_FALSE(world.raycast({28, .6F, 32}, {0, 0, 1}, 3));
-    CHECK_FALSE(world.cast_box({28, .485F, 32}, {.42F, .475F, .42F}, {0, 0, 3}));
-    const auto top = world.raycast({28, 1.1F, 32}, {0, 0, 1}, 3);
+    CHECK_FALSE(world.raycast({28, .6F, 31}, {0, 0, 1}, 3));
+    CHECK_FALSE(world.cast_box({28, .485F, 31}, {.42F, .475F, .42F}, {0, 0, 3}));
+    const auto top = world.raycast({28, 1.05F, 31}, {0, 0, 1}, 3);
     REQUIRE(top);
     CHECK(top->object.kind == RelayCore::physics::WorldObjectKind::CollisionMesh);
-    CHECK(top->surface == RelayCore::SurfaceMaterial::Tile);
-    CHECK(world.cast_box({28, .91F, 32}, {.3F, .9F, .3F}, {0, 0, 3}).has_value());
+    CHECK(top->surface == RelayCore::SurfaceMaterial::Metal);
+    CHECK(world.cast_box({28, .91F, 31}, {.3F, .9F, .3F}, {0, 0, 3}).has_value());
 }
 
 TEST_CASE("pressure transfer remains completable with the pistol alone")

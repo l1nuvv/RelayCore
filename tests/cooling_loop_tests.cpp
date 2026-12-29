@@ -138,7 +138,8 @@ TEST_CASE("cooling loop editor round trip preserves mission retry and save ident
 {
     RelayCore::test::ScopedTempDirectory temp;
     RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
-    const RelayGame::LevelSessionBuilder builder{{}};
+    const RelayCore::core::GameplayConfig config;
+    const RelayGame::LevelSessionBuilder builder{config};
     const auto original = builder.build(RelayCore::core::asset_path("levels/cooling_loop.toml"));
     RelayGame::LevelEditorDocument document;
     document.reset(original.level);

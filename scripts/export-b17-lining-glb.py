@@ -28,8 +28,15 @@ def lining(m):
     for x in (-5.80, 5.80):
         wall("Laboratory side", x, 0, 9.70, "x", m)
     wall("Instrument wall", 0, 4.80, 11.60, "z", m)
-    for x in (-3.62, 3.62):
-        wall("Entry wing", x, -4.845, 4.44, "z", m)
+    wall("Entry wing", 3.62, -4.845, 4.44, "z", m)
+    wall("Lock pier", -5.37, -4.845, .94, "z", m)
+    wall("Lock pier", -2.05, -4.845, 1.3, "z", m)
+    B("Lock transom", (-3.8, 3.1, -5), (2.2, 1, .324), m["wall"], .002)
+    for x in (-4.93, -2.67):
+        B("Lock jamb channel", (x, 1.3, -5), (.09, 2.6, .39), m["steel"], .004)
+        for y in (.28, .43, .58):
+            B("Lock hazard band", (x, y, -4.793), (.09, .07, .025), m["ochre"], .002)
+    B("Lock lintel", (-3.8, 2.64, -5), (2.38, .12, .39), m["steel"], .004)
     B("Entry transom plaster", (0, 3.12, -5), (2.80, .96, .324), m["wall"], .002)
     for x in (-1.405, 1.405):
         B("Entry folded jamb cap", (x, 1.32, -5), (.15, 2.64, .385), m["steel"], .004)
@@ -38,7 +45,23 @@ def lining(m):
     B("Laboratory threshold", (0, .009, -5), (2.64, .018, .38), m["steel"], .001)
     for x in (-1.405, 1.405):
         wall("Access corridor", x, -7, 3.70, "x", m)
-    wall("Access end wall", 0, -8.845, 2.82, "z", m)
+    wall("Lock inner pier", -2.395, -7, 3.70, "x", m)
+    wall("Shielding wall", -5.59, -8.835, 6.52, "z", m)
+    wall("Lock return", -6.93, -5.165, 3.84, "z", m)
+    h.sector_portal(-9, -7, "C-19 / CONTAINMENT", m, west=True)
+    p.sign("<  C-19", (-3.85, 1.98, -8.72), 1.78, m, "+z", "ochre")
+    for x in (-5.65, -6.15):
+        for z in (-8.69, -5.31):
+            B("Lock rib", (x, 1.67, z), (.14, 3.34, .19), m["steel"])
+            for y in (.37, .61, .85):
+                B("Lock clearance mark", (x, y, z), (.148, .094, .202), m["ochre"])
+        B("Lock rib tie", (x, 3.27, -7), (.14, .16, 3.46), m["steel"])
+    for y in (2.78, 3.02):
+        p.rod("Isolator sense line", (-8.89, y, -8.52), (-2.49, y, -8.52), .035, m["dark"])
+        for x in (-8.7, -6.94, -4.79, -2.65):
+            B("Sense line cleat", (x, y, -8.64), (.065, .11, .30), m["steel"])
+        for x in (-8.89, -2.49):
+            p.rod("Sense line return", (x, y, -8.52), (x, y, -8.85), .055, m["steel"])
     B("Observation transom finish", (-2, 2.86, 2.8), (.205, 1.38, 4.10), m["wall"], .002)
     for x in (-5.58, 5.58):
         for z in (-2.8, 2.6):

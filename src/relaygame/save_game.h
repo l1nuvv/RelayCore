@@ -27,7 +27,23 @@ namespace RelayGame
     };
 
     [[nodiscard]] auto fingerprint_level(const RelayCore::BlockoutLevel& level) -> std::uint64_t;
-    [[nodiscard]] auto matches_level_fingerprint(const RelayCore::BlockoutLevel& level, std::uint64_t expected) -> bool;
+    enum class LevelMatch {
+        Incompatible,
+        Compatible,
+        CampaignLayout
+    };
+    [[nodiscard]] auto match_saved_level(const RelayCore::BlockoutLevel& level, std::uint64_t expected) -> LevelMatch;
+    [[nodiscard]] inline auto matches_level_fingerprint(const RelayCore::BlockoutLevel& level, std::uint64_t expected)
+        -> bool
+    {
+        return match_saved_level(level, expected) != LevelMatch::Incompatible;
+    }
+    [[nodiscard]] auto remap_lab_airlock(
+        const RelayCore::BlockoutLevel& level,
+        const RuntimeObjectRegistry& registry,
+        std::span<const RelayCore::gameplay::RuntimeUsable> usables,
+        const SavedGame& save
+    ) -> std::optional<RuntimeLevelSnapshot>;
     // In-memory bridge for one stock map update; the caller still performs normal snapshot validation.
     [[nodiscard]] auto remap_pre_g023_containment_save(const LevelSession& session, const SavedGame& save)
         -> std::optional<SavedGame>;

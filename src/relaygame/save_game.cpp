@@ -351,20 +351,78 @@ namespace RelayGame
     static constexpr std::uint64_t containment_before_encounter_pass = 4279632659466838497ULL;
     static constexpr std::uint64_t containment_after_encounter_pass = 2138242597752017864ULL;
     static constexpr std::uint64_t containment_with_service_entrance = 1727371030823229520ULL;
+    static constexpr std::uint64_t containment_with_observation = 6527226507166082837ULL;
+    static constexpr std::uint64_t lab_before_airlock = 9229601518091353902ULL;
+    static constexpr std::uint64_t lab_with_airlock = 14749576425127799254ULL;
 
-    auto matches_level_fingerprint(const RelayCore::BlockoutLevel& level, std::uint64_t expected) -> bool
+    // Exact pairs only. A subsequent edit to either layout must be reviewed separately.
+    static constexpr struct {
+        std::uint64_t previous;
+        std::uint64_t current;
+    } campaign_layouts[] = {
+        {11799253273604179606ULL, 16042443374720053412ULL}, // Power
+        {15807246144113286635ULL, 9298560201205353421ULL},  // Intake
+        {9282882850539547578ULL, 14381289495629835265ULL},  // Pump
+        {17864894255063530332ULL, 16514163584248020625ULL}, // Relay
+        {6779909512412172717ULL, 6164626893101828113ULL},   // Transfer
+        {17421471189822303845ULL, 7444029618031370344ULL},  // Cooling
+        {lab_before_airlock, lab_with_airlock},
+        {containment_with_service_entrance, containment_with_observation},
+        {containment_before_encounter_pass, containment_with_observation},
+        {containment_after_encounter_pass, containment_with_observation},
+    };
+
+    auto match_saved_level(const RelayCore::BlockoutLevel& level, std::uint64_t expected) -> LevelMatch
     {
         const auto current = fingerprint_level(level);
+        if (std::ranges::any_of(campaign_layouts, [&](auto pair) {
+                return pair.previous == expected && pair.current == current;
+            }))
+            return LevelMatch::CampaignLayout;
         if (current == expected
             || (current == containment_after_encounter_pass && expected == containment_before_encounter_pass)
             || (current == containment_with_service_entrance
                 && (expected == containment_before_encounter_pass || expected == containment_after_encounter_pass)))
-            return true;
+            return LevelMatch::Compatible;
         // An older version of the same map may predate its audio-only stop gate.
         const bool has_audio_gate = std::ranges::any_of(level.entities, [](const auto& entity) {
             return entity.classname == "audio_zone" && entity.properties.contains("stop_target");
         });
-        return has_audio_gate && compute_level_fingerprint(level, true) == expected;
+        return has_audio_gate && compute_level_fingerprint(level, true) == expected ? LevelMatch::Compatible
+                                                                                    : LevelMatch::Incompatible;
+    }
+
+    auto remap_lab_airlock(
+        const RelayCore::BlockoutLevel& level,
+        const RuntimeObjectRegistry& registry,
+        std::span<const RelayCore::gameplay::RuntimeUsable> usables,
+        const SavedGame& save
+    ) -> std::optional<RuntimeLevelSnapshot>
+    {
+        if (save.level_fingerprint != lab_before_airlock || fingerprint_level(level) != lab_with_airlock)
+            return std::nullopt;
+
+        // IDs include the actual installation path. Rebuild the old single-terminal registry there.
+        RuntimeObjectRegistry previous;
+        previous.build(level, {}, {}, usables);
+        const auto* door = registry.find_door(0);
+        const auto& world = save.world;
+        const bool isolated =
+            std::ranges::find(world.activated_target_ids, "b17_isolated") != world.activated_target_ids.end();
+        if (!door || door->name != "b17_isolated" || previous.signature() != world.registry_signature
+            || !world.doors.empty() || world.usables.size() != 1 || !previous.find(world.usables.front().runtime_id)
+            || world.usables.front().consumed != isolated
+            || (world.mission.completed ? !isolated || world.mission.current_step != 2 : world.mission.current_step >= 2
+            ))
+            throw std::runtime_error("Сохранение B-17 не соответствует прежнему состоянию изолятора.");
+
+        auto updated = world;
+        updated.registry_signature = registry.signature();
+        using RelayCore::gameplay::DoorState;
+        updated.doors.push_back({door->id, isolated ? 1.F : 0.F, isolated ? DoorState::Open : DoorState::Closed});
+        if (updated.mission.completed)
+            ++updated.mission.current_step; // The old mission ended at the isolator.
+        return updated;
     }
 
     auto remap_pre_g023_containment_save(const LevelSession& session, const SavedGame& save) -> std::optional<SavedGame>
@@ -388,7 +446,8 @@ namespace RelayGame
             return std::nullopt; // The original map can still restore its original snapshot without translation.
         if ((current_fingerprint != containment_before_encounter_pass
              && current_fingerprint != containment_after_encounter_pass
-             && current_fingerprint != containment_with_service_entrance)
+             && current_fingerprint != containment_with_service_entrance
+             && current_fingerprint != containment_with_observation)
             || !std::ranges::equal(
                 save.enemies,
                 session.enemies,
@@ -448,7 +507,9 @@ namespace RelayGame
             || !remap(remapped.world.triggers, RuntimeObjectKind::Trigger)
             || !remap(remapped.world.usables, RuntimeObjectKind::Usable) || seen.size() != before.size())
             throw incompatible();
-        remapped.level_fingerprint = current_fingerprint;
+        // Only the panel identity has been migrated. Keep the post-G023 layout so the
+        // normal restore path still checks for equipment occupying the old position.
+        remapped.level_fingerprint = containment_before_encounter_pass;
         remapped.world.registry_signature = session.runtime_registry.signature();
         return remapped;
     }

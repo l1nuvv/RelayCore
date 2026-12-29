@@ -88,10 +88,9 @@ entries = [
 [[entity]]
 classname = "prop_static"
 targetname = "transfer_workbench"
-model = "models/lab_bench.rcmodel"
-collision_asset = "collision/lab_bench.rccollision"
-origin = [28,0,32.8]
-scale = [1,1.25,1]
+model = "models/station_bench.rcmodel"
+collision_asset = "collision/station_bench.rccollision"
+origin = [28,0,32]
 
 [[entity]]
 classname = "prop_static"
@@ -185,7 +184,8 @@ boxes = [
   { origin = [28,3.9,48], size = [4,0.2,8], material = "Ceiling" },
   { origin = [26,1.9,48], size = [0.2,3.8,8], material = "WallPanel" },
   { origin = [30,1.9,48], size = [0.2,3.8,8], material = "WallPanel" },
-  { origin = [28,1.9,52], size = [4,3.8,0.2], material = "concrete" },
+  { origin = [26.45,1.9,52], size = [0.9,3.8,0.2], material = "concrete" },
+  { origin = [29.55,1.9,52], size = [0.9,3.8,0.2], material = "concrete" },
 ]
 
 [[entity]]
@@ -315,8 +315,8 @@ signal_action = "unlock"
 use_radius = 1.8
 single_use = true
 label = "Открыть выход в технический сектор"
-locked_message = "Сначала включите перепуск на пульте справа в этом зале."
-success_message = "Выход открыт. Пройдите через дверь слева от пульта."
+locked_message = "Сначала включите перепуск на пульте слева в этом зале."
+success_message = "Выход открыт. Пройдите через дверь справа от пульта."
 
 [[entity]]
 classname = "gameplay_entity"
@@ -339,7 +339,7 @@ target = "gallery_gate"
 use_radius = 1.8
 single_use = true
 label = "Открыть перепускной зал"
-success_message = "Зал 03 открыт. Перепускной пульт — справа за оборудованием."
+success_message = "Зал 03 открыт. Перепускной пульт — слева за оборудованием."
 
 [[entity]]
 classname = "mission_settings"
@@ -355,12 +355,12 @@ angles = [0,0,0]
 [[entity_group]]
 classname = "mission_step"
 entries = [
-  { kind = "pickup_item", target = "weapon_shotgun", title = "Взять дробовик", detail = "Возьмите оружие со стола слева. Клавиши 1/2 выбирают оружие." },
-  { kind = "door_open", target = "service_gate", title = "Открыть служебный зал", detail = "Пульт справа от двери. За дверью — охранный робот; оставьте место для отхода." },
+  { kind = "pickup_item", target = "weapon_shotgun", title = "Взять дробовик", detail = "Возьмите оружие со стола справа. Клавиши 1/2 выбирают оружие." },
+  { kind = "door_open", target = "service_gate", title = "Открыть служебный зал", detail = "Пульт слева от двери. За дверью — охранный робот; оставьте место для отхода." },
   { kind = "zone", origin = [11,0.01,22], size = [4,2.5,7], title = "Пройти в перепускную галерею", detail = "В конце служебного зала войдите в галерею по указателю 02. Длинную галерею контролирует турель." },
   { kind = "door_open", target = "gallery_gate", title = "Снять блокировку зала 03", detail = "Пульт на левой стене галереи, между защитными блоками. Турель контролирует центральный проход." },
   { kind = "zone", origin = [30,0.01,28], size = [4,2.5,3], retry_entry = "mixed_retry", title = "Дойти до перепускного зала", detail = "Зал 03 открыт. В конце галереи войдите в него по указателю; обходите опору турели." },
-  { kind = "activate_target", target = "transfer_running", title = "Включить перепуск давления", detail = "Перепуск на правой стене сбрасывает питание турели. Зачистите зал или доберитесь до пульта под огнём. Робот автономен: после сигнала рывка уйдите вбок." },
+  { kind = "activate_target", target = "transfer_running", title = "Включить перепуск давления", detail = "Перепуск на левой стене сбрасывает питание турели. Зачистите зал или доберитесь до пульта под огнём. Робот автономен: после сигнала рывка уйдите вбок." },
   { kind = "door_open", target = "transfer_exit", title = "Открыть выход", detail = "Перепуск разблокировал пульт на дальней стене рядом с дверью." },
   { kind = "zone", origin = [28,0.01,49], size = [3.6,2.5,2], title = "Войти в технический сектор", detail = "Пройдите через открытую дверь до конца коридора." },
 ]
@@ -441,8 +441,8 @@ origin = [0,0,0]
 # Completion advances to the next authored chapter; the existing two-sector return remains.
 [[entity]]
 classname = "level_exit"
-origin = [28, 0.01, 49]
-size = [2,2.5,1.2]
+origin = [28,0.01,52.55]
+size = [2.2,2.5,0.7]
 next_map = "levels/cooling_loop.toml"
 next_entry = "campaign_arrival"
 requires_completion = true
@@ -450,5 +450,133 @@ requires_completion = true
 [[entity]]
 classname = "level_entry"
 targetname = "campaign_arrival"
-origin = [4, 0.02, 2]
+origin = [4,0.02,0.8]
 angles = [0, 0, 0]
+
+# Two instrument rows flank the sampling table. The glazed service well splits the approach to the bend.
+[[solid_group]]
+boxes = [
+  { origin = [2.65,0.54,15.2], size = [0.2,1.08,5.2], material = "WallPanel", tint = [0.78,0.32,0.19] },
+  { origin = [2.65,0.09,15.2], size = [0.26,0.18,5.2], material = "metal" },
+  { origin = [2.65,1.09,15.2], size = [0.26,0.06,5.2], material = "Trim" },
+  { origin = [2.65,1.73,15.2], size = [0.055,1.22,5.2], material = "Glass", tint = [0.41,0.54,0.52] },
+  { origin = [2.65,3.07,15.2], size = [0.2,1.46,5.2], material = "Beam" },
+  { origin = [2.65,1.9,12.645], size = [0.23,3.8,0.09], material = "Post" },
+  { origin = [2.65,1.9,15.2], size = [0.23,3.8,0.09], material = "Post" },
+  { origin = [2.65,1.9,17.755], size = [0.23,3.8,0.09], material = "Post" },
+  { origin = [32.3,0.54,35.6], size = [0.2,1.08,3], material = "WallPanel", tint = [0.78,0.32,0.19] },
+  { origin = [32.3,0.09,35.6], size = [0.26,0.18,3], material = "metal" },
+  { origin = [32.3,1.09,35.6], size = [0.26,0.06,3], material = "Trim" },
+  { origin = [32.3,1.73,35.6], size = [0.055,1.22,3], material = "Glass", tint = [0.41,0.54,0.52] },
+  { origin = [32.3,3.07,35.6], size = [0.2,1.46,3], material = "Beam" },
+  { origin = [32.3,1.9,34.145], size = [0.23,3.8,0.09], material = "Post" },
+  { origin = [32.3,1.9,35.6], size = [0.23,3.8,0.09], material = "Post" },
+  { origin = [32.3,1.9,37.055], size = [0.23,3.8,0.09], material = "Post" },
+  { origin = [3.18,0.009,1.45], size = [0.095,0.018,2.3], material = "Trim", tint = [0.78,0.32,0.19] },
+  { origin = [4.82,0.009,1.45], size = [0.095,0.018,2.3], material = "Trim", tint = [0.78,0.32,0.19] },
+]
+
+[[entity_group]]
+classname = "prop_static"
+entries = [
+  { model = "models/station_rack.rcmodel", origin = [5.65,0,4.5], angles = [180,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/station_rack.rcmodel", origin = [6.5,0,4.5], angles = [180,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/power_cabinet.rcmodel", origin = [1.72,0,13.45], angles = [270,0,0], collision_mins = [-0.6,0,-0.4], collision_maxs = [0.6,2.08,0.505], collision_material = "Metal" },
+  { model = "models/station_rack.rcmodel", origin = [1.75,0,14.65], angles = [270,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/control_console.rcmodel", origin = [1.75,0,16.15], angles = [270,0,0], collision_mins = [-0.75,0,-0.45], collision_maxs = [0.75,1.89,0.6845], collision_material = "Metal" },
+]
+
+# Coolant main through the exit transom.
+[[solid_group]]
+boxes = [
+  { origin = [28,3.175,52], size = [2.2,1.25,0.2], material = "Beam" },
+]
+
+# Interlocked return shutter on the receiving face.
+[[solid_group]]
+boxes = [
+  { origin = [4,1.35,0.24], size = [2.2,2.7,0.22], material = "metal" },
+  { origin = [4,1.16,0.395], size = [2.36,0.14,0.08], material = "Beam" },
+  { origin = [4,2.95,0.195], size = [2.56,0.48,0.16], material = "metal" },
+]
+
+[[entity_group]]
+classname = "prop_static"
+entries = [
+  { model = "models/door_lift.rcmodel", origin = [4,1.35,0.3], scale = [2.18,2.7,0.23] },
+]
+
+# Through the transfer opening — cooling_loop, static receiving side.
+[[solid_group]]
+boxes = [
+  { origin = [28,-0.12,62], size = [14,0.24,20], material = "service_floor" },
+  { origin = [28,3.9,62], size = [14,0.2,20], material = "Ceiling" },
+  { origin = [21,1.9,62], size = [0.2,3.8,20], material = "concrete" },
+  { origin = [35,1.9,62], size = [0.2,3.8,20], material = "WallPanel" },
+  { origin = [28,1.1,65], size = [3.2,2.2,10], material = "metal" },
+  { origin = [23.5,0.5,55.5], size = [1.8,1,0.8], material = "metal" },
+  { origin = [23.5,0.99,55.5], size = [1.9,0.08,0.9], material = "Platform" },
+  { origin = [32.3,1.1,62], size = [2.4,2.2,2], material = "metal" },
+  { origin = [32.3,1.2,70.5744], size = [1.2,2.4,0.4], material = "metal" },
+  { origin = [23.5,1.9,72], size = [5,3.8,0.2], material = "WallPanel" },
+  { origin = [32.5,0.65,72], size = [5,1.3,0.2], material = "WallPanel" },
+  { origin = [32.5,1.95,72], size = [5,1.3,0.06], material = "Glass", tint = [0.65,0.68,0.6] },
+  { origin = [32.5,3.2,72], size = [5,1.2,0.2], material = "WallPanel" },
+  { origin = [28,3.45,72], size = [4,0.7,0.2], material = "metal" },
+  { origin = [21.2,1.1,70.5], size = [0.2,2.2,1.5], material = "metal" },
+  { origin = [32.46,0.54,58.18], size = [2.2,1.08,0.2], material = "WallPanel", tint = [0.26,0.67,0.76] },
+  { origin = [32.46,0.09,58.18], size = [2.2,0.18,0.26], material = "metal" },
+  { origin = [32.46,1.09,58.18], size = [2.2,0.06,0.26], material = "Trim" },
+  { origin = [32.46,1.73,58.18], size = [2.2,1.22,0.055], material = "Glass", tint = [0.41,0.54,0.52] },
+  { origin = [32.46,3.07,58.18], size = [2.2,1.46,0.2], material = "Beam" },
+  { origin = [31.405,1.9,58.18], size = [0.09,3.8,0.23], material = "Post" },
+  { origin = [32.46,1.9,58.18], size = [0.09,3.8,0.23], material = "Post" },
+  { origin = [33.515,1.9,58.18], size = [0.09,3.8,0.23], material = "Post" },
+  { origin = [30.83,0.54,66], size = [0.2,1.08,3.65], material = "WallPanel", tint = [0.26,0.67,0.76] },
+  { origin = [30.83,0.09,66], size = [0.26,0.18,3.65], material = "metal" },
+  { origin = [30.83,1.09,66], size = [0.26,0.06,3.65], material = "Trim" },
+  { origin = [30.83,1.73,66], size = [0.055,1.22,3.65], material = "Glass", tint = [0.41,0.54,0.52] },
+  { origin = [30.83,3.07,66], size = [0.2,1.46,3.65], material = "Beam" },
+  { origin = [30.83,1.9,64.22], size = [0.23,3.8,0.09], material = "Post" },
+  { origin = [30.83,1.9,66], size = [0.23,3.8,0.09], material = "Post" },
+  { origin = [30.83,1.9,67.78], size = [0.23,3.8,0.09], material = "Post" },
+  { origin = [27.18,0.009,53.22], size = [0.095,0.018,2.35], material = "Trim", tint = [0.26,0.67,0.76] },
+  { origin = [28.82,0.009,53.22], size = [0.095,0.018,2.35], material = "Trim", tint = [0.26,0.67,0.76] },
+  { origin = [32.5,1.95,72.25], size = [5,1.3,0.1], material = "WallPanel" },
+  { origin = [23.5,1.9,52], size = [5.0,3.8,0.2], material = "concrete" },
+  { origin = [32.5,1.9,52], size = [5.0,3.8,0.2], material = "concrete" },
+]
+
+[[entity_group]]
+classname = "prop_static"
+entries = [
+  { model = "models/cooling_exchanger.rcmodel", origin = [28,0,52] },
+  { model = "models/cooling_service.rcmodel", origin = [28,0,52] },
+  { model = "models/cooling_lab_notes_board.rcmodel", origin = [31,1.45,52.1175] },
+  { model = "models/blood_pentagram.rcmodel", casts_shadow = false, origin = [24.6,1.45,52.135] },
+  { model = "models/cooling_route_signage.rcmodel", origin = [28,0,52] },
+  { model = "models/transfer_cover_casing.rcmodel", origin = [32.3,0,62] },
+  { model = "models/utility_pipe.rcmodel", origin = [21.15,2.65,59], angles = [90,0,0] },
+  { model = "models/utility_pipe.rcmodel", origin = [21.15,2.65,62], angles = [90,0,0] },
+  { model = "models/utility_pipe.rcmodel", origin = [21.15,2.65,65], angles = [90,0,0] },
+  { model = "models/fluorescent_fixture.rcmodel", origin = [28,3.8,56] },
+  { model = "models/fluorescent_fixture.rcmodel", origin = [24,3.8,64] },
+  { model = "models/fluorescent_fixture.rcmodel", origin = [32.3,3.8,67] },
+  { model = "models/cooling_safety_notice.rcmodel", origin = [21.12,1.15,57], angles = [90,0,0] },
+  { model = "models/fluorescent_fixture.rcmodel", origin = [23,3.8,70.5] },
+  { model = "models/power_cabinet.rcmodel", origin = [31.99,0,57.55], angles = [180,0,0], collision_mins = [-0.6,0,-0.4], collision_maxs = [0.6,2.08,0.505], collision_material = "Metal" },
+  { model = "models/power_cabinet.rcmodel", origin = [26.28,0,57.55], angles = [180,0,0], collision_mins = [-0.6,0,-0.4], collision_maxs = [0.6,2.08,0.505], collision_material = "Metal" },
+  { model = "models/station_rack.rcmodel", origin = [33.05,0,57.56], angles = [180,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/station_rack.rcmodel", origin = [30.21,0,64.68], angles = [180,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/station_rack.rcmodel", origin = [30.21,0,67.31], angles = [0,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/door_lift.rcmodel", origin = [28,1.55,72], scale = [3.98,3.1,0.22], collision_mins = [-0.5,-0.5,-0.5], collision_maxs = [0.5,0.5,0.5], collision_material = "Metal" },
+]
+
+[[entity_group]]
+classname = "render_light"
+entries = [
+  { origin = [28,3.3,56], color = [0.67,0.64,0.54], radius = 9, intensity = 1.15, fixture_width = 1.18, fixture_depth = 0.28, fixture_offset = 0.369 },
+  { origin = [24,3.3,64], color = [0.6,0.64,0.59], radius = 8, intensity = 1.25, fixture_width = 1.18, fixture_depth = 0.28, fixture_offset = 0.369 },
+  { origin = [32.3,3.3,67], color = [0.6,0.64,0.59], radius = 9, intensity = 1.25, fixture_width = 1.18, fixture_depth = 0.28, fixture_offset = 0.369 },
+  { origin = [23,2.8,70.5], color = [0.68,0.43,0.22], radius = 4.5, intensity = 1.15, state = "damaged", fixture_width = 1.18, fixture_depth = 0.28, fixture_offset = 0.869 },
+]

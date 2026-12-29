@@ -292,7 +292,7 @@ namespace RelayCore::test
             static_cast<void>(use("exit_reader"));
             walk_to({28, .01F, 42});
             wait(270);
-            walk_to({28, .01F, 49});
+            walk_to({28, .01F, 52.3F});
         }
 
         auto save() const -> RelayGame::SavedGame

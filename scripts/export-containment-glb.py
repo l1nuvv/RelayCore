@@ -197,7 +197,7 @@ def shooter(m, destroyed=False):
                 obj.scale.z *= .65
 
 
-def lining(m):
+def lining(m, observation=False):
     m["ceramic"] = h.material("containment_porcelain", (.43, .54, .52), .36)
     m["opal"] = h.material("containment_opal_diffuser", (.75, .76, .69), .45)
     shader = m["opal"].node_tree.nodes.get("Principled BSDF")
@@ -207,6 +207,8 @@ def lining(m):
     for solid in level["solid_group"][0]["boxes"]:
         x, y, z = solid["origin"]
         w, height, d = solid["size"]
+        if (abs(x) == 6 and z < 12) != observation:
+            continue
         if solid["material"] in ("concrete", "WallPanel") and height >= 2:
             B("Institutional plaster", (x, y, z), (w+.018, height+.012, d+.018), m["wall"], .002)
             if y-height/2 < .1:
@@ -224,18 +226,59 @@ def lining(m):
                 for dx in (-.95, 0, .95):
                     B("Tool drawer", (x+dx, .86, z+side*1.043), (.87, .36, .025), m["blue"])
                     B("Drawer pull", (x+dx, .88, z+side*1.062), (.25, .065, .035), m["dark"])
-    B("Cassette storage pedestal", (-24, .40, 51), (1.025, .80, .825), m["paint"])
-    B("Cassette storage top", (-24, .8125, 51), (1.06, .025, .86), m["steel"])
-    S("C-19 / LIMITER", (-24, .52, 50.57), .85, m)
     for entity in level["entity"]:
         if entity["classname"] != "render_light":
             continue
         x, y, z = entity["origin"]
+        if (abs(x) < 6 and z < 42) != observation:
+            continue
         B("Suspended fixture tray", (x, y+.16, z), (1.5, .12, .40), m["steel"])
         B("Fixture diffuser", (x, y+.08, z), (1.38, .04, .29), m["opal"] if z in (18, 34, 49, 50) and abs(x) > 12 else m["ivory"])
         for dx in (-.55, .55):
-            ceiling = 4.125 if -6 < x < 6 and z < 12 else 7.98
+            ceiling = 4.125 if abs(x) < 6 and (z < 12 or z == 49) else 7.98
             R("Fixture hanger", (x+dx, y+.23, z), (x+dx, ceiling, z), .016, m["steel"], 12)
+    if observation:
+        observation_and_gantry(m)
+        return
+    B("Cassette storage pedestal", (-24, .40, 51), (1.025, .80, .825), m["paint"])
+    B("Cassette storage top", (-24, .8125, 51), (1.06, .025, .86), m["steel"])
+    S("C-19 / LIMITER", (-24, .52, 50.57), .85, m)
+    for text, pos, width, facing in (
+        ("01 / WORKSHOP", (-18, 3.4, 12.19), 3.0, "+z"),
+        ("02 / ARCHIVE", (-16, 3.8, 25.81), 2.9, "-z"),
+        ("03 / LABORATORY", (16, 3.8, 27.81), 3.3, "-z"),
+        ("C-19 / SERVICE DRIVE", (23, 6.1, 32), 2.4, "-x"),
+        ("EXIT / NEXT SECTOR", (0, 3.5, 41.79), 3.2, "-z"),
+        ("ARCHIVE / RETURN >", (-12.19, 2.8, 36), 2.6, "-x"),
+    ):
+        S(text, pos, width, m, facing)
+    exit_landing(m)
+    hall(m)
+    workshop(m)
+    archive(m)
+    laboratory(m)
+    upper_services(m, level)
+    final_contacts(m)
+
+
+def observation_and_gantry(m):
+    S("OBSERVATION / C-19", (0, 3.5, 11.79), 3.2, m)
+    B("Observer worktop", (-4.3, .93, 10.1), (2.7, .06, 1.1), m["steel"], .012)
+    for x in (-5.35, -3.25):
+        B("Observer drawer pedestal", (x, .45, 10.1), (.5, .90, 1.02), m["paint"], .012)
+        for y in (.26, .56, .79):
+            B("Observer drawer", (x, y, 9.58), (.44, .19, .035), m["blue"], .004)
+            R("Observer pull", (x-.12, y, 9.548), (x+.12, y, 9.548), .014, m["steel"], 12)
+    B("Observer wiring channel", (-4.3, .82, 10.53), (2.1, .12, .10), m["dark"], .006)
+    cable("CRT power lead", [(-4.65, 1.22, 10.35), (-4.65, 1.0, 10.69),
+          (-4.65, .82, 10.70), (-4.65, .82, 10.53), (-5.834, .82, 10.53)], .016, m["dark"])
+    S("C-19 / REMOTE OBSERVATION", (-4.3, 2.4, 11.80), 2.8, m)
+    papers(-3.22, .96, 9.82, m)
+    B("Observer power wall entry", (-5.834, .82, 10.53), (.052, .14, .14), m["steel"], .005)
+    cable("Observer monitor power lead", [(-3.55, 1.15, 10.325), (-3.55, 1.0, 10.69),
+          (-3.55, .82, 10.70), (-3.55, .82, 10.53)], .013, m["dark"])
+    for x in (-5.3, -3.3):
+        R("Observer sign glass standoff", (x, 2.4, 11.82), (x, 2.4, 11.985), .022, m["steel"], 12)
     for x in (-5, 5):
         B("Gantry column casing", (x, 3.6, 30), (.83, 7.2, .83), m["paint"], .025)
         B("Anchored foot plate", (x, .09, 30), (1.20, .18, 1.20), m["steel"])
@@ -269,35 +312,29 @@ def lining(m):
     B("Cassette dock enclosure", (-5.47, 1.38, 29), (.27, .70, .80), m["paint"])
     S("C-19 / LIMITER", (-5.64, 2.0, 29), 1.55, m, "-x")
     S("C-19 / RELEASE", (-5.55, 2.6, 26), 1.55, m, "-x")
-    for text, pos, width, facing in (
-        ("OBSERVATION / C-19", (0, 3.5, 11.79), 3.2, "-z"),
-        ("01 / WORKSHOP", (-18, 3.4, 12.19), 3.0, "+z"),
-        ("02 / ARCHIVE", (-16, 3.8, 25.81), 2.9, "-z"),
-        ("03 / LABORATORY", (16, 3.8, 27.81), 3.3, "-z"),
-        ("C-19 / SERVICE DRIVE", (23, 6.1, 32), 2.4, "-x"),
-        ("EXIT / NEXT SECTOR", (0, 3.5, 41.79), 3.2, "-z"),
-        ("ARCHIVE / RETURN >", (-12.19, 2.8, 36), 2.6, "-x"),
-    ):
-        S(text, pos, width, m, facing)
-    observation_and_hall(m)
-    workshop(m)
-    archive(m)
-    laboratory(m)
-    upper_services(m, level)
-    final_contacts(m)
 
 
-def observation_and_hall(m):
-    B("Observer worktop", (-4.3, .93, 10.1), (2.7, .06, 1.1), m["steel"], .012)
-    for x in (-5.35, -3.25):
-        B("Observer drawer pedestal", (x, .45, 10.1), (.5, .90, 1.02), m["paint"], .012)
-        for y in (.26, .56, .79):
-            B("Observer drawer", (x, y, 9.58), (.44, .19, .035), m["blue"], .004)
-            R("Observer pull", (x-.12, y, 9.548), (x+.12, y, 9.548), .014, m["steel"], 12)
-    B("Observer wiring channel", (-4.3, .82, 10.53), (2.1, .12, .10), m["dark"], .006)
-    cable("CRT power lead", [(-4.65, 1.22, 10.35), (-4.65, 1.0, 10.69),
-          (-4.65, .82, 10.70), (-4.65, .82, 10.53), (-5.834, .82, 10.53)], .016, m["dark"])
-    S("C-19 / REMOTE OBSERVATION", (-4.3, 2.4, 11.80), 2.8, m)
+def exit_landing(m):
+    # The green floor strip carries the eye from the trap to the transfer lift.
+    for side in (-1, 1):
+        x = side*1.68
+        B("Lift guide housing", (x, 1.7, 53.65), (.27, 3.4, .30), m["paint"], .015)
+        B("Lift guide foot", (x, .26, 53.62), (.33, .52, .36), m["steel"], .012)
+        for y in (.63, .74, .85):
+            B("Lift approach band", (x, y, 53.49), (.27, .048, .024), m["ochre"], .003)
+        for y in (1.35, 1.48):
+            R("Lift rail", (side*3.73, y, 46.5), (side*3.73, y, 53.83), .039, m["steel"])
+        for z in (46.5, 49, 51.5, 53.76):
+            B("Rail clamp", (side*3.79, 1.415, z), (.18, .24, .059), m["paint"])
+        B("Landing inlay", (x, .013, 50.43), (.084, .014, 6.81), m["ochre"], .002)
+    B("Lift header", (0, 3.30, 53.61), (3.72, .58, .39), m["steel"], .024)
+    S("C-19 / TRANSFER", (0, 3.30, 53.40), 2.58, m)
+    B("Landing lamp", (0, 2.99, 53.57), (2.94, .05, .24), m["opal"])
+    for z in (46, 49, 52):
+        B("Landing ceiling rib", (0, 3.99, z), (7.7, .15, .21), m["steel"])
+
+
+def hall(m):
     for x in (-10, 10):
         B("Hall instrumentation plinth", (x, .61, 30), (2.035, 1.22, 4.035), m["paint"], .012)
         for z in (28.8, 30, 31.2):
@@ -603,12 +640,6 @@ def upper_services(m, level):
 
 
 def final_contacts(m):
-    papers(-3.22, .96, 9.82, m)
-    B("Observer power wall entry", (-5.834, .82, 10.53), (.052, .14, .14), m["steel"], .005)
-    cable("Observer monitor power lead", [(-3.55, 1.15, 10.325), (-3.55, 1.0, 10.69),
-          (-3.55, .82, 10.70), (-3.55, .82, 10.53)], .013, m["dark"])
-    for x in (-5.3, -3.3):
-        R("Observer sign glass standoff", (x, 2.4, 11.82), (x, 2.4, 11.985), .022, m["steel"], 12)
     for z in (18.1, 19.9):
         R("Workshop sign wall standoff", (-27.78, 2.94, z), (-27.85, 2.94, z), .02, m["steel"], 12)
     for x in (-25, -23):
@@ -631,6 +662,7 @@ if __name__ == "__main__":
         ("limiter_cassette", cassette), ("mobile_shooter", shooter),
         ("mobile_shooter_destroyed", lambda m: shooter(m, True)),
         ("containment_lining", lining),
+        ("containment_observation", lambda m: lining(m, observation=True)),
     ):
         if SELECTED and name not in SELECTED:
             continue

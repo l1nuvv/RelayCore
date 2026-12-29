@@ -86,7 +86,7 @@ def architecture(which, m):
         for solid in group["boxes"]:
             x, y, z = solid["origin"]
             w, height, d = solid["size"]
-            if zone(x, z) != which:
+            if x < -5 or zone(x, z) != which:
                 continue
             material = solid["material"].lower()
             if height == 3.6 and material in ("concrete", "wallpanel", "filtration_wall"):
@@ -219,6 +219,38 @@ def intake(m):
 
 
 def service(m):
+    h.sector_portal(-5, 15, "01 / WORKSHOP", m, west=True)
+    # The three outgoing phases turn with the passage. Insulated saddles hang from the slab.
+    for i in range(3):
+        x = .74+i*.16
+        z = 16.31+i*.16
+        points = [(x, -5.16, 2.89)]
+        radius = .38+i*.16
+        for j in range(9):
+            a = j*pi/16
+            points.append((.36+radius*cos(a), -15.93-radius*sin(a), 2.89))
+        points.append((-4.97, -z, 2.89))
+        h.sweep("Intake feeder", points, .046, m["dark"])
+        for station in (6.5, 9.5, 12.5, 14):
+            rod("Glazed bus insulator", (x, 2.89, station-.066), (x, 2.89, station+.066),
+                .069, m["ochre"], 16)
+        rod("Wall gland", (-4.96, 2.89, z), (-4.77, 2.89, z), .076, m["steel"])
+    for station in (6.5, 9.5, 12.5, 14):
+        B("Cable crossbar", (.9, 2.795, station), (.81, .06, .13), m["steel"])
+        for x in (.56, 1.24):
+            rod("Saddle hanger", (x, 2.82, station), (x, 3.61, station), .018, m["steel"], 12)
+    for x in (-1, -2.45, -4.1):
+        B("Feeder carrier", (x, 2.81, 16.47), (.13, .07, .81), m["steel"])
+        for z in (16.14, 16.80):
+            rod("Carrier rod", (x, 2.84, z), (x, 3.60, z), .018, m["steel"], 12)
+    for x in (-.72, .72):
+        B("Workshop sign bracket", (x, 2.34, 16.73), (.045, .16, .33), m["steel"])
+    sign("WORKSHOP  >", (0, 2.34, 16.55), 1.94, m, accent="ochre")
+    for z in (7.6, 11.1):
+        for x in (-1.34, 1.34):
+            B("Conduit bay upright", (x, 1.79, z), (.10, 3.58, .17), m["paint"])
+            B("Column foot", (x, .17, z), (.14, .34, .21), m["steel"])
+        B("Ceiling stringer", (0, 3.46, z), (2.74, .19, .18), m["paint"])
     for z in (3, 13):
         B("Corridor ceiling rib", (12.5, 3.32, z), (2.72, .09, .24), m["steel"])
     for z in (2, 5, 11, 14):
@@ -252,7 +284,7 @@ def maintenance(m):
     sign("RETURN / SWITCHGEAR", (11.69, 2.28, 27), 2.5, m, "+x")
     sign("MAINTENANCE ISOLATOR", (15.5, 2.5, 38.60), 2.2, m)
     B("Isolator enclosure rim", (15.5, 1.45, 38.675), (1.40, 1.68, .055), m["steel"])
-    sign("RESERVE / BUS COUPLER", (24.81, 2.18, 34), 2.1, m, "-x")
+    sign("RESERVE / BUS COUPLER", (24.49, 2.46, 34), 2.1, m, "-x")
     # Wall-mounted bus trunk and feeder terminate at the existing relay housing.
     B("Bus trunk casing", (24.80, 2.85, 34), (.16, .24, 4.2), m["ochre"])
     rod("Bus relay feeder", (24.80, 2.74, 34), (24.80, 1.85, 34), .038, m["dark"])

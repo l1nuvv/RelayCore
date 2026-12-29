@@ -178,8 +178,59 @@ TEST_CASE("B17 laboratory loads native graphics and keeps its inspection routes 
     RelayGame::GameWorldRuntime runtime;
     runtime.load_level_session(config, std::move(session));
     REQUIRE(runtime.usables().size() == 1);
+    REQUIRE(runtime.doors().size() == 1);
+    CHECK(runtime.doors().front().state == RelayCore::gameplay::DoorState::Closed);
+    std::vector<RelayCore::physics::WorldCollider> blockers;
+    RelayCore::gameplay::collect_blocking_doors(runtime.doors(), blockers);
+    REQUIRE_FALSE(blockers.empty());
+    const RelayCore::physics::WorldQuery locked{world, blockers};
+    CHECK(locked.raycast({-3.8F, 1.6F, -2}, {0, 0, -1}, 5.F));
+    const auto walk_to = [&](RelayCore::physics::WorldQuery route, float x, float z) {
+        for (int tick = 0; tick < 480; ++tick)
+        {
+            const glm::vec3 delta{x - position.x, 0, z - position.z};
+            if (glm::length(delta) < .04F)
+                break;
+            const auto velocity = glm::normalize(delta) * 2.F + glm::vec3{0, -1, 0};
+            position = RelayCore::physics::move_and_collide(route, position, velocity, 1.F / 120, {}, true).position;
+            runtime.debug_update_mission(RelayCore::physics::make_player_aabb(position, .3F, 1.8F));
+        }
+        runtime.debug_set_player_position(position);
+        REQUIRE(glm::distance(position, glm::vec3{x, .01F, z}) < .06F);
+        REQUIRE(RelayCore::physics::probe_ground(route, position, {}));
+    };
+    walk_to(locked, 0, 3);
+    walk_to(locked, 4.2F, 3);
+    const auto eye = position + glm::vec3{0, 1.62F, 0};
+    const auto focus = RelayCore::gameplay::find_focused_usable(
+        eye,
+        glm::normalize(runtime.usables().front().origin - eye),
+        runtime.usables(),
+        2.25F,
+        .75F,
+        locked
+    );
+    REQUIRE(focus.usable_index == 0);
     static_cast<void>(runtime.debug_apply_usable_interaction(0));
     CHECK(std::ranges::find(runtime.activated_target_ids(), "b17_isolated") != runtime.activated_target_ids().end());
+    CHECK(runtime.doors().front().state == RelayCore::gameplay::DoorState::Opening);
+
+    // Visiting the observation post after isolation must still lead through the west turn to C-19.
+    auto doors = runtime.doors();
+    for (int tick = 0; tick < 240; ++tick)
+        static_cast<void>(RelayCore::gameplay::update_doors(1.F / 120, doors));
+    blockers.clear();
+    RelayCore::gameplay::collect_blocking_doors(doors, blockers);
+    const RelayCore::physics::WorldQuery open{world, blockers};
+    walk_to(open, 0, 3);
+    walk_to(open, 0, -2);
+    walk_to(open, -3.8F, -2);
+    walk_to(open, -3.8F, -7);
+    CHECK_FALSE(runtime.active_level_exit());
+    walk_to(open, -9.3F, -7);
+    CHECK(runtime.mission_status().completed);
+    REQUIRE(runtime.active_level_exit());
+    CHECK(runtime.active_level_exit()->destination.filename() == "containment_loop.toml");
 }
 
 TEST_CASE("B17 shallow native camera contact permits moving away but cannot pass another contact")
@@ -224,7 +275,10 @@ TEST_CASE("B17 shallow native camera contact permits moving away but cannot pass
         };
     };
     const auto farther_wall = wall(0.06F);
-    const std::array farther_meshes{camera_mesh.front(), PhysicsMesh{farther_wall, {WorldObjectKind::CollisionMesh, 1}}};
+    const std::array farther_meshes{
+        camera_mesh.front(),
+        PhysicsMesh{farther_wall, {WorldObjectKind::CollisionMesh, 1}}
+    };
     const PhysicsWorld farther_world{{}, farther_meshes};
     const auto toward_other_mesh = WorldQuery{farther_world}.move_axis(shallow, config, 0, 0.15F);
     CHECK(toward_other_mesh.hit);
@@ -233,7 +287,8 @@ TEST_CASE("B17 shallow native camera contact permits moving away but cannot pass
 
     const auto touching_wall = wall(0.0123F);
     const std::array touching_meshes{
-        camera_mesh.front(), PhysicsMesh{touching_wall, {WorldObjectKind::CollisionMesh, 1}}
+        camera_mesh.front(),
+        PhysicsMesh{touching_wall, {WorldObjectKind::CollisionMesh, 1}}
     };
     const PhysicsWorld touching_world{{}, touching_meshes};
     const auto toward_initial_contact = WorldQuery{touching_world}.move_axis(shallow, config, 0, 0.15F);

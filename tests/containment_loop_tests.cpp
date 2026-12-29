@@ -29,6 +29,8 @@ TEST_CASE("stock containment remaps only the known pre-G023 v5 object identities
     predecessor.load_level_session(config, builder.build(std::move(old_level), path));
     auto legacy = predecessor.capture_saved_game(12, true);
     legacy.level_fingerprint = 5536036153648614057ULL;
+    legacy.player.position = {3.1F, .01F, 7.2F}; // A new rack occupies this part of the observation post.
+    legacy.world.player_combat.health = 58;
     REQUIRE(legacy.world.registry_signature != current.runtime_registry.signature());
 
     RelayGame::GameWorldRuntime runtime;
@@ -49,6 +51,12 @@ TEST_CASE("stock containment remaps only the known pre-G023 v5 object identities
     CHECK(updated->played_seconds == 12);
     CHECK(updated->flashlight);
     CHECK_NOTHROW(runtime.restore_saved_game(*updated));
+    const auto resumed = runtime.capture_saved_game(12, true);
+    CHECK(resumed.level_fingerprint == RelayGame::fingerprint_level(current.level));
+    CHECK(resumed.world.player_combat.health == 58);
+    CHECK(glm::distance(resumed.player.position, legacy.player.position) < 1.F);
+    const RelayCore::physics::WorldQuery world{current.world_colliders};
+    CHECK_FALSE(world.overlaps_box(RelayCore::physics::make_player_aabb(resumed.player.position, .3F, 1.8F), .001F));
 
     ++legacy.world.registry_signature;
     CHECK_THROWS_WITH(

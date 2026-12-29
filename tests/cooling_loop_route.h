@@ -214,7 +214,7 @@ namespace RelayCore::test
             static_cast<void>(use("cooling_exit_reader"));
             walk({0, .01F, 24.5F});
             wait(240);
-            walk({0, .01F, 28.5F});
+            walk({0, .01F, 30.3F});
         }
 
         auto save() const -> RelayGame::SavedGame

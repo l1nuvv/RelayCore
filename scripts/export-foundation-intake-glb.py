@@ -29,7 +29,7 @@ def intake(m):
         for solid in group["boxes"]:
             x, y, z = solid["origin"]
             w, height, d = solid["size"]
-            if height != 3.4:
+            if height != 3.4 or z == -4 or z > 6 or solid["material"] == "Post":
                 continue
             B("Intake sealed plaster", (x, y, z), (w+.024, height, d+.024), m["wall"], .002)
             B("Intake protective enamel", (x, .55, z), (w+.036, 1.1, d+.036), m["paint"], .002)
@@ -43,11 +43,24 @@ def intake(m):
     S("02 / PUMP SECTOR", (0, 3.16, 2.83), 2.20, m)
     S("01 / INTAKE WORKSHOP", (0, 3.16, 3.17), 2.75, m, "+z")
     S("SERVICE KEY", (1.80, 1.88, 2.83), 1.22, m)
-    S("01 / INTAKE WORKSHOP", (0, 2.47, -3.848), 3.30, m, "+z")
-    S("PUMPS / 02", (0, 2.15, 5.848), 2.20, m)
-    R("Pump forward arrow stem", (0, 2.40, 5.822), (0, 2.65, 5.822), .022, m["ochre"], 12)
-    for x in (-.10, .10):
-        R("Pump forward arrow head", (x, 2.55, 5.822), (0, 2.65, 5.822), .022, m["ochre"], 12)
+    h.sector_portal(0, 6, "02 / PUMP SECTOR", m)
+    S("01 / WORKSHOP RETURN", (0, 2.76, 6.22), 2.48, m, "+z")
+    # The trolley takes a motor from the receiving strip to the vise without crossing the key reader.
+    for y, w, d in ((2.84, .045, .21), (2.69, .045, .21), (2.765, .124, .025)):
+        B("Traversing I beam", (0, y, -.93), (7.75, w, d), m["ochre"], .004)
+    for x in (-3.76, -1.2, 1.2, 3.76):
+        B("Runway saddle", (x, 2.89, -.93), (.22, .06, .29), m["steel"])
+        for dz in (-.09, .09):
+            R("Runway stud", (x, 2.91, -.93+dz), (x, 3.37, -.93+dz), .017, m["dark"], 12)
+    for x in (-3.33, -3.07):
+        R("Trolley flange wheel", (x, 2.77, -1.07), (x, 2.77, -.79), .056, m["dark"])
+    for dz in (-.15, .15):
+        B("Carriage cheek", (-3.2, 2.665, -.93+dz), (.42, .28, .036), m["steel"])
+    B("Chain block", (-3.2, 2.49, -.93), (.28, .25, .28), m["red"], .025)
+    for x in (-3.23, -3.17):
+        R("Lift line", (x, 2.39, -.93), (x, 2.16, -.93), .011, m["dark"], 12)
+    h.sweep("Hoist hook", [(-3.2, .93, 2.17)] +
+            [(-3.13-.07*cos(i*pi/16), .93, 2.14-.07*sin(i*pi/16)) for i in range(23)], .018, m["steel"])
     B("Ceiling field", (0, 3.365, 1), (7.74, .018, 9.74), m["ivory"], .001)
     for z in (-2, 1, 3, 5):
         B("Ceiling cross tee", (0, 3.344, z), (7.74, .024, .035), m["steel"], .002)

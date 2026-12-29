@@ -86,7 +86,7 @@ def room(m):
         for solid in group["boxes"]:
             x, y, z = solid["origin"]
             w, height, d = solid["size"]
-            if height != 3.4:
+            if height != 3.4 or not -4 <= z <= 10 or (z == -4 and abs(x) > 3) or solid["material"] == "Post":
                 continue
             B("Pump sealed plaster", (x, y, z), (w+.024, height, d+.024), m["wall"], .002)
             B("Pump protective enamel", (x, .55, z), (w+.036, 1.1, d+.036), m["paint"], .002)
@@ -100,8 +100,7 @@ def room(m):
     B("Exit lintel", (0, 2.96, 6), (2.16, .12, .29), m["steel"], .004)
     S("02 / SERVICE EXIT", (0, 3.16, 5.852), 2.3, m)
     S("02 / PUMP SECTOR", (0, 3.16, 6.148), 2.3, m, "+z")
-    S("01 / WORKSHOP RETURN", (0, 2.5, -3.848), 2.85, m, "+z")
-    S("SERVICE EXIT", (0, 1.70, 9.848), 2.20, m)
+    h.sector_portal(0, 10, "RELAY WORKSHOP", m)
     S("02 / PUMP SERVICES", (2.848, 2.6, 4.5), 1.85, m, "-x")
     S("ISOLATE BEFORE SERVICE", (2.848, 2.14, 4.5), 2.05, m, "-x", "ochre")
     B("Ceiling field", (0, 3.365, 3), (5.74, .018, 13.74), m["ivory"], .001)
@@ -117,17 +116,18 @@ def room(m):
             B("Fixture end cap", (x, 2.97, z), (.09, .10, .39), m["paint"], .004)
         for dz in (-.19, .19):
             B("Fixture folded reflector", (0, 2.975, z+dz), (1.19, .09, .035), m["steel"], .003)
-    # The existing left-wall solid stays closed behind the usable's own face.
-    B("Startup cabinet folded shell", (-2.80, 1.0, 1.5), (.174, 2.024, 1.324), m["blue"], .004)
-    B("Startup cabinet face", (-2.702, 1.0, 1.5), (.025, 1.86, 1.17), m["paint"], .003)
-    S("P-02 / KEY START", (-2.679, 1.84, 1.5), 1.13, m, "+x")
+    # The starter now sits across the service recess, opposite the exposed pump.
+    B("Startup cabinet folded shell", (-5.20, 1.0, 1.5), (.174, 2.024, 1.324), m["blue"], .004)
+    B("Startup cabinet face", (-5.102, 1.0, 1.5), (.025, 1.86, 1.17), m["paint"], .003)
+    S("P-02 / KEY START", (-5.079, 1.84, 1.5), 1.13, m, "+x")
     for z in (1.0, 2.0):
-        R("Control door hinge", (-2.69, .55, z), (-2.69, .76, z), .023, m["steel"], 16)
+        R("Control door hinge", (-5.09, .55, z), (-5.09, .76, z), .023, m["steel"], 16)
     for y in (.30, .38, .46):
-        B("Control ventilation slot", (-2.682, y, 1.5), (.012, .025, .83), m["dark"], .002)
-    R("Startup conduit riser", (-2.72, 2.0, 1.5), (-2.72, 3.12, 1.5), .02, m["steel"], 24)
-    pipe("Motor feed", [(-2.72, 3.12, 1.5), (-2.72, 3.12, 3.0),
-                        (1.86, 3.12, 3.0), (1.86, 2.73, 3.0)], .02, m["dark"])
+        B("Control ventilation slot", (-5.082, y, 1.5), (.012, .025, .83), m["dark"], .002)
+    R("Startup conduit riser", (-5.12, 2.0, 1.5), (-5.12, 3.12, 1.5), .02, m["steel"], 24)
+    pipe("Motor feed", [(-5.12, 3.12, 1.5), (-5.12, 3.12, 2.81),
+                        (1.86, 3.12, 2.81), (1.86, 2.73, 3.0)], .02, m["dark"])
+    S("P-02 / STARTER", (-4.11, 2.08, 2.974), 1.65, m)
     # The mount embeds the turret's existing rear plate, leaving its front clear.
     B("Security support shell", (1.6, 1.2, 5.7644), (.824, 2.424, .424), m["blue"], .005)
     for x in (1.23, 1.97):

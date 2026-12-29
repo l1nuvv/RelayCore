@@ -1399,6 +1399,18 @@ namespace
                         return exit.requires_completion;
                     });
                     require(next != session.exits.end(), "Campaign chapter has no forward exit");
+                    auto eye = (next->bounds.mins + next->bounds.maxs) * .5F;
+                    eye.y = 1.65F;
+                    const auto destination = next->destination.stem();
+                    const bool west = destination == "foundation_intake" || destination == "containment_loop";
+                    const glm::vec3 forward = west ? glm::vec3{-1, 0, 0} : glm::vec3{0, 0, 1};
+                    eye -= forward * 2.8F;
+                    services.camera().set_position(eye);
+                    services.camera().set_target(eye + forward + glm::vec3{0, .04F, 0});
+                    renderer.begin_frame();
+                    game.on_render(frame, services);
+                    const auto exit_image = std::string{"campaign-exit-"} + maps[i] + ".bmp";
+                    capture_frame(renderer, exit_image.c_str());
                     game.transition_to(*next, services);
                     game.on_update(frame, services);
                     require(
@@ -1823,14 +1835,16 @@ int main(int argc, char** argv)
                     renderer.authoring_config(),
                     renderer.color_pipeline_mode()
                 );
+                // The shared intake workshop adds its own cylinder beyond the power-sector threshold.
+                const int cylinders = std::string_view{map} == "power_restoration" ? 3 : 2;
                 require(
                     std::ranges::count_if(
                         data.props,
                         [](const auto& prop) {
                             return prop.model.filename() == "service_cylinder.obj";
                         }
-                    ) == 2,
-                    "Two service-cylinder instances expected in each model acceptance map"
+                    ) == cylinders,
+                    "Incorrect number of service cylinders in the model acceptance map"
                 );
                 RelayGame::WorldSceneRenderer scene;
                 scene.initialize(data, models);
@@ -2310,7 +2324,7 @@ int main(int argc, char** argv)
             RelayGame::GameWorldRuntime seed;
             seed.load_level_session(config, RelayGame::LevelSessionBuilder{config.gameplay}.build(a));
             auto start = seed.capture_saved_game(42, true);
-            start.player.position = {0, .01F, 4.75F};
+            start.player.position = {0, .01F, 6.2F};
             start.world.inventory_item_ids = {"service_key"};
             start.world.player_combat.health = 73;
             start.world.doors[0].open_fraction = 1;
@@ -2448,7 +2462,7 @@ int main(int argc, char** argv)
                 "Returning restored pickup or forgot mission"
             );
             require(
-                returned.player.position.z == 3.5F && returned.world.player_combat.health == 73,
+                returned.player.position.z == 5.35F && returned.world.player_combat.health == 73,
                 "Return entry or health is incorrect"
             );
             campaign.on_event(escape, services);
@@ -2803,7 +2817,7 @@ int main(int argc, char** argv)
             const auto entry_position = reload_services.camera().position();
             const auto entry_forward = reload_services.camera().forward();
             require(
-                entry_position.z == 3.5F && entry_forward.z < -.99F,
+                entry_position.z == 5.35F && entry_forward.z < -.99F,
                 "Authored Intake return entry did not spawn at the expected pose"
             );
             const auto send_key = [&](SDL_Scancode scancode) {

@@ -143,7 +143,8 @@ def workstations(m):
     plate("ISOLATE / B-17", (4.9, 2.28, 4.78), 1.52, m)
     B("Isolator ID wall backing", (4.9, 2.28, 4.83), (1.35, .13, .10), m["sage"], .004)
     plate("B-17 / RESONANCE RESEARCH", (0, 2.94, -5.17), 2.65, m)
-    plate("EXIT / ACCESS CORRIDOR", (0, 2.94, -4.82), 2.65, m, "+z")
+    plate("ACCESS / COOLING", (0, 2.94, -4.82), 2.65, m, "+z")
+    plate("C-19 / CONTAINMENT", (-3.8, 2.94, -4.82), 2.05, m, "+z")
     # A shallow cassette tray explains prepared samples without opaque glass.
     B("Sample cassette tray", (3.55, .934, -3.28), (.62, .025, .16), m["steel"], .005)
     for z in (-3.37, -3.19):

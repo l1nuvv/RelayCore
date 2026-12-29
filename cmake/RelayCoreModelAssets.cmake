@@ -91,6 +91,7 @@ set(RELAYCORE_MODEL_SOURCES
     mobile_shooter.glb
     mobile_shooter_destroyed.glb
     containment_lining.glb
+    containment_observation.glb
     countercurrent_hall.glb
 )
 set(RELAYCORE_MODEL_ASSET_ROOT "${PROJECT_BINARY_DIR}/generated/model-assets")
@@ -113,7 +114,7 @@ foreach(name IN ITEMS b17_observation_camera electrical_notes_board relay_trace_
         door_lift door_slide panel_door panel_isolator panel_start panel_instrument pistol_frame pistol_slide
         shotgun_view_body shotgun_view_pump shotgun_world
         guardian_body guardian_arm containment_grip containment_ram limiter_cassette
-        mobile_shooter mobile_shooter_destroyed containment_lining countercurrent_hall)
+        mobile_shooter mobile_shooter_destroyed containment_lining containment_observation countercurrent_hall)
     set(RELAYCORE_MODEL_METALLIC_ROUGHNESS_${name} ON)
 endforeach()
 set(model_declarations)

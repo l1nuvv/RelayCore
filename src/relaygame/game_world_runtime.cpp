@@ -249,35 +249,33 @@ namespace RelayGame
             camera.apply_projection_config(*projection);
         player_controller_.apply_camera(camera);
         services.audio_system().preload_one_shots(player_sounds_);
-        const std::array combat_cues{
-            audio_cues_.discharge_track,
-            audio_cues_.discharge_lock,
-            audio_cues_.discharge_strike,
-            audio_cues_.relay_contact,
-            audio_cues_.relay_arrival,
-            audio_cues_.contactor,
-            audio_cues_.drive_start,
-            audio_cues_.guardian_lift,
-            audio_cues_.guardian_slam,
-            audio_cues_.pressure_release,
-            audio_cues_.clutch,
-            audio_cues_.brake,
-            audio_cues_.bolts,
-            audio_cues_.weapon_fire,
-            audio_cues_.shotgun_fire,
-            audio_cues_.weapon_hit,
-            audio_cues_.impact_glass,
-            audio_cues_.impact_crate,
-            audio_cues_.pump_back,
-            audio_cues_.pump_forward,
-            audio_cues_.impact_hard,
-            audio_cues_.impact_metal,
-            audio_cues_.threat_windup,
-            audio_cues_.rover_attack,
-            audio_cues_.turret_fire,
-            audio_cues_.turret_destroyed,
-            audio_cues_.player_hurt
-        };
+        const std::array combat_cues{audio_cues_.discharge_track,
+                                     audio_cues_.discharge_lock,
+                                     audio_cues_.discharge_strike,
+                                     audio_cues_.relay_contact,
+                                     audio_cues_.relay_arrival,
+                                     audio_cues_.contactor,
+                                     audio_cues_.drive_start,
+                                     audio_cues_.guardian_lift,
+                                     audio_cues_.guardian_slam,
+                                     audio_cues_.pressure_release,
+                                     audio_cues_.clutch,
+                                     audio_cues_.brake,
+                                     audio_cues_.bolts,
+                                     audio_cues_.weapon_fire,
+                                     audio_cues_.shotgun_fire,
+                                     audio_cues_.weapon_hit,
+                                     audio_cues_.impact_glass,
+                                     audio_cues_.impact_crate,
+                                     audio_cues_.pump_back,
+                                     audio_cues_.pump_forward,
+                                     audio_cues_.impact_hard,
+                                     audio_cues_.impact_metal,
+                                     audio_cues_.threat_windup,
+                                     audio_cues_.rover_attack,
+                                     audio_cues_.turret_fire,
+                                     audio_cues_.turret_destroyed,
+                                     audio_cues_.player_hurt};
         for (const auto& cue : combat_cues)
             if (!cue.empty())
                 services.audio_system().preload_one_shots(std::span{&cue, 1});
@@ -1092,9 +1090,34 @@ namespace RelayGame
         }
     }
 
+    // A new screen or cabinet may occupy formerly walkable floor. Prefer a nearby
+    // supported position and keep the authored respawn as a last resort.
+    static auto clear_campaign_position(
+        RelayCore::physics::WorldQuery world,
+        const glm::vec3& position,
+        RelayCore::physics::Aabb bounds,
+        const glm::vec3& spawn
+    ) -> glm::vec3
+    {
+        if (!world.overlaps_box(bounds, .001F))
+            return position;
+        // First try standing on the new threshold strips, then search around relocated equipment.
+        for (int step = 0; step <= 16; ++step)
+            for (const auto direction :
+                 {glm::vec3{1, 0, 0}, glm::vec3{-1, 0, 0}, glm::vec3{0, 0, 1}, glm::vec3{0, 0, -1}})
+            {
+                const auto offset = direction * (.1F * step) + glm::vec3{0, .02F, 0};
+                if (!world.overlaps_box({bounds.mins + offset, bounds.maxs + offset}, .001F)
+                    && RelayCore::physics::probe_ground(world, position + offset, {}))
+                    return RelayCore::physics::snap_to_ground(world, position + offset, {});
+            }
+        return spawn;
+    }
+
     void GameWorldRuntime::restore_saved_game(const SavedGame& save)
     {
-        if (!matches_level_fingerprint(level_, save.level_fingerprint))
+        const auto match = match_saved_level(level_, save.level_fingerprint);
+        if (match == LevelMatch::Incompatible)
             throw std::runtime_error("Карта изменилась после сохранения. Начните новый эпизод.");
         if (save.enemies.size() != enemies_.size())
             throw std::runtime_error("Сохранение содержит другой состав противников.");
@@ -1103,7 +1126,8 @@ namespace RelayGame
                 || save.enemies[i].health > enemies_[i].max_health
                 || (save.enemies[i].mode == EnemyMode::Lunging && !enemies_[i].lunge_attack))
                 throw std::runtime_error("Сохранение противника несовместимо с картой.");
-        const auto result = restore_runtime_snapshot(save.world);
+        const auto lab = remap_lab_airlock(level_, runtime_registry_, usables_, save);
+        const auto result = restore_runtime_snapshot(lab ? *lab : save.world);
         if (!result.restored)
             throw std::runtime_error("Сохранение несовместимо с текущим уровнем: " + result.error);
         for (std::size_t i = 0; i < enemies_.size(); ++i)
@@ -1118,6 +1142,21 @@ namespace RelayGame
             enemies_[i].shot_trace = {};
         }
         player_controller_.restore_state(save.player);
+        if (match == LevelMatch::CampaignLayout)
+        {
+            auto player = save.player;
+            player.position = clear_campaign_position(
+                world_query(),
+                player.position,
+                player_controller_.player_bounds(),
+                combat_state_.spawn_position
+            );
+            if (player.position != save.player.position)
+            {
+                player.velocity = {};
+                player_controller_.restore_state(player);
+            }
+        }
         player_feedback_.reset();
         simulation_loop_.reset(save.world.simulation_tick);
         settle_restored_world_environment(environment_, activated_target_ids_);

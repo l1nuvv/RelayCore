@@ -20,7 +20,8 @@ TEST_CASE("bullet and pellet marks retain each world hit and stay bounded across
         );
     };
     load();
-    const glm::vec3 origin{0, 1.5F, -2}, direction{0, 0, -1};
+    // Use the flat wall beside the recessed shutter for all seven pellets.
+    const glm::vec3 origin{2, 1.5F, -2}, direction{0, 0, -1};
     const auto first = runtime.debug_apply_player_fire(origin, direction);
     REQUIRE(first.world_impact);
     REQUIRE(runtime.bullet_impact_marks().size() == 1);
@@ -77,9 +78,9 @@ TEST_CASE("bench relay native opening passes rover and low rays while the enclos
     const auto& world = *route.session.physics_fixture;
     CHECK_FALSE(world.raycast({0, .6F, 5.5F}, {0, 0, 1}, 3));
     CHECK_FALSE(world.cast_box({0, .485F, 5.5F}, {.42F, .475F, .42F}, {0, 0, 3}));
-    const auto top = world.raycast({0, 1.1F, 5.5F}, {0, 0, 1}, 3);
+    const auto top = world.raycast({0, 1.05F, 5.5F}, {0, 0, 1}, 3);
     REQUIRE(top);
-    CHECK(top->surface == RelayCore::SurfaceMaterial::Tile);
+    CHECK(top->surface == RelayCore::SurfaceMaterial::Metal);
     const auto bounds = world.object_bounds(top->object);
     REQUIRE(bounds);
     RelayCore::physics::WorldCollider enclosing{*bounds};

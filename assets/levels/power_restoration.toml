@@ -76,19 +76,17 @@ collision_material = "Metal"
 
 [[entity]]
 classname = "episode_end"
-origin = [0,1.65,13.4]
-angles = [0,0,0]
+origin = [0,1.65,15]
+angles = [270,0,0]
 close_door = "sector_airlock"
 
 [[solid_group]]
 boxes = [
-  { origin = [0,1.4,16.78], size = [2.3,2.8,0.18], material = "WallPanel", tint = [0.65,0.7,0.68] },
-  { origin = [0,1.4,16.66], size = [0.04,2.8,0.08], material = "metal", tint = [0.25,0.3,0.28] },
-  { origin = [-1.22,1.5,16.62], size = [0.12,3,0.2], material = "Post" },
-  { origin = [1.22,1.5,16.62], size = [0.12,3,0.2], material = "Post" },
-  { origin = [0,3,16.62], size = [2.56,0.12,0.2], material = "metal" },
+  { origin = [-3.25,-0.12,15], size = [3.5,0.24,4], material = "Floor", tint = [0.95,0.94,0.9] },
+  { origin = [-3.25,3.72,15], size = [3.5,0.24,4], material = "Ceiling" },
+  { origin = [-3.25,1.8,13], size = [3.5,3.6,0.2], material = "concrete" },
+  { origin = [-3.25,0.55,13], size = [3.5,1.1,0.22], material = "WallPanel" },
   { origin = [0,3.46,14.5], size = [0.7,0.12,0.3], material = "metal" },
-  { origin = [0,2.8,16.49], size = [1.6,0.08,0.06], material = "LightStrip", tint = [0.35,0.65,0.55], brightness = 0.8 },
 ]
 
 [[entity]]
@@ -194,12 +192,14 @@ boxes = [
   { origin = [10,0.55,15], size = [2.02,1.1,0.22], material = "WallPanel", tint = [0.64,0.65,0.59], brightness = 0.9 },
   { origin = [15.5,1.8,15], size = [3,3.6,0.2], material = "concrete", tint = [0.88,0.88,0.81], brightness = 1 },
   { origin = [15.5,0.55,15], size = [3.02,1.1,0.22], material = "WallPanel", tint = [0.64,0.65,0.59], brightness = 0.9 },
-  { origin = [-1.5,1.8,11], size = [0.2,3.6,12], material = "concrete", tint = [0.88,0.88,0.81], brightness = 1 },
-  { origin = [-1.5,0.55,11], size = [0.22,1.1,12.02], material = "WallPanel", tint = [0.64,0.65,0.59], brightness = 0.9 },
+  { origin = [-1.5,1.8,9], size = [0.2,3.6,8], material = "concrete", tint = [0.88,0.88,0.81], brightness = 1 },
+  { origin = [-1.5,0.55,9], size = [0.22,1.1,8.02], material = "WallPanel", tint = [0.64,0.65,0.59], brightness = 0.9 },
   { origin = [1.5,1.8,11], size = [0.2,3.6,12], material = "concrete", tint = [0.88,0.88,0.81], brightness = 1 },
   { origin = [1.5,0.55,11], size = [0.22,1.1,12.02], material = "WallPanel", tint = [0.64,0.65,0.59], brightness = 0.9 },
-  { origin = [0,1.8,17], size = [3,3.6,0.2], material = "concrete", tint = [0.88,0.88,0.81], brightness = 1 },
-  { origin = [0,0.55,17], size = [3.02,1.1,0.22], material = "WallPanel", tint = [0.64,0.65,0.59], brightness = 0.9 },
+  { origin = [0,1.8,17], size = [3,3.6,0.2], material = "concrete" },
+  { origin = [0,0.55,17], size = [3.02,1.1,0.22], material = "WallPanel" },
+  { origin = [-3.25,1.8,17], size = [3.5,3.6,0.2], material = "concrete" },
+  { origin = [-3.25,0.55,17], size = [3.5,1.1,0.22], material = "WallPanel" },
   { origin = [-4.85,1.8,-3], size = [0.16,3.6,0.24], material = "Post", tint = [0.64,0.65,0.59], brightness = 1 },
   { origin = [4.85,1.8,-3], size = [0.16,3.6,0.24], material = "Post", tint = [0.64,0.65,0.59], brightness = 1 },
   { origin = [0,3.45,-3], size = [9.6,0.25,0.24], material = "metal", tint = [0.64,0.65,0.59], brightness = 1 },
@@ -530,7 +530,7 @@ entries = [
   { kind = "activate_target", target = "cooling_running", title = "Включить охлаждение", detail = "Вернитесь в насосную. Нажмите пульт у боковой двери." },
   { kind = "zone", origin = [0,0.1,1.5], size = [9.6,2.5,12], title = "Вернуться к входному залу", detail = "Слева от пульта охлаждения открылась дверь. За ней турель; поверните направо. Можно вернуться и прежним путём." },
   { kind = "door_open", target = "sector_airlock", title = "Открыть выход", detail = "В зале со столом нажмите панель слева от большой двери шлюза." },
-  { kind = "zone", origin = [0,0.1,9], size = [2.6,2.5,2], title = "Войти в открытый шлюз", detail = "Дверь справа от нажатой панели. Пройдите через неё до конца коридора." },
+  { kind = "zone", origin = [0,0.1,9], size = [3,2.5,2], title = "Войти в открытый шлюз", detail = "Дверь справа от нажатой панели. Пройдите через неё и у щита поверните к мастерской." },
 ]
 
 [[entity]]
@@ -846,8 +846,8 @@ origin = [0,0,0]
 # Completion advances to the next authored chapter; the existing two-sector return remains.
 [[entity]]
 classname = "level_exit"
-origin = [0, 0.01, 14.5]
-size = [2,2.5,1.2]
+origin = [-5.55,0.01,15]
+size = [0.7,2.5,2.2]
 next_map = "levels/foundation_intake.toml"
 next_entry = "campaign_arrival"
 requires_completion = true
@@ -866,4 +866,99 @@ classname = "prop_static"
 model = "models/fluorescent_fixture.rcmodel"
 entries = [
   { origin = [3.5,3.58,8] },
+]
+
+# Glazed dispatch desk. Split the intake around the operator and keep the fuse side open.
+[[solid_group]]
+boxes = [
+  { origin = [0.7,0.54,1.7], size = [3.4,1.08,0.2], material = "WallPanel", tint = [0.94,0.61,0.24] },
+  { origin = [0.7,0.09,1.7], size = [3.4,0.18,0.26], material = "metal" },
+  { origin = [0.7,1.09,1.7], size = [3.4,0.06,0.26], material = "Trim" },
+  { origin = [0.7,1.73,1.7], size = [3.4,1.22,0.055], material = "Glass", tint = [0.41,0.54,0.52] },
+  { origin = [0.7,2.97,1.7], size = [3.4,1.26,0.2], material = "Beam" },
+  { origin = [-0.955,1.8,1.7], size = [0.09,3.6,0.23], material = "Post" },
+  { origin = [0.7,1.8,1.7], size = [0.09,3.6,0.23], material = "Post" },
+  { origin = [2.355,1.8,1.7], size = [0.09,3.6,0.23], material = "Post" },
+  { origin = [-0.82,0.009,12.3], size = [0.095,0.018,3.8], material = "Trim", tint = [0.94,0.61,0.24] },
+  { origin = [0.82,0.009,13.12], size = [0.095,0.018,5.44], material = "Trim", tint = [0.94,0.61,0.24] },
+]
+
+[[entity_group]]
+classname = "prop_static"
+entries = [
+  { model = "models/station_desk.rcmodel", origin = [0.65,0,2.45], collision_mins = [-0.9,0,-0.425], collision_maxs = [0.9,0.77,0.425], collision_material = "Metal" },
+  { model = "models/station_crt.rcmodel", origin = [0.33,0.77,2.45] },
+  { model = "models/station_rack.rcmodel", origin = [1.85,0,2.3], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/power_cabinet.rcmodel", origin = [9.6,0,19.6], angles = [90,0,0], collision_mins = [-0.6,0,-0.4], collision_maxs = [0.6,2.08,0.505], collision_material = "Metal" },
+  { model = "models/station_rack.rcmodel", origin = [9.55,0,20.7], angles = [90,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+]
+
+# Workshop elbow turns away from the filter return. The distribution bus crosses the threshold.
+[[solid_group]]
+boxes = [
+  { origin = [-5,1.8,13.45], size = [0.2,3.6,0.9], material = "concrete" },
+  { origin = [-5,1.8,16.55], size = [0.2,3.6,0.9], material = "concrete" },
+  { origin = [-5,3.075,15], size = [0.2,1.05,2.2], material = "Beam" },
+  { origin = [-2.91,0.009,14.18], size = [4.18,0.018,0.095], material = "Trim", tint = [0.94,0.61,0.24] },
+  { origin = [-2.09,0.009,15.82], size = [5.82,0.018,0.095], material = "Trim", tint = [0.94,0.61,0.24] },
+]
+
+[[entity_group]]
+classname = "prop_static"
+entries = [
+  { model = "models/station_hatch.rcmodel", origin = [0.21,0,16.891], angles = [180,0,0] },
+  { model = "models/station_light.rcmodel", origin = [-3.3,3.6,15], angles = [90,0,0] },
+  { model = "models/station_ceiling.rcmodel", origin = [-3.3,3.6,15], angles = [90,0,0], scale = [1.4,1,1.38] },
+]
+
+[[entity]]
+classname = "render_light"
+origin = [-3.3,3.08,15]
+color = [1,0.76,0.5]
+radius = 4.5
+intensity = 1.75
+
+# Through the transfer opening — foundation_intake, static receiving side.
+[[solid_group]]
+boxes = [
+  { origin = [-8.5,-0.125,15], size = [7,0.25,8], material = "Tile" },
+  { origin = [-8.5,3.5,15], size = [7,0.25,8], material = "Ceiling" },
+  { origin = [-8.5,1.7,11], size = [7,3.4,0.25], material = "Wall" },
+  { origin = [-8.5,1.7,19], size = [7,3.4,0.25], material = "Wall" },
+  { origin = [-12,1.7,12.5], size = [0.25,3.4,3], material = "WallPanel" },
+  { origin = [-12,1.7,17.5], size = [0.25,3.4,3], material = "WallPanel" },
+  { origin = [-12,3.15,15], size = [0.25,0.5,2], material = "WallPanel" },
+  { origin = [-9,0.45,13], size = [1,0.9,1.5], material = "Metal" },
+  { origin = [-8.26,0.54,17.91], size = [0.2,1.08,2.1], material = "WallPanel", tint = [0.94,0.61,0.24] },
+  { origin = [-8.26,0.09,17.91], size = [0.26,0.18,2.1], material = "metal" },
+  { origin = [-8.26,1.09,17.91], size = [0.26,0.06,2.1], material = "Trim" },
+  { origin = [-8.26,1.73,17.91], size = [0.055,1.22,2.1], material = "Glass", tint = [0.41,0.54,0.52] },
+  { origin = [-8.26,2.87,17.91], size = [0.2,1.06,2.1], material = "Beam" },
+  { origin = [-8.26,1.7,16.905], size = [0.23,3.4,0.09], material = "Post" },
+  { origin = [-8.26,1.7,17.91], size = [0.23,3.4,0.09], material = "Post" },
+  { origin = [-8.26,1.7,18.915], size = [0.23,3.4,0.09], material = "Post" },
+  { origin = [-6.5,0.009,14.18], size = [2.6,0.018,0.095], material = "Trim", tint = [0.94,0.61,0.24] },
+  { origin = [-6.5,0.009,15.82], size = [2.6,0.018,0.095], material = "Trim", tint = [0.94,0.61,0.24] },
+  { origin = [-5,1.7,12.0], size = [0.25,3.4,2.0], material = "concrete" },
+  { origin = [-5,1.7,18.0], size = [0.25,3.4,2.0], material = "concrete" },
+]
+
+[[entity_group]]
+classname = "prop_static"
+entries = [
+  { model = "models/foundation_intake.rcmodel", origin = [-9,0,15], angles = [270,0,0] },
+  { origin = [-10.5,0,12], model = "models/service_cylinder.obj", texture = "models/service_cylinder.bmp", collision_mins = [-0.25,0,-0.25], collision_maxs = [0.25,1.52,0.25], collision_material = "Metal", angles = [270,0,0] },
+  { model = "models/utility_pipe.rcmodel", origin = [-8,2.5,18.6], angles = [180,0,0] },
+  { model = "models/utility_pipe.rcmodel", origin = [-11,2.5,18.6], angles = [180,0,0] },
+  { model = "models/station_rack.rcmodel", origin = [-9,0,17.4], angles = [90,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/station_rack.rcmodel", origin = [-9,0,18.24], angles = [90,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/power_cabinet.rcmodel", origin = [-11.25,0,18.25], angles = [180,0,0], collision_mins = [-0.6,0,-0.4], collision_maxs = [0.6,2.08,0.505], collision_material = "Metal" },
+  { model = "models/door_slide.rcmodel", origin = [-12,1.45,15], scale = [2,2.9,0.2], collision_mins = [-0.5,-0.5,-0.5], collision_maxs = [0.5,0.5,0.5], collision_material = "Metal", angles = [270,0,0] },
+  { model = "models/panel_door.rcmodel", origin = [-11.875,1.3,16.3], scale = [0.3,0.5,0.15], angles = [90,0,0] },
+]
+
+[[entity_group]]
+classname = "render_light"
+entries = [
+  { origin = [-9,2.9,15], fixture_width = 1.56, fixture_depth = 0.26, fixture_offset = 0.3065, color = [0.85,0.8,0.65], radius = 8, intensity = 0.7, angles = [270,0,0] },
 ]

@@ -23,12 +23,13 @@ SELECTED = {a.split("=", 1)[1] for a in sys.argv if a.startswith("--model=")}
 
 
 def bench(m):
+    h.sector_portal(0, 15, "PRESSURE BYPASS", m)
     level = tomllib.loads((ROOT / "assets/levels/bench_relay.toml").read_text(encoding="utf-8"))
     for group in level["solid_group"]:
         for solid in group["boxes"]:
             x, y, z = solid["origin"]
             w, height, d = solid["size"]
-            if height != 3.4:
+            if height != 3.4 or z == -4 or z > 15 or solid["material"] == "Post":
                 continue
             B("Workshop sealed plaster", (x, y, z), (w+.026, height, d+.026), m["wall"], .002)
             B("Workshop enamel dado", (x, .55, z), (w+.040, 1.1, d+.040), m["paint"], .002)
@@ -52,14 +53,35 @@ def bench(m):
     for x in (-2, 2):
         B("Ceiling runner", (x, 3.388, 5.5), (.035, .022, 18.78), m["steel"], .002)
     p.cabinet(-2.6, 4, 1.4, .8, 2.1, m, "B-01 / TOOL STORE")
-    S("RELAY WORKSHOP", (0, 2.5, -3.87), 2.7, m, "+z")
     S("RELAY / 02", (-3.865, 2.12, 11.2), 1.55, m, "+x")
     S("BAY RELEASE", (2.3, 1.99, .84), 1.4, m)
     S("EXIT RELEASE", (2.3, 1.99, 12.34), 1.4, m)
-    # The two lab_bench models and every part of their opening remain untouched.
+    # Keep the wall fit-out clear of the open rover workbench.
     S("BENCH / LOW CLEARANCE", (3.87, 2.1, 7), 2.4, m, "-x")
     R("Relay conduit", (-3.84, 1.7, 11.2), (-3.84, 3.1, 11.2), .022, m["steel"])
     R("Relay overhead conduit", (-3.84, 3.1, 11.2), (-3.84, 3.1, 1), .022, m["steel"])
+    # The open test bench sits under a travelling pick-up for relay blocks.
+    for x in (-1.48, 1.48):
+        for y, width, depth in ((2.93, .16, .034), (3.07, .16, .034), (3, .04, .12)):
+            B("Relay hoist runway", (x, y, 6.64), (width, depth, 8.64), m["steel"])
+        for z in (2.5, 6.5, 10.75):
+            B("Runway bracket", (x, 3.23, z), (.12, .34, .18), m["paint"])
+            B("Ceiling pad", (x, 3.35, z), (.34, .055, .34), m["dark"])
+    B("Relay trolley bridge", (0, 2.81, 7), (3.21, .20, .24), m["ochre"])
+    for x in (-1.48, 1.48):
+        B("Travelling carriage", (x, 2.87, 7), (.30, .12, .51), m["dark"])
+    B("Bridge terminal block", (.65, 2.62, 7), (.49, .20, .38), m["blue"], .023)
+    for x in (.51, .65, .79):
+        R("Test plug", (x, 2.38, 7), (x, 2.53, 7), .032, m["steel"], 16)
+    B("Relay board frame", (-3.831, 1.69, 9.18), (.119, 1.61, 1.9), m["dark"])
+    for z in (8.43, 8.93, 9.43, 9.93):
+        for y in (1.17, 1.57, 1.97):
+            B("Relay socket", (-3.73, y, z), (.116, .285, .39), m["paint"])
+            B("Relay cartridge", (-3.63, y, z), (.106, .19, .23), m["steel"])
+            B("Number tag", (-3.571, y, z), (.015, .052, .14), m["ivory"], .002)
+    S("TEST / B-01", (-3.74, 2.32, 9.18), 1.59, m, "+x")
+    for z in (8.43, 9.93):
+        R("Relay bank feed", (-3.8, 2.42, z), (-3.8, 3.1, z), .034, m["steel"])
 
 
 def exchanger(m):
@@ -117,9 +139,12 @@ def exchanger(m):
 
 def service(m):
     # Fitted finish sits just inside the four original room walls.
-    for axis, coordinate in (("x", -6.888), ("x", 6.888), ("z", .112), ("z", 29.888)):
-        length = 29.8 if axis == "x" else 13.8
-        position = lambda y: (coordinate, y, 15) if axis == "x" else (0, y, coordinate)
+    h.sector_portal(0, 30, "B-17 / RESONANCE", m)
+    for axis, coordinate, center, length in (("x", -6.888, 15, 29.8), ("x", 6.888, 15, 29.8),
+                                              ("z", .112, -4, 5.8), ("z", .112, 4, 5.8),
+                                              ("z", 29.888, -4, 5.8),
+                                              ("z", 29.888, 4, 5.8)):
+        position = lambda y: (coordinate, y, center) if axis == "x" else (center, y, coordinate)
         size = lambda depth, height: (depth, height, length) if axis == "x" else (length, height, depth)
         B("Cooling sealed plaster", position(2.45), size(.024, 2.70), m["wall"], .001)
         B("Cooling protective enamel", position(.55), size(.030, 1.10), m["paint"], .002)
@@ -127,6 +152,18 @@ def service(m):
         B("Cooling coved skirting", position(.075), size(.048, .15), m["dark"], .003)
     # Supply and return bridge above both aisles to wall sleeves. Clearance below
     # the pipes exceeds the existing player/rover envelopes and sightlines.
+    for side in (-1, 1):
+        x = side*1.31
+        R("Insulated chiller main", (x, 2.94, .14), (x, 2.94, 8.99), .136, m["blue"])
+        R("Chiller inlet drop", (x, 2.94, 8.99), (x, 2.20, 8.99), .136, m["blue"])
+        for z in (.19, 3.3, 7.7, 8.93):
+            R("Insulation ferrule", (x, 2.94, z-.043), (x, 2.94, z+.043), .165, m["steel"])
+        for z in (1.54, 5.34, 8.34):
+            B("Cold line clamp", (x, 2.78, z), (.44, .052, .086), m["steel"])
+            for dx in (-.18, .18):
+                R("Spring support", (x+dx, 2.78, z), (x+dx, 3.8, z), .016, m["steel"], 12)
+        for y in (2.35, 2.67):
+            R("Inlet coupling", (x, y-.034, 8.99), (x, y+.034, 8.99), .17, m["steel"])
     for side, height, text in ((-1, 3.18, "SUPPLY"), (1, 3.48, "RETURN")):
         x, z = side*1.17, 18.24
         points = [(x, -z, 2.04), (x, -z, height-.20)]

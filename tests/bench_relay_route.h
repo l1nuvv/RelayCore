@@ -228,7 +228,7 @@ namespace RelayCore::test
             static_cast<void>(use("exit_reader"));
             walk({0, .01F, 11.2F});
             wait(200);
-            walk({0, .01F, 14});
+            walk({0, .01F, 15.3F});
         }
 
         void finish()

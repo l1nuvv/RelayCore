@@ -144,7 +144,7 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     for (int i = 0; i < 180; ++i)
         tick();
     walk({0, .01F, 1.5F});
-    walk({0, .01F, 4.5F});
+    walk({0, .01F, 6.3F});
     REQUIRE(mission.completed());
     REQUIRE(session.exits.size() == 1);
     CHECK(session.exits[0].entry == "arrival");
@@ -159,6 +159,7 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     REQUIRE(inventory == std::vector<std::string>{"service_key"});
     walk({0, .01F, .7F});
     walk({-1.5F, .01F, 1.5F});
+    walk({-3.9F, .01F, 1.5F});
     inventory.clear();
     CHECK(use("pump_control") == RelayCore::gameplay::UseInteractionOutcome::MissingRequiredItem);
     inventory.push_back("service_key");
@@ -206,12 +207,13 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
         CHECK(runtime.activated_target_ids() == activated);
     };
     continue_at_pump();
+    walk({-1.4F, .01F, 1.5F});
     walk({-1.4F, .01F, 4.7F});
     CHECK(use("pump_button") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
     walk({0, .01F, 4.7F});
     for (int i = 0; i < 180; ++i)
         tick();
-    walk({0, .01F, 8});
+    walk({0, .01F, 10.3F});
     CHECK(mission.completed());
     CHECK(player.kills == 3);
     CHECK(player.deaths == 0);
