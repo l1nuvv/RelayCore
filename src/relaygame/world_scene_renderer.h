@@ -186,6 +186,7 @@ namespace RelayGame
         void render_interactive_usables(
             const RelayCore::render::PerspectiveCamera& camera,
             float scene_time_seconds,
+            std::span<const RelayCore::gameplay::RuntimeDoor> doors,
             std::span<const RelayCore::gameplay::RuntimeUsable> usables,
             int focused_usable_index,
             bool highlight_visible

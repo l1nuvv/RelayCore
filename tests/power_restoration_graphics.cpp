@@ -224,6 +224,7 @@ int main(int argc, char** argv)
     const bool effect_views = combat_sequence || (argc > 1 && std::string_view{argv[1]}.starts_with("--effect-views"));
     const bool effect_sdr = combat_sequence || (effect_views && std::string_view{argv[1]} == "--effect-views-sdr");
     const bool equipment_hdr = argc > 1 && std::string_view{argv[1]} == "--equipment-views-hdr";
+    const bool bridge_motion = argc > 1 && std::string_view{argv[1]} == "--bridge-motion";
     const bool body_views = argc > 1 && std::string_view{argv[1]}.starts_with("--body-views");
     const bool character_views = argc > 1 && std::string_view{argv[1]}.starts_with("--character-views");
     const bool profile_views = argc > 1 && std::string_view{argv[1]} == "--profile-views";
@@ -346,8 +347,9 @@ int main(int argc, char** argv)
             SDL_HideWindow(window.handle());
         RelayCore::Renderer renderer{
             config.renderer,
-            (hdr || lighting_sdr || effect_sdr || hit_feedback) ? RelayCore::render::ColorPipelineMode::hardware_srgb
-                                                                : RelayCore::render::ColorPipelineMode::legacy_gamma
+            (hdr || lighting_sdr || effect_sdr || hit_feedback || bridge_motion)
+                ? RelayCore::render::ColorPipelineMode::hardware_srgb
+                : RelayCore::render::ColorPipelineMode::legacy_gamma
         };
         renderer.initialize(window);
         renderer.on_resize(config.window.width, config.window.height);
@@ -2160,6 +2162,57 @@ int main(int argc, char** argv)
             }
             return capture(renderer, std::filesystem::path{"power-captures"} / name);
         };
+        if (bridge_motion)
+        {
+            using RelayCore::gameplay::DoorState;
+            const auto bridge = std::ranges::find(doors, "power_load_bridge", &RelayCore::gameplay::RuntimeDoor::name);
+            if (bridge == doors.end() || !bridge->moving_platform)
+                throw std::runtime_error("Missing moving bridge");
+            std::filesystem::create_directories("power-captures/bridge-motion");
+            const int travel_ticks = static_cast<int>(std::ceil(60.F / bridge->move_speed));
+            for (const bool opening : {true, false})
+            {
+                bridge->state = opening ? DoorState::Opening : DoorState::Closing;
+                for (auto& panel : usables)
+                {
+                    if (panel.target == bridge->name)
+                    {
+                        panel.locked = false;
+                        panel.latched_on = opening;
+                    }
+                }
+                const auto arrived = opening ? DoorState::Open : DoorState::Closed;
+                for (int tick = 0; tick <= travel_ticks; ++tick)
+                {
+                    if (tick != 0)
+                    {
+                        const float previous = bridge->open_fraction;
+                        (void) RelayCore::gameplay::update_doors(1.F / 60.F, doors);
+                        const float delta = (bridge->open_fraction - previous) * (opening ? 1.F : -1.F);
+                        if (delta <= 0.F || ((tick == travel_ticks) != (bridge->state == arrived))
+                            || (tick == 1 && delta >= bridge->move_speed / 60.F))
+                            throw std::runtime_error("Unexpected bridge motion at tick " + std::to_string(tick));
+                    }
+                    const auto view = [&](const char* label, glm::vec3 eye, glm::vec3 aim) {
+                        const auto name = std::string{"bridge-motion/"} + (opening ? "lower-" : "raise-")
+                                          + std::to_string(tick) + "-" + label + ".bmp";
+                        (void) render(name.c_str(), eye, aim);
+                    };
+                    if (tick % 8 == 0 || tick == travel_ticks)
+                    {
+                        view("deck", {7.2F, 1.65F, 33.9F}, {-.15F, 1.6F, 31.3F});
+                        view("ribs", {-2.6F, -1.95F, 34.7F}, {-.15F, .75F, 31.3F});
+                    }
+                    if (tick == 0 || tick == travel_ticks / 2 || tick == travel_ticks)
+                    {
+                        view("upper-lever", {10.97F, 1.64F, 20.99F}, {11.31F, 1.5F, 21.72F});
+                        view("lower-lever", {.65F, -2.01F, 28.06F}, {.9F, -2.15F, 28.85F});
+                    }
+                }
+            }
+            scene.shutdown();
+            return 0;
+        }
         if (equipment_hdr || (argc > 1 && std::string_view{argv[1]} == "--equipment-views"))
         {
             const auto inspect = [&](const std::string& state) {

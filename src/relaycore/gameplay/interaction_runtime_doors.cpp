@@ -3,7 +3,9 @@
 #include "relaycore/gameplay/interaction_runtime_detail.h"
 #include "relaycore/world/blockout_level.h"
 
+#include <cmath>
 #include <glm/common.hpp>
+#include <numbers>
 #include <ranges>
 
 namespace RelayCore::gameplay
@@ -271,6 +273,20 @@ namespace RelayCore::gameplay
                     ++active_doors;
                     continue;
                 }
+
+                // Recover the drive phase from the saved position, including after a reversal.
+                constexpr double pi = std::numbers::pi_v<double>;
+                const double position = glm::clamp(static_cast<double>(door.open_fraction), 0.0, 1.0);
+                const double phase = std::acos(1.0 - 2.0 * position) / pi;
+                const double step = static_cast<double>(door.move_speed) * dt;
+                const double next = glm::clamp(phase + (door.state == DoorState::Opening ? step : -step), 0.0, 1.0);
+                door.open_fraction = static_cast<float>(0.5 * (1.0 - std::cos(next * pi)));
+                if (door.state == DoorState::Opening && door.open_fraction == 1.0F)
+                    door.state = DoorState::Open;
+                else if (door.state == DoorState::Closing && door.open_fraction == 0.0F)
+                    door.state = DoorState::Closed;
+                ++active_doors;
+                continue;
             }
 
             switch (door.state)

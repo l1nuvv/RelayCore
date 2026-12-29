@@ -4,6 +4,7 @@
 #include "relaygame/player_feedback.h"
 #include "relaygame/world_scene_renderer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -493,8 +494,14 @@ namespace RelayGame
             if (door.moving_platform)
             {
                 const auto center = (bounds.mins + bounds.maxs) * .5F;
-                const auto member = [&](glm::vec3 offset, glm::vec3 extent) {
-                    const auto transform = make_centered_box_model_matrix(center + offset, extent * .5F);
+                const auto member = [&](glm::vec2 offset, glm::vec2 footprint, float top_depth, float bottom_depth) {
+                    const glm::vec3 member_center{
+                        center.x + offset.x,
+                        bounds.maxs.y - size.y * (top_depth + bottom_depth) * .5F,
+                        center.z + offset.y
+                    };
+                    const glm::vec3 extent{footprint.x, size.y * (bottom_depth - top_depth), footprint.y};
+                    const auto transform = make_centered_box_model_matrix(member_center, extent * .5F);
                     if (visible)
                     {
                         record_render_draw(
@@ -505,12 +512,12 @@ namespace RelayGame
                     } else
                         shadow_casters_.push(door_guide_mesh_, transform);
                 };
-                // Keep the top flush with the collision plane and recess the ribs into the deck envelope.
-                member({0, size.y * .3F, 0}, {size.x, size.y * .4F, size.z});
+                // Recess the rails and ribs along all axes so their joints have no coincident faces.
+                member({}, {size.x, size.z}, 0.F, .30F);
                 for (float side : {-1.F, 1.F})
-                    member({0, -size.y * .2F, side * (size.z * .5F - .11F)}, {size.x, size.y * .6F, .12F});
+                    member({0, side * (size.z * .5F - .11F)}, {size.x * .99F, .12F}, .24F, .90F);
                 for (int rib = 0; rib < 9; ++rib)
-                    member({(rib - 4) * size.x / 9.F, -size.y * .2F, 0}, {.09F, size.y * .6F, size.z - .34F});
+                    member({(rib - 4) * size.x / 9.F, 0}, {.09F, size.z - .26F}, .26F, .78F);
                 continue;
             }
 
@@ -573,6 +580,7 @@ namespace RelayGame
     void WorldSceneRenderer::render_interactive_usables(
         const RelayCore::render::PerspectiveCamera& camera,
         const float scene_time_seconds,
+        std::span<const RelayCore::gameplay::RuntimeDoor> doors,
         std::span<const RelayCore::gameplay::RuntimeUsable> usables,
         const int focused_usable_index,
         const bool highlight_visible
@@ -635,8 +643,12 @@ namespace RelayGame
                         return glm::rotate(handle, glm::radians(degrees), {1, 0, 0});
                     };
                     if (presentation == P::Bridge)
-                        handle = tilt(success ? 36.F : -36.F);
-                    else if (presentation == P::Breaker)
+                    {
+                        const auto drive =
+                            std::ranges::find(doors, usable.target, &RelayCore::gameplay::RuntimeDoor::name);
+                        const float travel = drive == doors.end() ? (success ? 1.F : 0.F) : drive->open_fraction;
+                        handle = tilt(glm::mix(-36.F, 36.F, travel));
+                    } else if (presentation == P::Breaker)
                         handle = tilt(success ? 0.F : 56.F);
                     else if (presentation == P::Rotary)
                         handle = glm::rotate(handle, glm::radians(success ? -60.F : 60.F), {0, 0, 1});

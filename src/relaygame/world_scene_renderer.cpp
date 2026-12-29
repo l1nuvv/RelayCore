@@ -1031,7 +1031,7 @@ namespace RelayGame
                     );
                 }
             }
-        render_interactive_usables(camera, scene_time_seconds, usables, focused_usable_index, true);
+        render_interactive_usables(camera, scene_time_seconds, doors, usables, focused_usable_index, true);
         render_environment(
             camera,
             environment.empty() ? std::span<const EnvironmentEffect>{environment_} : environment,
