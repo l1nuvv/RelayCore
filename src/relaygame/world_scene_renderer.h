@@ -250,7 +250,29 @@ namespace RelayGame
         RelayCore::render::StaticColorMesh panel_mesh_{};
         std::array<std::shared_ptr<const RelayCore::render::ModelAsset>, 2> door_models_;
         std::array<std::shared_ptr<const RelayCore::render::ModelAsset>, 4> panel_models_;
+        enum class EquipmentPart {
+            Housing,
+            Handle,
+            Wheel,
+            Gauge
+        };
+        struct EquipmentFinish {
+            RelayCore::render::Texture2D albedo, surface;
+            void bake(
+                RelayCore::render::CpuColorMeshData& mesh,
+                PanelPresentation style,
+                EquipmentPart part,
+                RelayCore::render::ColorPipelineMode pipeline
+            );
+            void submit(
+                RelayCore::render::RenderQueue& queue,
+                const RelayCore::render::StaticColorMesh& mesh,
+                const glm::mat4& model
+            ) const;
+        };
+        EquipmentFinish dial_finish_, wheel_finish_;
         struct Control {
+            EquipmentFinish housing_finish, handle_finish;
             RelayCore::render::StaticColorMesh body, handle;
             glm::vec3 pivot{};
         };

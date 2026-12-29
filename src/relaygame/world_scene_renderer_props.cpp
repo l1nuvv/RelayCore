@@ -526,6 +526,213 @@ namespace RelayGame
         }
     }
 
+    void WorldSceneRenderer::EquipmentFinish::submit(
+        RelayCore::render::RenderQueue& queue,
+        const RelayCore::render::StaticColorMesh& mesh,
+        const glm::mat4& model
+    ) const
+    {
+        queue.push(
+            mesh,
+            model,
+            RelayCore::render::RenderPass::Opaque,
+            &albedo,
+            true,
+            nullptr,
+            1,
+            RelayCore::render::MetallicRoughness{},
+            &surface
+        );
+    }
+
+    // Bake only the fitted parts, once per shared mesh. A moving part keeps its own wear in local space.
+    void WorldSceneRenderer::EquipmentFinish::bake(
+        CpuColorMeshData& mesh,
+        PanelPresentation style,
+        EquipmentPart part,
+        RelayCore::render::ColorPipelineMode pipeline
+    )
+    {
+        using P = PanelPresentation;
+        const bool housing = part == EquipmentPart::Housing;
+        const bool gauge = part == EquipmentPart::Gauge;
+        const bool wheel = part == EquipmentPart::Wheel;
+        const bool grip = part == EquipmentPart::Handle;
+        const bool linear = pipeline == RelayCore::render::ColorPipelineMode::hardware_srgb;
+        const auto project = [&](const auto& vertex) {
+            const auto p = vertex.position;
+            // Unfold the bridge shaft along the length of the lever, retaining the front of its grip.
+            if (grip && style == P::Bridge)
+                return glm::vec2{p.x, p.y + p.z * .62F};
+            const auto n = glm::abs(vertex.normal);
+            if (n.x > n.z && n.x > n.y)
+                return glm::vec2{p.x + .31F * p.z, p.y};
+            if (n.y > n.z)
+                return glm::vec2{p.x, p.y + .31F * p.z};
+            return glm::vec2{p.x, p.y};
+        };
+        auto lo = project(mesh.vertices.front()), hi = lo;
+        for (const auto& v : mesh.vertices)
+        {
+            lo = glm::min(lo, project(v));
+            hi = glm::max(hi, project(v));
+        }
+        lo -= .012F;
+        hi += .012F;
+        // Reserve a little headroom for bright burnishing and fine scratch highlights.
+        for (auto& v : mesh.vertices)
+        {
+            v.uv = (project(v) - lo) / (hi - lo);
+            v.color *= linear ? 1.38F : 1.17F;
+        }
+        constexpr int side = 256;
+        RelayCore::render::CpuRgbaTextureData base{side, side}, mr{side, side};
+        base.pixels.resize(side * side * 4, 255);
+        mr.pixels.resize(side * side * 4, 255);
+        std::minstd_rand rng(7919U + static_cast<unsigned>(style) * 131U + static_cast<unsigned>(part) * 43U);
+        const auto random = [&]() {
+            return float(rng()) / float(rng.max());
+        };
+        std::array<float, 64 * 64> grain{};
+        for (auto& sample : grain)
+            sample = random();
+        const auto noise = [&](int x, int y, int step) {
+            const int col = x / step, row = y / step;
+            const auto at = [&](int u, int v) {
+                return grain[(u % 64) + 64 * (v % 64)];
+            };
+            const float t = float(x % step) / step;
+            return std::lerp(
+                std::lerp(at(col, row), at(col + 1, row), t),
+                std::lerp(at(col, row + 1), at(col + 1, row + 1), t),
+                float(y % step) / step
+            );
+        };
+        const auto byte = [](float f) {
+            return static_cast<std::uint8_t>(std::clamp(f, 0.F, 1.F) * 255.F + .5F);
+        };
+        const float w = style == P::Rotary ? 1.68F : style == P::Rocker ? .46F : style == P::Starter ? .78F : 1.F;
+        const float h = style == P::Rotary ? .88F : 1.22F;
+        for (int y = 0; y < side; ++y)
+        {
+            const float brush = (random() - .5F) * (style == P::Rocker && !grip ? .135F : .022F);
+            for (int x = 0; x < side; ++x)
+            {
+                const auto offset = 4 * (x + y * side);
+                const float u = lo.x + (hi.x - lo.x) * (x + .5F) / side;
+                const float v = lo.y + (hi.y - lo.y) * (y + .5F) / side;
+                const float radius = std::sqrt(u * u + v * v);
+                const float fine = random(), pits = noise(x, y, 4), cloud = noise(x, y, 24);
+                const float fleck = .42F * fine + .34F * pits + .24F * cloud;
+                float grime = 0, polish = 0, edge = 0, metal = .08F, rough = .59F;
+                if (gauge)
+                {
+                    // Yellowed paper under the bezel, polished nickel on its exposed rim.
+                    grime = std::clamp((radius - .31F) * 2.6F, 0.F, .26F);
+                    if (radius > .412F)
+                    {
+                        metal = .64F;
+                        rough = .32F;
+                        polish = .6F;
+                    }
+                } else if (wheel)
+                {
+                    edge = std::abs(radius - .36F) > .026F && radius > .31F ? 1.F : 0.F;
+                    polish = radius > .33F ? .74F : 0.F;
+                    grime = radius < .135F ? .26F : .08F;
+                } else if (housing)
+                {
+                    const float dx = std::abs(u) - w * .5F, dy = std::abs(v) - h * .5F;
+                    const float gap = std::abs(std::max(dx, dy));
+                    edge = std::max(0.F, 1.F - gap * 18.F);
+                    const float inset = style == P::Rotary ? .128F : .072F;
+                    const float bx = dx + inset, by = dy + inset;
+                    const float bolt = std::sqrt(bx * bx + by * by);
+                    grime = .30F * std::max(0.F, 1.F - std::abs(bolt - .051F) * 21.F);
+                    if (std::abs(bx) < .043F && v > 0 && by < 0)
+                        grime += .22F * cloud * (1.F - std::abs(bx) * 23.F);
+                    if (style == P::Bridge)
+                    {
+                        const float track = std::abs(std::abs(u) - .26F);
+                        if (track < .047F)
+                        {
+                            metal = .54F;
+                            polish = .76F;
+                        } else if (track < .094F)
+                            grime += .26F;
+                    } else if (style == P::Valve)
+                    {
+                        grime = .11F + .25F * cloud;
+                        edge = std::abs(std::abs(u) - .58F) < .065F ? 1.F : 0.F;
+                    } else if (style == P::Breaker && std::abs(v + .12F) < .34F)
+                        grime += .18F * cloud;
+                    else if (style == P::Rocker)
+                    {
+                        metal = .51F;
+                        rough = .41F;
+                    }
+                } else
+                {
+                    // Finger contact smooths the paddle; the pivot collects oil.
+                    polish = std::max(0.F, 1.F - std::abs(u) * 3.F);
+                    if (style == P::Bridge)
+                    {
+                        edge = v > .53F || std::abs(u) > .34F ? 1.F : 0.F;
+                        polish = v > .42F ? .95F : .12F;
+                        grime = v < .14F ? .29F : .04F;
+                    } else if (style == P::Breaker)
+                    {
+                        metal = v < .38F ? .56F : .06F;
+                        grime = .26F * cloud;
+                    }
+                }
+                const bool chip =
+                    (!gauge && (fleck + .18F * edge > .965F || (edge > .42F && pits > .82F && fine > .35F)));
+                const float variation = gauge ? .16F : grip && style == P::Rocker ? .125F : .44F;
+                float tone = .82F + brush + variation * (fleck - .5F) + .075F * polish - grime;
+                float rust = std::max(0.F, cloud - .59F) * (grime + edge * .35F);
+                if (chip)
+                {
+                    tone = fine > .58F ? 1.F : .38F;
+                    metal = .68F;
+                    rough = .36F;
+                    rust += .20F;
+                }
+                const auto channel = [&](float value) {
+                    return byte(linear ? value * value : value);
+                };
+                base.pixels[offset] = channel(tone + rust * .26F);
+                base.pixels[offset + 1] = channel(tone - rust * .32F);
+                base.pixels[offset + 2] = channel(tone - rust * .67F);
+                mr.pixels[offset + 1] = byte(rough + .22F * (pits - .5F) - .21F * polish + .29F * grime);
+                mr.pixels[offset + 2] = byte(metal);
+            }
+        }
+        // Shallow tool marks: a dark cut beside a narrow exposed lip.
+        for (int mark = 0; mark < (gauge ? 8 : grip ? 32 : 74); ++mark)
+        {
+            const int start = 2 + int(random() * 227), row = 18 + int(random() * 214);
+            const float slope = (random() - .5F) * 1.25F;
+            const int length = 3 + int(random() * 21);
+            for (int step = 0; step < length; ++step)
+            {
+                if (random() < .22F)
+                    continue;
+                const auto index = 4 * (start + step + side * (row + int(slope * step)));
+                for (int c = 0; c < 3; ++c)
+                {
+                    auto& pixel = base.pixels[index + c];
+                    pixel = static_cast<std::uint8_t>(pixel * (gauge ? .94F : .73F));
+                    auto& lip = base.pixels[index + c + 4 * side];
+                    lip = static_cast<std::uint8_t>(std::min(255, int(lip) + (gauge ? 5 : 26)));
+                }
+                mr.pixels[index + 1] = 78;
+            }
+        }
+        albedo.initialize_rgba(std::move(base), RelayCore::render::TextureEncoding::linear);
+        surface.initialize_rgba(std::move(mr), RelayCore::render::TextureEncoding::linear);
+    }
+
     void WorldSceneRenderer::initialize_prop_meshes(const RelayCore::render::ColorPipelineMode pipeline)
     {
         const auto upload = [this, pipeline](RelayCore::render::StaticColorMesh& mesh, CpuColorMeshData data) {
@@ -772,6 +979,8 @@ namespace RelayGame
                         for (int j = -1; j <= 1; ++j)
                             box(handle, {0, j * .061F, .131F}, {.34F, .022F, .014F}, ivory);
                 }
+                control.housing_finish.bake(body, style, EquipmentPart::Housing, pipeline);
+                control.handle_finish.bake(handle, style, EquipmentPart::Handle, pipeline);
                 upload(control.body, std::move(body));
                 upload(control.handle, std::move(handle));
             }

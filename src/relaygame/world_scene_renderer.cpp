@@ -175,19 +175,23 @@ namespace RelayGame
               &line_repeater_arm_,
               &louver_housing_,
               &louver_blade_,
-              &dial_case_,
               &dial_needle_,
               &filter_vessel_,
               &lever_,
-              &handwheel_,
               &steam_mesh_,
               &dust_mesh_,
               &casing_mesh_})
             add_mesh(*mesh);
+        if (dial_case_.cpu_data())
+            dial_finish_.submit(resources, dial_case_, glm::mat4{1});
+        if (handwheel_.cpu_data())
+            wheel_finish_.submit(resources, handwheel_, glm::mat4{1});
         for (const auto& control : controls_)
         {
-            add_mesh(control.body);
-            add_mesh(control.handle);
+            if (!control.body.cpu_data())
+                continue;
+            control.housing_finish.submit(resources, control.body, glm::mat4{1});
+            control.handle_finish.submit(resources, control.handle, glm::mat4{1});
         }
         for (const auto& light : pilot_lights_)
             add_mesh(light);
@@ -672,6 +676,8 @@ namespace RelayGame
         door_models_ = {};
         panel_models_ = {};
         controls_ = {};
+        dial_finish_ = {};
+        wheel_finish_ = {};
         pilot_lights_ = {};
         panel_presentations_.clear();
         pickup_surfaces_.clear();

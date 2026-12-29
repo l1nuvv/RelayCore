@@ -242,6 +242,7 @@ namespace RelayGame
             rect(bezel, 0, -.23F, .095F, .005F, color(graphite), 22, .115F);
             face(needle, {-.1F, -.032F, .13F}, {.36F, 0, .13F}, {-.1F, .032F, .13F}, color({.48F, .06F, .04F}), 22);
             turn(needle, {}, {{.05F, .132F}, {.04F, .15F}, {0, .15F}}, brass, 16);
+            dial_finish_.bake(bezel, PanelPresentation::Rotary, EquipmentPart::Gauge, pipeline);
             dial_case_.initialize(std::move(bezel));
             dial_needle_.initialize(std::move(needle));
         }
@@ -350,6 +351,7 @@ namespace RelayGame
                 graphite,
                 20
             );
+            wheel_finish_.bake(wheel, PanelPresentation::Valve, EquipmentPart::Wheel, pipeline);
             handwheel_.initialize(std::move(wheel));
         }
         CpuColorMeshData steam;
@@ -519,7 +521,8 @@ namespace RelayGame
                     draw(fan_rotor_mesh_, glm::rotate(model, effect.phase, {0, 0, 1}));
                     break;
                 case EnvironmentKind::Dial:
-                    draw(dial_case_, model);
+                    dial_finish_.submit(render_queue_, dial_case_, model);
+                    record_render_draw(RenderPass::Opaque, static_cast<std::uint32_t>(dial_case_.index_count() / 3));
                     draw(dial_needle_, glm::rotate(model, glm::radians(210.F - 240.F * effect.strength), {0, 0, 1}));
                     break;
                 case EnvironmentKind::FilterVessel:
@@ -529,7 +532,12 @@ namespace RelayGame
                     draw(lever_, glm::rotate(model, glm::radians(48.F - 96.F * effect.strength), {1, 0, 0}));
                     break;
                 case EnvironmentKind::Handwheel:
-                    draw(handwheel_, glm::rotate(model, glm::radians(-135.F * effect.strength), {0, 0, 1}));
+                    wheel_finish_.submit(
+                        render_queue_,
+                        handwheel_,
+                        glm::rotate(model, glm::radians(-135.F * effect.strength), {0, 0, 1})
+                    );
+                    record_render_draw(RenderPass::Opaque, static_cast<std::uint32_t>(handwheel_.index_count() / 3));
                     break;
                 case EnvironmentKind::Damper:
                 case EnvironmentKind::DoorLouvers:

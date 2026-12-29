@@ -644,18 +644,22 @@ namespace RelayGame
                         handle = tilt(feedback ? 17.F : -17.F);
                     else if (success && (presentation == P::Starter || presentation == P::Emergency))
                         handle = glm::translate(handle, {0, 0, -.068F});
-                    const auto submit = [&](const auto& mesh, const glm::mat4& transform) {
-                        if (!camera_visible)
-                        {
-                            shadow_casters_.push(mesh, transform);
-                            return;
-                        }
-                        ++diagnostics_.usable_draw_calls;
-                        record_render_draw(RenderPass::Opaque, mesh_triangle_count(mesh));
-                        render_queue_.push(mesh, transform, RenderPass::Opaque);
-                    };
-                    submit(control.body, model);
-                    submit(control.handle, handle);
+                    const auto submit =
+                        [&](const auto& mesh, const glm::mat4& transform, const EquipmentFinish* finish = nullptr) {
+                            if (!camera_visible)
+                            {
+                                shadow_casters_.push(mesh, transform);
+                                return;
+                            }
+                            ++diagnostics_.usable_draw_calls;
+                            record_render_draw(RenderPass::Opaque, mesh_triangle_count(mesh));
+                            if (finish)
+                                finish->submit(render_queue_, mesh, transform);
+                            else
+                                render_queue_.push(mesh, transform, RenderPass::Opaque);
+                        };
+                    submit(control.body, model, &control.housing_finish);
+                    submit(control.handle, handle, &control.handle_finish);
                     if (camera_visible)
                     {
                         const auto lamp = success                                      ? 3
