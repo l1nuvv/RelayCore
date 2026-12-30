@@ -80,15 +80,6 @@ def machine(m):
         R("Gauge scale tick", a, b, .003, m["dark"], 6)
 
 
-def handwheel(name, x, y, z, radius, m):
-    R(name + " stem", (x-.16, y, z), (x+.16, y, z), .026, m["steel"], 16)
-    ring = [(x, y+radius*cos(i*pi/16), z+radius*sin(i*pi/16)) for i in range(33)]
-    pipe(name + " rim", ring, .018, m["ochre"])
-    for angle in (0, pi/3, 2*pi/3):
-        dy, dz = radius*cos(angle), radius*sin(angle)
-        R(name + " spoke", (x, y-dy, z-dz), (x, y+dy, z+dz), .012, m["ochre"], 12)
-
-
 def float_indicator(x, y, z, m):
     # The open frame lets the operator read the float from either side.
     for end in (-.27, .27):
@@ -96,7 +87,6 @@ def float_indicator(x, y, z, m):
     for dz in (-.10, .10):
         R("Float chamber guide", (x, y-.27, z+dz), (x, y+.27, z+dz), .017, m["steel"], 16)
     R("Float spindle", (x, y-.25, z), (x, y+.25, z), .012, m["dark"], 16)
-    R("Low float collar", (x, y-.22, z), (x, y-.12, z), .075, m["ochre"], 32)
     B("Float scale backing", (x, y, z+.132), (.12, .56, .035), m["dark"])
     for side in (-1, 1):
         for mark in range(5):
@@ -112,10 +102,14 @@ def service_hall(m):
     S("I / AIR VENT", (5.52, 3.87, 1.55), .90, m, "+x")
     S("I / FLOAT", (5.18, 2.37, 2.10), .74, m, "-x")
     S("I / FLOAT", (5.52, 2.37, 2.10), .74, m, "+x")
+    S("I / START", (6.09, 3.59, 2.88), .54, m, "+x")
     S("II / RESERVE PUMP", (10.44, 4.67, 2.15), 1.72, m, "-x")
     S("II / SUCTION", (8.42, 3.48, .96), .92, m, "-x")
     S("II / AIR VENT", (8.42, 4.27, .96), 1.02, m, "-x")
     S("II / FLOAT", (8.42, 4.12, 1.93), .88, m, "-x")
+    S("II / START", (8.59, 3.59, 2.88), .54, m, "-x")
+    S("FLOW >", (5.23, .87, 1.55), .59, m, "-x")
+    S("< FLOW", (8.52, 2.64, .72), .59, m, "-x")
 
     # The inlet, raised vent and float belong to the pipe feeding the old drive.
     pipe("Stage I suction riser", [(5.42, 0, 1.55), (5.42, 3.60, 1.55)], .093, m["blue"])
@@ -124,8 +118,6 @@ def service_hall(m):
                                    (5.42, 2.54, 1.34), (5.42, 2.54, 1.55)], .075, m["steel"])
     flange("Stage I takeoff union", 3.43, 2.54, 1.11, m["dark"], "x", .11)
     flange("Stage I air vent outlet", 5.42, 3.60, 1.55, m["dark"], "y", .12)
-    handwheel("Stage I intake", 5.16, 1.30, 1.55, .19, m)
-    handwheel("Stage I vent", 5.22, 3.49, 1.55, .125, m)
     float_indicator(5.33, 2.89, 2.10, m)
     for y in (2.62, 3.16):
         pipe("Stage I float takeoff", [(5.42, y, 1.55), (5.42, y, 2.10), (5.33, y, 2.10)], .028, m["steel"])
@@ -142,8 +134,6 @@ def service_hall(m):
                                        (9.12, 3.25, .72), (8.65, 3.25, .72), (8.65, 0, .72)],
          .084, m["blue"])
     pipe("Stage II upper vent", [(8.65, 3.25, .72), (8.65, 4.20, .72), (8.65, 4.20, .52)], .047, m["steel"])
-    handwheel("Stage II intake", 8.43, 3.05, .72, .16, m)
-    handwheel("Stage II vent", 8.48, 3.98, .72, .105, m)
     float_indicator(8.56, 3.58, 1.93, m)
     for y in (3.31, 3.85):
         pipe("Stage II float takeoff", [(8.56, y, 1.93), (8.83, y, 1.93),
@@ -155,6 +145,15 @@ def service_hall(m):
     for edge, direction in ((-.65, -1), (4.05, 1)):
         for x in (5.78, 7.55):
             pipe("Stair handrail", [(x, 3.17, edge), (x, 1.08, edge+direction*3.2)], .035, m["ochre"])
+
+
+def training_bench(m):
+    B("Training bench folded body", (-2.66, .69, -2.38), (.42, 1.40, 1.24), m["blue"], .009)
+    B("Float upright", (-2.54, 1.59, -2.38), (.16, .53, .26), m["steel"], .008)
+    float_indicator(-2.38, 1.44, -2.38, m)
+    S("PRIMING TEST", (-2.49, 1.90, -2.38), 1.22, m, "+x")
+    S("FILL", (-2.435, .91, -2.10), .33, m, "+x")
+    S("START", (-2.435, .91, -2.64), .33, m, "+x")
 
 
 def room(m):
@@ -212,6 +211,7 @@ def room(m):
     R("Exit reader conduit", (-1.4, 1.54, 5.85), (-1.4, 2.66, 5.85), .018, m["steel"], 24)
     R("Reader feed to jamb", (-1.4, 2.66, 5.85), (-1.04, 2.66, 5.85), .018, m["steel"], 24)
     service_hall(m)
+    training_bench(m)
     points = [(1.78, 2.98, 2.27)]
     points += [(1.78-.15*(1-cos(i*pi/16)), 2.98+.15*sin(i*pi/16), 2.27) for i in range(1, 9)]
     points += [(1.63, 3.13, 4.45), (1.63, 3.13, 5.90)]

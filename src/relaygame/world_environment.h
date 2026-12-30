@@ -30,7 +30,9 @@ namespace RelayGame
         FilterVessel,
         Lever,
         Handwheel,
-        ProjectionStrip
+        ProjectionStrip,
+        FloatIndicator,
+        WaterJet
     };
 
     struct EnvironmentEffect {

@@ -86,9 +86,15 @@ namespace RelayGame
                     effect.kind = EnvironmentKind::LineRepeater;
                 else if (kind == "filter_vessel")
                     effect.kind = EnvironmentKind::FilterVessel;
-                else if (kind == "dial" || kind == "damper" || kind == "handwheel" || kind == "lever")
+                else if (kind == "float_indicator" || kind == "water_jet")
                 {
                     if (effect.required_target.empty())
+                        throw std::runtime_error("world_effect." + kind + " needs required_target");
+                    effect.kind =
+                        kind == "float_indicator" ? EnvironmentKind::FloatIndicator : EnvironmentKind::WaterJet;
+                } else if (kind == "dial" || kind == "damper" || kind == "handwheel" || kind == "lever")
+                {
+                    if (effect.required_target.empty() && !(kind == "handwheel" && !effect.stop_target.empty()))
                         throw std::runtime_error("world_effect." + kind + " needs required_target");
                     effect.kind = kind == "dial"     ? EnvironmentKind::Dial
                                   : kind == "damper" ? EnvironmentKind::Damper
@@ -111,7 +117,7 @@ namespace RelayGame
                     throw std::runtime_error(
                         "world_effect.kind must be fan, steam, sparks, decal, line_repeater, dial, damper, lever, "
                         "handwheel, "
-                        "filter_vessel, door_louvers or projection_strip: "
+                        "filter_vessel, door_louvers, projection_strip, float_indicator or water_jet: "
                         + kind
                     );
                 if (entity.properties.contains("audio_forward_offset"))
@@ -184,7 +190,7 @@ namespace RelayGame
                 effect.strength = std::clamp(effect.strength + (active ? dt : -dt), 0.F, 1.F);
             } else if (effect.kind == EnvironmentKind::LineRepeater || effect.kind == EnvironmentKind::Damper
                        || effect.kind == EnvironmentKind::Dial || effect.kind == EnvironmentKind::Handwheel
-                       || effect.kind == EnvironmentKind::Lever)
+                       || effect.kind == EnvironmentKind::Lever || effect.kind == EnvironmentKind::FloatIndicator)
             {
                 effect.strength = std::clamp(effect.strength + (target > 0 ? dt : -dt) * 1.5F, 0.F, 1.F);
             } else if (effect.kind == EnvironmentKind::Fan || effect.kind == EnvironmentKind::Steam)

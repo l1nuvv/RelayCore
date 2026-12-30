@@ -11,6 +11,7 @@
 #include "relaygame/player_controller.h"
 #include "relaygame/save_game.h"
 #include "relaygame/static_props.h"
+#include "relaygame/usable_interaction.h"
 #include "relaygame/world_audio_zones.h"
 
 #include <algorithm>
@@ -348,10 +349,14 @@ namespace RelayGame
                                   && produces(usable);
                        }
                    )
-                   || std::ranges::any_of(session.triggers, [&](const auto& trigger) {
-                          return trigger.action_kind == RelayCore::gameplay::TriggerActionKind::ActivateTarget
-                                 && produces(trigger);
-                      });
+                   || std::ranges::any_of(
+                       session.triggers,
+                       [&](const auto& trigger) {
+                           return trigger.action_kind == RelayCore::gameplay::TriggerActionKind::ActivateTarget
+                                  && produces(trigger);
+                       }
+                   )
+                   || pump_priming_produces(session.usables, target);
         };
         for (const auto& usable : session.usables)
         {

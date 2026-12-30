@@ -320,13 +320,75 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     signaled.clear();
     position = session.spawn_position;
     REQUIRE(inventory == std::vector<std::string>{"intake_stencil", "service_key"});
+    using RelayCore::gameplay::UseInteractionOutcome;
+    walk({-1.60F, .01F, -2.38F});
+    CHECK(use("pump_train_start") == UseInteractionOutcome::Locked);
+    CHECK(use("pump_train_fill") == UseInteractionOutcome::ActivatedTarget);
+    CHECK(use("pump_train_start") == UseInteractionOutcome::ActivatedTarget);
+    walk({0, .01F, -.8F});
     walk({0, .01F, .7F});
     walk({-1.5F, .01F, 1.5F});
     walk({-3.9F, .01F, 1.5F});
     inventory.pop_back();
     CHECK(use("pump_control") == RelayCore::gameplay::UseInteractionOutcome::MissingRequiredItem);
     inventory.push_back("service_key");
-    CHECK(use("pump_control") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
+    CHECK(use("pump_control") == UseInteractionOutcome::Locked);
+    CHECK(door("pump_gallery_gate").state == RelayCore::gameplay::DoorState::Closed);
+    const auto gate_control =
+        std::ranges::find(session.usables, "pump_gallery_gate_local", &RelayCore::gameplay::RuntimeUsable::name);
+    REQUIRE(gate_control != session.usables.end());
+    const auto unopened_gate = RelayGame::apply_usable_interaction(
+        *gate_control,
+        session.doors,
+        session.usables,
+        inventory,
+        activated,
+        signaled
+    );
+    CHECK(unopened_gate.kind == UseInteractionOutcome::Locked);
+    walk({0, .01F, 1.5F});
+    walk({0, .01F, .35F});
+    walk({4.55F, .01F, .35F});
+    walk({4.25F, .01F, 1.55F});
+    CHECK(use("pump_i_intake") == UseInteractionOutcome::ActivatedTarget);
+    walk({4.55F, .01F, -.5F});
+    walk({4.55F, .01F, -4.22F});
+    walk({6.665F, .01F, -4.22F});
+    walk({6.665F, 2.21F, 1.5F});
+    walk({6.24F, 2.21F, 2.12F});
+    CHECK(use("pump_i_start") == UseInteractionOutcome::Locked);
+    CHECK(use("pump_i_bleed") == UseInteractionOutcome::ActivatedTarget);
+    CHECK(std::ranges::find(activated, "pump_i_discharge") != activated.end());
+    CHECK(use("pump_i_start") == UseInteractionOutcome::Locked);
+    CHECK(use("pump_i_bleed") == UseInteractionOutcome::ActivatedTarget);
+    CHECK(std::ranges::find(activated, "pump_i_discharge") == activated.end());
+    CHECK(use("pump_i_start") == UseInteractionOutcome::ActivatedTarget);
+    walk({7.53F, 2.21F, 1.26F});
+    // Copying the first valve operation closes the initially open reserve inlet.
+    CHECK(use("pump_ii_intake") == UseInteractionOutcome::ActivatedTarget);
+    CHECK(use("pump_ii_bleed") == UseInteractionOutcome::ActivatedTarget);
+    CHECK(std::ranges::find(activated, "pump_ii_primed") == activated.end());
+    CHECK(std::ranges::find(activated, "pump_i_primed") != activated.end());
+    CHECK(use("pump_ii_intake") == UseInteractionOutcome::ActivatedTarget);
+    CHECK(std::ranges::find(activated, "pump_ii_discharge") != activated.end());
+    CHECK(use("pump_ii_bleed") == UseInteractionOutcome::ActivatedTarget);
+    CHECK(use("pump_ii_intake") == UseInteractionOutcome::ActivatedTarget);
+    CHECK(std::ranges::find(activated, "pump_ii_primed") == activated.end());
+    CHECK(std::ranges::find(activated, "pump_i_started") != activated.end());
+    CHECK(use("pump_ii_intake") == UseInteractionOutcome::ActivatedTarget);
+    CHECK(std::ranges::find(activated, "pump_ii_primed") == activated.end());
+    CHECK(use("pump_ii_bleed") == UseInteractionOutcome::ActivatedTarget);
+    CHECK(use("pump_ii_bleed") == UseInteractionOutcome::ActivatedTarget);
+    walk({7.75F, 2.21F, 2.88F});
+    CHECK(use("pump_ii_start") == UseInteractionOutcome::ActivatedTarget);
+    walk({6.665F, 2.21F, 2.88F});
+    walk({6.665F, .01F, 7.85F});
+    walk({4.55F, .01F, 7.85F});
+    walk({4.55F, .01F, 4.525F});
+    CHECK(door("pump_gallery_gate").state == RelayCore::gameplay::DoorState::Open);
+    walk({0, .01F, 4.525F});
+    walk({0, .01F, 1.5F});
+    walk({-3.9F, .01F, 1.5F});
     CHECK(session.doors[0].state == RelayCore::gameplay::DoorState::Closed);
     const auto continue_at_pump = [&] {
         const auto save = capture();
@@ -350,6 +412,8 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
         CHECK(runtime.inventory_item_ids() == inventory);
         CHECK(runtime.activated_target_ids() == activated);
     };
+    continue_at_pump();
+    CHECK(use("pump_control") == UseInteractionOutcome::ActivatedTarget);
     continue_at_pump();
     walk({-1.4F, .01F, 1.5F});
     walk({-1.4F, .01F, 4.7F});
@@ -392,6 +456,61 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     }
 }
 
+TEST_CASE("pump checkpoints made before priming keep the original key and startup progress")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const RelayCore::core::EngineConfig config;
+    const auto level =
+        RelayGame::LevelSessionBuilder{config.gameplay}.build(RelayCore::core::asset_path("levels/foundation_pump.toml")
+        );
+    RelayGame::GameWorldRuntime runtime;
+    runtime.load_level_session(config, level);
+    const auto seed = runtime.capture_saved_game(0, false);
+    for (const auto fingerprint : {9282882850539547578ULL, 14381289495629835265ULL, 185008214727115226ULL})
+    {
+        CAPTURE(fingerprint);
+        auto predecessor = level.level;
+        const bool from_gallery = fingerprint == 185008214727115226ULL;
+        predecessor.entity_sources.at(level.doors[0].authored_entity_index).line = from_gallery ? 75 : 71;
+        predecessor.entity_sources.at(level.usables[0].authored_entity_index).line = from_gallery ? 83 : 79;
+        predecessor.entity_sources.at(level.usables[1].authored_entity_index).line = from_gallery ? 98 : 94;
+        RelayGame::RuntimeObjectRegistry legacy;
+        legacy.build(predecessor, std::span{level.doors}.first(1), {}, std::span{level.usables}.first(2));
+        for (const bool started : {false, true})
+        {
+            auto old = seed;
+            old.level_fingerprint = fingerprint;
+            old.world.registry_signature = legacy.signature();
+            old.world.doors.resize(1);
+            old.world.doors[0].runtime_id = legacy.find_door(0)->id;
+            old.world.usables.resize(2);
+            old.world.usables[0].runtime_id = legacy.find_usable(0)->id;
+            old.world.usables[1].runtime_id = legacy.find_usable(1)->id;
+            old.world.inventory_item_ids = {"service_key"};
+            if (started)
+            {
+                old.world.activated_target_ids = {"pump_running"};
+                old.world.signaled_target_ids = {"pump_button"};
+                old.world.usables[0].locked = false;
+                old.world.usables[1].consumed = true;
+                old.world.mission.current_step = 1;
+            }
+            const auto path = temp.path() / "prior-pump.toml";
+            RelayGame::write_saved_game(path, old);
+            runtime.restore_saved_game(RelayGame::load_saved_game(path));
+            const auto updated = runtime.capture_saved_game(0, false);
+            CHECK(updated.world.inventory_item_ids == old.world.inventory_item_ids);
+            CHECK(updated.world.mission.current_step == old.world.mission.current_step);
+            CHECK(updated.world.usables[1].consumed == started);
+            const auto& targets = runtime.activated_target_ids();
+            CHECK((std::ranges::find(targets, "pump_i_primed") != targets.end()) == started);
+            CHECK((std::ranges::find(targets, "pump_ii_primed") != targets.end()) == started);
+            CHECK(updated.world.doors[1].open_fraction == (started ? 1.0F : 0.0F));
+        }
+    }
+}
+
 TEST_CASE("foundation control housings meet their mounting surfaces")
 {
     RelayCore::test::ScopedTempDirectory temp;
@@ -410,6 +529,8 @@ TEST_CASE("foundation control housings meet their mounting surfaces")
             glm::vec3 normal{0, 0, -1};
             if (usable.panel_mount_axis == Axis::PositiveX)
                 normal = {1, 0, 0};
+            else if (usable.panel_mount_axis == Axis::NegativeX)
+                normal = {-1, 0, 0};
             else if (usable.panel_mount_axis == Axis::PositiveZ)
                 normal = {0, 0, 1};
             const auto center = (usable.visual_bounds.mins + usable.visual_bounds.maxs) * .5F;

@@ -3,11 +3,123 @@
 #include "relaycore/core/profiling.h"
 #include "relaycore/gameplay/interaction_runtime_detail.h"
 
+#include <array>
+
 namespace RelayGame
 {
     using namespace RelayCore::gameplay;
     namespace
     {
+        struct PumpLine {
+            std::string_view inlet;
+            std::string_view vent;
+            std::string_view primed;
+            std::string_view discharge;
+            std::string_view started;
+            std::string_view label;
+            bool inlet_initially_open;
+        };
+
+        constexpr std::array pump_lines{
+            PumpLine{
+                "pump_i_inlet",
+                "pump_i_vent",
+                "pump_i_primed",
+                "pump_i_discharge",
+                "pump_i_started",
+                "Ступень I",
+                false
+            },
+            PumpLine{
+                "pump_ii_inlet_closed",
+                "pump_ii_vent",
+                "pump_ii_primed",
+                "pump_ii_discharge",
+                "pump_ii_started",
+                "Ступень II",
+                true
+            },
+        };
+
+        void set_pump_target(std::vector<std::string>& targets, std::string_view id, bool active)
+        {
+            if (active)
+                detail::append_unique_string(targets, id);
+            else if (const auto found = std::ranges::find(targets, id); found != targets.end())
+                targets.erase(found);
+        }
+
+        auto pump_start_problem(const PumpLine& line, const std::vector<std::string>& targets) -> const char*
+        {
+            if ((std::ranges::find(targets, line.inlet) != targets.end()) == line.inlet_initially_open)
+                return "забор закрыт. Откройте его на линии.";
+            if (std::ranges::find(targets, line.primed) == targets.end())
+                return "в корпусе воздух. Откройте воздушник и проверьте поплавок.";
+            if (std::ranges::find(targets, line.vent) != targets.end())
+                return "из воздушника идёт вода. Закройте воздушник перед пуском.";
+            return nullptr;
+        }
+
+        enum class PumpUse {
+            Default,
+            ValveMoved,
+            Rejected
+        };
+
+        auto apply_pump_priming(RuntimeUsable& usable, std::vector<std::string>& targets) -> PumpUse
+        {
+            const auto active = [&targets](std::string_view id) {
+                return std::ranges::find(targets, id) != targets.end();
+            };
+            for (const auto& line : pump_lines)
+            {
+                if (usable.target == "pump_running")
+                {
+                    if (!active(line.started))
+                    {
+                        const char* problem = pump_start_problem(line, targets);
+                        usable.locked_message =
+                            std::string{line.label} + " · " + (problem ? problem : "нажмите пуск у этой ступени.");
+                        return PumpUse::Rejected;
+                    }
+                    continue;
+                }
+                if (usable.target != line.started && usable.target != line.inlet && usable.target != line.vent)
+                    continue;
+                if (active("pump_running"))
+                {
+                    usable.locked_message = "Рабочий ход под нагрузкой. Арматура зафиксирована.";
+                    return PumpUse::Rejected;
+                }
+                if (usable.target == line.started)
+                {
+                    if (const char* problem = pump_start_problem(line, targets))
+                    {
+                        usable.locked_message = std::string{line.label} + " · " + problem;
+                        return PumpUse::Rejected;
+                    }
+                    return PumpUse::Default;
+                }
+
+                set_pump_target(targets, usable.target, !active(usable.target));
+                const bool inlet_open = active(line.inlet) != line.inlet_initially_open;
+                const bool vent_open = active(line.vent);
+                const bool primed = inlet_open && (vent_open || active(line.primed));
+                set_pump_target(targets, line.primed, primed);
+                set_pump_target(targets, line.discharge, primed && vent_open);
+                if (!inlet_open || vent_open)
+                    set_pump_target(targets, line.started, false);
+
+                const char* state = !inlet_open ? "забор закрыт, поплавок опустился."
+                                    : !primed   ? "забор открыт. Выпустите воздух."
+                                    : vent_open ? "сплошная струя. Закройте воздушник."
+                                                : "поплавок поднят, воздушник закрыт. Можно дать ход.";
+                usable.success_message = std::string{line.label} + " · " + state;
+                return PumpUse::ValveMoved;
+            }
+            return PumpUse::Default;
+        }
+
         void record_signaled_target(
             const std::string_view target,
             const bool signaled,
@@ -38,6 +150,26 @@ namespace RelayGame
             return event;
         }
     } // namespace
+
+    auto pump_priming_produces(std::span<const RuntimeUsable> usables, std::string_view target) -> bool
+    {
+        return std::ranges::any_of(pump_lines, [&](const auto& line) {
+            const auto produces = [&](std::string_view id) {
+                return std::ranges::any_of(usables, [&](const auto& usable) {
+                    return usable.action_kind == UsableActionKind::ActivateTarget && usable.target == id;
+                });
+            };
+            return (line.primed == target || line.discharge == target) && produces(line.inlet) && produces(line.vent);
+        });
+    }
+
+    auto is_pump_stage_starter(std::string_view target) -> bool
+    {
+        return std::ranges::any_of(pump_lines, [target](const auto& line) {
+            return line.started == target;
+        });
+    }
+
     auto usable_targets_met(
         const RuntimeUsable& usable,
         std::span<const std::string> activated_targets,
@@ -101,7 +233,10 @@ namespace RelayGame
             return event;
         }
 
-        if (!perform_usable_action(usable, doors, usables))
+        const auto pump_use = apply_pump_priming(usable, activated_target_ids);
+        if (pump_use == PumpUse::Rejected)
+            return make_usable_event(usable, UseInteractionOutcome::Locked);
+        if (pump_use == PumpUse::Default && !perform_usable_action(usable, doors, usables))
         {
             return {};
         }
@@ -115,7 +250,7 @@ namespace RelayGame
         if (usable.action_kind == UsableActionKind::SignalTarget)
         {
             record_signaled_target(usable.target, true, signaled_target_ids);
-        } else
+        } else if (pump_use != PumpUse::ValveMoved)
         {
             RelayCore::gameplay::detail::append_unique_string(activated_target_ids, usable.target);
         }

@@ -215,6 +215,24 @@ namespace RelayGame
             }
         };
         constexpr glm::vec3 graphite{.14F, .17F, .17F}, nickel{.56F, .57F, .51F}, brass{.68F, .48F, .24F};
+        if (has_effect(EnvironmentKind::FloatIndicator))
+        {
+            CpuColorMeshData collar;
+            turn(
+                collar,
+                {},
+                {{0, -.05F}, {.063F, -.05F}, {.075F, -.037F}, {.075F, .037F}, {.063F, .05F}, {0, .05F}},
+                {.84F, .56F, .15F},
+                24
+            );
+            float_indicator_.initialize(std::move(collar));
+        }
+        if (has_effect(EnvironmentKind::WaterJet))
+        {
+            CpuColorMeshData jet;
+            turn(jet, {}, {{0, 0}, {.033F, 0}, {.024F, .14F}, {.017F, .31F}, {0, .43F}}, {.42F, .68F, .72F}, 12);
+            water_jet_.initialize(std::move(jet));
+        }
         if (has_effect(EnvironmentKind::Dial))
         {
             CpuColorMeshData bezel, needle;
@@ -552,6 +570,14 @@ namespace RelayGame
                         glm::rotate(model, glm::radians(-135.F * glm::smoothstep(0.F, 1.F, effect.strength)), {0, 0, 1})
                     );
                     record_render_draw(RenderPass::Opaque, static_cast<std::uint32_t>(handwheel_.index_count() / 3));
+                    break;
+                case EnvironmentKind::FloatIndicator:
+                    model = glm::translate(model, {0, .33F * glm::smoothstep(0.F, 1.F, effect.strength), 0});
+                    draw(float_indicator_, glm::rotate(model, glm::radians(90.F), {1, 0, 0}));
+                    break;
+                case EnvironmentKind::WaterJet:
+                    if (effect.active)
+                        draw(water_jet_, model);
                     break;
                 case EnvironmentKind::Damper:
                 case EnvironmentKind::DoorLouvers:

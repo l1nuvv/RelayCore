@@ -1240,7 +1240,8 @@ namespace RelayGame
         const auto intake = remap_intake_layout(level_, runtime_registry_, doors_, usables_, save);
         const auto& restored = intake ? *intake : save;
         const auto lab = remap_lab_airlock(level_, runtime_registry_, usables_, restored);
-        const auto result = restore_runtime_snapshot(lab ? *lab : restored.world);
+        const auto pump = remap_pump_priming(level_, runtime_registry_, doors_, usables_, restored);
+        const auto result = restore_runtime_snapshot(pump ? *pump : lab ? *lab : restored.world);
         if (!result.restored)
             throw std::runtime_error("Сохранение несовместимо с текущим уровнем: " + result.error);
         for (std::size_t i = 0; i < enemies_.size(); ++i)
@@ -1606,6 +1607,9 @@ namespace RelayGame
             {
                 usable.locked =
                     std::ranges::find(activated_target_ids_, "facility_power") == activated_target_ids_.end();
+            }
+            if (is_power_load(usable.target) || is_pump_stage_starter(usable.target))
+            {
                 usable.latched_on =
                     std::ranges::find(activated_target_ids_, usable.target) != activated_target_ids_.end();
             }

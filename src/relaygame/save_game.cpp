@@ -360,6 +360,10 @@ namespace RelayGame
     static constexpr std::uint64_t intake_with_receiving_hall = 11221346971171919501ULL;
     static constexpr std::uint64_t intake_with_light_bench = 761091978289729387ULL;
     static constexpr std::uint64_t intake_with_carriage = 12977937808967399950ULL;
+    static constexpr std::uint64_t pump_before_campaign = 9282882850539547578ULL;
+    static constexpr std::uint64_t pump_with_campaign = 14381289495629835265ULL;
+    static constexpr std::uint64_t pump_with_gallery = 185008214727115226ULL;
+    static constexpr std::uint64_t pump_with_priming = 1474642022333991540ULL;
 
     // Exact pairs only. A subsequent edit to either layout must be reviewed separately.
     static constexpr struct {
@@ -376,7 +380,10 @@ namespace RelayGame
         {intake_before_receiving_hall, intake_with_carriage},
         {intake_with_receiving_hall, intake_with_carriage},
         {intake_with_light_bench, intake_with_carriage},
-        {9282882850539547578ULL, 14381289495629835265ULL},  // Pump
+        {pump_before_campaign, pump_with_campaign},
+        {pump_before_campaign, pump_with_priming},
+        {pump_with_campaign, pump_with_priming},
+        {pump_with_gallery, pump_with_priming},
         {17864894255063530332ULL, 16514163584248020625ULL}, // Relay
         {6779909512412172717ULL, 6164626893101828113ULL},   // Transfer
         {17421471189822303845ULL, 7444029618031370344ULL},  // Cooling
@@ -436,6 +443,68 @@ namespace RelayGame
         updated.doors.push_back({door->id, isolated ? 1.F : 0.F, isolated ? DoorState::Open : DoorState::Closed});
         if (updated.mission.completed)
             ++updated.mission.current_step; // The old mission ended at the isolator.
+        return updated;
+    }
+
+    auto remap_pump_priming(
+        const RelayCore::BlockoutLevel& level,
+        const RuntimeObjectRegistry& registry,
+        std::span<const RelayCore::gameplay::RuntimeDoor> doors,
+        std::span<const RelayCore::gameplay::RuntimeUsable> usables,
+        const SavedGame& save
+    ) -> std::optional<RuntimeLevelSnapshot>
+    {
+        const bool from_gallery = save.level_fingerprint == pump_with_gallery;
+        if ((!from_gallery && save.level_fingerprint != pump_before_campaign
+             && save.level_fingerprint != pump_with_campaign)
+            || fingerprint_level(level) != pump_with_priming)
+            return std::nullopt;
+
+        const auto incompatible = [] {
+            return std::runtime_error("Сохранение насосной не соответствует прежним органам управления.");
+        };
+        const auto& world = save.world;
+        if (doors.size() != 2 || usables.size() != 11 || world.doors.size() != 1 || world.usables.size() != 2)
+            throw incompatible();
+
+        auto predecessor = level;
+        using RelayCore::gameplay::DoorState;
+        // The two stock starter controls and exit door retain their respective storage indices.
+        predecessor.entity_sources.at(doors[0].authored_entity_index).line = from_gallery ? 75 : 71;
+        predecessor.entity_sources.at(usables[0].authored_entity_index).line = from_gallery ? 83 : 79;
+        predecessor.entity_sources.at(usables[1].authored_entity_index).line = from_gallery ? 98 : 94;
+        RuntimeObjectRegistry previous;
+        previous.build(predecessor, doors.first(1), {}, usables.first(2));
+        if (previous.signature() != world.registry_signature)
+            throw incompatible();
+
+        auto updated = world;
+        const auto rebind = [&](auto& entries, auto find_current) {
+            for (auto& entry : entries)
+            {
+                const auto* original = previous.find(entry.runtime_id);
+                const auto* current = original ? (registry.*find_current)(original->storage_index) : nullptr;
+                if (!current || current->kind != original->kind || current->name != original->name)
+                    throw incompatible();
+                entry.runtime_id = current->id;
+            }
+        };
+        rebind(updated.doors, &RuntimeObjectRegistry::find_door);
+        rebind(updated.usables, &RuntimeObjectRegistry::find_usable);
+        updated.registry_signature = registry.signature();
+        const bool running =
+            std::ranges::find(world.activated_target_ids, "pump_running") != world.activated_target_ids.end();
+        updated.doors.push_back(
+            {registry.find_door(1)->id, running ? 1.F : 0.F, running ? DoorState::Open : DoorState::Closed}
+        );
+        for (std::size_t i = 2; i < usables.size(); ++i)
+            updated.usables.push_back({registry.find_usable(i)->id, false, false});
+        if (running)
+        {
+            for (const char* target :
+                 {"pump_i_inlet", "pump_i_primed", "pump_i_started", "pump_ii_primed", "pump_ii_started"})
+                updated.activated_target_ids.emplace_back(target);
+        }
         return updated;
     }
 

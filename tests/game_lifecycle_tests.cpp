@@ -2511,6 +2511,31 @@ int main(int argc, char** argv)
                     == RelayCore::gameplay::UseInteractionOutcome::Locked,
                 "Pump exit opened before equipment startup"
             );
+            for (std::string_view name :
+                 {"pump_i_intake",
+                  "pump_i_bleed",
+                  "pump_i_bleed",
+                  "pump_i_start",
+                  "pump_ii_bleed",
+                  "pump_ii_bleed",
+                  "pump_ii_start"})
+            {
+                const auto local =
+                    std::ranges::find(pump_session.usables, name, &RelayCore::gameplay::RuntimeUsable::name);
+                require(local != pump_session.usables.end(), "Pump line control is missing");
+                require(
+                    RelayGame::apply_usable_interaction(
+                        *local,
+                        pump_session.doors,
+                        pump_session.usables,
+                        carried_inventory,
+                        activated,
+                        signaled
+                    )
+                        .primary_applied,
+                    "Pump line did not accept its preparation sequence"
+                );
+            }
             require(
                 RelayGame::apply_usable_interaction(
                     *control,

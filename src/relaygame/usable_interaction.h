@@ -4,6 +4,11 @@
 
 namespace RelayGame
 {
+    [[nodiscard]] auto
+    pump_priming_produces(std::span<const RelayCore::gameplay::RuntimeUsable> usables, std::string_view target) -> bool;
+
+    [[nodiscard]] auto is_pump_stage_starter(std::string_view target) -> bool;
+
     [[nodiscard]] auto usable_targets_met(
         const RelayCore::gameplay::RuntimeUsable& usable,
         std::span<const std::string> activated_targets,

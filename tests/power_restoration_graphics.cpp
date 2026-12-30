@@ -910,6 +910,8 @@ int main(int argc, char** argv)
                 View{"foundation_pump", "pump-arrival.bmp", {0, 1.65F, -1}, {0, 1.65F, 4}},
                 View{"foundation_pump", "pump-machine.bmp", {-.2F, 1.65F, .5F}, {1.6F, 1.6F, 2.6F}},
                 View{"foundation_pump", "pump-machinery-detail.bmp", {-.1F, 1.9F, 1.1F}, {1.6F, 2.55F, 2.6F}},
+                View{"foundation_pump", "pump-first-stage-bleeding.bmp", {3.7F, 1.65F, 2.3F}, {5.4F, 2.45F, 1.72F}},
+                View{"foundation_pump", "pump-reserve-bleeding.bmp", {7.1F, 3.82F, 1.52F}, {8.65F, 3.64F, 1.22F}},
                 View{"foundation_pump", "pump-standby.bmp", {0, 1.65F, 4.3F}, {0, 1.65F, 8}},
                 View{"foundation_pump", "pump-running.bmp", {0, 1.65F, 4.3F}, {0, 1.65F, 8}},
                 View{"foundation_pump", "pump-open.bmp", {0, 1.65F, 4.3F}, {0, 1.65F, 8}},
@@ -1797,7 +1799,9 @@ int main(int argc, char** argv)
                         throw std::runtime_error("B17 inspection interaction failed");
                 }
                 if (pump_views
-                    && (std::string_view{view.image} == "pump-running.bmp"
+                    && (std::string_view{view.image} == "pump-first-stage-bleeding.bmp"
+                        || std::string_view{view.image} == "pump-reserve-bleeding.bmp"
+                        || std::string_view{view.image} == "pump-running.bmp"
                         || std::string_view{view.image} == "pump-open.bmp"
                         || std::string_view{view.image} == "pump-reverse.bmp"))
                 {
@@ -1818,12 +1822,34 @@ int main(int argc, char** argv)
                                     .primary_applied)
                             throw std::runtime_error("Pump inspection interaction failed");
                     };
-                    use("pump_control");
-                    if (std::string_view{view.image} != "pump-running.bmp")
+                    const std::string_view image{view.image};
+                    if (image == "pump-first-stage-bleeding.bmp")
                     {
-                        use("pump_button");
-                        static_cast<void>(RelayCore::gameplay::update_doors(2.0F, {}, view_doors));
+                        use("pump_i_intake");
+                        use("pump_i_bleed");
+                    } else if (image == "pump-reserve-bleeding.bmp")
+                    {
+                        use("pump_ii_bleed");
+                    } else
+                    {
+                        for (std::string_view name :
+                             {"pump_i_intake",
+                              "pump_i_bleed",
+                              "pump_i_bleed",
+                              "pump_i_start",
+                              "pump_ii_bleed",
+                              "pump_ii_bleed",
+                              "pump_ii_start",
+                              "pump_control"})
+                            use(name);
+                        if (image != "pump-running.bmp")
+                        {
+                            use("pump_button");
+                            static_cast<void>(RelayCore::gameplay::update_doors(2.0F, {}, view_doors));
+                        }
                     }
+                    route_environment = session.environment;
+                    RelayGame::settle_restored_world_environment(route_environment, view_targets);
                 }
                 if (std::string_view{view.image} == "pump-turret-dead.bmp")
                     for (auto& turret : view_turrets)

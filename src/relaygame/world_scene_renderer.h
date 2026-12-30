@@ -334,6 +334,7 @@ namespace RelayGame
         RelayCore::render::StaticColorMesh line_repeater_plate_, line_repeater_arm_;
         RelayCore::render::StaticColorMesh louver_housing_, louver_blade_;
         RelayCore::render::StaticColorMesh dial_case_, dial_needle_, filter_vessel_, lever_, handwheel_;
+        RelayCore::render::StaticColorMesh float_indicator_, water_jet_;
         std::array<RelayCore::render::StaticColorMesh, 3> containment_meshes_;
         std::array<RelayCore::render::StaticColorMesh, decal_marks.size()> decal_meshes_;
         std::array<RelayCore::render::StaticColorMesh, 16> lamp_meshes_;
