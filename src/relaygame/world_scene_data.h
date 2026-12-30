@@ -55,6 +55,8 @@ namespace RelayGame
         bool has_shooters = false;
         RelayCore::render::BlockoutRenderData blockout{};
         std::vector<WorldLocalLight> local_lights{};
+        RelayCore::render::AmbientVolume ambient_volume{};
+        std::string ambient_volume_stop_target{};
         std::vector<EnvironmentEffect> environment{};
         std::vector<RelayCore::render::AuthoringWarningDiagnostics> authoring_warnings{};
         std::uint32_t total_solids = 0;

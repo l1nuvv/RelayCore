@@ -325,6 +325,8 @@ namespace RelayGame
         std::shared_ptr<const RelayCore::render::StaticModel> turret_model_;
         std::shared_ptr<const RelayCore::render::StaticModel> destroyed_turret_model_;
         std::vector<WorldLocalLight> local_lights_{};
+        RelayCore::render::AmbientVolume ambient_volume_{};
+        std::string ambient_volume_stop_target_{};
         std::shared_ptr<const RelayCore::render::IrradianceProbeVolume> irradiance_;
         std::shared_ptr<const RelayCore::render::ReflectionProbe> reflection_;
         std::vector<EnvironmentEffect> environment_{};

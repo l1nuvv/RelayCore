@@ -99,11 +99,12 @@ namespace RelayCore::render
             std::array<glm::vec4, kMaxLocalLights> color;
             glm::ivec4 count;
             LightTileMasks tile_masks;
+            glm::vec4 ambient_mins, ambient_maxs;
         };
         static_assert(offsetof(LightParameters, color) == 512);
         static_assert(offsetof(LightParameters, count) == 1024);
         static_assert(offsetof(LightParameters, tile_masks) == 1040);
-        static_assert(sizeof(LightParameters) == 10256);
+        static_assert(sizeof(LightParameters) == 10288);
 
         struct IrradianceParameters {
             glm::vec4 mins{}, maxs{};
@@ -5752,9 +5753,11 @@ namespace RelayCore::render
         state_->irradiance = std::move(probes);
     }
 
-    void VulkanMeshRenderer::set_local_lights(const std::span<const LocalLight> lights)
+    void VulkanMeshRenderer::set_local_lights(std::span<const LocalLight> lights, AmbientVolume ambient)
     {
         state_->lights = {};
+        state_->lights.ambient_mins = {ambient.mins, ambient.multiplier};
+        state_->lights.ambient_maxs = {ambient.maxs, 0};
         const auto count = std::min(lights.size(), state_->lights.position_radius.size());
         state_->lights.count.x = static_cast<int>(count);
         for (size_t i = 0; i < count; ++i)

@@ -140,7 +140,7 @@ namespace RelayCore::render
         // Stages mesh and shadow pipelines; failed reload retains the working set.
         void reload_shaders(const std::filesystem::path& shader_directory);
         // Prepared world lights already carry the selected color-pipeline encoding; preserve their order/budget.
-        void set_local_lights(std::span<const LocalLight> lights);
+        void set_local_lights(std::span<const LocalLight> lights, AmbientVolume ambient = {});
         void set_reflection_probe(std::shared_ptr<const ReflectionProbe> probe);
         void set_irradiance_probes(std::shared_ptr<const IrradianceProbeVolume> probes);
         void set_spot_light(const SpotLight& light) noexcept;

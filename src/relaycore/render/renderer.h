@@ -123,7 +123,7 @@ namespace RelayCore
             return static_models_;
         }
 
-        void set_local_lights(std::span<const render::LocalLight> lights);
+        void set_local_lights(std::span<const render::LocalLight> lights, render::AmbientVolume ambient = {});
         void set_reflection_probe(std::shared_ptr<const render::ReflectionProbe> probe);
         void set_irradiance_probes(std::shared_ptr<const render::IrradianceProbeVolume> probes);
 
@@ -234,6 +234,7 @@ namespace RelayCore
         render::AudioDiagnostics audio_diagnostics_{};
         render::IterationDiagnostics iteration_diagnostics_{};
         std::vector<render::LocalLight> local_lights_{};
+        render::AmbientVolume ambient_volume_{};
         std::shared_ptr<const render::IrradianceProbeVolume> irradiance_probes_;
         std::shared_ptr<const render::ReflectionProbe> reflection_probe_;
         render::StaticModelCache static_models_{};

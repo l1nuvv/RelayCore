@@ -287,10 +287,10 @@ entries = [
   { model = "models/utility_pipe.rcmodel", origin = [14.32,0.73,30.6], angles = [270,0,0] },
   { model = "models/power_safety_notice.rcmodel", origin = [-8.899,1.25,37.56], angles = [90,0,0] },
   { model = "models/power_fittings.rcmodel", origin = [0,0,0] },
-  { model = "models/power_cabinet.rcmodel", origin = [18.47,-3.6,32.36], collision_mins = [-0.6,0,-0.4], collision_maxs = [0.6,2.08,0.505], collision_material = "Metal" },
-  { model = "models/station_rack.rcmodel", origin = [19.461,-3.6,32.35], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
-  { model = "models/power_cabinet.rcmodel", origin = [20.76,-3.6,32.36], collision_mins = [-0.6,0,-0.4], collision_maxs = [0.6,2.08,0.505], collision_material = "Metal" },
-  { model = "models/station_rack.rcmodel", origin = [21.751,-3.6,32.35], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
+  { model = "models/station_bench.rcmodel", origin = [19.3,-3.6,32.10], collision_asset = "collision/station_bench.rccollision" },
+  { model = "models/lab_multimeter.rcmodel", origin = [19.15,-2.81,32.18] },
+  { model = "models/electrical_notes_board.rcmodel", origin = [19.3,-2.35,31.603] },
+  { model = "models/instrument_rack.rcmodel", origin = [21.44,-3.6,32.18], collision_mins = [-0.4,0,-0.4], collision_maxs = [0.4,2.1,0.4], collision_material = "Metal" },
   { model = "models/power_cabinet.rcmodel", origin = [23.05,-3.6,32.36], collision_mins = [-0.6,0,-0.4], collision_maxs = [0.6,2.08,0.505], collision_material = "Metal" },
   { model = "models/station_rack.rcmodel", origin = [24.041,-3.6,32.35], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
   { model = "models/utility_pipe.rcmodel", origin = [18.55,-0.75,36.25], angles = [180,0,0], scale = [0.8,1,1], collision_mins = [-1.5,0.03,-0.24], collision_maxs = [1.5,0.37,0.41], collision_material = "Metal" },
@@ -484,12 +484,10 @@ boxes = [
   { origin = [4.1,-2.03,31.70], size = [0.91,1.13,0.145], material = "Metal" },
   { origin = [4.76,-2.0,31.25], size = [0.9,0.18,0.19], material = "Beam" },
   { origin = [4.51,-2.0,31.48], size = [0.16,0.2,0.48], material = "Beam" },
-  { origin = [6.20,1.015,32.38], size = [0.98,0.08,0.98], material = "Trim" },
-  { origin = [6.20,0.084,32.38], size = [1.03,0.166,1.03], material = "Metal" },
+  { origin = [8.55,1.94,32.38], size = [1.04,0.08,0.98], material = "Trim" },
   { origin = [4.1,-2.49,31.25], size = [0.98,0.09,0.98], material = "Trim" },
   { origin = [4.1,-3.51,31.25], size = [1.04,0.18,1.04], material = "Metal" },
   { origin = [4.7,-2.56,31.18], size = [1.04,0.16,0.44], material = "Beam" },
-  { origin = [6.20,0.505,32.38], size = [0.86,0.99,0.86], material = "Metal", tint = [0.55,0.61,0.58] },
   { origin = [4.1,-3.055,31.25], size = [0.88,1.10,0.88], material = "Metal", tint = [0.55,0.61,0.58] },
   { origin = [5.25,-1.92,27.15], size = [0.18,3.36,8.3], material = "WallPanel" },
   { origin = [5.25,-1.8,36.9], size = [0.18,3.6,6.2], material = "WallPanel" },
@@ -564,8 +562,11 @@ boxes = [
   { origin = [5.6,1.79,32.7], size = [0.12,3.58,0.12], material = "Metal", tint = [0.32,0.39,0.4] },
   { origin = [-0.14,0.46,32.7], size = [11.55,0.074,0.09], material = "Metal", tint = [0.58,0.65,0.65] },
   { origin = [-0.14,1.05,32.7], size = [11.55,0.074,0.09], material = "Metal", tint = [0.58,0.65,0.65] },
-  # The turret pedestal is anchored to the landing and fed through the column.
-  { origin = [6.20,0.42,33.18], size = [0.19,0.18,1.36], material = "Metal", tint = [0.27,0.35,0.36] },
+  # Turret wall plate and two gussets seat the shelf against the east structural wall.
+  { origin = [8.88,2.15,32.38], size = [0.12,1.48,1.05], material = "Metal", tint = [0.29,0.33,0.35] },
+  { origin = [8.58,2.16,31.99], size = [0.72,0.37,0.15], material = "Metal", tint = [0.34,0.39,0.42] },
+  { origin = [8.58,2.16,32.77], size = [0.72,0.37,0.15], material = "Metal", tint = [0.34,0.39,0.42] },
+  { origin = [8.83,3.04,32.38], size = [0.14,0.86,0.19], material = "Metal", tint = [0.30,0.36,0.38] },
   # Bridge interlock, power riser and the protected edge of the landing.
   { origin = [6.28,1.8,33.95], size = [1.07,3.58,0.26], material = "Beam", tint = [0.32,0.4,0.4] },
   # Close the service voids behind the flights. Glazed stair stringers and gallery coping.
@@ -1037,7 +1038,7 @@ success_message = "Слева открылась служебная дверь �
 [[entity]]
 classname = "gameplay_entity"
 kind = "turret"
-origin = [6.20,1.48,32.38]
+origin = [8.48,2.43,32.38]
 size = [0.78,0.92,0.78]
 angles = [-90,0,0]
 targetname = "return_passage_turret"
@@ -1185,6 +1186,14 @@ color = [0.60,0.49,0.30]
 radius = 5
 intensity = 1.1
 
+# Keep indirect light low until the relay energizes the room.
+[[entity]]
+classname = "ambient_volume"
+origin = [21.05,-1.8,34]
+size = [8.48,4.06,5.5]
+multiplier = 0.10
+stop_target = "bus_reconnected"
+
 # Battery emergency beacon remains on until the relay restores this branch.
 [[entity]]
 classname = "render_light"
@@ -1195,7 +1204,7 @@ fixture_depth = 0.1
 fixture_offset = 0.46
 color = [1.0,0.045,0.025]
 radius = 1.8
-intensity = 0.78
+intensity = 0.52
 
 [[entity]]
 classname = "render_light"

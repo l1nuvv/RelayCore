@@ -22,6 +22,12 @@ namespace RelayCore::render
     inline constexpr std::size_t kMaxLocalLights = 32;
     inline constexpr std::size_t kMaxPointShadowLights = 8;
 
+    struct AmbientVolume {
+        glm::vec3 mins{0.0F};
+        glm::vec3 maxs{0.0F};
+        float multiplier = 1.0F;
+    };
+
     struct LocalLight {
         glm::vec3 position{0.0F};
         glm::vec3 color{0.0F};

@@ -96,7 +96,7 @@ float3 probe_indirect(float3 position, float3 normal, float reflectionRoughness 
     }
     return max(result, 0);
 }
-struct LightData { float4 positionRadius[32]; float4 color[32]; int4 count; uint4 tileMasks[576]; };
+struct LightData { float4 positionRadius[32]; float4 color[32]; int4 count; uint4 tileMasks[576]; float4 ambientMins, ambientMaxs; };
 [[vk::binding(2, 0)]] ConstantBuffer<LightData> lights;
 struct FrameData
 {
@@ -273,6 +273,12 @@ float point_depth(float3 ray,int light)
     }
     return shadowPoints.SampleLevel(float3(uv*0.5+0.5,float(light*6+face)), 0).r;
 }
+float room_ambient(float3 position)
+{
+    float3 depth = min(position - lights.ambientMins.xyz, lights.ambientMaxs.xyz - position);
+    return lerp(1, lights.ambientMins.w, smoothstep(0.0, 0.22, min(depth.x, min(depth.y, depth.z))));
+}
+
 float local_visibility(int index,float3 lightVector,float distanceToLight,float radius,float3 normal,float3 receiverPlaneNormal,float3 direction,float attenuation)
 {
     if ((shadows.flags.w & (1<<index))==0 || attenuation<=0 || distanceToLight<=0.05) return 1;
@@ -365,7 +371,7 @@ float3 lit_color(float3 color, float3 normal, float3 geometricNormal, float3 rec
 #if defined(SCREEN_EFFECTS) && !defined(VOLUME_ONLY)
     result = screen_diffuse(result, color, position, normal, pixel);
 #endif
-    result *= ao;
+    result *= ao * room_ambient(position);
     float directional = saturate(dot(normal, normalize(-materials.direction.xyz)));
     float visibility=directional>0 ? directional_visibility(geometricNormal,position,fogDistance) : 1;
     result*=1-(1-visibility)*directional*saturate(normal.y)*shadows.strengths.z;
@@ -453,7 +459,7 @@ float3 metallic_roughness_color(float3 color, float3 normal, float3 geometricNor
     // Preserve the finite GGX lobe for authored roughness zero.
     float alpha = max(roughness * roughness, .0025), a2 = alpha * alpha;
     result += environment * environment_brdf(f0,roughness,nv);
-    result *= ao;
+    result *= ao * room_ambient(position);
     // All direct GGX terms vanish for a back-facing view or light.
     if (nv <= 0) return result;
     float3 direction = normalize(-materials.direction.xyz);

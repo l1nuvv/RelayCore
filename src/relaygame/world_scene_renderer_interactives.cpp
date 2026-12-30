@@ -721,6 +721,17 @@ namespace RelayGame
                             pilot_lights_[lamp],
                             presentation == P::Bridge ? glm::translate(model, {0, .21F, 0}) : model
                         );
+                        constexpr glm::vec3 glow[]{
+                            {.20F, .085F, .013F},
+                            {.19F, .041F, .012F},
+                            {.23F, .14F, .035F},
+                            {.045F, .21F, .082F},
+                            {.23F, .035F, .012F}
+                        };
+                        constexpr float slots[]{0, -.089F, 0, .089F, -.089F};
+                        const float y = presentation == P::Bridge ? .51F : .30F;
+                        const auto lens = glm::vec3{model * glm::vec4{slots[lamp], y, .185F, 1}};
+                        active_local_lights_.push_back({lens + normal * .035F, glow[lamp], .47F, false});
                         if (feedback)
                             ++diagnostics_.feedback_draw_calls;
                         if (focused)

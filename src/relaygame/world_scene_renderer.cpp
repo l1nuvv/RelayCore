@@ -616,6 +616,8 @@ namespace RelayGame
         render_chunks_.clear();
         render_chunks_.reserve(scene_data.blockout.chunks.size());
         local_lights_ = scene_data.local_lights;
+        ambient_volume_ = scene_data.ambient_volume;
+        ambient_volume_stop_target_ = scene_data.ambient_volume_stop_target;
         irradiance_ = scene_data.irradiance;
         reflection_ = scene_data.reflection;
         authoring_warnings_ = scene_data.authoring_warnings;
@@ -795,7 +797,13 @@ namespace RelayGame
             discharge,
             relay_exchange
         );
-        renderer.set_local_lights(active_local_lights_);
+        const bool ambient_restored =
+            !ambient_volume_stop_target_.empty()
+            && std::ranges::find(activated_targets, ambient_volume_stop_target_) != activated_targets.end();
+        renderer.set_local_lights(
+            active_local_lights_,
+            ambient_restored ? RelayCore::render::AmbientVolume{} : ambient_volume_
+        );
         renderer.set_irradiance_probes(irradiance_);
         renderer.set_reflection_probe(reflection_);
         renderer.draw_render_queue(render_queue_.items(), shadow_casters_.items());

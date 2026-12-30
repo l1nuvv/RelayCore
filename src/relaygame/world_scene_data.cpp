@@ -211,6 +211,19 @@ namespace RelayGame
         for (std::size_t entity_index = 0; entity_index < level.entities.size(); ++entity_index)
         {
             const RelayCore::EntitySpawnData& entity = level.entities[entity_index];
+            if (entity.classname == "ambient_volume")
+            {
+                if (scene_data.ambient_volume.multiplier < 1.0F)
+                    throw std::runtime_error("A level may define one ambient_volume");
+                const auto size = parse_scene_renderer_vec3_property(entity, "size").value_or(glm::vec3{0});
+                const float multiplier = parse_scene_renderer_float_property(entity, "multiplier").value_or(1.0F);
+                if (glm::any(glm::lessThanEqual(size, glm::vec3{0})) || multiplier < 0 || multiplier >= 1)
+                    throw std::runtime_error("ambient_volume requires a positive size and multiplier in [0, 1)");
+                scene_data.ambient_volume = {entity.origin - size * .5F, entity.origin + size * .5F, multiplier};
+                if (const auto* stop = find_scene_renderer_entity_property(entity, "stop_target"))
+                    scene_data.ambient_volume_stop_target = *stop;
+                continue;
+            }
             if (entity.classname != "render_light")
             {
                 continue;

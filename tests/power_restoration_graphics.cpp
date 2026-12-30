@@ -2242,7 +2242,7 @@ int main(int argc, char** argv)
             (void) render("bus.bmp", {18, -1.98F, 34}, {24, -1.9F, 34});
             (void) render("stair.bmp", {12.98F, 1.62F, 22.55F}, {13, -1.16F, 30});
             (void) render("basement.bmp", {13, -1.97F, 34.52F}, {15, -1.86F, 31.15F});
-            (void) render("upper-turret.bmp", {8.2F, 1.62F, 29.6F}, {6.20F, 1.35F, 32.38F}, combat.turrets);
+            (void) render("upper-turret.bmp", {7.15F, 1.62F, 31.05F}, {8.55F, 1.28F, 32.38F}, combat.turrets);
             (void) render("lower-turret.bmp", {1.1F, -1.97F, 32.7F}, {4.1F, -2.4F, 31.25F}, combat.turrets);
             inspect("idle");
             if (!use("spare_fuse").primary_applied || !use("maintenance_isolator").primary_applied)
@@ -2298,6 +2298,7 @@ int main(int argc, char** argv)
                 }
             (void) RelayCore::gameplay::update_doors(3, {}, doors);
             inspect("running");
+            (void) render("turret-wall-mount.bmp", {6.65F, 1.62F, 31.2F}, {8.55F, 2.25F, 32.38F}, combat.turrets);
             auto deck = std::ranges::find(doors, "power_load_bridge", &RelayCore::gameplay::RuntimeDoor::name);
             if (deck == doors.end())
                 throw std::runtime_error("Missing deck");
@@ -2396,12 +2397,18 @@ int main(int argc, char** argv)
                 static_cast<size_t>(std::ranges::count_if(scene_data.local_lights, eligible)),
                 RelayCore::render::kMaxLocalLights
             );
-            if (scene.local_lights().size() != expected || scene.diagnostics().local_light_count != expected)
+            const auto selected = scene.local_lights();
+            const auto authored_count =
+                static_cast<size_t>(std::ranges::count_if(selected, &RelayCore::render::LocalLight::casts_shadow));
+            if (authored_count > expected
+                || (selected.size() < RelayCore::render::kMaxLocalLights && authored_count != expected)
+                || scene.diagnostics().local_light_count != selected.size())
                 throw std::runtime_error("Active light count does not match authored power gates and renderer budget");
             for (const auto& active : scene.local_lights())
-                if (std::ranges::none_of(scene_data.local_lights, [&](const RelayGame::WorldLocalLight& authored) {
-                        return eligible(authored) && authored.light.position == active.position;
-                    }))
+                if (active.casts_shadow
+                    && std::ranges::none_of(scene_data.local_lights, [&](const RelayGame::WorldLocalLight& authored) {
+                           return eligible(authored) && authored.light.position == active.position;
+                       }))
                     throw std::runtime_error("Sector selected a light whose power target is inactive");
         };
         check_power_lights();

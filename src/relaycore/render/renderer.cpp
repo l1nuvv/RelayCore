@@ -383,7 +383,7 @@ namespace RelayCore
         if (state_->frame_backend)
             return;
         state_->backend->set_config(config_);
-        state_->backend->set_local_lights(local_lights_);
+        state_->backend->set_local_lights(local_lights_, ambient_volume_);
         state_->backend->set_irradiance_probes(irradiance_probes_);
         state_->backend->set_reflection_probe(reflection_probe_);
         state_->backend->set_spot_light(spot_light_);
@@ -468,9 +468,10 @@ namespace RelayCore
         return state_->swapchain->present_prepared_scene(*state_->frame_backend);
     }
 
-    void Renderer::set_local_lights(const std::span<const render::LocalLight> lights)
+    void Renderer::set_local_lights(std::span<const render::LocalLight> lights, render::AmbientVolume ambient)
     {
         local_lights_.assign(lights.begin(), lights.end());
+        ambient_volume_ = ambient;
     }
 
     void Renderer::set_scene_time(const float seconds) noexcept
