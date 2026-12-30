@@ -65,5 +65,14 @@ if __name__ == '__main__':
         bpy.ops.wm.save_as_mainfile(filepath=str(review))
     else:
         for sector, layout in DATA.items():
+            if sector == 'power':
+                # Power now uses the institutional wayfinding source, not the
+                # legacy .blend or mesh-lettering carrier. Build its PNG first.
+                spec = importlib.util.spec_from_file_location(
+                    'meridian_wayfinding', ROOT/'scripts/export-meridian-wayfinding-glb.py')
+                meridian = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(meridian)
+                meridian.build('power')
+                continue
             build(sector,layout)
             h.export(sector+'_route_signage')
