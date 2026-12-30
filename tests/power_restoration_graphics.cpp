@@ -912,6 +912,10 @@ int main(int argc, char** argv)
                 View{"foundation_intake", "gallery.bmp", {-4.65F, 1.62F, -8.7F}, {-5.6F, 1.8F, -13.5F}},
                 View{"foundation_intake", "receiving.bmp", {.1F, 1.62F, -21.7F}, {3, 1.6F, -18}},
                 View{"foundation_intake", "pit.bmp", {-8.55F, 1.62F, -6.65F}, {-8.5F, -.6F, -13}},
+                View{"foundation_intake", "dock-floor.bmp", {-7.8F, 1.62F, -21.1F}, {-1.6F, 1.44F, -22.65F}},
+                View{"foundation_intake", "dock-inspection.bmp", {-3.6F, 1.62F, -20.89F}, {-2.5F, 1.32F, -23.3F}},
+                View{"foundation_intake", "dock-park.bmp", {-5.8F, 1.62F, -18.2F}, {-5.6F, 2.35F, -14}},
+                View{"foundation_intake", "dock-inbound.bmp", {2.76F, 1.62F, -20.67F}, {1.88F, 1.44F, -23.8F}},
                 View{"foundation_intake", "hoist.bmp", {-5.8F, 1.62F, -18.2F}, {-5.6F, 2.35F, -14}},
                 View{"foundation_intake", "store.bmp", {-5.3F, 1.62F, -8.5F}, {-5.25F, 1.43F, -5.7F}},
                 View{"foundation_intake", "entry.bmp", {0, 1.62F, -2}, {0, 1.4F, 2}},
@@ -1611,6 +1615,10 @@ int main(int argc, char** argv)
             std::size_t captured_views = 0;
             for (const auto& view : views)
             {
+                if (intake_views && argc == 3 && std::string_view{argv[2]} == "--receiving-only"
+                    && !view.image.starts_with("dock-") && !view.image.starts_with("intake-track")
+                    && view.image != "hoist.bmp" && view.image != "receiving.bmp")
+                    continue;
                 if (intake_views && argc == 3 && std::string_view{argv[2]} == "--office-only"
                     && !view.image.starts_with("office-") && !view.image.starts_with("intake-shutter")
                     && view.image != "intake-grille.bmp" && view.image != "foundation-key.bmp"
@@ -1888,6 +1896,12 @@ int main(int argc, char** argv)
                     }
                     route_environment = session.environment;
                     RelayGame::settle_restored_world_environment(route_environment, view_targets);
+                }
+                if (view.image == "dock-park.bmp")
+                {
+                    if (!RelayCore::gameplay::activate_target("intake_hoist_blank", view_doors))
+                        throw std::runtime_error("Missing receiving hoist");
+                    static_cast<void>(RelayCore::gameplay::update_doors(2.F, {}, view_doors));
                 }
                 if (view.image == "intake-track-open.bmp" || view.image == "intake-shutter-open.bmp")
                 {

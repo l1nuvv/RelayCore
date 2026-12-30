@@ -687,6 +687,160 @@ def shift_bureau(m):
     B("Ink pad", (4.18,.952,-10.701), (.183,.048,.133), m["red"])
 
 
+def receiving_dock(m):
+    """Fixed receiving line. Keep both live transfer envelopes free."""
+    steel, iron, enamel, black, gold, white = (m[k] for k in
+        ("steel", "tread", "green", "dark", "ochre", "ivory"))
+
+    def plate(text, x, y, z, width, height, side=1):
+        B("Enamel legend", (x, y, z), (width, height, .026), black)
+        h.bay_label(text, (x, y-height*.2, z+side*.016),
+                    min(height*.54, width/(.78*len(text))), white, "+z" if side == 1 else "-z")
+        for dx in (-1, 1):
+            u = x+dx*(width/2-.032)
+            R("Drive screw", (u, y, z), (u, y, z+side*.019), .009, steel, 8)
+
+    def turning(x, y, z, section, material):
+        vertices, faces = [], []
+        n = len(section)
+        for i in range(40):
+            a = i*pi/20
+            for j, (r, depth) in enumerate(section):
+                vertices.append((x+r*cos(a), -z-depth, y+r*sin(a)))
+                k = (j+1) % n
+                t = (i+1) % 40*n
+                faces.append((i*n+j, t+j, t+k, i*n+k))
+        h.mesh_object("Turned section", vertices, faces, material)
+
+    def housing(x, base, z, r, finish):
+        y = base+r+.067
+        def profile(points, mat):
+            turning(x, y, z, [(a*r, b*r) for a, b in points], mat)
+        profile([(.46,-.68), (.94,-.68), (.98,-.64), (.98,-.51), (.73,-.5),
+                 (.66,-.39), (.66,.35), (.76,.48), (.98,.49), (1,.52),
+                 (1,.65), (.97,.68), (.46,.68)], finish)
+        profile([(.435,-.69), (.46,-.69), (.46,.68), (.61,.68), (.59,.72),
+                 (.455,.72), (.435,.7)], steel)
+        for i in range(8):
+            a = (i+.5)*pi/4
+            u, v = x+.84*r*cos(a), y+.84*r*sin(a)
+            R("Stud recess", (u,v,z+r*.675), (u,v,z+r*.69), r*.082, black, 16)
+            if i not in (1, 2):
+                R("Hex nut", (u,v,z+r*.69), (u,v,z+r*.76), r*.064, steel, 6)
+        for sign in (-1, 1):
+            B("Cradle runner", (x+sign*r*.51,base+.036,z), (.115,.072,1.85*r), iron)
+            B("Chock", (x+sign*r*.63,base+.12,z), (.27*r,.18,r*1.53), gold)
+
+    # Common pass height for the removable skids and surface plate.
+    for x,w,title in [(-6.25,3.1,"03   /   HOLD"), (-2.55,3.6,"02   /   BORE"),
+                      (1.9,4.4,"01   /   INFEED")]:
+        for dx in (-1,1):
+            u = x+dx*(w/2-.102)
+            for z in (-23.51,-22.45):
+                B("Anchor pad", (u,.035,z), (.225,.07,.217), steel)
+                B("Bench standard", (u,.41,z), (.148,.76,.148), enamel)
+            B("Transom", (u,.25,-22.98), (.113,.128,1.18), iron)
+            B("Shear block", (u,.74,-22.315), (.177,.192,.039), gold)
+        for z in (-23.57,-22.39):
+            B("Channel", (x,.733,z), (w,.185,.105), enamel)
+            B("Channel lip", (x,.812,z), (w,.025,.141), steel)
+        B("Oil catcher", (x,.657,-22.98), (w-.05,.044,1.12), black)
+        plate(title,x,.728,-22.309,1.23,.145)
+        B("Travel limit stripe", (x,.005,-21.99), (w,.009,.055), gold, 0)
+        for dx in (-1,1):
+            B("Corner", (x+dx*(w/2-.027),.005,-22.39), (.054,.009,.76), gold, 0)
+            u=x+dx*(w/2-.16)
+            B("Service standard", (u,1.94,-23.689), (.106,3.88,.124), enamel)
+            B("Outrigger", (u,2.96,-23.18), (.088,.113,1.13), iron)
+            R("Gusset", (u,3.51,-23.67), (u,3,-22.7), .036, steel)
+        B("Task rail", (x,2.957,-22.7), (w,.125,.123), enamel)
+        B("Reflector", (x,2.859,-22.7), (1.72,.098,.39), iron)
+        B("Diffuser", (x,2.801,-22.7), (1.61,.022,.31), white)
+    for i in range(19):
+        x = -.125+i*.225
+        R("Bed roller", (x,.797,-23.53), (x,.797,-22.43), .098, steel if i%3 else iron)
+        R("Journal", (x,.797,-22.44), (x,.797,-22.294), .04, black, 12)
+    for x in (-.245,4.045):
+        B("Skid arrestor", (x,.937,-22.98), (.1,.23,1.14), gold)
+    for x in (1.19,2.61):
+        B("Fork pocket", (x,.98,-22.98), (.32,.17,1.18), iron)
+        B("Pocket throat", (x,.98,-22.387), (.255,.116,.01), black, 0)
+    B("Transport skid", (1.9,1.108,-22.98), (2.13,.09,1.23), enamel)
+    housing(1.9,1.153,-22.98,.63,m["primer"])
+    plate("PUMP   /   04",2.57,1.135,-22.342,.66,.116)
+    for x,w in ((-6.25,3.1),(-2.55,3.6)):
+        B("Dressed bed", (x,.862,-22.98), (w,.083,1.32), iron)
+    for y in (.905,1.765):
+        if y>1:
+            B("Shelf", (-6.25,y-.05,-22.98), (3.1,.1,1.32), enamel)
+        for i in range(3 if y<1 else 2):
+            housing(-7.21+i*.96,y,-22.97,.318,enamel if i%2 else iron)
+    for x in (-7.73,-4.77):
+        B("Rack upright", (x,1.725,-22.407), (.105,1.8,.112), enamel)
+        B("Shelf bearer", (x,1.635,-22.98), (.114,.1,1.21), steel)
+    for x in (-3.79,-1.31):
+        B("Tool chest", (x,.387,-22.98), (.758,.562,1.09), black)
+        for i in range(3):
+            y=.207+i*.179
+            B("Slide", (x,y,-22.41), (.734,.165,.065), enamel)
+            B("Pull", (x,y+.03,-22.36), (.34,.038,.072), steel)
+    B("Surface plate", (-2.55,.958,-22.97), (1.63,.11,1.06), black)
+    housing(-2.65,1.013,-23.06,.409,enamel)
+    B("Magnetic foot", (-2.018,1.081,-22.59), (.195,.136,.198), m["red"])
+    R("Gauge post", (-2.018,1.13,-22.59), (-2.018,1.98,-22.59), .023, steel)
+    R("Gauge arm", (-2.018,1.747,-22.59), (-2.65,1.747,-22.59), .022, steel)
+    R("Feeler", (-2.65,1.328,-22.59), (-2.65,1.747,-22.59), .009, m["brass"])
+    R("Contact", (-2.65,1.328,-22.59), (-2.65,1.328,-22.87), .009, steel)
+    R("Indicator", (-2.65,1.747,-22.63), (-2.65,1.747,-22.53), .149, black)
+    R("Scale", (-2.65,1.747,-22.531), (-2.65,1.747,-22.526), .13, white)
+    for i in range(-10,11):
+        a=i*pi/12
+        R("Graduation", *[(-2.65+r*sin(a),1.747+r*cos(a),-22.524)
+                          for r in (.088 if i%5==0 else .105,.122)], .003, black, 6)
+    R("Needle", (-2.65,1.747,-22.52), (-2.69,1.84,-22.52), .006, m["red"])
+    for i in range(5):
+        x=-4.02+i*.111
+        R("Plug gauge", (x,.95,-23.1), (x,.95,-22.7), .031+i*.005, steel)
+        R("Knurled grip", (x,.95,-22.99), (x,.95,-22.82), .051, iron)
+    B("Job board", (-1.303,.926,-22.73), (.482,.044,.607), enamel)
+    B("Inspection slip", (-1.303,.952,-22.73), (.421,.009,.55), white, 0)
+    for i in range(7):
+        B("Reading", (-1.32,.958,-22.91+i*.056), (.318,.002,.006), black, 0)
+    R("Pencil", (-1.16,.968,-22.82), (-1.24,.968,-22.52), .011, gold, 6)
+
+    # Empty landing shoe below the parked blank, clear of the travel lever.
+    for x in (-6.78,-6.22):
+        B("Landing foot", (x,.059,-15.3), (.205,.118,.87), iron)
+        B("Pedestal", (x,.446,-15.3), (.134,.774,.71), enamel)
+        B("Rub strip", (x,.905,-15.3), (.152,.18,.779), gold)
+    B("Landing saddle", (-6.5,.788,-15.3), (.741,.121,.82), steel)
+    plate("PARK",-6.5,.712,-15.729,.62,.161,-1)
+    for x in (-7.24,-4.62):
+        B("Beam seat", (x,5.245,-15.03), (.49,.22,.54), iron)
+        B("End buffer", (x,3.84,-15.232), (.185,.271,.106), gold)
+        for y in (3.77,3.91):
+            R("Stop bolt", (x,y,-15.28), (x,y,-15.309), .029, black, 6)
+    R("Brake shaft", (-7.19,4.153,-15.03), (-6.38,4.153,-15.03), .125, iron)
+    for i in range(9):
+        x=-7.14+i*.053
+        R("Cooling fin", (x,4.153,-15.03), (x+.026,4.153,-15.03), .175, enamel)
+    B("Gear case", (-6.494,4.096,-15.03), (.258,.313,.385), enamel,.045)
+    R("Pinion cover", (-6.49,4.096,-15.21), (-6.49,4.096,-15.27), .115, steel)
+    lead("Motor supply", [(-7.12,4.18,-15),(-7.34,4.32,-14.95),(-7.41,4.32,-14.28),
+                          (-7.41,2.44,-14.28)],.026,black)
+    plate("TRAVEL   /   01",-5.53,4.039,-15.19,1.22,.174,-1)
+    plate("CARRIAGE",4.53,1.85,-18.465,.66,.229,-1)
+    for x in (.18,1.59,2.81,4.079):
+        B("Guide bearing", (x,2.587,-18.48), (.261,.225,.087), iron)
+        R("Bearing cap", (x,2.587,-18.52), (x,2.587,-18.56), .085, gold)
+        R("Axle", (x,2.587,-18.56), (x,2.587,-18.582), .045, black, 6)
+    for y in (2.51,2.645):
+        R("Drive chain guard", (.18,y,-18.476), (4.079,y,-18.476), .018, steel)
+    for i in range(10):
+        x=.14+i*.432
+        B("Keep clear", (x,.005,-18.657), (.261,.009,.072), gold,0)
+
+
 def receiving_shop(m, level):
     m["green"] = h.material("intake_machine_enamel", (.235, .34, .31), .48, .12,
                             sheet="content/graphics/prop_materials_source.png", cell=0, variation=.58)
@@ -698,6 +852,7 @@ def receiving_shop(m, level):
     for key, metres, strength in (("green", .75, .082), ("floor", 2.4, .25), ("tread", .48, .19)):
         h.surface_normal(m[key], metres, strength)
     shift_bureau(m)
+    receiving_dock(m)
     arrival_bay(m)
     repair_gallery(m)
     office_hardware(m)
