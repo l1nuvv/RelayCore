@@ -1,4 +1,4 @@
-# B13: dry commissioning of the settling well.
+# B14: reversible measuring pocket and exclusive relief basins.
 
 # Settling well: concrete shell, lower service floor and upper inspection walks.
 [[solid_group]]
@@ -763,7 +763,7 @@ chain_targets = ["settling_drain", "settling_drain_west", "settling_drain_east",
 signal_action = "lock"
 single_use = true
 locked_message = "Поплавковая тяга блокирует второй отвод: первый бассейн уже выбран."
-success_message = "Отвод открыт. Обратный путь по другой чаше остаётся свободным."
+success_message = "Отвод открыт. Колодец опорожняется; обратный путь по другой чаше остаётся сухим."
 
 [[entity]]
 classname = "gameplay_entity"
@@ -781,7 +781,7 @@ chain_targets = ["settling_drain", "settling_drain_west", "settling_drain_east",
 signal_action = "lock"
 single_use = true
 locked_message = "Поплавковая тяга блокирует второй отвод: первый бассейн уже выбран."
-success_message = "Отвод открыт. Обратный путь по другой чаше остаётся свободным."
+success_message = "Отвод открыт. Колодец опорожняется; обратный путь по другой чаше остаётся сухим."
 
 [[entity]]
 classname = "gameplay_entity"
@@ -808,7 +808,7 @@ use_radius = 1.5
 label = "Лебёдка · поднять решётку"
 required_open_doors = ["settling_drain"]
 single_use = true
-locked_message = "Решётку держит блокировка. Сначала откройте спуск."
+locked_message = "Решётку держит напор. Сначала опустите воду в колодце."
 success_message = "Трос поднял решётку вместе с завалом. Проход за ней свободен."
 
 [[entity]]
@@ -816,7 +816,7 @@ classname = "mission_step"
 kind = "door_open"
 target = "settling_drain"
 title = "Разгрузить насосы"
-detail = "Испытайте настил у мерного кармана. На венце выберите один из двух бассейнов."
+detail = "Испытайте настил у мерного кармана. На венце выберите один из двух бассейнов и дождитесь осушения."
 
 [[entity]]
 classname = "mission_step"
@@ -839,7 +839,7 @@ kind = "zone"
 origin = [0, 0, 24]
 size = [5.5, 2.5, 1.5]
 title = "Вернуться на венец"
-detail = "Вернитесь через свободный запасной бассейн и поднимитесь по трапу."
+detail = "Вернитесь через сухой запасной бассейн и поднимитесь по трапу."
 
 [[entity]]
 classname = "mission_settings"
@@ -861,3 +861,46 @@ size = [2.6, 2.5, 0.7]
 next_map = "levels/bench_relay.toml"
 next_entry = "campaign_arrival"
 requires_completion = true
+
+# The shared level follows the actual receiving float. Two relief routes are interlocked.
+# The central and lateral visible footprints exchange the same rectangular volume.
+[[entity]]
+classname = "world_effect"
+kind = "water_surface"
+door = "settling_measure_float"
+origin = [-8.25,-0.88,3]
+width = 3.40
+depth = 3.45
+travel = 0.75
+bottom = -0.90
+
+[[entity]]
+classname = "world_effect"
+kind = "water_surface"
+door = "settling_drain"
+origin = [0,-1.65260521,13.25]
+width = 9.98
+depth = 13.46
+travel = -1.94739479
+bottom = -3.60
+transfer_drives = ["settling_fill_west", "settling_fill_east"]
+
+[[entity]]
+classname = "world_effect"
+kind = "water_surface"
+door = "settling_fill_west"
+origin = [-10,-3.60,13.25]
+width = 5.98
+depth = 13.46
+travel = 3.25
+bottom = -3.60
+
+[[entity]]
+classname = "world_effect"
+kind = "water_surface"
+door = "settling_fill_east"
+origin = [10,-3.60,13.25]
+width = 5.98
+depth = 13.46
+travel = 3.25
+bottom = -3.60

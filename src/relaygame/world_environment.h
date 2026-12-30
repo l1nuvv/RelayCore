@@ -32,7 +32,8 @@ namespace RelayGame
         Handwheel,
         ProjectionStrip,
         FloatIndicator,
-        WaterJet
+        WaterJet,
+        WaterSurface
     };
 
     struct EnvironmentEffect {
@@ -59,6 +60,11 @@ namespace RelayGame
         float audio_forward_offset = 0; // Metres along the effect direction, audio only.
         int door_entity = -1;           // Linked effects read actual travel, not the command to move.
         float projection_turn = 0;
+        float water_width = 0;
+        float water_depth = 0;
+        float water_travel = 0;
+        float water_bottom = 0;
+        std::vector<int> water_transfer_drives{};
     };
 
     struct ProjectionStripPose {
@@ -69,6 +75,9 @@ namespace RelayGame
     [[nodiscard]] auto
     projection_strip_pose(const EnvironmentEffect& effect, std::span<const RelayCore::gameplay::RuntimeDoor> doors)
         -> ProjectionStripPose;
+    [[nodiscard]] auto water_surface_height(
+        const EnvironmentEffect& effect, std::span<const RelayCore::gameplay::RuntimeDoor> doors
+    ) noexcept -> float;
     [[nodiscard]] auto build_world_environment(const RelayCore::BlockoutLevel& level) -> std::vector<EnvironmentEffect>;
     void update_world_environment(
         std::span<EnvironmentEffect> effects,

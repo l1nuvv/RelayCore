@@ -178,6 +178,8 @@ namespace RelayGame
               &louver_blade_,
               &dial_needle_,
               &filter_vessel_,
+              &water_surface_,
+              &catch_debris_,
               &lever_,
               &steam_mesh_,
               &dust_mesh_,
@@ -684,6 +686,8 @@ namespace RelayGame
 
         door_guide_mesh_ = RelayCore::render::StaticColorMesh{};
         bridge_tread_mesh_ = {};
+        water_surface_ = {};
+        catch_debris_ = {};
         door_models_ = {};
         panel_models_ = {};
         controls_ = {};

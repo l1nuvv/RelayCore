@@ -491,7 +491,7 @@ namespace RelayGame
             const bool visible = aabb_intersects_planes(frustum_planes_, bounds.mins, bounds.maxs);
             if (visible)
                 ++diagnostics_.door_draw_calls;
-            if (door.moving_platform)
+            if (door.moving_platform && size.y < std::min(size.x, size.z))
             {
                 const auto center = (bounds.mins + bounds.maxs) * .5F;
                 const auto member =
@@ -550,13 +550,27 @@ namespace RelayGame
             const int width_axis = faces_x ? 2 : 0;
             const int depth_axis = faces_x ? 0 : 2;
             const auto center = (bounds.mins + bounds.maxs) * .5F;
-            if (door.name == "bypass_open")
+            if (door.name == "bypass_open" || door.name == "settling_grille")
             {
                 // Keep the dock visible through the sliding security grille.
                 for (int i = -5; i <= 5; ++i)
                     frame_box(center + glm::vec3{i * (size.x - .08F) / 10.F, 0, 0}, {.08F, size.y, size.z * .65F});
                 for (float y : {-.45F, -.18F, .45F})
                     frame_box(center + glm::vec3{0, y * size.y, 0}, {size.x, .14F, size.z});
+                if (door.name == "settling_grille" && catch_debris_.cpu_data())
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        const auto position = center + glm::vec3{(i%2)?.36F:-.28F,-.91F+i*.29F,-.14F};
+                        auto transform = glm::translate(glm::mat4{1}, position);
+                        transform = glm::rotate(transform, glm::radians(i%2?-8.F:11.F), {0,0,1});
+                        transform = glm::scale(transform, glm::vec3{size.x*.70F,.22F,.12F});
+                        if (visible)
+                        {
+                            render_queue_.push(catch_debris_, transform);
+                            record_render_draw(RelayCore::render::RenderPass::Opaque, mesh_triangle_count(catch_debris_));
+                        } else
+                            shadow_casters_.push(catch_debris_, transform);
+                    }
             } else if (door.name == "filter_flushed")
             {
                 frame_box(center, size * glm::vec3{.7F, 1, 1});

@@ -8,6 +8,7 @@
 #include <cmath>
 #include <glm/trigonometric.hpp>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 
 namespace RelayGame
@@ -23,6 +24,21 @@ namespace RelayGame
         if (effect.projection_turn == 0)
             return {0, travel}; // The blank withdraws across the middle of the slot.
         return {effect.projection_turn * (1 - travel), 1};
+    }
+
+    auto water_surface_height(
+        const EnvironmentEffect& effect, std::span<const RelayCore::gameplay::RuntimeDoor> doors
+    ) noexcept -> float
+    {
+        const auto travel = [&](int entity) {
+            const auto drive = std::ranges::find(doors, entity, &RelayCore::gameplay::RuntimeDoor::authored_entity_index);
+            return drive == doors.end() ? 0.F : drive->open_fraction;
+        };
+        // The shared well follows the receiving drive, not the independent access shutter.
+        float fraction = effect.water_transfer_drives.empty() ? travel(effect.door_entity) : 0.F;
+        for (const int drive : effect.water_transfer_drives)
+            fraction = std::max(fraction, travel(drive));
+        return effect.origin.y + fraction * effect.water_travel;
     }
 
     auto build_world_environment(const RelayCore::BlockoutLevel& level) -> std::vector<EnvironmentEffect>
@@ -100,7 +116,7 @@ namespace RelayGame
                                   : kind == "damper" ? EnvironmentKind::Damper
                                   : kind == "lever"  ? EnvironmentKind::Lever
                                                      : EnvironmentKind::Handwheel;
-                } else if (kind == "door_louvers" || kind == "projection_strip")
+                } else if (kind == "door_louvers" || kind == "projection_strip" || kind == "water_surface")
                 {
                     if (!doors)
                         doors = RelayCore::gameplay::InteractionDescriptorBuilder{level}.build().doors;
@@ -109,15 +125,36 @@ namespace RelayGame
                     if (name.empty() || linked == doors->end())
                         throw std::runtime_error("world_effect." + kind + " needs an existing door: " + name);
                     effect.kind =
-                        kind == "door_louvers" ? EnvironmentKind::DoorLouvers : EnvironmentKind::ProjectionStrip;
+                        kind == "door_louvers" ? EnvironmentKind::DoorLouvers
+                        : kind == "projection_strip" ? EnvironmentKind::ProjectionStrip : EnvironmentKind::WaterSurface;
                     effect.door_entity = linked->authored_entity_index;
                     if (effect.kind == EnvironmentKind::ProjectionStrip)
                         effect.projection_turn = number("turn_degrees", 0);
+                    if (effect.kind == EnvironmentKind::WaterSurface)
+                    {
+                        effect.water_width = number("width", 0);
+                        effect.water_depth = number("depth", 0);
+                        effect.water_travel = number("travel", 0);
+                        effect.water_bottom = number("bottom", std::min(effect.origin.y, effect.origin.y + effect.water_travel));
+                        std::istringstream transfer{property("transfer_drives")};
+                        for (std::string target; transfer >> target;)
+                        {
+                            const auto drive = std::ranges::find(*doors, target, &RelayCore::gameplay::DoorDesc::name);
+                            if (drive == doors->end()
+                                || std::ranges::find(effect.water_transfer_drives, drive->authored_entity_index)
+                                       != effect.water_transfer_drives.end())
+                                throw std::runtime_error("world_effect.water_surface invalid transfer drive: " + target);
+                            effect.water_transfer_drives.push_back(drive->authored_entity_index);
+                        }
+                        if (effect.water_bottom >= std::max(effect.origin.y, effect.origin.y + effect.water_travel)
+                            || effect.water_width <= 0 || effect.water_depth <= 0 || effect.water_travel == 0)
+                            throw std::runtime_error("world_effect.water_surface needs a positive footprint, depth and nonzero travel");
+                    }
                 } else
                     throw std::runtime_error(
                         "world_effect.kind must be fan, steam, sparks, decal, line_repeater, dial, damper, lever, "
                         "handwheel, "
-                        "filter_vessel, door_louvers, projection_strip, float_indicator or water_jet: "
+                        "filter_vessel, door_louvers, projection_strip, float_indicator, water_jet or water_surface: "
                         + kind
                     );
                 if (entity.properties.contains("audio_forward_offset"))

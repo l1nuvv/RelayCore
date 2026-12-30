@@ -393,6 +393,19 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
         REQUIRE(found!=session.doors.end());
         return *found;
     };
+    const auto surface = [&](std::string_view name) {
+        const auto found = std::ranges::find_if(session.environment, [&](const auto& effect) {
+            return effect.kind == RelayGame::EnvironmentKind::WaterSurface
+                   && effect.door_entity == door(name).authored_entity_index;
+        });
+        REQUIRE(found != session.environment.end());
+        return RelayGame::water_surface_height(*found,session.doors);
+    };
+    const auto volume = [&] {
+        return 13.46F * (9.98F*(surface("settling_drain")+3.6F)
+            + 5.98F*(surface("settling_fill_west")+surface("settling_fill_east")+7.2F));
+    };
+    const float capacity=13.46F*5.98F*3.25F;
     const auto capture = [&] {
         RelayGame::SavedGame saved;
         saved.world=RelayGame::capture_runtime_level_snapshot(
@@ -404,6 +417,8 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
     };
     using Outcome=RelayCore::gameplay::UseInteractionOutcome;
     REQUIRE(operate("settling_winch",false)==Outcome::Locked);
+    CHECK(surface("settling_drain")==doctest::Approx(-1.65260521F));
+    CHECK(volume()==doctest::Approx(capacity).epsilon(.0001));
     walk({-5.7F,.01F,3});
     REQUIRE(operate("settling_measure_east")==Outcome::ActivatedTarget);settle();
     CHECK(door("settling_measure_float").open_fraction==1.F);
@@ -420,7 +435,9 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
     for(int i=0;i<45;++i)tick();
     REQUIRE(door("settling_drain").open_fraction>0.F);
     REQUIRE(door("settling_drain").open_fraction<1.F);
-    const auto midway=capture();
+    CHECK(volume()==doctest::Approx(capacity).epsilon(.0001));
+    auto midway=capture();
+    midway.level_fingerprint=6945934273387386628ULL; // exact B13 stock layout; runtime identities did not move
     auto checkpoint=temp.path()/"settling-partial.toml";
     RelayGame::write_saved_game(checkpoint,midway);
     RelayGame::GameWorldRuntime resumed;
@@ -432,6 +449,10 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
     const auto restored_other=std::ranges::find(resumed.usables(),"settling_choose_"+dry,&RelayCore::gameplay::RuntimeUsable::name);
     REQUIRE(restored_other!=resumed.usables().end()); CHECK(restored_other->locked);
     settle();
+    CHECK(surface("settling_drain")==doctest::Approx(-3.60F));
+    CHECK(surface("settling_fill_"+chosen)==doctest::Approx(-.35F));
+    CHECK(surface("settling_fill_"+dry)==doctest::Approx(-3.60F));
+    CHECK(volume()==doctest::Approx(capacity).epsilon(.0001));
     CHECK(door("settling_"+chosen+"_lower_gate").open_fraction==1.F);
     CHECK(door("settling_"+chosen+"_upper_gate").open_fraction==1.F);
     CHECK(door("settling_"+dry+"_lower_gate").open_fraction==0.F);
