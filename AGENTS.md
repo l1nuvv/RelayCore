@@ -30,7 +30,8 @@ Use `ponytail:ponytail` for implementation, refactoring and code review. Follow 
 
 ## Git and handoff
 
-- Preserve unrelated changes, including staged work. Stage only task-owned paths or hunks, inspect the staged diff and automatically make coherent local commits with concise imperative subjects. Never use `git add .`. Push or rewrite history only on request.
+- Preserve unrelated changes, including staged work. Stage only task-owned paths or hunks, inspect the staged diff and automatically make coherent local commits. Never use `git add .`. Push or rewrite history only on request.
+- Use Conventional Commits for every commit, including automated commits. Write `type: short imperative summary` or `type(scope): short imperative summary`. Use a lowercase type such as `feat`, `fix`, `game`, `docs`, `build`, `test`, `perf`, `refactor`, `ci`, `chore`, `style` or `revert`. Keep the subject concise and put details in the body. Examples include `fix(audio): restore the intake loop` and `game(b05): animate the bridge levers`. Respect the `.githooks/commit-msg` check.
 - Report the result, changed paths, checks run and remaining risks. For blocked checks include the exact command, blocker and unverified behavior.
 - Automatically use the installed `caveman` skill for routine progress and final chat summaries unless the user requests detail or has opted out. Keep precise diagnostics, caveats and permission messages. Use normal project style for code, commits, documentation and other artifacts.
 - For a real handoff to another chat use its [continuation format](docs/AGENT_TASK_GUIDE.md#task-and-continuation-formats). For routine changes, report in chat and keep build and test logs in the local build tree. Edit project docs only when requested, when an existing documented contract changed, or when a milestone needs the roadmap or evidence update above. Avoid separate reports and duplicated evidence.
