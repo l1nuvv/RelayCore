@@ -63,8 +63,8 @@ namespace
         "bus_relay",
         "power_breaker",
         "switchroom_load_exhaust",
-        "switchroom_load_pump",
         "exhaust_damper",
+        "filter_load_pump",
         "filter_purge",
         "cooling_bypass",
         "cooling_control",
@@ -217,7 +217,7 @@ TEST_CASE("power restoration requires a fuse and preserves powered presentation 
     REQUIRE(session.combat.hazards.size() == 1);
     RelayGame::GameWorldRuntime runtime{};
     runtime.load_level_session(config, session);
-    REQUIRE(runtime.usables().size() == 15);
+    REQUIRE(runtime.usables().size() == 13);
     CHECK(session.authoring_warnings.empty());
     const auto reader = find_usable_index(runtime, [](const auto& usable) {
         return usable.name == "airlock_reader";
@@ -294,14 +294,14 @@ TEST_CASE("power restoration requires a fuse and preserves powered presentation 
     CHECK(use("exhaust_damper").chain_applied);
     CHECK(runtime.debug_apply_usable_interaction(filter).kind == UseInteractionOutcome::Locked);
     REQUIRE(use("filter_load_pump").primary_applied);
-    REQUIRE(use("filter_load_exhaust").primary_applied);
+    REQUIRE(use("switchroom_load_exhaust").primary_applied);
     CHECK(runtime.debug_apply_usable_interaction(filter).kind == UseInteractionOutcome::Locked);
-    REQUIRE(use("filter_load_exhaust").primary_applied);
+    REQUIRE(use("switchroom_load_exhaust").primary_applied);
     CHECK(runtime.debug_apply_usable_interaction(filter).chain_applied);
     runtime.debug_update_mission(bounds);
     CHECK(runtime.mission_status().title == "Восстановить поток");
     CHECK(runtime.debug_apply_usable_interaction(cooling).kind == UseInteractionOutcome::Locked);
-    REQUIRE(use("filter_load_exhaust").primary_applied);
+    REQUIRE(use("switchroom_load_exhaust").primary_applied);
     CHECK(use("cooling_bypass").chain_applied);
     runtime.debug_update_mission(bounds);
     CHECK(runtime.mission_status().title == "Включить охлаждение");
@@ -731,6 +731,8 @@ TEST_CASE("power restoration shares two load cells and resumes occupied bridge r
     for (const auto* name : {"spare_fuse", "maintenance_isolator", "bus_relay", "power_breaker"})
         REQUIRE(apply(name).primary_applied);
 
+    CHECK(apply("cooling_bypass").kind == UseInteractionOutcome::Locked);
+    CHECK(apply("filter_load_bridge").kind == UseInteractionOutcome::Locked);
     REQUIRE(apply("switchroom_load_exhaust").primary_applied);
     REQUIRE(apply("switchroom_load_bridge").primary_applied);
     CHECK(runtime.turrets()[turret_index].enabled);
@@ -755,10 +757,11 @@ TEST_CASE("power restoration shares two load cells and resumes occupied bridge r
     CHECK(RelayCore::gameplay::is_door_blocking(runtime.doors()[bridge_index]));
     REQUIRE(apply("filter_load_bridge").primary_applied);
     CHECK_FALSE(runtime.turrets()[turret_index].enabled);
+    CHECK(apply("filter_load_bridge").kind == UseInteractionOutcome::Locked);
     step_bridge(2.F, deck);
     CHECK(runtime.doors()[bridge_index].state == DoorState::Closing);
     CHECK(runtime.doors()[bridge_index].open_fraction == 1.F);
-    CHECK(apply("switchroom_load_pump").kind == UseInteractionOutcome::Locked);
+    CHECK(apply("filter_load_pump").kind == UseInteractionOutcome::Locked);
 
     runtime.debug_set_player_position(deck);
     const auto path = temp.path() / "bridge-progress.toml";
@@ -767,7 +770,7 @@ TEST_CASE("power restoration shares two load cells and resumes occupied bridge r
     runtime.restore_saved_game(RelayGame::load_saved_game(path));
     CHECK(runtime.debug_player_position() == deck);
     CHECK_FALSE(runtime.turrets()[turret_index].enabled);
-    CHECK(runtime.usables()[usable("filter_load_exhaust")].latched_on);
+    CHECK(runtime.usables()[usable("switchroom_load_exhaust")].latched_on);
     step_bridge(2.F, runtime.debug_player_position());
     CHECK(runtime.doors()[bridge_index].state == DoorState::Closing);
     CHECK(runtime.doors()[bridge_index].open_fraction == 1.F);
@@ -778,7 +781,7 @@ TEST_CASE("power restoration shares two load cells and resumes occupied bridge r
     step_bridge(2.F, landing);
     CHECK(runtime.doors()[bridge_index].state == DoorState::Closed);
     REQUIRE(apply("filter_load_pump").primary_applied);
-    CHECK(runtime.usables()[usable("switchroom_load_pump")].latched_on);
+    CHECK(runtime.usables()[usable("filter_load_pump")].latched_on);
 }
 
 TEST_CASE("power restoration filtration threatens the player past the spill")

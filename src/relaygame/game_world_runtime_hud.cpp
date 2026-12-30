@@ -99,7 +99,7 @@ namespace RelayGame
             hud.prompt = "["
                          + (interaction_state_.use_binding_label.empty() ? "E" : interaction_state_.use_binding_label)
                          + "] " + build_focused_usable_label(usable);
-            hud.prompt_detail = power_load_status(usable.target);
+            hud.prompt_detail = power_load_status(usable);
             if (hud.prompt_detail.empty())
                 hud.prompt_detail = build_focused_usable_detail(usable);
             hud.interaction_ready = usable.enabled && !usable.locked && usable.requirement_met && !usable.consumed;

@@ -595,7 +595,7 @@ namespace RelayGame
                     {
                         model = glm::translate(glm::mat4{1}, effect.origin + glm::vec3{0, effect.fixture_offset, 0});
                         model = glm::rotate(model, glm::radians(effect.angles.x), {0, 1, 0});
-                        model = glm::rotate(model, 1.5707963F, {1, 0, 0});
+                        model = glm::rotate(model, glm::radians(90.F + effect.angles.y), {1, 0, 0});
                         model = glm::scale(model, glm::vec3{effect.fixture_width, effect.fixture_depth, 1});
                         if (effect.kind == EnvironmentKind::Lamp)
                             draw(lamp_meshes_[static_cast<std::size_t>(effect.strength * 15)], model);

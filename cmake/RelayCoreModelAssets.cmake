@@ -8,6 +8,7 @@ set(RELAYCORE_MODEL_SOURCES
     electrical_notes_board.glb
     relay_trace_recorder.glb
     sluice_delta_gauge.glb
+    power_fittings.glb
     service_shaft_ladder.glb
     pressure_notes_board.glb
     cooling_notes_board.glb
@@ -98,7 +99,7 @@ set(RELAYCORE_MODEL_ASSET_ROOT "${PROJECT_BINARY_DIR}/generated/model-assets")
 set(RELAYCORE_MODEL_RECEIPT_ROOT "${PROJECT_BINARY_DIR}/generated/model-receipts")
 set(model_products)
 set(model_runtime_paths)
-foreach(name IN ITEMS b17_observation_camera electrical_notes_board relay_trace_recorder sluice_delta_gauge service_shaft_ladder pressure_notes_board cooling_notes_board pressure_route_signage cooling_route_signage power_route_signage lab_bench power_cabinet crt_terminal instrument_rack ventilation_unit
+foreach(name IN ITEMS b17_observation_camera electrical_notes_board relay_trace_recorder sluice_delta_gauge service_shaft_ladder power_fittings pressure_notes_board cooling_notes_board pressure_route_signage cooling_route_signage power_route_signage lab_bench power_cabinet crt_terminal instrument_rack ventilation_unit
         resonance_apparatus facility_sign scientist_hazmat concrete_arch utility_pipe
         station_crt station_desk station_bench station_rack station_tile station_tread
         station_wall station_hatch station_ceiling station_light

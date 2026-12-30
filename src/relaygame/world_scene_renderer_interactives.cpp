@@ -528,7 +528,6 @@ namespace RelayGame
             if (faces_x)
                 model = glm::rotate(model, -glm::half_pi<float>(), glm::vec3{0, 1, 0});
             model = glm::scale(model, faces_x ? glm::vec3{size.z, size.y, size.x} : size);
-            queue_interactive_model(*door_models_[lift ? 0 : 1], model, visible);
 
             // Frame returns sit beyond both depth faces of the entire swept leaf.
             // The opening and the moving collision AABB remain exactly authored.
@@ -545,6 +544,23 @@ namespace RelayGame
             };
             const int width_axis = faces_x ? 2 : 0;
             const int depth_axis = faces_x ? 0 : 2;
+            const auto center = (bounds.mins + bounds.maxs) * .5F;
+            if (door.name == "bypass_open")
+            {
+                // Keep the dock visible through the sliding security grille.
+                for (int i = -5; i <= 5; ++i)
+                    frame_box(center + glm::vec3{i * (size.x - .08F) / 10.F, 0, 0}, {.08F, size.y, size.z * .65F});
+                for (float y : {-.45F, -.18F, .45F})
+                    frame_box(center + glm::vec3{0, y * size.y, 0}, {size.x, .14F, size.z});
+            } else if (door.name == "filter_flushed")
+            {
+                frame_box(center, size * glm::vec3{.7F, 1, 1});
+                for (float z : {-.46F, -.25F, 0.F, .25F, .46F})
+                    frame_box(center + glm::vec3{0, 0, z * size.z}, {size.x, size.y, .085F});
+                for (float y : {-.43F, .43F})
+                    frame_box(center + glm::vec3{0, y * size.y, 0}, {size.x * .92F, .16F, size.z});
+            } else
+                queue_interactive_model(*door_models_[lift ? 0 : 1], model, visible);
             const auto closed_center = (door.closed_bounds.mins + door.closed_bounds.maxs) * .5F;
             for (const float side : {-1.0F, 1.0F})
             {

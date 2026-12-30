@@ -693,8 +693,9 @@ namespace RelayGame
         return signaled_target_ids_;
     }
 
-    auto GameWorldRuntime::power_load_status(std::string_view target) const -> std::string
+    auto GameWorldRuntime::power_load_status(const RelayCore::gameplay::RuntimeUsable& usable) const -> std::string
     {
+        const auto& target = usable.target;
         if (!is_power_load(target))
             return {};
         if (std::ranges::find(activated_target_ids_, "facility_power") == activated_target_ids_.end())
@@ -715,6 +716,8 @@ namespace RelayGame
             status = "Ячейка освободится после подъёма. " + status;
         else if (std::ranges::find(activated_target_ids_, target) != activated_target_ids_.end())
             status = "Под током · отключить. " + status;
+        else if (!usable_targets_met(usable, activated_target_ids_))
+            status = "Мост отключён. Пуск из щитовой. " + status;
         else if (occupied >= power_load_capacity)
             status = "Нет свободной ячейки · отключите одну ветвь. " + status;
         else
@@ -738,6 +741,8 @@ namespace RelayGame
             const auto bridge = std::ranges::find(doors_, bridge_load, &RuntimeDoor::name);
             if (bridge == doors_.end() || !usable.enabled || usable.consumed)
                 return {};
+            if (!usable_targets_met(usable, activated_target_ids_))
+                return event;
 
             const bool is_bridge = usable.target == bridge_load;
             const bool retracting = bridge->state == DoorState::Closing;
@@ -747,7 +752,7 @@ namespace RelayGame
                 || (turning_on && !(is_bridge && retracting)
                     && occupied_power_loads(activated_target_ids_, retracting) >= power_load_capacity))
             {
-                usable.locked_message = power_load_status(usable.target);
+                usable.locked_message = power_load_status(usable);
                 return event;
             }
 
@@ -772,7 +777,7 @@ namespace RelayGame
                 }
             }
 
-            usable.success_message = power_load_status(usable.target);
+            usable.success_message = power_load_status(usable);
             event.kind = UseInteractionOutcome::ActivatedTarget;
             event.primary_applied = true;
             return event;

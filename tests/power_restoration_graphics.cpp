@@ -2228,12 +2228,21 @@ int main(int argc, char** argv)
                 view("controls", {11.04F, 1.63F, 20.18F}, {10.82F, 1.62F, 21.76F});
                 view("switch", {11.55F, 1.63F, 18.25F}, {11.9F, 1.65F, 22});
                 view("hall", {-5.0F, 1.65F, 31.3F}, {-8.7F, 1.75F, 32.7F});
-                view("filter", {1.42F, -1.97F, 25.5F}, {2.47F, -2.05F, 28.7F});
+                view("filter", {1.42F, -1.97F, 32.1F}, {2.47F, -2.05F, 29.2F});
+                view("grille", {6.65F, -1.97F, 31.75F}, {7.2F, -2, 34.4F});
+                view("gate", {2, -1.97F, 32.6F}, {5.25F, -2, 32.55F});
                 view("bypass", {6.12F, -1.97F, 32.55F}, {8.5F, -1.85F, 32.7F});
             };
+            (void) render("seam.bmp", {-6.42F, 1.62F, 23.4F}, {-6, 0, 23});
+            (void) render("descent.bmp", {-7, 1.62F, 35.4F}, {0, -2, 35.4F});
+            (void) render("ascent.bmp", {1, -1.98F, 35.4F}, {-6, .2F, 35.4F});
+            (void) render("return.bmp", {6.45F, 1.62F, 23.6F}, {6.45F, -2, 30});
+            (void) render("gallery.bmp", {8.32F, 1.62F, 28}, {-5, -.7F, 34});
+            (void) render("reserve.bmp", {13, -1.98F, 31.5F}, {14, -1.9F, 38});
+            (void) render("bus.bmp", {18, -1.98F, 34}, {24, -1.9F, 34});
             (void) render("stair.bmp", {12.98F, 1.62F, 22.55F}, {13, -1.16F, 30});
             (void) render("basement.bmp", {13, -1.97F, 34.52F}, {15, -1.86F, 31.15F});
-            (void) render("upper-turret.bmp", {8.2F, 1.62F, 29.6F}, {7.2F, 1.1F, 32.65F}, combat.turrets);
+            (void) render("upper-turret.bmp", {8.2F, 1.62F, 29.6F}, {6.28F, 1.1F, 33.35F}, combat.turrets);
             (void) render("lower-turret.bmp", {1.1F, -1.97F, 32.7F}, {4.1F, -2.4F, 31.25F}, combat.turrets);
             inspect("idle");
             const auto capture_control = [&](const char* name, glm::vec3 eye, glm::vec3 aim) {
@@ -2254,7 +2263,7 @@ int main(int argc, char** argv)
             };
             capture_control("power_breaker", {14.3F, 1.56F, 20.32F}, {14.3F, 1.6F, 21.76F});
             capture_control("switchroom_load_exhaust", {10.21F, 1.59F, 21.05F}, {10, 1.5F, 21.75F});
-            capture_control("switchroom_load_pump", {11.85F, 1.59F, 21.05F}, {11.6F, 1.5F, 21.75F});
+            capture_control("filter_load_pump", {1.6F, -1.97F, 30.2F}, {1.4F, -2.15F, 29.16F});
             capture_control("airlock_reader", {2.32F, 1.48F, 4.F}, {2.1F, 1.4F, 4.76F});
             for (const auto* name :
                  {"spare_fuse",
@@ -2262,8 +2271,8 @@ int main(int argc, char** argv)
                   "bus_relay",
                   "power_breaker",
                   "switchroom_load_exhaust",
-                  "switchroom_load_pump",
                   "exhaust_damper",
+                  "filter_load_pump",
                   "filter_purge",
                   "cooling_bypass"})
                 if (!use(name).primary_applied)
@@ -2460,7 +2469,7 @@ int main(int argc, char** argv)
         (void) render("filter-passage.bmp", {7.8F, 1.65F, 13.0F}, {7.8F, 1.65F, 22.0F});
         (void) render("filter-turret.bmp", {1.75F, -1.98F, 31.25F}, {4.1F, -2.05F, 31.25F}, combat.turrets);
         (void) render("filter-panel.bmp", {1.3F, -1.98F, 27.5F}, {2.25F, -2.15F, 28.82F}, combat.turrets);
-        if (!use("switchroom_load_exhaust").primary_applied || !use("switchroom_load_pump").primary_applied
+        if (!use("switchroom_load_exhaust").primary_applied || !use("filter_load_pump").primary_applied
             || !use("exhaust_damper").chain_applied || !use("filter_purge").chain_applied
             || !use("cooling_bypass").chain_applied)
             throw std::runtime_error("Exhaust, filter and bypass must release the cooling control");
@@ -2596,8 +2605,8 @@ int main(int argc, char** argv)
                   "bus_relay",
                   "power_breaker",
                   "switchroom_load_exhaust",
-                  "switchroom_load_pump",
                   "exhaust_damper",
+                  "filter_load_pump",
                   "filter_purge",
                   "cooling_bypass",
                   "cooling_control"})
@@ -2952,8 +2961,8 @@ int main(int argc, char** argv)
               "bus_relay",
               "power_breaker",
               "switchroom_load_exhaust",
-              "switchroom_load_pump",
               "exhaust_damper",
+              "filter_load_pump",
               "filter_purge",
               "cooling_bypass",
               "cooling_control",

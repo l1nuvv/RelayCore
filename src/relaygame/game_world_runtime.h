@@ -409,7 +409,7 @@ namespace RelayGame
         );
 
         void refresh_runtime_usables_and_focus();
-        [[nodiscard]] auto power_load_status(std::string_view target) const -> std::string;
+        [[nodiscard]] auto power_load_status(const RelayCore::gameplay::RuntimeUsable& usable) const -> std::string;
 
         void refresh_interaction_focus();
 
