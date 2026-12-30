@@ -1,0 +1,236 @@
+[
+  {
+    "id": "arrival",
+    "type": "route",
+    "center": [
+      -2.8,
+      2.15,
+      -2.05
+    ],
+    "facing": "+x",
+    "size": [
+      1.75,
+      0.52
+    ],
+    "stand_off": 0.075,
+    "title": "SETTLING WELL",
+    "detail": "INSPECTION WALK",
+    "sector": "DRAINAGE",
+    "arrow": "left",
+    "wet": true
+  },
+  {
+    "id": "pump_return",
+    "type": "route",
+    "center": [
+      2.8,
+      2.12,
+      -2.05
+    ],
+    "facing": "-x",
+    "size": [
+      1.75,
+      0.52
+    ],
+    "stand_off": 0.075,
+    "title": "PUMP SECTOR",
+    "detail": "SERVICE PASSAGE",
+    "sector": "DRAINAGE",
+    "tag": "02 / RETURN",
+    "arrow": "left",
+    "wet": true
+  },
+  {
+    "id": "measuring",
+    "type": "procedure",
+    "center": [
+      -14.76,
+      1.78,
+      3.0
+    ],
+    "facing": "+x",
+    "size": [
+      1.62,
+      0.82
+    ],
+    "stand_off": 0.08,
+    "title": "MEASURING POCKET",
+    "detail": "CONTROL ON EITHER SIDE",
+    "sector": "DRAINAGE",
+    "steps": [
+      "FILL / RAISE FLOAT DECK",
+      "DRAIN / LOWER FLOAT DECK"
+    ],
+    "wet": true,
+    "alternatives": true
+  },
+  {
+    "id": "basin_west",
+    "type": "room",
+    "center": [
+      -14.76,
+      2.52,
+      10.6
+    ],
+    "facing": "+x",
+    "size": [
+      2.1,
+      0.67
+    ],
+    "stand_off": 0.08,
+    "title": "BASIN I",
+    "detail": "WEST / INSPECTION WALK",
+    "sector": "DRAINAGE",
+    "tag": "RELIEF RESERVOIR",
+    "wet": true,
+    "footer": "KEEP WALKWAY CLEAR"
+  },
+  {
+    "id": "basin_east",
+    "type": "room",
+    "center": [
+      14.76,
+      2.52,
+      10.6
+    ],
+    "facing": "-x",
+    "size": [
+      2.1,
+      0.67
+    ],
+    "stand_off": 0.08,
+    "title": "BASIN II",
+    "detail": "EAST / INSPECTION WALK",
+    "sector": "DRAINAGE",
+    "tag": "RELIEF RESERVOIR",
+    "wet": true,
+    "footer": "KEEP WALKWAY CLEAR"
+  },
+  {
+    "id": "west_selector",
+    "type": "equipment",
+    "center": [
+      -6,
+      1.44,
+      8.39
+    ],
+    "facing": "-z",
+    "size": [
+      0.66,
+      0.41
+    ],
+    "stand_off": 0.07,
+    "title": "BASIN I",
+    "detail": "ONE BASIN ONLY",
+    "sector": "DRAINAGE",
+    "tag": "WEST DIVERSION",
+    "post_base": 1.08,
+    "wet": true,
+    "footer": "INTERLOCKED DIVERSION"
+  },
+  {
+    "id": "east_selector",
+    "type": "equipment",
+    "center": [
+      6,
+      1.44,
+      8.39
+    ],
+    "facing": "-z",
+    "size": [
+      0.66,
+      0.41
+    ],
+    "stand_off": 0.07,
+    "title": "BASIN II",
+    "detail": "ONE BASIN ONLY",
+    "sector": "DRAINAGE",
+    "tag": "EAST DIVERSION",
+    "post_base": 1.08,
+    "wet": true,
+    "footer": "INTERLOCKED DIVERSION"
+  },
+  {
+    "id": "west_warning",
+    "type": "hazard",
+    "center": [
+      -14.76,
+      1.65,
+      18.3
+    ],
+    "facing": "+x",
+    "size": [
+      1.4,
+      0.8
+    ],
+    "stand_off": 0.08,
+    "title": "DEEP WATER",
+    "detail": "USE WALK / STAIRS",
+    "sector": "DRAINAGE",
+    "hazard": "water",
+    "footer": "CAUTION / RISING WATER",
+    "wet": true
+  },
+  {
+    "id": "east_warning",
+    "type": "hazard",
+    "center": [
+      14.76,
+      1.65,
+      18.3
+    ],
+    "facing": "-x",
+    "size": [
+      1.4,
+      0.8
+    ],
+    "stand_off": 0.08,
+    "title": "DEEP WATER",
+    "detail": "USE WALK / STAIRS",
+    "sector": "DRAINAGE",
+    "hazard": "water",
+    "footer": "CAUTION / RISING WATER",
+    "wet": true
+  },
+  {
+    "id": "catch_channel",
+    "type": "room",
+    "center": [
+      -1.8,
+      -1.8,
+      21.55
+    ],
+    "facing": "+x",
+    "size": [
+      1.38,
+      0.6
+    ],
+    "stand_off": 0.08,
+    "title": "OUTLET CHANNEL",
+    "detail": "SCREEN / DISCHARGE",
+    "sector": "DRAINAGE",
+    "tag": "LOWER INSPECTION",
+    "wet": true,
+    "footer": "INSPECTION ONLY"
+  },
+  {
+    "id": "workshop_exit",
+    "type": "route",
+    "center": [
+      2.8,
+      2.13,
+      26.8
+    ],
+    "facing": "-x",
+    "size": [
+      1.6,
+      0.46
+    ],
+    "stand_off": 0.075,
+    "title": "RELAY WORKSHOP",
+    "detail": "SERVICE PASSAGE",
+    "sector": "DRAINAGE",
+    "arrow": "right",
+    "wet": true
+  }
+]

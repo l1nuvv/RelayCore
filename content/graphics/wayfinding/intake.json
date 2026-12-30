@@ -1,0 +1,164 @@
+[
+  {
+    "id": "workshop",
+    "type": "room",
+    "center": [
+      -0.5,
+      2.52,
+      -3.8
+    ],
+    "facing": "+z",
+    "size": [
+      1.42,
+      0.56
+    ],
+    "stand_off": 0.075,
+    "title": "WORKSHOP",
+    "detail": "OPTICAL / REPAIR",
+    "sector": "INTAKE",
+    "tag": "SECTOR 01",
+    "footer": "TOOLS / INSPECTION"
+  },
+  {
+    "id": "pump_transfer",
+    "type": "route",
+    "center": [
+      0,
+      3.15,
+      2.8
+    ],
+    "facing": "-z",
+    "size": [
+      1.7,
+      0.36
+    ],
+    "stand_off": 0.075,
+    "title": "PUMP SECTOR",
+    "detail": "KEYED ACCESS",
+    "sector": "INTAKE",
+    "tag": "02",
+    "arrow": "up"
+  },
+  {
+    "id": "optical_training",
+    "type": "procedure",
+    "center": [
+      -7.45,
+      2.65,
+      -4.21
+    ],
+    "facing": "-z",
+    "size": [
+      1.35,
+      0.86
+    ],
+    "stand_off": 0.085,
+    "title": "OPTICAL CHECK",
+    "detail": "TRAINING FIXTURE",
+    "sector": "INTAKE",
+    "steps": [
+      "ALIGN REFERENCE",
+      "REMOVE TEMPLATE"
+    ]
+  },
+  {
+    "id": "repair_pit",
+    "type": "hazard",
+    "center": [
+      -9.8,
+      1.6,
+      -8.0
+    ],
+    "facing": "+x",
+    "size": [
+      1.06,
+      0.65
+    ],
+    "stand_off": 0.075,
+    "title": "LOWER PIT",
+    "detail": "USE SERVICE STAIRS",
+    "sector": "INTAKE",
+    "hazard": "fall",
+    "footer": "CAUTION / CHANGE OF LEVEL"
+  },
+  {
+    "id": "hoist",
+    "type": "hazard",
+    "center": [
+      -9.8,
+      2.3,
+      -15.0
+    ],
+    "facing": "+x",
+    "size": [
+      1.18,
+      0.7
+    ],
+    "stand_off": 0.075,
+    "title": "SUSPENDED LOAD",
+    "detail": "KEEP CLEAR BELOW",
+    "sector": "INTAKE",
+    "hazard": "load",
+    "footer": "CAUTION / HOIST TRACK"
+  },
+  {
+    "id": "rear_inspection",
+    "type": "room",
+    "center": [
+      -2.5,
+      3.75,
+      -23.8
+    ],
+    "facing": "+z",
+    "size": [
+      1.45,
+      0.62
+    ],
+    "stand_off": 0.075,
+    "title": "INSPECTION",
+    "detail": "REAR PROFILE HOLDER",
+    "sector": "INTAKE",
+    "tag": "UPPER WALK",
+    "footer": "KEEP UPPER WALK CLEAR"
+  },
+  {
+    "id": "shift_office",
+    "type": "room",
+    "center": [
+      3.15,
+      2.93,
+      -18.17
+    ],
+    "facing": "-z",
+    "size": [
+      1.68,
+      0.48
+    ],
+    "stand_off": 0.08,
+    "title": "SHIFT OFFICE",
+    "detail": "REGISTER / SERVICE KEY",
+    "sector": "INTAKE",
+    "tag": "WORKSHOP",
+    "footer": "AUTHORISED STAFF"
+  },
+  {
+    "id": "carriage",
+    "type": "equipment",
+    "center": [
+      4.8,
+      2.45,
+      -20.25
+    ],
+    "facing": "-x",
+    "size": [
+      1.5,
+      0.52
+    ],
+    "stand_off": 0.075,
+    "title": "CARRIAGE INTERLOCK",
+    "detail": "RECEIVING TRACK",
+    "sector": "INTAKE",
+    "tag": "OPTICAL PROFILE CHECK",
+    "footer": "ISOLATE BEFORE SERVICING"
+  }
+]

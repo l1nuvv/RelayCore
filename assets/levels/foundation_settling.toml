@@ -569,20 +569,6 @@ angles = [90, 0, 0]
 scale = [0.85, 0.85, 0.85]
 
 [[entity]]
-classname = "prop_static"
-model = "models/safety_notice.rcmodel"
-origin = [-13.9, 1.7, 18.3]
-angles = [90, 0, 0]
-scale = [0.85, 0.85, 0.85]
-
-[[entity]]
-classname = "prop_static"
-model = "models/safety_notice.rcmodel"
-origin = [13.9, 1.7, 18.3]
-angles = [270, 0, 0]
-scale = [0.85, 0.85, 0.85]
-
-[[entity]]
 classname = "world_effect"
 kind = "decal"
 origin = [-14.77, 1.8, 12.4]
@@ -959,3 +945,9 @@ boxes = [
   { origin = [1.97,1.92,19.65], size = [0.16,3.84,0.38], material = "Beam" },
   { origin = [0,3.91,19.65], size = [4.10,0.14,0.38], material = "Beam" },
 ]
+
+# Meridian Works: room-fitted, render-only institutional wayfinding.
+[[entity]]
+classname = "prop_static"
+model = "models/meridian_settling_signage.rcmodel"
+origin = [0,0,0]

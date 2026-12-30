@@ -1,0 +1,204 @@
+[
+  {
+    "id": "pump_room",
+    "type": "room",
+    "center": [
+      -2.8,
+      2.01,
+      -0.7
+    ],
+    "facing": "+x",
+    "size": [
+      1.54,
+      0.57
+    ],
+    "stand_off": 0.075,
+    "title": "PUMP SECTOR",
+    "detail": "PRIMING / DISCHARGE",
+    "sector": "PUMP",
+    "tag": "SECTOR 02"
+  },
+  {
+    "id": "training",
+    "type": "procedure",
+    "center": [
+      -2.8,
+      1.88,
+      -2.4
+    ],
+    "facing": "+x",
+    "size": [
+      1.22,
+      0.67
+    ],
+    "stand_off": 0.075,
+    "title": "PRIMING TRAINER",
+    "detail": "DO NOT RUN DRY",
+    "sector": "PUMP",
+    "steps": [
+      "FILL CASING",
+      "VERIFY FLOAT",
+      "START"
+    ]
+  },
+  {
+    "id": "stage_i",
+    "type": "equipment",
+    "center": [
+      6.135,
+      2.62,
+      2.88
+    ],
+    "facing": "+x",
+    "size": [
+      0.47,
+      0.29
+    ],
+    "stand_off": 0.055,
+    "title": "PUMP I",
+    "detail": "SERVICE DECK",
+    "sector": "PUMP",
+    "tag": "STARTER",
+    "footer": "DO NOT RUN DRY"
+  },
+  {
+    "id": "stage_ii",
+    "type": "equipment",
+    "center": [
+      8.545,
+      2.62,
+      2.88
+    ],
+    "facing": "-x",
+    "size": [
+      0.47,
+      0.29
+    ],
+    "stand_off": 0.055,
+    "title": "PUMP II",
+    "detail": "SERVICE DECK",
+    "sector": "PUMP",
+    "tag": "STARTER",
+    "footer": "DO NOT RUN DRY"
+  },
+  {
+    "id": "priming_steps",
+    "type": "procedure",
+    "center": [
+      7.25,
+      4.0,
+      -4.6
+    ],
+    "facing": "+z",
+    "size": [
+      1.72,
+      0.9
+    ],
+    "stand_off": 0.075,
+    "title": "PUMP I / PUMP II",
+    "detail": "DO NOT RUN DRY",
+    "sector": "PUMP",
+    "steps": [
+      "CHECK INLET OPEN",
+      "VENT AIR / VERIFY FLOW",
+      "START WHEN PRIMED"
+    ]
+  },
+  {
+    "id": "p02",
+    "type": "equipment",
+    "center": [
+      -5.075,
+      1.82,
+      1.5
+    ],
+    "facing": "+x",
+    "size": [
+      0.93,
+      0.32
+    ],
+    "stand_off": 0.05,
+    "title": "P-02 / MASTER START",
+    "detail": "BOTH STAGES / KEY ACCESS",
+    "sector": "PUMP",
+    "tag": "PUMP CONTROL",
+    "footer": "ISOLATE BEFORE SERVICE"
+  },
+  {
+    "id": "lower_gallery",
+    "type": "route",
+    "center": [
+      2.8,
+      2.45,
+      6.15
+    ],
+    "facing": "-x",
+    "size": [
+      1.34,
+      0.42
+    ],
+    "stand_off": 0.075,
+    "title": "LOWER GALLERY",
+    "detail": "PUMP SERVICE GATE",
+    "sector": "PUMP",
+    "arrow": "left"
+  },
+  {
+    "id": "lower_gallery_return",
+    "type": "route",
+    "center": [
+      3.2,
+      2.4,
+      6.15
+    ],
+    "facing": "+x",
+    "size": [
+      1.34,
+      0.42
+    ],
+    "stand_off": 0.075,
+    "title": "LOWER GALLERY",
+    "detail": "PUMP SERVICE GATE",
+    "sector": "PUMP",
+    "arrow": "right"
+  },
+  {
+    "id": "settling_exit",
+    "type": "route",
+    "center": [
+      0,
+      2.975,
+      9.8
+    ],
+    "facing": "-z",
+    "size": [
+      1.76,
+      0.44
+    ],
+    "stand_off": 0.075,
+    "title": "SETTLING WELL",
+    "detail": "SERVICE EXIT",
+    "sector": "PUMP",
+    "arrow": "up"
+  },
+  {
+    "id": "workshop_return",
+    "type": "route",
+    "center": [
+      0,
+      2.975,
+      -3.8
+    ],
+    "facing": "+z",
+    "size": [
+      1.76,
+      0.44
+    ],
+    "stand_off": 0.075,
+    "title": "WORKSHOP",
+    "detail": "RETURN / KEY ISSUE",
+    "sector": "PUMP",
+    "tag": "SECTOR 01",
+    "arrow": "up"
+  }
+]

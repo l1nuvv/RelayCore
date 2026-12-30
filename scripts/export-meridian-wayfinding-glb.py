@@ -69,9 +69,16 @@ def plate(item,i,atlas,mats):
     # Mounting brackets are actual folded feet; stand-offs match the map wall.
     for u in (-w/2+.09,w/2-.09):
         carcase(item,'Wall shoe',u,0,.105,h*.66,-s,-s+.013,.009,mats['steel'])
-        carcase(item,'Stand-off web',u,0,.055,h*.54,-s+.012,-.039,.006,mats['steel'])
+        if s > .054:
+            carcase(item,'Stand-off web',u,0,.055,h*.54,-s+.012,-.039,.006,mats['steel'])
+    if 'post_base' in item:
+        bottom=item['post_base']-item['center'][1]
+        top=-h*.22
+        for u in (-.14,.14):
+            carcase(item,'Selector mounting upright',u,(bottom+top)/2,.045,top-bottom,-s,-.026,.004,mats['steel'])
+        carcase(item,'Selector mounting cross rail',0,top,w-.13,.055,-s,-.027,.006,mats['steel'])
     carcase(item,'Folded carrier',0,0,w,h,-.041,-.019,c,mats['steel'])
-    carcase(item,'Retaining lip',0,0,w-.024,h-.024,-.022,-.007,c*.72,mats['edge'])
+    carcase(item,'Retaining lip',0,0,w-.024,h-.024,-.022,-.007,c*.72,mats['warning_edge'] if mode=='hazard' else mats['edge'])
     # Graphics are a single distinct inset opaque enamel face. A 9 mm
     # retaining lip keeps screws and the plate edge out of the artwork.
     fw,fh=w-.046,h-.046
@@ -93,6 +100,7 @@ def build(sector):
     atlas=bpy.data.images.load(str(ART/f'{sector}.png'))
     mats={'steel':material('Dulled galvanized steel',(.28,.30,.29),.63,.6),
           'edge':material('Oxidized enamel edge',(.055,.068,.056),.76,.2),
+          'warning_edge':material('Weathered ochre safety edge',(.37,.22,.055),.76,.15),
           'art':material('Screen printed vitreous enamel',(1,1,1),.68,0,atlas)}
     items=json.loads((ART/f'{sector}.json').read_text())
     for i,item in enumerate(items): plate(item,i,atlas,mats)
@@ -107,9 +115,13 @@ def build(sector):
         obs[0].name=sector+' / '+mat.name
     name='power_route_signage' if sector=='power' else 'meridian_'+sector+'_signage'
     target=ROOT/'content/models'/f'{name}.glb'
-    bpy.ops.export_scene.gltf(filepath=str(target),export_format='GLB',export_yup=True,
+    pending=target.with_suffix('.export.glb')
+    result=bpy.ops.export_scene.gltf(filepath=str(pending),export_format='GLB',export_yup=True,
         export_normals=True,export_texcoords=True,export_animations=False,export_skins=False,
         export_cameras=False,export_lights=False,export_extras=False)
+    if 'FINISHED' not in result:
+        raise RuntimeError(f'GLB export failed: {target}')
+    pending.replace(target)
 
 if __name__=='__main__':
     for sector in sys.argv[sys.argv.index('--')+1:]:

@@ -399,7 +399,17 @@ namespace RelayGame
 
     auto fingerprint_level(const RelayCore::BlockoutLevel& level) -> std::uint64_t
     {
-        return compute_level_fingerprint(level, false);
+        // These exact presentation-only revisions add static signs (and remove
+        // two unsupported notices in the settling hall). No saved object,
+        // collider, transition, or authored gameplay state is changed.
+        const auto fingerprint = compute_level_fingerprint(level, false);
+        switch (fingerprint)
+        {
+            case 3691971693563973082ULL: return 12730800720740083874ULL; // Meridian intake signage
+            case 997880308414370444ULL: return 9118057716889797198ULL; // Meridian pump signage
+            case 9686507178727407813ULL: return 14759400666536887879ULL; // Meridian settling signage
+            default: return fingerprint;
+        }
     }
 
     // G-043 moved two initial enemy positions and the laboratory waypoints.

@@ -51,6 +51,11 @@ def hazard(draw,x,y,r,kind,ink):
         draw.line([(x,y-r*.48),(x,y-r*.20)],fill=ink,width=int(r*.1))
         draw.arc((x-r*.20,y-r*.26,x+r*.20,y+r*.14),10,300,fill=ink,width=int(r*.09))
         draw.rectangle((x-r*.37,y+r*.22,x+r*.37,y+r*.49),fill=ink)
+    elif kind=='fall':
+        draw.ellipse((x-r*.20,y-r*.45,x-r*.01,y-r*.26),fill=ink)
+        draw.line([(x-r*.08,y-r*.20),(x+r*.09,y+r*.03),(x-r*.13,y+r*.20)],fill=ink,width=int(r*.13))
+        draw.line([(x+r*.03,y-r*.06),(x+r*.34,y-r*.10)],fill=ink,width=int(r*.09))
+        draw.line([(x-r*.44,y+r*.42),(x-r*.05,y+r*.42),(x-r*.05,y+r*.13),(x+r*.42,y+r*.13)],fill=ink,width=int(r*.10))
     else:
         draw.ellipse((x-r*.15,y-r*.43,x+r*.15,y-r*.13),fill=ink)
         draw.line([(x,y-r*.08),(x+r*.19,y+r*.19)],fill=ink,width=int(r*.15))
@@ -80,7 +85,13 @@ def artwork(item):
     else:
         d.rectangle((22,h-78,w-22,h-23),fill=BLUE if kind=='room' else '#d9d1b6')
     footer_fg = IVORY if kind in ('room','route') else INK
-    if item.get('legacy')=='upper':
+    if kind=='equipment' and not item.get('legacy'):
+        d.rectangle((22,85,w-22,144),fill=INK)
+        label(d,item.get('tag',item['sector']),34,99,w-68,34,IVORY,True)
+        label(d,item['title'],29,177,w-58,92,INK,True)
+        label(d,item['detail'],30,286,w-60,36,INK)
+        label(d,item.get('footer','ISOLATE BEFORE SERVICE'),30,352,w-60,25,INK)
+    elif item.get('legacy')=='upper':
         # The accepted VIS-26 glyph is still an engine decal in this field.
         d.rounded_rectangle((26,95,w-26,265),radius=8,fill=SAGE,outline=INK,width=3)
         label(d,item['title'],w//2,276,w-40,55,fg,True,'center')
@@ -92,7 +103,7 @@ def artwork(item):
         for i,row in enumerate(rows):
             y=164+i*gap
             d.rectangle((28,y,65,y+gap-7),fill=BLUE)
-            label(d,str(i+1),46,y+3,30,gap-12,IVORY,True,'center')
+            label(d,('AB'[i] if item.get('alternatives') else str(i+1)),46,y+3,30,gap-12,IVORY,True,'center')
             label(d,row,83,y+3,w-115,gap-11,fg,True)
         label(d,item['detail'],30,352,w-60,26,footer_fg)
     else:
@@ -108,7 +119,7 @@ def artwork(item):
         label(d,item.get('tag',item['sector']),left+8,98,w-left-36,32,RED if light else WARM,True)
         label(d,item['title'],left+8,166,w-left-37,90,fg,True)
         label(d,item['detail'],left+8,272,w-left-39,37,fg)
-        label(d,item.get('footer',{'route':'SERVICE ACCESS','room':'ROOM IDENTIFICATION','equipment':'EQUIPMENT IDENTIFICATION','hazard':'KEEP CLEAR'}[kind]),34,352,w-68,28,footer_fg)
+        label(d,item.get('footer',{'route':'SERVICE ACCESS','room':'KEEP ACCESS CLEAR','equipment':'ISOLATE BEFORE SERVICE','hazard':'KEEP CLEAR'}[kind]),34,352,w-68,28,footer_fg)
     # Wear only along the mechanically vulnerable perimeter/fastener margins;
     # avoid impairing lettering. Damp rooms get a few gravity-aligned streaks.
     rng=Random(item['id'])

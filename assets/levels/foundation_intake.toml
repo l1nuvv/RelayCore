@@ -525,3 +525,9 @@ boxes = [
   { origin = [-6.13,1.14,-5.98], size = [0.28,0.12,0.25], material = "Metal" },
   { origin = [-6.25,1.22,-13.20], size = [0.16,0.38,0.16], material = "Metal", tint = [0.52,0.43,0.24] },
 ]
+
+# Meridian Works: room-fitted, render-only institutional wayfinding.
+[[entity]]
+classname = "prop_static"
+model = "models/meridian_intake_signage.rcmodel"
+origin = [0,0,0]
