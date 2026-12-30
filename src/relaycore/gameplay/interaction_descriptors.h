@@ -84,6 +84,7 @@ namespace RelayCore::gameplay
         std::string required_item{};
         std::string required_item_name{};
         std::vector<std::string> required_targets{};
+        std::vector<std::string> required_open_doors{};
         std::string locked_message{};
         std::string success_message{};
         std::string denied_message{};

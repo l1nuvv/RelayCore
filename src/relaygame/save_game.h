@@ -44,13 +44,13 @@ namespace RelayGame
         std::span<const RelayCore::gameplay::RuntimeUsable> usables,
         const SavedGame& save
     ) -> std::optional<RuntimeLevelSnapshot>;
-    [[nodiscard]] auto remap_intake_light_bench(
+    [[nodiscard]] auto remap_intake_layout(
         const RelayCore::BlockoutLevel& level,
         const RuntimeObjectRegistry& registry,
         std::span<const RelayCore::gameplay::RuntimeDoor> doors,
         std::span<const RelayCore::gameplay::RuntimeUsable> usables,
         const SavedGame& save
-    ) -> std::optional<RuntimeLevelSnapshot>;
+    ) -> std::optional<SavedGame>;
     // In-memory bridge for one stock map update; the caller still performs normal snapshot validation.
     [[nodiscard]] auto remap_pre_g023_containment_save(const LevelSession& session, const SavedGame& save)
         -> std::optional<SavedGame>;

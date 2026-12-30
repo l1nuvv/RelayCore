@@ -354,12 +354,20 @@ namespace RelayGame
                       });
         };
         for (const auto& usable : session.usables)
+        {
             for (const auto& target : usable.required_targets)
                 if (!has_activate_target_producer(target))
                     throw std::runtime_error(
                         session.level_path.string() + ": " + usable.name + " requires unproduced target '" + target
                         + "'"
                     );
+            for (const auto& door : usable.required_open_doors)
+                if (std::ranges::find(session.doors, door, &RelayCore::gameplay::RuntimeDoor::name)
+                    == session.doors.end())
+                    throw std::runtime_error(
+                        session.level_path.string() + ": " + usable.name + " requires missing door '" + door + "'"
+                    );
+        }
 
         for (const auto& entity : session.level.entities)
         {

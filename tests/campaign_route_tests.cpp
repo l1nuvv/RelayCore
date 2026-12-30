@@ -203,13 +203,33 @@ TEST_CASE("pre-airlock B17 saves retain the isolator, mission and visited worksh
     const auto intake = builder.build(RelayCore::core::asset_path("levels/foundation_intake.toml").lexically_normal());
     RelayGame::GameWorldRuntime runtime;
     runtime.load_level_session(config, intake);
-    auto workshop = runtime.capture_saved_game(41, true);
-    RelayGame::RuntimeObjectRegistry legacy_workshop;
-    legacy_workshop.build(intake.level, std::span{intake.doors}.first(1), {}, std::span{intake.usables}.first(2));
+    const auto workshop_seed = runtime.capture_saved_game(41, true);
+    auto workshop = workshop_seed;
+    const auto use_legacy_registry = [&](RelayGame::SavedGame& saved,
+                                         std::span<const std::uint32_t> door_lines,
+                                         std::span<const std::uint32_t> usable_lines) {
+        auto predecessor = intake.level;
+        for (std::size_t i = 0; i < door_lines.size(); ++i)
+            predecessor.entity_sources.at(intake.doors.at(i).authored_entity_index).line = door_lines[i];
+        for (std::size_t i = 0; i < usable_lines.size(); ++i)
+            predecessor.entity_sources.at(intake.usables.at(i).authored_entity_index).line = usable_lines[i];
+        RelayGame::RuntimeObjectRegistry legacy;
+        legacy.build(
+            predecessor,
+            std::span{intake.doors}.first(door_lines.size()),
+            {},
+            std::span{intake.usables}.first(usable_lines.size())
+        );
+        saved.world.registry_signature = legacy.signature();
+        saved.world.doors.resize(door_lines.size());
+        for (std::size_t i = 0; i < door_lines.size(); ++i)
+            saved.world.doors[i].runtime_id = legacy.find_door(i)->id;
+        saved.world.usables.resize(usable_lines.size());
+        for (std::size_t i = 0; i < usable_lines.size(); ++i)
+            saved.world.usables[i].runtime_id = legacy.find_usable(i)->id;
+    };
     workshop.level_fingerprint = 15807246144113286635ULL;
-    workshop.world.registry_signature = legacy_workshop.signature();
-    workshop.world.doors.resize(1);
-    workshop.world.usables.resize(2);
+    use_legacy_registry(workshop, std::array{80U}, std::array{72U, 87U});
     workshop.player.position = {2.4F, .01F, 0}; // Now occupied by an instrument rack.
     workshop.world.inventory_item_ids = {"service_key"};
     workshop.world.usables.at(0).consumed = true;
@@ -265,6 +285,8 @@ TEST_CASE("pre-airlock B17 saves retain the isolator, mission and visited worksh
     {
         auto visited = disk.visited_levels.at(0);
         visited.level_fingerprint = fingerprint;
+        if (fingerprint == 11221346971171919501ULL)
+            use_legacy_registry(visited, std::array{83U}, std::array{75U, 90U});
         runtime.load_level_session(config, intake);
         runtime.restore_saved_game(visited);
         const auto restored = runtime.capture_saved_game(41, true);
@@ -272,10 +294,30 @@ TEST_CASE("pre-airlock B17 saves retain the isolator, mission and visited worksh
         CHECK(restored.world.usables.at(0).consumed);
         CHECK(restored.world.usables.size() == intake.usables.size());
         CHECK(restored.world.doors.size() == intake.doors.size());
-        CHECK(restored.world.doors.back().state == RelayCore::gameplay::DoorState::Closed);
-        CHECK_FALSE(restored.world.usables.back().consumed);
+        CHECK(restored.world.doors.back().state == RelayCore::gameplay::DoorState::Open);
+        CHECK(restored.world.usables.back().consumed);
         CHECK(glm::distance(restored.player.position, workshop.player.position) < 1.F);
         CHECK_FALSE(world.overlaps_box(RelayCore::physics::make_player_aabb(restored.player.position, .3F, 1.8F), .001F)
         );
     }
+
+    auto early_office = workshop_seed;
+    early_office.level_fingerprint = 761091978289729387ULL;
+    early_office.player.position = {2.75F, .01F, -11.2F};
+    use_legacy_registry(
+        early_office,
+        std::array{83U, 433U, 434U, 435U, 436U},
+        std::array{75U, 90U, 438U, 439U, 440U, 441U, 442U}
+    );
+    early_office.world.doors[3].open_fraction = 1;
+    early_office.world.doors[3].state = RelayCore::gameplay::DoorState::Open;
+    runtime.load_level_session(config, intake);
+    runtime.restore_saved_game(early_office);
+    const auto moved = runtime.capture_saved_game(41, true);
+    CHECK(moved.player.position.z == doctest::Approx(-19.75F));
+    CHECK_FALSE(moved.world.usables[0].consumed);
+    CHECK(moved.world.doors[3].state == RelayCore::gameplay::DoorState::Open);
+    CHECK(moved.world.doors.back().state == RelayCore::gameplay::DoorState::Closed);
+    ++early_office.world.registry_signature;
+    CHECK_THROWS(runtime.restore_saved_game(early_office));
 }

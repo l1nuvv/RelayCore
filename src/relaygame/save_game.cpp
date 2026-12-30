@@ -5,6 +5,7 @@
 #include "relaygame/level_session_builder.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <charconv>
 #include <cmath>
@@ -358,6 +359,7 @@ namespace RelayGame
     static constexpr std::uint64_t intake_before_receiving_hall = 9298560201205353421ULL;
     static constexpr std::uint64_t intake_with_receiving_hall = 11221346971171919501ULL;
     static constexpr std::uint64_t intake_with_light_bench = 761091978289729387ULL;
+    static constexpr std::uint64_t intake_with_carriage = 12977937808967399950ULL;
 
     // Exact pairs only. A subsequent edit to either layout must be reviewed separately.
     static constexpr struct {
@@ -370,6 +372,10 @@ namespace RelayGame
         {intake_before_workshop_dressing, intake_with_light_bench},
         {intake_before_receiving_hall, intake_with_light_bench},
         {intake_with_receiving_hall, intake_with_light_bench},
+        {intake_before_workshop_dressing, intake_with_carriage},
+        {intake_before_receiving_hall, intake_with_carriage},
+        {intake_with_receiving_hall, intake_with_carriage},
+        {intake_with_light_bench, intake_with_carriage},
         {9282882850539547578ULL, 14381289495629835265ULL},  // Pump
         {17864894255063530332ULL, 16514163584248020625ULL}, // Relay
         {6779909512412172717ULL, 6164626893101828113ULL},   // Transfer
@@ -433,43 +439,116 @@ namespace RelayGame
         return updated;
     }
 
-    auto remap_intake_light_bench(
+    auto remap_intake_layout(
         const RelayCore::BlockoutLevel& level,
         const RuntimeObjectRegistry& registry,
         std::span<const RelayCore::gameplay::RuntimeDoor> doors,
         std::span<const RelayCore::gameplay::RuntimeUsable> usables,
         const SavedGame& save
-    ) -> std::optional<RuntimeLevelSnapshot>
+    ) -> std::optional<SavedGame>
     {
-        if ((save.level_fingerprint != intake_before_workshop_dressing
-             && save.level_fingerprint != intake_before_receiving_hall
-             && save.level_fingerprint != intake_with_receiving_hall)
-            || fingerprint_level(level) != intake_with_light_bench)
+        const bool from_light_bench = save.level_fingerprint == intake_with_light_bench;
+        if (!from_light_bench && save.level_fingerprint != intake_before_workshop_dressing
+            && save.level_fingerprint != intake_before_receiving_hall
+            && save.level_fingerprint != intake_with_receiving_hall)
+            return std::nullopt;
+        const auto current = fingerprint_level(level);
+        if (current != intake_with_carriage && (from_light_bench || current != intake_with_light_bench))
             return std::nullopt;
 
-        // The light bench appends its drives and controls after the key and pump gate.
-        constexpr std::size_t previous_doors = 1;
-        constexpr std::size_t previous_usables = 2;
+        // The identities also include the source line, which moved as the rooms grew.
+        const std::size_t previous_doors = from_light_bench ? 5 : 1;
+        const std::size_t previous_usables = from_light_bench ? 7 : 2;
         const auto& world = save.world;
+        const auto incompatible = [] {
+            return std::runtime_error("Сохранение мастерской не соответствует прежнему составу оборудования.");
+        };
         if (world.doors.size() != previous_doors || world.usables.size() != previous_usables
             || doors.size() < previous_doors || usables.size() < previous_usables)
-            throw std::runtime_error("Сохранение мастерской не соответствует прежнему составу оборудования.");
+            throw incompatible();
+        auto predecessor = level;
+        const bool from_before_receiving_hall =
+            !from_light_bench && save.level_fingerprint != intake_with_receiving_hall;
+        const std::array<std::uint32_t, 5> door_lines{from_before_receiving_hall ? 80U : 83U, 433, 434, 435, 436};
+        const std::array<std::uint32_t, 7> usable_lines{
+            from_before_receiving_hall ? 72U : 75U,
+            from_before_receiving_hall ? 87U : 90U,
+            438,
+            439,
+            440,
+            441,
+            442
+        };
+        const auto original_doors = doors.first(previous_doors);
+        const auto original_usables = usables.first(previous_usables);
+        const auto restore_lines = [&predecessor](const auto objects, const auto& lines) {
+            for (std::size_t i = 0; i < objects.size(); ++i)
+                predecessor.entity_sources.at(static_cast<std::size_t>(objects[i].authored_entity_index)).line =
+                    lines[i];
+        };
+        restore_lines(original_doors, door_lines);
+        restore_lines(original_usables, usable_lines);
         RuntimeObjectRegistry previous;
-        previous.build(level, doors.first(previous_doors), {}, usables.first(previous_usables));
+        previous.build(predecessor, original_doors, {}, original_usables);
         if (world.registry_signature != previous.signature())
-            throw std::runtime_error("Сохранение мастерской не соответствует прежнему составу оборудования.");
+            throw incompatible();
 
-        auto updated = world;
+        auto remapped = save;
+        auto& updated = remapped.world;
+        const auto remap_ids = [&](auto& entries, const auto find_current) {
+            for (auto& entry : entries)
+            {
+                const auto* original = previous.find(entry.runtime_id);
+                const auto* object = original ? (registry.*find_current)(original->storage_index) : nullptr;
+                if (!object || object->kind != original->kind || object->name != original->name)
+                    throw incompatible();
+                entry.runtime_id = object->id;
+            }
+        };
+        remap_ids(updated.doors, &RuntimeObjectRegistry::find_door);
+        remap_ids(updated.usables, &RuntimeObjectRegistry::find_usable);
         updated.registry_signature = registry.signature();
+        const bool already_has_key =
+            current == intake_with_carriage
+            && std::ranges::find(world.inventory_item_ids, "service_key") != world.inventory_item_ids.end();
         for (const auto& handle : registry.objects())
         {
             if (handle.kind == RuntimeObjectKind::Door && handle.storage_index >= previous_doors)
-                updated.doors.push_back({handle.id});
-            else if ((handle.kind == RuntimeObjectKind::Pickup || handle.kind == RuntimeObjectKind::Usable)
-                     && handle.storage_index >= previous_usables)
-                updated.usables.push_back({handle.id});
+            {
+                const bool released =
+                    already_has_key && (handle.name == "intake_carriage" || handle.name == "intake_office_shortcut");
+                using RelayCore::gameplay::DoorState;
+                updated.doors.push_back(
+                    {handle.id, released ? 1.F : 0.F, released ? DoorState::Open : DoorState::Closed}
+                );
+            } else if ((handle.kind == RuntimeObjectKind::Pickup || handle.kind == RuntimeObjectKind::Usable)
+                       && handle.storage_index >= previous_usables)
+            {
+                const bool used =
+                    already_has_key && (handle.name == "intake_probe" || handle.name == "intake_office_latch");
+                updated.usables.push_back({handle.id, false, used});
+            }
         }
-        return updated;
+        if (already_has_key)
+        {
+            if (const auto* key = registry.find_usable(0))
+            {
+                const auto pickup = std::ranges::find(updated.usables, key->id, &RuntimeUsableSnapshot::runtime_id);
+                if (pickup != updated.usables.end())
+                    pickup->consumed = true;
+            }
+        } else if (current == intake_with_carriage)
+        {
+            // The former office could be entered before collecting the key. Resume on the track
+            // side if the new carriage would leave that player locked between both exits.
+            const auto position = remapped.player.position;
+            if (position.x > 1.2F && position.z >= -18.34F && position.z <= -8.4F)
+            {
+                remapped.player.position = {3.15F, .01F, -19.75F};
+                remapped.player.velocity = {};
+            }
+        }
+        return remapped;
     }
 
     auto remap_pre_g023_containment_save(const LevelSession& session, const SavedGame& save) -> std::optional<SavedGame>

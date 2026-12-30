@@ -1525,13 +1525,31 @@ namespace
                     game.on_render(frame, services);
                     const auto exit_image = std::string{"campaign-exit-"} + maps[i] + ".bmp";
                     capture_frame(renderer, exit_image.c_str());
-                    game.transition_to(*next, services);
+                    auto exit = *next;
+                    if (destination == "foundation_intake")
+                        exit.destination = exit.destination.parent_path() / "." / exit.destination.filename();
+                    game.transition_to(exit, services);
                     game.on_update(frame, services);
                     require(
                         std::filesystem::path(RelayGame::load_saved_game(progress).world.level_path).stem()
                             == maps[i + 1],
                         "Arrival immediately bounced into a different chapter"
                     );
+                    if (destination == "foundation_pump")
+                    {
+                        const auto pump = builder.build(exit.destination);
+                        const auto back = std::ranges::find_if(pump.exits, [](const auto& candidate) {
+                            return candidate.destination.stem() == "foundation_intake";
+                        });
+                        require(back != pump.exits.end(), "Pump workshop return exit was not found");
+                        game.transition_to(*back, services);
+                        const auto returned = RelayGame::load_saved_game(progress);
+                        require(
+                            returned.level_entry == "return" && returned.world.level_path == current.world.level_path,
+                            "Pump return lost the visited workshop source path"
+                        );
+                        game.transition_to(exit, services);
+                    }
                     game.return_to_menu(services);
                     game.on_shutdown(services);
                     game.on_startup(services);

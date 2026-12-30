@@ -510,6 +510,9 @@ namespace RelayCore::gameplay
                 usable.single_use = kind == DescriptorEntityKind::Pickup
                                     || descriptor_parse_bool_property(entity, "single_use", false)
                                     || descriptor_parse_bool_property(entity, "once", false);
+                std::istringstream doors{descriptor_property_or(entity, "required_open_doors", std::string{})};
+                for (std::string door; doors >> door;)
+                    usable.required_open_doors.push_back(std::move(door));
 
                 if (usable.action_kind == UsableActionKind::PickupItem)
                 {

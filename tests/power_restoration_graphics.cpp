@@ -1519,7 +1519,7 @@ int main(int argc, char** argv)
                         70,
                         "spare_fuse"
                     },
-                    View{"foundation_intake", "vis36-key", {-.9F, 1.65F, -1.2F}, {-2, 1, 0}, 70, "intake_key"}
+                    View{"foundation_intake", "vis36-key", {2.75F, 1.65F, -11.2F}, {3.9F, 1, -11.2F}, 70, "intake_key"}
                 };
                 for (auto view : pickups)
                 {
@@ -1852,6 +1852,9 @@ int main(int argc, char** argv)
                                     .primary_applied)
                             throw std::runtime_error("Foundation inspection interaction failed");
                     };
+                    if (!RelayCore::gameplay::activate_target("intake_carriage", view_doors))
+                        throw std::runtime_error("Foundation inspection carriage was not found");
+                    static_cast<void>(RelayCore::gameplay::update_doors(2.0F, {}, view_doors));
                     use("intake_key");
                     if (std::string_view{view.image} != "foundation-collected.bmp")
                     {

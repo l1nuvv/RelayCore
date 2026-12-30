@@ -17,7 +17,8 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
     const RelayCore::core::EngineConfig config;
     const RelayGame::LevelSessionBuilder builder{config.gameplay};
-    auto session = builder.build(RelayCore::core::asset_path("levels/foundation_intake.toml"));
+    const auto workshop_map = RelayCore::core::asset_path("levels/foundation_intake.toml").lexically_normal();
+    auto session = builder.build_at_entry(workshop_map, "campaign_arrival");
     REQUIRE(
         std::ranges::count(
             session.usables,
@@ -26,7 +27,7 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
         )
         == 2
     );
-    REQUIRE(session.usables.size() == 7);
+    REQUIRE(session.usables.size() == 9);
     RelayGame::MissionRuntime mission;
     mission.reset(session.mission_definition);
     auto position = session.spawn_position;
@@ -149,6 +150,11 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     const auto pose = [&](std::string_view name) {
         return projection(session.environment, session.doors, name);
     };
+    const auto door = [&](std::string_view name) -> const auto& {
+        const auto found = std::ranges::find(session.doors, name, &RelayCore::gameplay::RuntimeDoor::name);
+        REQUIRE(found != session.doors.end());
+        return *found;
+    };
     const auto settle = [&](std::string_view name) {
         REQUIRE(use(name) == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
         for (int i = 0; i < 120; ++i)
@@ -172,6 +178,7 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
         );
         save.player.position = position;
         save.player.grounded = true;
+        save.level_entry = session.level_entry;
         save.level_fingerprint = RelayGame::fingerprint_level(session.level);
         for (const auto& enemy : session.enemies)
             save.enemies.push_back(enemy.state);
@@ -210,6 +217,9 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     CHECK(pose("intake_front_holder").turn_degrees == 0);
     walk({-5.55F, .01F, -7});
     walk({-2.6F, .01F, -6.5F});
+    const auto shortcut_hit = world().raycast({3.1F, .9F, -7.6F}, {0, 0, -1}, 1.2F);
+    REQUIRE(shortcut_hit.has_value());
+    CHECK(shortcut_hit->object.kind == RelayCore::physics::WorldObjectKind::Door);
     walk({.6F, .01F, -10.3F});
     const auto key = std::ranges::find(session.usables, "intake_key", &RelayCore::gameplay::RuntimeUsable::name);
     REQUIRE(key != session.usables.end());
@@ -231,18 +241,34 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     CHECK(pose("intake_hoist_blank").visible_fraction == 1);
     CHECK(pose("intake_rear_holder").turn_degrees == -90);
     walk({-5.55F, .01F, -21});
-    walk({2.75F, .01F, -21});
-    walk({2.75F, .01F, -11.2F});
-    CHECK(use("intake_key") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
-    walk({2.75F, .01F, -21});
+    walk({3.58F, .01F, -21});
+    walk({3.58F, .01F, -19.35F});
+    CHECK(use("intake_probe") == RelayCore::gameplay::UseInteractionOutcome::Locked);
+    CHECK(door("intake_carriage").state == RelayCore::gameplay::DoorState::Closed);
+    const auto carriage_hit = world().raycast({3.15F, .9F, -19.35F}, {0, 0, 1}, 1.5F);
+    REQUIRE(carriage_hit.has_value());
+    CHECK(carriage_hit->object.kind == RelayCore::physics::WorldObjectKind::Door);
+    walk({3.58F, .01F, -21});
     walk({-2.5F, .01F, -21});
     walk({-2.5F, 2.41F, -15.43F});
+    const auto probe = std::ranges::find(session.usables, "intake_probe", &RelayCore::gameplay::RuntimeUsable::name);
+    REQUIRE(probe != session.usables.end());
     settle("intake_rear_turn");
     CHECK(pose("intake_rear_holder").turn_degrees == 0);
+    CHECK(RelayGame::usable_targets_met(*probe, activated, session.doors));
     settle("intake_rear_turn");
     CHECK(pose("intake_rear_holder").turn_degrees == -90);
-    settle("intake_rear_turn");
+    CHECK_FALSE(RelayGame::usable_targets_met(*probe, activated, session.doors));
+    REQUIRE(use("intake_rear_turn") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
+    CHECK_FALSE(RelayGame::usable_targets_met(*probe, activated, session.doors));
+    for (int i = 0; i < 120; ++i)
+        tick();
     CHECK(pose("intake_rear_holder").turn_degrees == 0);
+    walk({-2.5F, .01F, -21});
+    walk({3.58F, .01F, -21});
+    walk({3.58F, .01F, -19.35F});
+    REQUIRE(use("intake_probe") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
+    CHECK(door("intake_carriage").state == RelayCore::gameplay::DoorState::Opening);
     {
         const auto path = temp.path() / "workshop-progress.toml";
         RelayGame::write_saved_game(path, capture());
@@ -254,9 +280,24 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
         CHECK(projection(continued.environment(), continued.doors(), "intake_front_holder").turn_degrees == 0);
         CHECK(projection(continued.environment(), continued.doors(), "intake_rear_holder").turn_degrees == 0);
         CHECK(projection(continued.environment(), continued.doors(), "intake_hoist_blank").visible_fraction == 1);
+        const auto resumed_cart =
+            std::ranges::find(continued.doors(), "intake_carriage", &RelayCore::gameplay::RuntimeDoor::name);
+        REQUIRE(resumed_cart != continued.doors().end());
+        CHECK(resumed_cart->state == RelayCore::gameplay::DoorState::Opening);
+        CHECK(resumed_cart->open_fraction == door("intake_carriage").open_fraction);
     }
-    walk({-2.5F, 2.41F, -14});
-    walk({-2.5F, .01F, -6.5F});
+    for (int i = 0; i < 150; ++i)
+        tick();
+    CHECK(door("intake_carriage").state == RelayCore::gameplay::DoorState::Open);
+    walk({2.75F, .01F, -19.35F});
+    walk({2.75F, .01F, -11.2F});
+    CHECK(use("intake_key") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
+    walk({2.75F, .01F, -9.45F});
+    walk({3.57F, .01F, -9.45F});
+    settle("intake_office_latch");
+    CHECK(door("intake_office_shortcut").state == RelayCore::gameplay::DoorState::Open);
+    walk({3.1F, .01F, -6.5F});
+    walk({-2.6F, .01F, -6.5F});
     walk({-2.6F, .01F, -3.2F});
     walk({0, .01F, -2.5F});
     walk({1.3F, .01F, 1.5F});
@@ -269,8 +310,10 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     REQUIRE(session.exits.size() == 1);
     CHECK(session.exits[0].entry == "arrival");
     CHECK(player.kills == 1);
+    auto workshop_history = capture();
 
-    session = builder.build(RelayCore::core::asset_path("levels/foundation_pump.toml"));
+    const auto pump_exit = session.exits.front();
+    session = builder.build_at_entry(pump_exit.destination, pump_exit.entry);
     REQUIRE(session.authoring_warnings.empty());
     mission.reset(session.mission_definition);
     activated.clear();
@@ -320,6 +363,33 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     CHECK(player.deaths == 0);
     CHECK(session.ending.has_value());
     continue_at_pump();
+
+    const auto back = std::ranges::find_if(session.exits, [&](const auto& exit) {
+        return exit.destination == std::filesystem::path(workshop_history.world.level_path);
+    });
+    REQUIRE(back != session.exits.end());
+    CHECK_FALSE(back->requires_completion);
+    RelayGame::GameWorldRuntime returned;
+    const auto return_session = builder.build_at_entry(back->destination, back->entry);
+    returned.load_level_session(config, return_session);
+    const auto arrival = returned.capture_saved_game(0, false);
+    workshop_history.player = arrival.player;
+    workshop_history.world.level_path = arrival.world.level_path;
+    workshop_history.level_entry = arrival.level_entry;
+    workshop_history.world.inventory_item_ids = inventory;
+    returned.restore_saved_game(workshop_history);
+    const auto returned_save = returned.capture_saved_game(0, false);
+    CHECK(returned_save.level_entry == back->entry);
+    CHECK(returned_save.player.position.z == 5.35F);
+    CHECK(returned_save.world.usables.front().consumed);
+    CHECK(std::ranges::count(returned_save.world.inventory_item_ids, "service_key") == 1);
+    CHECK_FALSE(returned.debug_apply_usable_interaction(0).primary_applied);
+    for (const auto* name : {"intake_carriage", "intake_office_shortcut"})
+    {
+        const auto open = std::ranges::find(returned.doors(), name, &RelayCore::gameplay::RuntimeDoor::name);
+        REQUIRE(open != returned.doors().end());
+        CHECK(open->state == RelayCore::gameplay::DoorState::Open);
+    }
 }
 
 TEST_CASE("foundation control housings meet their mounting surfaces")

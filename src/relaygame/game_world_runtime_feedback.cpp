@@ -593,7 +593,7 @@ namespace RelayGame
         -> std::string
     {
         RELAYCORE_PROFILE_FUNCTION();
-        if (usable.locked || !usable_targets_met(usable, activated_target_ids_))
+        if (usable.locked || !usable_targets_met(usable, activated_target_ids_, doors_))
         {
             return usable.locked_message.empty() ? std::string{"Заблокировано"} : usable.locked_message;
         }

@@ -716,7 +716,7 @@ namespace RelayGame
             status = "Ячейка освободится после подъёма. " + status;
         else if (std::ranges::find(activated_target_ids_, target) != activated_target_ids_.end())
             status = "Под током · отключить. " + status;
-        else if (!usable_targets_met(usable, activated_target_ids_))
+        else if (!usable_targets_met(usable, activated_target_ids_, doors_))
             status = "Мост отключён. Пуск из щитовой. " + status;
         else if (occupied >= power_load_capacity)
             status = "Нет свободной ячейки · отключите одну ветвь. " + status;
@@ -741,7 +741,7 @@ namespace RelayGame
             const auto bridge = std::ranges::find(doors_, bridge_load, &RuntimeDoor::name);
             if (bridge == doors_.end() || !usable.enabled || usable.consumed)
                 return {};
-            if (!usable_targets_met(usable, activated_target_ids_))
+            if (!usable_targets_met(usable, activated_target_ids_, doors_))
                 return event;
 
             const bool is_bridge = usable.target == bridge_load;
@@ -1237,10 +1237,10 @@ namespace RelayGame
                 || save.enemies[i].health > enemies_[i].max_health
                 || (save.enemies[i].mode == EnemyMode::Lunging && !enemies_[i].lunge_attack))
                 throw std::runtime_error("Сохранение противника несовместимо с картой.");
-        auto remapped = remap_lab_airlock(level_, runtime_registry_, usables_, save);
-        if (!remapped)
-            remapped = remap_intake_light_bench(level_, runtime_registry_, doors_, usables_, save);
-        const auto result = restore_runtime_snapshot(remapped ? *remapped : save.world);
+        const auto intake = remap_intake_layout(level_, runtime_registry_, doors_, usables_, save);
+        const auto& restored = intake ? *intake : save;
+        const auto lab = remap_lab_airlock(level_, runtime_registry_, usables_, restored);
+        const auto result = restore_runtime_snapshot(lab ? *lab : restored.world);
         if (!result.restored)
             throw std::runtime_error("Сохранение несовместимо с текущим уровнем: " + result.error);
         for (std::size_t i = 0; i < enemies_.size(); ++i)
@@ -1254,17 +1254,17 @@ namespace RelayGame
             enemies_[i].displaced = false;
             enemies_[i].shot_trace = {};
         }
-        player_controller_.restore_state(save.player);
+        player_controller_.restore_state(restored.player);
         if (match == LevelMatch::CampaignLayout)
         {
-            auto player = save.player;
+            auto player = restored.player;
             player.position = clear_campaign_position(
                 world_query(),
                 player.position,
                 player_controller_.player_bounds(),
                 combat_state_.spawn_position
             );
-            if (player.position != save.player.position)
+            if (player.position != restored.player.position)
             {
                 player.velocity = {};
                 player_controller_.restore_state(player);
@@ -1601,7 +1601,7 @@ namespace RelayGame
         for (RelayCore::gameplay::RuntimeUsable& usable : usables_)
         {
             usable.requirement_met = (usable.required_item.empty() || has_inventory_item(usable.required_item))
-                                     && usable_targets_met(usable, activated_target_ids_);
+                                     && usable_targets_met(usable, activated_target_ids_, doors_);
             if (is_power_load(usable.target))
             {
                 usable.locked =

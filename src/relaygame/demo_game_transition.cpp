@@ -40,7 +40,18 @@ namespace RelayGame
         try
         {
             auto previous = runtime_.capture_saved_game(played_seconds_, flashlight_on_);
-            auto level = LevelSessionBuilder{services.config().gameplay}.build_at_entry(exit.destination, exit.entry);
+            const auto destination_path = exit.destination.lexically_normal();
+            const auto source_path = std::filesystem::path(previous.world.level_path).lexically_normal();
+            history = visited_levels_;
+            const auto stored = std::ranges::find_if(history, [&](const auto& save) {
+                return std::filesystem::path(save.world.level_path).lexically_normal() == destination_path;
+            });
+            const auto* returning = source_path == destination_path ? &previous
+                                    : stored != history.end()       ? &*stored
+                                                                    : nullptr;
+            // Runtime identities include the authored source path used at the previous visit.
+            const auto map = returning ? std::filesystem::path(returning->world.level_path) : exit.destination;
+            auto level = LevelSessionBuilder{services.config().gameplay}.build_at_entry(map, exit.entry);
             auto prepared = detail::prepare_level_session(
                 services.config(),
                 std::move(level),
@@ -49,18 +60,10 @@ namespace RelayGame
                 services.renderer().static_models()
             );
             arrival = prepared.runtime.capture_saved_game(played_seconds_, flashlight_on_);
-            const auto destination_path = std::filesystem::path(arrival.world.level_path).lexically_normal();
-            const auto source_path = std::filesystem::path(previous.world.level_path).lexically_normal();
-            history = visited_levels_;
-            const auto stored = std::ranges::find_if(history, [&](const auto& save) {
-                return std::filesystem::path(save.world.level_path).lexically_normal() == destination_path;
-            });
-            if (stored != history.end() || source_path == destination_path)
+            if (returning)
             {
                 const auto entry_position = arrival.player;
-                auto restored = source_path == destination_path ? previous : *stored;
-                restored.world.level_path = arrival.world.level_path;
-                prepared.runtime.restore_saved_game(restored);
+                prepared.runtime.restore_saved_game(*returning);
                 arrival = prepared.runtime.capture_saved_game(played_seconds_, flashlight_on_);
                 arrival.player = entry_position;
             }
