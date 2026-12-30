@@ -1,7 +1,7 @@
 # Sector 01: intake workshop and transfer to the pumps.
 [[entity]]
 classname = "prop_static"
-model = "models/foundation_intake.rcmodel"
+model = "models/intake_workshop.rcmodel"
 origin = [0,0,0]
 
 [[entity_group]]
@@ -52,18 +52,18 @@ origin = [0,2.9,0]
 fixture_width = 1.56
 fixture_depth = 0.26
 fixture_offset = 0.3065
-color = [0.85,0.8,0.65]
-radius = 8
-intensity = 0.7
+color = [0.86,0.875,0.79]
+radius = 7
+intensity = 1.03
 [[entity]]
 classname = "render_light"
 origin = [0,2.9,4.5]
 fixture_width = 1.11
 fixture_depth = 0.26
 fixture_offset = 0.3065
-color = [0.6,0.8,0.65]
-radius = 4
-intensity = 0.6
+color = [0.67,0.8,0.84]
+radius = 5
+intensity = 0.94
 [[entity]]
 classname = "prop_static"
 origin = [-3,0,1.5]
@@ -338,13 +338,18 @@ boxes = [
 [[entity_group]]
 classname = "render_light"
 entries = [
-  { origin = [-2.6,2.34,-5.4], color = [0.92,0.74,0.5], radius = 5.5, intensity = 0.85 },
-  { origin = [-5,4.8,-9.2], color = [0.85,0.83,0.75], radius = 9, intensity = 1.45, calibration_dim = 0.15 },
-  { origin = [-8.5,-0.3,-13.4], color = [0.72,0.82,0.92], radius = 5, intensity = 1.1 },
-  { origin = [-2.5,4.72,-14], color = [0.9,0.8,0.64], radius = 6.5, intensity = 1.1, calibration_dim = 0.20, dimmer = "intake_rear_holder" },
-  { origin = [-4,4.8,-19.4], color = [0.85,0.83,0.75], radius = 9, intensity = 1.45 },
-  { origin = [3.35,2.25,-11.2], color = [0.91,0.79,0.52], radius = 5, intensity = 1.25 },
-  { origin = [2.95,2.65,-17.3], color = [0.8,0.82,0.73], radius = 5.5, intensity = 0.85 },
+  { origin = [-2.6,2.34,-5.4], color = [0.95,0.76,0.53], radius = 4.7, intensity = 0.86, fixture_width = 1.15, fixture_offset = 0.24 },
+  { origin = [-5.36,2.67,-6.62], color = [0.85,0.87,0.78], radius = 4, intensity = 0.88, fixture_width = 1.29, fixture_offset = 0.24 },
+  { origin = [-5,4.8,-9.2], color = [0.72,0.86,0.93], radius = 8.6, intensity = 1.78, fixture_width = 1.68, fixture_offset = 0.24, calibration_dim = 0.15 },
+  { origin = [-8.5,-0.3,-13.4], color = [0.59,0.76,0.88], radius = 6.1, intensity = 1.16, fixture_width = 1.3, fixture_offset = 0.43 },
+  { origin = [-2.5,4.72,-14], color = [0.95,0.79,0.55], radius = 6.5, intensity = 1.26, fixture_width = 1.38, fixture_offset = 0.24, calibration_dim = 0.20, dimmer = "intake_rear_holder" },
+  { origin = [-4,4.8,-19.4], color = [0.76,0.85,0.87], radius = 9, intensity = 1.46, fixture_width = 1.68, fixture_offset = 0.24 },
+  { origin = [-5.78,3.84,-16.6], color = [0.99,0.79,0.54], radius = 5.1, intensity = 1.18, fixture_width = 1.25, fixture_offset = 0.24, calibration_dim = 0.22 },
+  { origin = [4.36,1.82,-11.2], color = [1,0.85,0.62], radius = 2.2, intensity = 0.76, fixture_width = 1.24, fixture_offset = 0.161, angles = [90,0,0] },
+  { origin = [3.35,2.25,-11.2], color = [0.94,0.79,0.55], radius = 4.8, intensity = 0.94, fixture_width = 1.05, fixture_offset = 0.24 },
+  { origin = [2.95,3.2,-19.12], color = [0.99,0.82,0.62], radius = 6.8, intensity = 1.68, fixture_width = 1.35, fixture_offset = 0.24 },
+  { origin = [-2,1.96,0.24], color = [1,0.8,0.53], radius = 2.8, intensity = 0.53, fixture_width = 1.23, fixture_offset = 0.124 },
+  { origin = [1.06,2.54,2.22], color = [0.89,0.84,0.66], radius = 3.5, intensity = 0.62, fixture_width = 0 },
 ]
 
 # Training cabinet. Only the front slot gives access to the template drawer.
@@ -366,7 +371,7 @@ boxes = [
 # and rotating casting are authored below.
 [[solid_group]]
 boxes = [
-  { origin = [-5.55,1.82,-13.36], size = [2.38,1.02,0.16], material = "Matte", tint = [0.84,0.82,0.69] },
+  { origin = [-5.55,1.82,-13.36], size = [2.38,1.02,0.16], material = "Matte", tint = [0.69,0.69,0.62] },
   { origin = [-5.55,2.30,-13.25], size = [2.37,0.045,0.035], material = "Metal" },
   { origin = [-5.55,1.34,-13.25], size = [2.37,0.045,0.035], material = "Metal" },
   { origin = [-6.63,1.08,-13.36], size = [0.1,0.42,0.16], material = "Post" },
@@ -471,19 +476,6 @@ entries = [
   { kind = "panel", targetname = "intake_office_latch", target = "intake_office_shortcut", origin = [4.52,1.3,-8.49], size = [0.3,0.37,0.15], mount_axis = "-z", panel_style = "breaker", required_item = "service_key", required_item_name = "Сервисный ключ", single_use = true, label = "Открыть служебный выход к насосной" },
 ]
 
-# Retired precomputed projection strips; actual lamp and mesh below.
-#
-#
-#
-#
-#
-#
-#
-#
-#
-#
-#
-
 # Transition vestibule: retain the distant set only as scenery. If a transition is
 # unavailable or fails, the player stops in this short, real enclosure.
 [[solid_group]]
@@ -499,12 +491,8 @@ boxes = [
 [[entity_group]]
 classname = "world_effect"
 entries = [
-  # Retired optical imitation.
-  # Retired optical imitation.
   { kind = "projection_fixture", fixture = "lamp", door = "intake_front_holder", origin = [-6.252,1.324,-12.255], angles = [140.8,-19.2,0], scale = 0.48 },
   { kind = "projection_fixture", fixture = "shadowgraph", door = "intake_front_holder", lamp = "intake_optical_lamp", receiver = [-5.55,1.82,-13.272], origin = [-5.75,1.60,-12.87] },
-  # Retired optical imitation.
-  # Retired optical imitation.
 ]
 
 # Both passages remain available. The upper route reaches the worklight switch;
@@ -536,7 +524,7 @@ origin = [0,0,0]
 [[entity_group]]
 classname = "render_light"
 entries = [
-  { targetname = "intake_optical_lamp", origin = [-6.15,1.38,-12.38], color = [1.0,0.90,0.71], radius = 4.5, intensity = 3.2, fixture_width = 0, gameplay_shadow = true },
+  { targetname = "intake_optical_lamp", origin = [-6.15,1.38,-12.38], color = [1.0,0.90,0.71], radius = 3.25, intensity = 1.54, fixture_width = 0, gameplay_shadow = true },
 ]
 
 [[entity_group]]

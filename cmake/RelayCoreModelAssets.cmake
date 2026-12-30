@@ -76,6 +76,7 @@ set(RELAYCORE_MODEL_SOURCES
     cooling_exchanger.glb
     cooling_service.glb
     foundation_intake.glb
+    intake_workshop.glb
     service_key.glb
     foundation_pump_machine.glb
     foundation_pump_room.glb
@@ -114,7 +115,7 @@ foreach(name IN ITEMS b17_observation_camera electrical_notes_board relay_trace_
         equipment_bay_lining equipment_bay_furniture service_hall_lining isolation_gallery_lining
         transfer_exit_lining power_intake power_service power_switchgear power_maintenance
         power_filtration power_pump bench_workshop cooling_exchanger cooling_service
-        foundation_intake service_key foundation_pump_machine foundation_pump_room b17_services b17_lining
+        foundation_intake intake_workshop service_key foundation_pump_machine foundation_pump_room b17_services b17_lining
         door_lift door_slide panel_door panel_isolator panel_start panel_instrument pistol_frame pistol_slide
         shotgun_view_body shotgun_view_pump shotgun_world
         guardian_body guardian_arm containment_grip containment_ram limiter_cassette

@@ -43,20 +43,21 @@
     "id": "optical_training",
     "type": "room",
     "center": [
-      -7.45,
-      2.65,
-      -4.21
+      -5.25,
+      2.61,
+      -6.15
     ],
     "facing": "-z",
     "size": [
-      1.35,
-      0.86
+      1.49,
+      0.57
     ],
     "stand_off": 0.085,
     "title": "REFERENCE STORE",
     "detail": "SPARE GAUGE PLATES",
     "sector": "INTAKE",
-    "tag": "WORKSHOP"
+    "tag": "WORKSHOP",
+    "post_base": 2.29
   },
   {
     "id": "repair_pit",
@@ -140,7 +141,7 @@
   },
   {
     "id": "carriage",
-    "type": "equipment",
+    "type": "procedure",
     "center": [
       4.8,
       2.45,
@@ -148,14 +149,58 @@
     ],
     "facing": "-x",
     "size": [
-      1.5,
-      0.52
+      1.36,
+      0.79
     ],
     "stand_off": 0.075,
-    "title": "CARRIAGE INTERLOCK",
+    "title": "CARRIAGE RELEASE",
     "detail": "RECEIVING TRACK",
     "sector": "INTAKE",
-    "tag": "TRANSFER SAFETY",
-    "footer": "ISOLATE BEFORE SERVICING"
+    "steps": [
+      "CHECK PROFILE",
+      "PARK HOIST",
+      "START CARRIAGE"
+    ]
+  },
+  {
+    "id": "comparator",
+    "type": "equipment",
+    "center": [
+      -5.55,
+      2.565,
+      -13.065
+    ],
+    "facing": "+z",
+    "size": [
+      1.16,
+      0.29
+    ],
+    "stand_off": 0.079,
+    "title": "OPTICAL COMPARATOR",
+    "detail": "ALIGN CASTING TO PROFILE",
+    "sector": "INTAKE",
+    "tag": "INSPECTION",
+    "footer": "CLEAN SCREEN WITH DRY CLOTH",
+    "post_base": 2.37
+  },
+  {
+    "id": "office_window",
+    "type": "room",
+    "center": [
+      1.034,
+      2.99,
+      -11.2
+    ],
+    "facing": "-x",
+    "size": [
+      1.56,
+      0.6
+    ],
+    "stand_off": 0.076,
+    "title": "SHIFT OFFICE",
+    "detail": "SERVICE KEY / REGISTER",
+    "sector": "INTAKE",
+    "tag": "WORKSHOP",
+    "footer": "ACCESS VIA RECEIVING TRACK"
   }
 ]

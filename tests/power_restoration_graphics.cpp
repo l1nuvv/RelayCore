@@ -895,6 +895,15 @@ int main(int argc, char** argv)
                 int operation_count = -1;
             };
             std::vector views{
+                View{"foundation_intake", "optics.bmp", {-5.75F, 1.62F, -11.42F}, {-5.75F, 1.6F, -12.87F}},
+                View{"foundation_intake", "optics-held.bmp", {-5.75F, 1.62F, -11.42F}, {-5.75F, 1.6F, -12.87F}},
+                View{"foundation_intake", "optics-aligned.bmp", {-5.75F, 1.62F, -11.42F}, {-5.75F, 1.6F, -12.87F}},
+                View{"foundation_intake", "gallery.bmp", {-4.65F, 1.62F, -8.7F}, {-5.6F, 1.8F, -13.5F}},
+                View{"foundation_intake", "receiving.bmp", {.1F, 1.62F, -21.7F}, {3, 1.6F, -18}},
+                View{"foundation_intake", "pit.bmp", {-8.55F, 1.62F, -6.65F}, {-8.5F, -.6F, -13}},
+                View{"foundation_intake", "hoist.bmp", {-5.8F, 1.62F, -18.2F}, {-5.6F, 2.35F, -14}},
+                View{"foundation_intake", "store.bmp", {-5.3F, 1.62F, -8.5F}, {-5.25F, 1.43F, -5.7F}},
+                View{"foundation_intake", "entry.bmp", {0, 1.62F, -2}, {0, 1.4F, 2}},
                 View{"foundation_intake", "foundation-entrance.bmp", {-2.6F, 1.65F, -5.5F}, {0, 1.45F, -12}},
                 View{"foundation_intake", "foundation-key.bmp", {2.75F, 1.65F, -11.2F}, {3.9F, 1, -11.2F}},
                 View{"foundation_intake", "foundation-focused.bmp", {2.75F, 1.65F, -11.2F}, {3.9F, 1, -11.2F}},
@@ -1577,6 +1586,7 @@ int main(int argc, char** argv)
                 views.push_back(View{"occult_lab_b17", "vis38-back.bmp", {-3.6F, 1.65F, 4.15F}, {-3, 1.25F, 3.8F}, 90});
             }
             std::vector<unsigned char> intake_key_pixels;
+            std::vector<unsigned char> held_plate_pixels;
             std::vector<unsigned char> pump_standby_pixels;
             std::vector<unsigned char> pump_running_pixels;
             std::vector<unsigned char> b17_instrument_pixels;
@@ -1851,6 +1861,21 @@ int main(int argc, char** argv)
                     route_environment = session.environment;
                     RelayGame::settle_restored_world_environment(route_environment, view_targets);
                 }
+                if (intake_views && (view.image == "optics-held.bmp" || view.image == "optics-aligned.bmp"))
+                {
+                    route_environment = session.environment;
+                    RelayGame::settle_restored_world_environment(route_environment, view_targets);
+                    const auto plate = std::ranges::find(
+                        route_environment,
+                        RelayGame::ProjectionFixture::Shadowgraph,
+                        &RelayGame::EnvironmentEffect::projection_fixture
+                    );
+                    if (plate == route_environment.end())
+                        throw std::runtime_error("Missing intake comparator");
+                    plate->shadowgraph_gripped = true;
+                    if (view.image == "optics-aligned.bmp")
+                        plate->shadowgraph_pose = RelayGame::Shadowgraph::reference_pose;
+                }
                 if (std::string_view{view.image} == "pump-turret-dead.bmp")
                     for (auto& turret : view_turrets)
                     {
@@ -2002,6 +2027,11 @@ int main(int argc, char** argv)
                 if (intake_views)
                 {
                     const auto pixels = read_rgb(renderer);
+                    if (view.image == "optics-held.bmp")
+                        held_plate_pixels = pixels;
+                    if (view.image == "optics-aligned.bmp"
+                        && (held_plate_pixels.empty() || pixels == held_plate_pixels))
+                        throw std::runtime_error("Rotating the held plate did not change the comparator view");
                     if (std::string_view{view.image} == "foundation-key.bmp")
                         intake_key_pixels = pixels;
                     else if ((std::string_view{view.image} == "foundation-collected.bmp"
