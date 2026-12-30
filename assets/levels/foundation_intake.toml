@@ -80,7 +80,7 @@ origin = [3.9,1,-11.2]
 item_id = "service_key"
 item_name = "Сервисный ключ"
 required_open_doors = ["intake_carriage"]
-success_message = "Внизу числится ещё один дежурный — Л. Рудин."
+success_message = "Внизу числится ещё один дежурный — Томас Рид."
 size = [0.25,0.12,0.2]
 [[entity]]
 classname = "gameplay_entity"

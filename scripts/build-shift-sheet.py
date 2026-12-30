@@ -14,10 +14,15 @@ draw.line((36, 16, 36, 444), fill="#a34a34", width=5)
 for y in (209, 272, 335, 421):
     draw.line((16, y, 464, y), fill=rule, width=2)
 for text, x, y, size in (
-    ("Нижние галереи", 51, 218, 48),
-    ("свободны.", 51, 281, 48),
-    ("В. Сомова", 212, 368, 42),
+    ("MERIDIAN WORKS", 51, 55, 30),
+    ("SHIFT REGISTER", 51, 96, 25),
+    ("LOWER GALLERIES", 51, 218, 37),
+    ("CLEAR", 51, 281, 48),
+    ("CLAIRE MORGAN", 136, 368, 36),
 ):
     font = ImageFont.truetype(str(assets / "fonts/RobotoMono-Regular.ttf"), size)
+    bounds = draw.textbbox((x, y), text, font=font, anchor="lt", stroke_width=2)
+    assert bounds[0] >= 37 and bounds[2] <= 463, (text, bounds)
+    assert bounds[1] >= 16 and bounds[3] <= 443, (text, bounds)
     draw.text((x, y), text, font=font, anchor="lt", fill=ink, stroke_width=2)
 paper.save(assets / "models/shift_sheet.bmp")

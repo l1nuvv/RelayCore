@@ -899,7 +899,7 @@ pickup_surface_y = 1.065
 item_id = "power_fuse"
 item_name = "Силовой предохранитель"
 label = "Взять запасной предохранитель"
-success_message = "Предохранитель взят. На листе «Нижние галереи свободны. В. Сомова»."
+success_message = "Предохранитель взят. На листе «Нижние галереи свободны. Клэр Морган»."
 
 [[entity]]
 classname = "gameplay_entity"
@@ -1113,7 +1113,7 @@ completion_detail = "Питание и охлаждение восстановл
 [[entity_group]]
 classname = "mission_step"
 entries = [
-  { kind = "pickup_item", target = "power_fuse", title = "Взять предохранитель со стола", detail = "Вера Сомова, аварийная смена. Верхний шлюз держим вручную. Верни питание насосам." },
+  { kind = "pickup_item", target = "power_fuse", title = "Взять предохранитель со стола", detail = "Клэр Морган, аварийная смена. Верхний шлюз держим вручную. Верни питание насосам." },
   { kind = "door_open", target = "maintenance_shutter", title = "Открыть дверь к резервному питанию", detail = "В щитовой спуститесь по лестнице за шкафами. Внизу откройте штору настенным изолятором." },
   { kind = "activate_target", target = "bus_reconnected", title = "Подключить резервное питание", detail = "За открытой дверью — робот. Пройдите к пульту на дальней стене и включите его." },
   { kind = "activate_target", target = "facility_power", title = "Восстановить питание", detail = "Вернитесь в комнату с электрощитами. Включите рубильник, который раньше был заблокирован." },

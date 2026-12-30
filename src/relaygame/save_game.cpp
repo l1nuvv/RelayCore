@@ -20,6 +20,47 @@ namespace RelayGame
 {
     namespace
     {
+        // Names changed in localized dialogue only. Preserve the exact historical
+        // map content fingerprints and previously discovered journal entries
+        // without relaxing validation of any other authored property.
+        constexpr std::string_view old_fuse_note =
+            "Предохранитель взят. На листе «Нижние галереи свободны. В. Сомова».";
+        constexpr std::string_view fuse_note =
+            "Предохранитель взят. На листе «Нижние галереи свободны. Клэр Морган».";
+        constexpr std::string_view old_shift_intro =
+            "Вера Сомова, аварийная смена. Верхний шлюз держим вручную. Верни питание насосам.";
+        constexpr std::string_view shift_intro =
+            "Клэр Морган, аварийная смена. Верхний шлюз держим вручную. Верни питание насосам.";
+        constexpr std::string_view old_shift_clue = "Внизу числится ещё один дежурный — Л. Рудин.";
+        constexpr std::string_view shift_clue = "Внизу числится ещё один дежурный — Томас Рид.";
+
+        auto fingerprint_identity_text(const RelayCore::EntitySpawnData& entity,
+                                       std::string_view key, std::string_view value) -> std::string_view
+        {
+            const auto is = [&](const char* property, std::string_view expected) {
+                const auto found = entity.properties.find(property);
+                return found != entity.properties.end() && found->second == expected;
+            };
+            if (entity.classname == "gameplay_entity" && key == "success_message")
+            {
+                if (is("targetname", "power_fuse") && value == fuse_note) return old_fuse_note;
+                if (is("targetname", "intake_key") && value == shift_clue) return old_shift_clue;
+            }
+            if (entity.classname == "mission_step" && key == "detail"
+                && is("target", "power_fuse") && value == shift_intro)
+                return old_shift_intro;
+            return value;
+        }
+
+        auto current_instruction_text(std::string_view id, std::string text) -> std::string
+        {
+            if (id == "power_restoration/power_fuse/pickup" && text == old_fuse_note)
+                return std::string{fuse_note};
+            if (id == "foundation_intake/intake_key/pickup" && text == old_shift_clue)
+                return std::string{shift_clue};
+            return text;
+        }
+
         template<typename T>
         auto required(const toml::table& table, const char* key) -> T
         {
@@ -136,7 +177,7 @@ namespace RelayGame
                         const auto label = (*item)["label"].value<std::string>();
                         const auto text = (*item)["text"].value<std::string>();
                         if (id && label && text)
-                            remember_instruction(save.instructions, {*id, *label, *text});
+                            remember_instruction(save.instructions, {*id, *label, current_instruction_text(*id, *text)});
                     }
             save.player.position = vector(table, "position");
             save.player.velocity = vector(table, "velocity");
@@ -350,7 +391,7 @@ namespace RelayGame
                     || (omit_audio_zone_stops && entity.classname == "audio_zone" && key == "stop_target"))
                     continue;
                 bytes(key);
-                bytes(value);
+                bytes(fingerprint_identity_text(entity, key, value));
             }
         }
         return hash;

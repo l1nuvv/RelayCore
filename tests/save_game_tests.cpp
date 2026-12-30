@@ -308,3 +308,47 @@ TEST_CASE("save compatibility follows geometry and entity properties")
     level.entities[0].properties["move_offset"] = "-2 0 0";
     CHECK(RelayGame::fingerprint_level(level) != door_fingerprint);
 }
+
+
+TEST_CASE("exact identity text updates preserve map compatibility and old journal clues")
+{
+    RelayCore::BlockoutLevel level;
+    level.entities = {
+        {.classname = "gameplay_entity", .properties = {
+            {"kind","pickup"}, {"targetname","power_fuse"},
+            {"success_message","Предохранитель взят. На листе «Нижние галереи свободны. В. Сомова»."}}},
+        {.classname = "mission_step", .properties = {
+            {"target","power_fuse"},
+            {"detail","Вера Сомова, аварийная смена. Верхний шлюз держим вручную. Верни питание насосам."}}},
+        {.classname = "gameplay_entity", .properties = {
+            {"kind","pickup"}, {"targetname","intake_key"},
+            {"success_message","Внизу числится ещё один дежурный — Л. Рудин."}}},
+    };
+    const auto previous = RelayGame::fingerprint_level(level);
+    level.entities[0].properties["success_message"] = "Предохранитель взят. На листе «Нижние галереи свободны. Клэр Морган».";
+    level.entities[1].properties["detail"] = "Клэр Морган, аварийная смена. Верхний шлюз держим вручную. Верни питание насосам.";
+    level.entities[2].properties["success_message"] = "Внизу числится ещё один дежурный — Томас Рид.";
+    CHECK(RelayGame::fingerprint_level(level) == previous);
+    level.entities[2].properties["targetname"] = "different_key";
+    CHECK(RelayGame::fingerprint_level(level) != previous);
+    level.entities[2].properties["targetname"] = "intake_key";
+    level.entities[2].properties["success_message"] = "Unrelated content change.";
+    CHECK(RelayGame::fingerprint_level(level) != previous);
+
+    RelayCore::test::ScopedTempDirectory directory;
+    const auto path = directory.path() / "progress.toml";
+    auto save = sample_save();
+    save.instructions = {
+        {"power_restoration/power_fuse/pickup","Предохранитель", "Предохранитель взят. На листе «Нижние галереи свободны. В. Сомова»."},
+        {"foundation_intake/intake_key/pickup","Ключ","Внизу числится ещё один дежурный — Л. Рудин."},
+        {"another/map/pickup","Запись","Внизу числится ещё один дежурный — Л. Рудин."},
+    };
+    RelayGame::write_saved_game(path, save);
+    const auto restored = RelayGame::load_saved_game(path);
+    REQUIRE(restored.instructions.size() == 3);
+    CHECK(restored.instructions[0].text.find("Клэр Морган") != std::string::npos);
+    CHECK(restored.instructions[1].text.find("Томас Рид") != std::string::npos);
+    CHECK(restored.instructions[2].text == save.instructions[2].text);
+    CHECK(restored.instructions[0].id == save.instructions[0].id);
+    CHECK(restored.world.mission.current_step == save.world.mission.current_step);
+}
