@@ -504,8 +504,7 @@ origin = [-10, -0.75, 12]
 color = [0.67, 0.77, 0.71]
 radius = 4.7
 intensity = 0.75
-fixture_width = 0.65
-fixture_depth = 0.16
+fixture_width = 0 # Lower basin fill light; no unsupported horizontal diffuser.
 
 [[entity]]
 classname = "render_light"
@@ -513,8 +512,7 @@ origin = [0, -0.75, 12]
 color = [0.67, 0.77, 0.71]
 radius = 4.7
 intensity = 0.75
-fixture_width = 0.65
-fixture_depth = 0.16
+fixture_width = 0 # Lower basin fill light; no unsupported horizontal diffuser.
 
 [[entity]]
 classname = "render_light"
@@ -522,8 +520,7 @@ origin = [10, -0.75, 12]
 color = [0.67, 0.77, 0.71]
 radius = 4.7
 intensity = 0.75
-fixture_width = 0.65
-fixture_depth = 0.16
+fixture_width = 0 # Lower basin fill light; no unsupported horizontal diffuser.
 
 [[entity]]
 classname = "render_light"
