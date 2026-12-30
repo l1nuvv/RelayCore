@@ -17,6 +17,8 @@
 #include "relaycore/render/vulkan_mesh_renderer.h"
 #include "relaycore/render/vulkan_swapchain.h"
 #include "relaycore/world/blockout_loader.h"
+#include "relaygame/level_session_builder.h"
+#include "relaygame/usable_interaction.h"
 #include "relaygame/world_scene_renderer.h"
 
 #include <algorithm>
@@ -3621,6 +3623,88 @@ namespace
         SDL_PumpEvents();
     }
 
+    void check_settling_water(
+        const VulkanDevice& device,
+        const RenderAuthoringConfig& authoring,
+        const CpuRgbaTextureData& atlas,
+        const std::filesystem::path& captures
+    )
+    {
+        const RelayCore::core::GameplayConfig gameplay;
+        auto session =
+            RelayGame::LevelSessionBuilder{gameplay}.build(RelayCore::core::asset_path("levels/foundation_settling.toml"
+            ));
+        const auto panel =
+            std::ranges::find(session.usables, "settling_choose_west", &RelayCore::gameplay::RuntimeUsable::name);
+        require(panel != session.usables.end(), "Settling transfer panel missing");
+        std::vector<std::string> inventory, activated, signaled;
+        require(
+            RelayGame::apply_usable_interaction(*panel, session.doors, session.usables, inventory, activated, signaled)
+                .primary_applied,
+            "Settling transfer did not start"
+        );
+        const auto actor = RelayCore::physics::make_player_aabb({0, .01F, 5.55F}, .3F, 1.8F);
+        for (int i = 0; i < 120; ++i)
+            static_cast<void>(RelayGame::update_hydraulic_doors(1.F / 120, actor, session.environment, session.doors));
+
+        StaticModelCache models;
+        RelayGame::WorldSceneRenderer scene;
+        const auto mode = ColorPipelineMode::hardware_srgb;
+        scene.initialize(RelayGame::build_prepared_world_scene_data(session.level, authoring, mode), models);
+        PerspectiveCamera camera{{.position = {0, 2.5F, 9.1F}, .target = {0, -2, 14.4F}}};
+        camera.set_viewport(width, height);
+        scene.prepare_render_queue(
+            camera,
+            1.F,
+            session.doors,
+            {},
+            session.usables,
+            -1,
+            {},
+            false,
+            activated,
+            {},
+            session.environment
+        );
+        const auto items = scene.render_items();
+        require(
+            std::ranges::count_if(
+                items,
+                [](const auto& item) {
+                    return item.water_agitation > .2F;
+                }
+            ) == 2,
+            "Only the donor and receiving basin should submit agitated water"
+        );
+        auto calm = std::vector<RenderItem>{items.begin(), items.end()};
+        for (auto& item : calm)
+            item.water_agitation = 0;
+
+        VulkanMeshRenderer renderer{
+            device,
+            RELAYCORE_TEST_SPIRV_DIRECTORY,
+            authoring,
+            atlas,
+            TextureEncoding::srgb,
+            RendererConfig{},
+            mode
+        };
+        renderer.set_scene_time(1.F);
+        renderer.set_local_lights(scene.local_lights());
+        renderer.set_reflection_probe(std::make_shared<ReflectionProbe>(
+            read_reflection_probe(RelayCore::core::asset_path("lighting/foundation_settling.rcreflection"))
+        ));
+        const auto still = renderer.render_image(calm, camera, width, height);
+        const auto flowing = renderer.render_image(items, camera, width, height);
+        save(still, captures / "settling-calm-vk.bmp");
+        save(flowing, captures / "settling-flowing-vk.bmp");
+        std::size_t changed = 0;
+        for (std::size_t i = 0; i < flowing.pixels.size(); i += 4)
+            changed += std::abs(int(flowing.pixels[i + 1]) - int(still.pixels[i + 1])) > 3;
+        std::cout << "settling_water_changed_pixels=" << changed << '\n';
+        require(changed > 200, "Delivered flow did not visibly change the water under the same light and camera");
+    }
+
     void check_world(
         VulkanMeshRenderer& renderer,
 
@@ -6441,6 +6525,7 @@ int main(int argc, char** argv)
     const bool shadow_cache = argc == 2 && std::string_view{argv[1]} == "--shadow-cache";
     const bool shadows_only = argc == 2 && std::string_view{argv[1]} == "--shadows-only";
     const bool light_selection_only = argc == 2 && std::string_view{argv[1]} == "--light-selection";
+    const bool settling_water_only = argc == 2 && std::string_view{argv[1]} == "--settling-water";
     const bool point_receiver_only = argc == 2 && std::string_view{argv[1]} == "--point-receiver-only";
     const bool color_baseline = argc == 2 && std::string_view{argv[1]} == "--color-baseline";
     const bool profiling = argc == 2 && std::string_view{argv[1]} == "--profile-views";
@@ -6478,7 +6563,7 @@ int main(int argc, char** argv)
         && !shotgun_only && !descriptors_only && !depth_only && !inputs_only && !effects_only && !effects_profile
         && !effects_analytic && !advanced_only && !advanced_profile && !temporal_only && !temporal_profile
         && !temporal_scene && !temporal_dynamic && !settings_profile && !light_selection_only && !culling_profile
-        && !culling_only)
+        && !culling_only && !settling_water_only)
         return 1;
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
@@ -6511,6 +6596,8 @@ int main(int argc, char** argv)
             check_scene_submission(device, authoring, atlas, captures, submission_profile);
         else if (light_selection_only)
             check_light_selection(device, authoring, atlas, captures);
+        else if (settling_water_only)
+            check_settling_water(device, authoring, atlas, captures);
         else if (advanced_only || advanced_profile)
             check_advanced_effects(device, authoring, atlas, captures, advanced_profile);
         else if (settings_profile)

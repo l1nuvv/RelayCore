@@ -703,9 +703,11 @@ TEST_CASE("hydraulic discharge is bounded and conservative at three tick rates")
                         );
                 CHECK(active->open_fraction == 0.F);
                 CHECK(RelayGame::read_water_transfer(transfer, session.doors).received_volume == 0.);
+                CHECK(source->water_agitation == 0.F);
                 // Save and compare a stationary step; the hydraulic rate is derived, not integrated twice.
                 static_cast<void>(RelayGame::update_hydraulic_doors(0, actor, session.environment, session.doors));
                 double previous = 0, peak = 0, peak_delivered = 0, largest_error = 0;
+                float peak_agitation = 0;
                 int done = -1, gate = -1;
                 for (int i = 0; i < hz * 6; ++i)
                 {
@@ -727,7 +729,11 @@ TEST_CASE("hydraulic discharge is bounded and conservative at three tick rates")
                         });
                         REQUIRE(effect != session.environment.end());
                         independent += basin.curve.volume_at(RelayGame::water_surface_height(*effect, session.doors));
+                        CHECK(
+                            effect->water_agitation == (basin.drive == receiver->drive ? source->water_agitation : 0.F)
+                        );
                     }
+                    peak_agitation = std::max(peak_agitation, source->water_agitation);
                     largest_error = std::max(largest_error, std::abs(independent - transfer.total_volume));
                     CHECK(largest_error < .002);
                     peak = std::max(peak, reading.flow);
@@ -755,6 +761,8 @@ TEST_CASE("hydraulic discharge is bounded and conservative at three tick rates")
                 CHECK(peak < 8.0);
                 CHECK(peak_delivered > 1.0);
                 CHECK(peak_delivered < 8.0);
+                CHECK(peak_agitation > .2F);
+                CHECK(source->water_agitation < peak_agitation * .1F);
                 const auto final = RelayGame::read_water_transfer(transfer, session.doors);
                 CHECK(final.received_volume == doctest::Approx(transfer.total_volume).epsilon(.00001));
                 CHECK(final.flow == 0);

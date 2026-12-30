@@ -619,7 +619,8 @@ namespace RelayGame
                             nullptr,
                             {},
                             false,
-                            true
+                            true,
+                            effect.water_agitation
                         );
                         record_render_draw(
                             RenderPass::Transparent,

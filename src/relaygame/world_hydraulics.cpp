@@ -260,7 +260,7 @@ namespace RelayGame
     auto update_hydraulic_doors(
         float dt,
         const RelayCore::physics::Aabb& actor,
-        std::span<const EnvironmentEffect> effects,
+        std::span<EnvironmentEffect> effects,
         std::vector<RuntimeDoor>& doors
     ) -> std::uint32_t
     {
@@ -305,6 +305,22 @@ namespace RelayGame
             const float speed = drained ? std::max(transfer.release_speed, access->move_speed) : access->move_speed;
             overrides[count++] = {configured->door_entity, std::min(cap, access->open_fraction + speed * dt)};
         }
-        return RelayCore::gameplay::update_doors(dt, actor, doors, std::span{overrides}.first(count));
+        const auto active = RelayCore::gameplay::update_doors(dt, actor, doors, std::span{overrides}.first(count));
+        // Use delivered volume so a stalled float cannot stir either surface.
+        const double delivered = selected && reading.flow > 0
+                                     ? read_water_transfer(transfer, doors).received_volume - reading.received_volume
+                                     : 0;
+        constexpr double full_agitation_flow = 5.0; // Cubic metres per hydraulic second.
+        const float agitation =
+            static_cast<float>(std::clamp(delivered / (dt * transfer.time_scale * full_agitation_flow), 0., 1.));
+        constexpr float response_per_second = 6.F;
+        const float blend = -std::expm1(-response_per_second * dt);
+        for (auto& effect : effects)
+            if (effect.kind == EnvironmentKind::WaterSurface)
+            {
+                const bool on_transfer = &effect == &*configured || (selected && effect.door_entity == selected->drive);
+                effect.water_agitation = std::lerp(effect.water_agitation, on_transfer ? agitation : 0.F, blend);
+            }
+        return active;
     }
 } // namespace RelayGame

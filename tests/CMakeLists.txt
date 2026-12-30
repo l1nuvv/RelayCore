@@ -383,6 +383,7 @@ add_test(NAME graphics.local_light_selection COMMAND relaycore_vulkan_mesh_tests
 add_test(NAME graphics.mesh_pipeline COMMAND relaycore_vulkan_mesh_tests --pipeline-only)
 add_test(NAME graphics.depth_formats COMMAND relaycore_vulkan_mesh_tests --depth-formats)
 add_test(NAME graphics.power_restoration_slice COMMAND relaycore_vulkan_mesh_tests --power-restoration-slice)
+add_test(NAME graphics.settling_water COMMAND relaycore_vulkan_mesh_tests --settling-water)
 add_test(NAME graphics.game_hud COMMAND relaycore_vulkan_mesh_tests --ui-only)
 add_test(NAME graphics.player_ui COMMAND relaycore_player_ui_graphics)
 add_test(NAME graphics.quality_presets COMMAND relaycore_player_ui_graphics --quality-presets)
@@ -431,7 +432,7 @@ add_test(NAME graphics.material_maps_reflections COMMAND relaycore_vulkan_mesh_t
 add_test(NAME graphics.emissive_maps COMMAND relaycore_vulkan_mesh_tests --emission)
 add_test(NAME graphics.shadow_cache COMMAND relaycore_vulkan_mesh_tests --shadow-cache)
 add_test(NAME graphics.point_shadow_receiver COMMAND relaycore_vulkan_mesh_tests --point-receiver-only)
-set_tests_properties(graphics.shadow_cache graphics.mesh_shaders graphics.mesh_shaders_fallback graphics.descriptor_indexing graphics.descriptor_indexing_fallback graphics.scene_culling_fallback graphics.scene_culling graphics.scene_submission graphics.local_light_selection graphics.advanced_effects graphics.advanced_effects_raster graphics.dynamic_resolution graphics.temporal_scene graphics.temporal graphics.temporal_raster graphics.visual_effects graphics.visual_effects_raster graphics.pass_inputs graphics.depth_formats graphics.msaa graphics.vulkan_mesh graphics.mesh_pipeline graphics.power_restoration_slice graphics.game_hud graphics.resource_preparation graphics.material_descriptors graphics.pistol_viewmodel graphics.shotgun_viewmodel graphics.vulkan_color_baseline graphics.hdr_pipeline graphics.irradiance_probes graphics.material_maps_reflections graphics.emissive_maps graphics.point_shadow_receiver PROPERTIES
+set_tests_properties(graphics.shadow_cache graphics.mesh_shaders graphics.mesh_shaders_fallback graphics.descriptor_indexing graphics.descriptor_indexing_fallback graphics.scene_culling_fallback graphics.scene_culling graphics.scene_submission graphics.local_light_selection graphics.advanced_effects graphics.advanced_effects_raster graphics.dynamic_resolution graphics.temporal_scene graphics.temporal graphics.temporal_raster graphics.visual_effects graphics.visual_effects_raster graphics.pass_inputs graphics.depth_formats graphics.msaa graphics.vulkan_mesh graphics.mesh_pipeline graphics.power_restoration_slice graphics.settling_water graphics.game_hud graphics.resource_preparation graphics.material_descriptors graphics.pistol_viewmodel graphics.shotgun_viewmodel graphics.vulkan_color_baseline graphics.hdr_pipeline graphics.irradiance_probes graphics.material_maps_reflections graphics.emissive_maps graphics.point_shadow_receiver PROPERTIES
     LABELS "integration;graphics"
     RUN_SERIAL TRUE
     SKIP_RETURN_CODE 77

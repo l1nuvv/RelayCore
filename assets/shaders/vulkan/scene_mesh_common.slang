@@ -8,6 +8,7 @@ struct DrawData
     float4 modelRow1;
     float4 modelRow2;
     // Bits 0..5: model color, transparent alpha, overlay, normal map, metallic/roughness, viewmodel.
+    // Bits 12..15: water agitation. Bits 16..31: material table index.
     uint flags;
     float cameraX;
     float cameraY;

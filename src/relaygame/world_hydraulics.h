@@ -76,7 +76,7 @@ namespace RelayGame
     [[nodiscard]] auto update_hydraulic_doors(
         float dt,
         const RelayCore::physics::Aabb& actor,
-        std::span<const EnvironmentEffect> effects,
+        std::span<EnvironmentEffect> effects,
         std::vector<RelayCore::gameplay::RuntimeDoor>& doors
     ) -> std::uint32_t;
 } // namespace RelayGame

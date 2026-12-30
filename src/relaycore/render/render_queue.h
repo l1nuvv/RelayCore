@@ -53,6 +53,7 @@ namespace RelayCore::render
         // Missing correspondence is rejected by temporal consumers, never inferred from draw order.
         std::optional<glm::mat4> previous_model_matrix;
         bool requires_scene_source = false;
+        float water_agitation = 0;
     };
 
     struct SpotLight {
@@ -90,7 +91,8 @@ namespace RelayCore::render
             const Texture2D* emissive_texture = nullptr,
             const glm::vec3 emissive_factor = glm::vec3{0},
             const bool casts_shadow = true,
-            const bool requires_scene_source = false
+            const bool requires_scene_source = false,
+            const float water_agitation = 0
         )
         {
             items_.push_back(RenderItem{
@@ -108,7 +110,8 @@ namespace RelayCore::render
                 .occlusion_strength = occlusion_strength,
                 .emissive_texture = emissive_texture,
                 .emissive_factor = emissive_factor,
-                .requires_scene_source = requires_scene_source
+                .requires_scene_source = requires_scene_source,
+                .water_agitation = water_agitation
             });
         }
 

@@ -3403,6 +3403,9 @@ namespace RelayCore::render
                     item.emissive_texture,
                     item.emissive_factor
                 ));
+                // Bits 12–15 carry the animated water normal strength below the material table index.
+                const auto water_agitation =
+                    static_cast<uint32_t>(std::clamp(item.water_agitation, 0.F, 1.F) * 15.F + .5F);
                 const uint32_t flags =
                     (item.diffuse_texture ? 1U : 0U) | (pass == RenderPass::Transparent ? 2U : 0U)
                     | (pass == RenderPass::Overlay ? 4U : 0U) | (item.normal_texture ? 8U : 0U)
@@ -3410,7 +3413,8 @@ namespace RelayCore::render
                     | (!inputs && !reflection_source && input_view == PassInputView::ao ? 128U : 0U)
                     | (!inputs && !reflection_source && input_view == PassInputView::reflection_confidence ? 256U : 0U)
                     | (!inputs && !reflection_source && input_view == PassInputView::ssgi ? 1024U : 0U)
-                    | (!inputs && !reflection_source && input_view == PassInputView::volume_transmittance ? 512U : 0U);
+                    | (!inputs && !reflection_source && input_view == PassInputView::volume_transmittance ? 512U : 0U)
+                    | (water_agitation << 12);
                 const auto mvp = ((renderer_config.taa_enabled && !viewmodel && pass == RenderPass::Opaque
                                    && item.previous_model_matrix)
                                       ? current_view_projection

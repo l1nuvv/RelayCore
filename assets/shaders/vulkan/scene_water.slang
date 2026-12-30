@@ -10,13 +10,14 @@ float2 water_wave_slope(float2 p, float2 direction, float wavelength, float ampl
     return direction * (amplitude*k*envelope*cos(k*dot(direction,p)-omega*time));
 }
 
-float3 water_normal(float2 p, float time)
+float3 water_normal(float2 p, float time, float agitation)
 {
     float footprint = max(length(ddx(p)), length(ddy(p)));
+    float chop = 1 + 3*agitation;
     float2 slope = water_wave_slope(p, float2(.94,.341174), 1.60, .013, time, footprint)
-                 + water_wave_slope(p, float2(-.52,.854166), .73, .0045, time, footprint)
-                 + water_wave_slope(p, float2(.28,-.96), .32, .0016, time, footprint)
-                 + water_wave_slope(p, float2(-.8,-.6), .14, .00042, time, footprint);
+                 + water_wave_slope(p, float2(-.52,.854166), .73, .0045*chop, time, footprint)
+                 + water_wave_slope(p, float2(.28,-.96), .32, .0016*chop, time, footprint)
+                 + water_wave_slope(p, float2(-.8,-.6), .14, .00042*chop, time, footprint);
     return normalize(float3(-slope.x,1,-slope.y));
 }
 
@@ -114,7 +115,8 @@ float4 water_radiance(Varying input)
     float3 position = input.worldPosition;
     float3 view = safe_normalize_vec3(float3(draw.cameraX,draw.cameraY,draw.cameraZ)-position,float3(0,1,0));
     bool above = view.y >= 0;
-    float3 normal = water_normal(position.xz,frame.viewportTimeDebug.z);
+    float agitation = float((draw.flags >> 12) & 15) / 15;
+    float3 normal = water_normal(position.xz,frame.viewportTimeDebug.z,agitation);
     if (!above) normal = -normal;
     float nv = saturate(dot(normal,view));
     float3 reflected = reflect(-view,normal);

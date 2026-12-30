@@ -281,6 +281,8 @@ namespace RelayGame
         for (auto& effect : effects)
             if (effect.kind == EnvironmentKind::Sparks)
                 effect.age = 0;
+            else if (effect.kind == EnvironmentKind::WaterSurface)
+                effect.water_agitation = 0;
     }
 
     auto fan_motor_pitch(const EnvironmentEffect& fan) noexcept -> float

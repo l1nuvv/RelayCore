@@ -66,6 +66,7 @@ namespace RelayGame
         float water_depth = 0;
         float water_travel = 0;
         float water_bottom = 0;
+        float water_agitation = 0;
         std::vector<int> water_transfer_drives{};
         std::optional<WaterHydraulics> hydraulic{};
     };
