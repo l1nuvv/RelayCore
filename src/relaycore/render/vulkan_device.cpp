@@ -187,15 +187,20 @@ namespace RelayCore::render
 #endif
 
         vkb::InstanceBuilder builder{vkGetInstanceProcAddr};
-        for (const auto extension :
-             {VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME, VK_KHR_SURFACE_MAINTENANCE_1_EXTENSION_NAME})
-        {
-            if (!system.is_extension_available(extension))
-                throw std::runtime_error(
-                    std::string("Vulkan presentation requires ") + extension + "; update the Vulkan driver/loader"
-                );
-            builder.enable_extension(extension);
-        }
+        // KHR is the promotion of the EXT maintenance1 contract without functional changes.
+        // Match the corresponding instance and device namespaces; never invent support.
+        const bool surface_khr = system.is_extension_available(VK_KHR_SURFACE_MAINTENANCE_1_EXTENSION_NAME);
+        const bool surface_ext = system.is_extension_available(VK_EXT_SURFACE_MAINTENANCE_1_EXTENSION_NAME);
+        if (!system.is_extension_available(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME)
+            || (!surface_khr && !surface_ext))
+            throw std::runtime_error(
+                "Vulkan presentation requires VK_KHR_get_surface_capabilities2 and KHR or EXT surface_maintenance1"
+            );
+        builder.enable_extension(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
+        if (surface_khr)
+            builder.enable_extension(VK_KHR_SURFACE_MAINTENANCE_1_EXTENSION_NAME);
+        if (surface_ext)
+            builder.enable_extension(VK_EXT_SURFACE_MAINTENANCE_1_EXTENSION_NAME);
         builder.set_app_name("RelayCore")
             .set_engine_name("RelayCore")
             .require_api_version(kVulkanApiVersion)
@@ -227,19 +232,33 @@ namespace RelayCore::render
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_KHR,
             .swapchainMaintenance1 = VK_TRUE,
         };
-        vkb::PhysicalDeviceSelector selector{state_->instance, state_->surface};
-        auto physical = require_bootstrap(
-            selector.set_minimum_version(1, 4)
+        static_assert(
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_KHR
+            == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT
+        );
+        const auto select = [&](const char* extension) {
+            vkb::PhysicalDeviceSelector selector{state_->instance, state_->surface};
+            return selector.set_minimum_version(1, 4)
                 .add_required_extension(VK_KHR_SWAPCHAIN_EXTENSION_NAME)
-                .add_required_extension(VK_KHR_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME)
+                .add_required_extension(extension)
                 .add_required_extension_features(maintenance)
                 .set_required_features_12(features12)
                 .set_required_features_13(features13)
-                .select(),
+                .select();
+        };
+        constexpr std::string_view required =
             "No suitable Vulkan GPU: require API 1.4, dynamicRendering, synchronization2, timelineSemaphore, "
-            "VK_KHR_swapchain, VK_KHR_swapchain_maintenance1 (swapchainMaintenance1) and graphics/present "
-            "queues for the SDL surface"
-        );
+            "VK_KHR_swapchain, KHR or EXT swapchain_maintenance1 (swapchainMaintenance1) and graphics/present "
+            "queues for the SDL surface";
+        auto physical = [&] {
+            if (surface_khr)
+            {
+                auto selected = select(VK_KHR_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME);
+                if (selected || !surface_ext)
+                    return require_bootstrap(std::move(selected), required);
+            }
+            return require_bootstrap(select(VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME), required);
+        }();
         const bool anisotropy = physical.enable_features_if_present({.samplerAnisotropy = VK_TRUE});
         const bool memory_budget = physical.enable_extension_if_present(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
         VkPhysicalDeviceVulkan12Features indexing{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
