@@ -365,6 +365,7 @@ namespace RelayGame
     static constexpr std::uint64_t pump_with_gallery = 185008214727115226ULL;
     static constexpr std::uint64_t pump_with_priming = 1474642022333991540ULL;
     static constexpr std::uint64_t pump_with_screen = 3996587296208963089ULL;
+    static constexpr std::uint64_t pump_with_settling_exit = 8214607868891669364ULL;
 
     // Exact pairs only. A subsequent edit to either layout must be reviewed separately.
     static constexpr struct {
@@ -389,6 +390,10 @@ namespace RelayGame
         {pump_with_campaign, pump_with_screen},
         {pump_with_gallery, pump_with_screen},
         {pump_with_priming, pump_with_screen},
+        {pump_before_campaign, pump_with_settling_exit},
+        {pump_with_campaign, pump_with_settling_exit},
+        {pump_with_gallery, pump_with_settling_exit},
+        {pump_with_priming, pump_with_settling_exit},
         {17864894255063530332ULL, 16514163584248020625ULL}, // Relay
         {6779909512412172717ULL, 6164626893101828113ULL},   // Transfer
         {17421471189822303845ULL, 7444029618031370344ULL},  // Cooling
@@ -406,6 +411,7 @@ namespace RelayGame
             }))
             return LevelMatch::CampaignLayout;
         if (current == expected
+            || (current == pump_with_settling_exit && expected == pump_with_screen)
             || (current == containment_after_encounter_pass && expected == containment_before_encounter_pass)
             || (current == containment_with_service_entrance
                 && (expected == containment_before_encounter_pass || expected == containment_after_encounter_pass)))
@@ -462,7 +468,7 @@ namespace RelayGame
         const bool from_gallery = save.level_fingerprint == pump_with_gallery;
         const bool from_priming = save.level_fingerprint == pump_with_priming;
         const auto current = fingerprint_level(level);
-        const bool to_screen = current == pump_with_screen;
+        const bool to_screen = current == pump_with_screen || current == pump_with_settling_exit;
         if ((!from_gallery && !from_priming && save.level_fingerprint != pump_before_campaign
              && save.level_fingerprint != pump_with_campaign)
             || (current != pump_with_priming && !to_screen) || (from_priming && !to_screen))

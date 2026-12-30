@@ -322,7 +322,7 @@ mark = "02"
 [[entity]]
 classname = "mission_settings"
 completion_title = "Оба сектора восстановлены"
-completion_detail = "Насосы работают. За служебным выходом начинается мастерская реле."
+completion_detail = "Насосы работают. За служебным выходом начинается отстойник."
 
 [[entity]]
 classname = "episode_end"
@@ -335,7 +335,7 @@ close_door = "pump_door"
 classname = "level_exit"
 origin = [0,0.01,10.55]
 size = [2.2,2.5,0.7]
-next_map = "levels/bench_relay.toml"
+next_map = "levels/foundation_settling.toml"
 next_entry = "campaign_arrival"
 requires_completion = true
 
@@ -548,4 +548,11 @@ boxes = [
 classname = "render_light"
 entries = [
   { origin = [6.11,3.25,3.55], color = [0.50,0.85,0.57], radius = 0.8, intensity = 0.35, required_target = "pump_screen" },
+]
+
+
+[[entity_group]]
+classname = "level_entry"
+entries = [
+  { targetname = "settling_return", origin = [0,0.01,9.0], angles = [180,0,0] },
 ]

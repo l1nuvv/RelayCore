@@ -471,6 +471,7 @@ namespace RelayCore::gameplay
             door.blocks_when_closed = descriptor_parse_bool_property(entity, "blocks_when_closed", true);
             door.moving_platform = descriptor_parse_bool_property(entity, "moving_platform", false);
             door.activation_policy = parse_activation_policy(entity);
+            door.automatic_use = descriptor_parse_bool_property(entity, "automatic_use", true);
             descriptors.doors.push_back(std::move(door));
         }
 
@@ -507,6 +508,9 @@ namespace RelayCore::gameplay
                 );
                 usable.locked = descriptor_parse_bool_property(entity, "starts_locked", false)
                                 || descriptor_parse_bool_property(entity, "locked", false);
+                std::istringstream links{descriptor_property_or(entity, "chain_targets", std::string{})};
+                for (std::string target; links >> target;)
+                    usable.chain_targets.push_back(std::move(target));
                 usable.single_use = kind == DescriptorEntityKind::Pickup
                                     || descriptor_parse_bool_property(entity, "single_use", false)
                                     || descriptor_parse_bool_property(entity, "once", false);
@@ -659,7 +663,7 @@ namespace RelayCore::gameplay
                 std::ranges::any_of(descriptors.usables, [&door](const UsableDesc& usable) {
                     return usable.target == door.name;
                 });
-            if (has_explicit_usable)
+            if (has_explicit_usable || !door.automatic_use)
             {
                 continue;
             }

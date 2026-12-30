@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -206,7 +207,8 @@ namespace RelayCore::detail
                     "Entity " + format_entity_label(entity, entity_index) + " is a pickup and may not start locked"
                 );
             }
-            if (is_trigger && (has_non_empty_property("chain_target") || has_non_empty_property("on_activate_target")))
+            if (is_trigger && (has_non_empty_property("chain_target") || has_non_empty_property("on_activate_target")
+                               || has_non_empty_property("chain_targets")))
             {
                 throw std::runtime_error(
                     "Entity " + format_entity_label(entity, entity_index)
@@ -589,6 +591,25 @@ namespace RelayCore::detail
                         "Entity " + format_entity_label(entity, entity_index) + " references chain_target '"
                         + *chain_target + "', but that targetname is neither a door nor a signal receiver"
                     );
+                }
+            }
+
+            if (const std::string* links = find_entity_property(entity, "chain_targets"); links != nullptr)
+            {
+                std::unordered_set<std::string> unique;
+                if (chain_target && !chain_target->empty())
+                    unique.insert(*chain_target);
+                std::istringstream targets{*links};
+                for (std::string name; targets >> name;)
+                {
+                    if (!unique.insert(name).second)
+                        throw std::runtime_error("Entity " + format_entity_label(entity, entity_index)
+                                                 + " has duplicate chain target '" + name + "'");
+                    const auto found = target_name_kinds.find(name);
+                    if (found == target_name_kinds.end()
+                        || (found->second != "door" && !signal_receiver_names.contains(name)))
+                        throw std::runtime_error("Entity " + format_entity_label(entity, entity_index)
+                                                 + " references invalid chain_targets receiver '" + name + "'");
                 }
             }
 

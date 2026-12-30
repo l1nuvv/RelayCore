@@ -146,6 +146,12 @@ namespace RelayGame
             event.source_label = usable.label;
             event.target = usable.target;
             event.chain_target = usable.chain_target;
+            for (const auto& target : usable.chain_targets)
+            {
+                if (!event.chain_target.empty())
+                    event.chain_target += " ";
+                event.chain_target += target;
+            }
             event.item_id = usable.item_id;
             return event;
         }
@@ -230,6 +236,12 @@ namespace RelayGame
                 event.chain_applied = signal_target(usable.chain_target, doors, usables);
                 record_signaled_target(usable.chain_target, event.chain_applied, signaled_target_ids);
             }
+            for (const auto& target : usable.chain_targets)
+            {
+                const bool applied = signal_target(target, doors, usables);
+                event.chain_applied |= applied;
+                record_signaled_target(target, applied, signaled_target_ids);
+            }
             return event;
         }
 
@@ -258,6 +270,12 @@ namespace RelayGame
         {
             event.chain_applied = signal_target(usable.chain_target, doors, usables);
             record_signaled_target(usable.chain_target, event.chain_applied, signaled_target_ids);
+        }
+        for (const auto& target : usable.chain_targets)
+        {
+            const bool applied = signal_target(target, doors, usables);
+            event.chain_applied |= applied;
+            record_signaled_target(target, applied, signaled_target_ids);
         }
         if (usable.single_use)
         {

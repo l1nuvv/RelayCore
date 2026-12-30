@@ -512,6 +512,11 @@ namespace RelayGame
                     resolve_signal_target_handles(usables[index].chain_target, doors, usables, *this)
                 );
             }
+            for (const auto& target : usables[index].chain_targets)
+                append_binding(
+                    *handle, RuntimeBindingKind::ChainTarget, target,
+                    resolve_signal_target_handles(target, doors, usables, *this)
+                );
         }
 
         signature_ = 14695981039346656037ULL;

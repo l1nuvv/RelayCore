@@ -383,6 +383,22 @@ namespace RelayCore::detail
                 continue;
             }
 
+            if (key == "chain_targets")
+            {
+                std::istringstream inputs{value};
+                std::string transformed_list;
+                for (std::string target; inputs >> target;)
+                {
+                    if (!transformed_list.empty())
+                        transformed_list += " ";
+                    if (names.targetnames.contains(target))
+                        transformed_list += prefix;
+                    transformed_list += target;
+                }
+                value = std::move(transformed_list);
+                continue;
+            }
+
             const bool declaration = key == "targetname" || key == "item_id";
             const bool local_reference = (key == "target" || key == "required_item")
                                          && (names.targetnames.contains(value) || names.item_ids.contains(value));

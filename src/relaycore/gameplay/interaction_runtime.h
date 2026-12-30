@@ -122,6 +122,7 @@ namespace RelayCore::gameplay
         UsableFeedbackStyle feedback_style = UsableFeedbackStyle::None;
         float feedback_remaining_seconds = 0.0F;
         float feedback_total_seconds = 0.0F;
+        std::vector<std::string> chain_targets{};
     };
 
     struct InteractionQueryResult {

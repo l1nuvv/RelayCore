@@ -61,6 +61,7 @@ namespace RelayCore::gameplay
         bool blocks_when_closed = true;
         bool moving_platform = false;
         DoorActivationPolicy activation_policy = DoorActivationPolicy::Toggle;
+        bool automatic_use = true;
     };
 
     struct TriggerDesc {
@@ -100,6 +101,7 @@ namespace RelayCore::gameplay
         UsableSignalAction signal_action = UsableSignalAction::None;
         physics::Aabb visual_bounds{};
         bool has_visual_bounds = false;
+        std::vector<std::string> chain_targets{};
     };
 
     struct InteractionDescriptorSet {

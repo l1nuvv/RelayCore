@@ -59,6 +59,7 @@ namespace RelayCore::gameplay
             usable.label = descriptor.label;
             usable.target = descriptor.target;
             usable.chain_target = descriptor.chain_target;
+            usable.chain_targets = descriptor.chain_targets;
             usable.item_id = descriptor.item_id;
             usable.item_name = descriptor.item_name;
             usable.required_item = descriptor.required_item;

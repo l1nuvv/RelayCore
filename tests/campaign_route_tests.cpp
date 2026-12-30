@@ -1,4 +1,7 @@
 #include "relaycore/core/paths.h"
+#include "relaycore/physics/physics_world.h"
+#include "relaygame/usable_interaction.h"
+#include "relaygame/world_environment.h"
 #include "relaycore/physics/collision.h"
 #include "relaygame/game_world_runtime.h"
 #include "relaygame/mission_runtime.h"
@@ -10,7 +13,7 @@
 #include "scoped_temp_directory.h"
 #include "scoped_test_logger.h"
 
-TEST_CASE("campaign route gates seven forward transitions and preserves eight map snapshots")
+TEST_CASE("campaign route gates eight forward transitions and preserves nine map snapshots")
 {
     RelayCore::test::ScopedTempDirectory temp;
     RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
@@ -20,6 +23,7 @@ TEST_CASE("campaign route gates seven forward transitions and preserves eight ma
         "power_restoration",
         "foundation_intake",
         "foundation_pump",
+        "foundation_settling",
         "bench_relay",
         "pressure_transfer",
         "cooling_loop",
@@ -320,4 +324,152 @@ TEST_CASE("pre-airlock B17 saves retain the isolator, mission and visited worksh
     CHECK(moved.world.doors.back().state == RelayCore::gameplay::DoorState::Closed);
     ++early_office.world.registry_signature;
     CHECK_THROWS(runtime.restore_saved_game(early_office));
+}
+
+TEST_CASE("settling well permits both return bowls and keeps the selected route after Continue")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const RelayCore::core::EngineConfig config;
+    const RelayGame::LevelSessionBuilder builder{config.gameplay};
+    const auto pump_map = RelayCore::core::asset_path("levels/foundation_pump.toml");
+    const auto pump = builder.build(pump_map);
+    const auto destination = std::ranges::find(pump.exits, true, &RelayGame::LevelExit::requires_completion);
+    REQUIRE(destination != pump.exits.end());
+    auto session = builder.build_at_entry(destination->destination, destination->entry);
+    REQUIRE(session.level_path.filename() == "foundation_settling.toml");
+    REQUIRE(session.authoring_warnings.empty());
+    REQUIRE(session.usables.size() == 5);
+    auto feet = session.spawn_position;
+    RelayCore::physics::PhysicsWorld collision{session.world_colliders};
+    RelayGame::MissionRuntime mission;
+    mission.reset(session.mission_definition);
+    std::vector<std::string> inventory{"service_key"}, activated, signaled;
+    std::vector<RelayCore::physics::WorldCollider> dynamic;
+    RelayCore::gameplay::PlayerCombatState player;
+    std::uint64_t ticks = 0;
+    const auto world = [&] {
+        RelayCore::gameplay::collect_blocking_doors(session.doors, dynamic);
+        return RelayCore::physics::WorldQuery{collision, dynamic};
+    };
+    const auto tick = [&] {
+        const auto bounds = RelayCore::physics::make_player_aabb(feet, .3F, 1.8F);
+        static_cast<void>(RelayCore::gameplay::update_doors(1.F / 120, bounds, session.doors));
+        mission.update(bounds, session.doors, inventory, activated, signaled);
+        ++ticks;
+    };
+    const auto settle = [&] { for (int i=0; i<510; ++i) tick(); };
+    const auto walk = [&](glm::vec3 destination) {
+        for (int i=0; i<3000 && glm::distance(feet,destination)>.065F; ++i)
+        {
+            auto delta=destination-feet;delta.y=0;
+            const auto v=glm::length(delta)>.01F?glm::normalize(delta)*3.F:glm::vec3{};
+            feet=RelayCore::physics::move_and_collide(world(),feet,v-glm::vec3{0,1,0},1.F/120,{},true).position;
+            tick();
+        }
+        CAPTURE(feet.x); CAPTURE(feet.y); CAPTURE(feet.z);
+        CAPTURE(destination.x); CAPTURE(destination.y); CAPTURE(destination.z);
+        REQUIRE(glm::distance(feet,destination)<.075F);
+        REQUIRE(RelayCore::physics::probe_ground(world(),feet,{}));
+    };
+    const auto operate = [&](std::string_view name, bool focus=true) {
+        auto found=std::ranges::find(session.usables,name,&RelayCore::gameplay::RuntimeUsable::name);
+        REQUIRE(found!=session.usables.end());
+        if (focus)
+        {
+            const auto eye=feet+glm::vec3{0,1.65F,0};
+            const auto hit=RelayCore::gameplay::find_focused_usable(
+                eye,glm::normalize(found->origin-eye),session.usables,2.25F,.75F,world());
+            CAPTURE(name);
+            REQUIRE(hit.usable_index==found-session.usables.begin());
+        }
+        const auto result=RelayGame::apply_usable_interaction(
+            *found,session.doors,session.usables,inventory,activated,signaled);
+        tick();
+        return result.kind;
+    };
+    const auto door = [&](std::string_view name) -> const RelayCore::gameplay::RuntimeDoor& {
+        auto found=std::ranges::find(session.doors,name,&RelayCore::gameplay::RuntimeDoor::name);
+        REQUIRE(found!=session.doors.end());
+        return *found;
+    };
+    const auto capture = [&] {
+        RelayGame::SavedGame saved;
+        saved.world=RelayGame::capture_runtime_level_snapshot(
+            session.level_path.string(),session.runtime_registry,session.doors,session.triggers,session.usables,
+            session.combat.turrets,inventory,activated,signaled,player,mission,ticks);
+        saved.player.position=feet; saved.player.grounded=true;
+        saved.level_entry=session.level_entry;saved.level_fingerprint=RelayGame::fingerprint_level(session.level);
+        return saved;
+    };
+    using Outcome=RelayCore::gameplay::UseInteractionOutcome;
+    REQUIRE(operate("settling_winch",false)==Outcome::Locked);
+    walk({-5.7F,.01F,3});
+    REQUIRE(operate("settling_measure_east")==Outcome::ActivatedTarget);settle();
+    CHECK(door("settling_measure_float").open_fraction==1.F);
+    walk({-10.74F,.01F,3});
+    REQUIRE(operate("settling_measure_west")==Outcome::ActivatedTarget);settle();
+    CHECK(door("settling_measure_float").open_fraction==0.F);
+    walk({-11.33F,.01F,3});walk({-11.33F,.01F,5.55F});walk({0,.01F,5.55F});
+    float side=-1;
+    SUBCASE("west return") {}
+    SUBCASE("east return") {side=1;}
+    const std::string chosen=side<0?"east":"west", dry=side<0?"west":"east";
+    walk({-side*6.F,.01F,5.55F});walk({-side*6.F,.01F,7.42F});
+    REQUIRE(operate("settling_choose_"+chosen)==Outcome::ActivatedTarget);
+    for(int i=0;i<45;++i)tick();
+    REQUIRE(door("settling_drain").open_fraction>0.F);
+    REQUIRE(door("settling_drain").open_fraction<1.F);
+    const auto midway=capture();
+    auto checkpoint=temp.path()/"settling-partial.toml";
+    RelayGame::write_saved_game(checkpoint,midway);
+    RelayGame::GameWorldRuntime resumed;
+    resumed.load_level_session(config,builder.build_for_continue(midway));
+    REQUIRE_NOTHROW(resumed.restore_saved_game(RelayGame::load_saved_game(checkpoint)));
+    const auto restored_drive=std::ranges::find(resumed.doors(),"settling_drain",&RelayCore::gameplay::RuntimeDoor::name);
+    REQUIRE(restored_drive!=resumed.doors().end());
+    CHECK(restored_drive->open_fraction==doctest::Approx(door("settling_drain").open_fraction));
+    const auto restored_other=std::ranges::find(resumed.usables(),"settling_choose_"+dry,&RelayCore::gameplay::RuntimeUsable::name);
+    REQUIRE(restored_other!=resumed.usables().end()); CHECK(restored_other->locked);
+    settle();
+    CHECK(door("settling_"+chosen+"_lower_gate").open_fraction==1.F);
+    CHECK(door("settling_"+chosen+"_upper_gate").open_fraction==1.F);
+    CHECK(door("settling_"+dry+"_lower_gate").open_fraction==0.F);
+    REQUIRE(operate("settling_choose_"+dry,false)==Outcome::Locked);
+    walk({-side*6.F,.01F,5.55F});walk({-3.75F,.01F,5.55F});
+    walk({-3.75F,-3.59F,14.15F});walk({-3.75F,-3.59F,13.85F});walk({0,-3.59F,13.85F});
+    REQUIRE(operate("settling_winch")==Outcome::ActivatedTarget);settle();
+    CHECK(door("settling_grille").open_fraction==1.F);
+    walk({side*2.F,-3.59F,13.85F});walk({side*2.F,-3.59F,17.1F});walk({0,-3.59F,17.1F});
+    walk({0,-3.59F,22.2F});
+    REQUIRE_FALSE(mission.completed());
+    walk({0,-3.59F,17.1F});
+    CHECK(world().raycast({0,-1.94F,17.1F},{-side,0,0},7.8F).has_value());
+    walk({side*7.95F,-3.59F,17.1F});walk({side*7.95F,-3.59F,12.35F});
+    walk({side*10.F,-3.59F,12.35F});walk({side*10.F,.01F,21.F});walk({0,.01F,24.F});
+    REQUIRE(mission.completed());
+    walk({0,.01F,30.55F});
+    const auto forward=std::ranges::find(session.exits,true,&RelayGame::LevelExit::requires_completion);
+    REQUIRE(forward!=session.exits.end());CHECK(forward->destination.filename()=="bench_relay.toml");
+    const auto back=std::ranges::find(session.exits,false,&RelayGame::LevelExit::requires_completion);
+    REQUIRE(back!=session.exits.end()); CHECK(back->destination==pump_map);CHECK(back->entry=="settling_return");
+    RelayGame::GameWorldRuntime departed_pump;
+    departed_pump.load_level_session(config,pump);
+    auto parked=departed_pump.capture_saved_game(60,true);
+    parked.level_fingerprint=3996587296208963089ULL;
+    parked.world.activated_target_ids={"pump_i_inlet","pump_i_primed"};
+    parked.world.inventory_item_ids={"service_key"};
+    parked.world.doors.back().state=RelayCore::gameplay::DoorState::Open;
+    parked.world.doors.back().open_fraction=1.F;
+    parked.world.usables.back().consumed=true;
+    RelayGame::GameWorldRuntime returned;
+    returned.load_level_session(config,builder.build_at_entry(back->destination,back->entry));
+    const auto arrival=returned.capture_saved_game(0,false);
+    parked.player=arrival.player;parked.level_entry=arrival.level_entry;
+    REQUIRE_NOTHROW(returned.restore_saved_game(parked));
+    const auto original=returned.capture_saved_game(0,false);
+    CHECK(original.world.inventory_item_ids==parked.world.inventory_item_ids);
+    CHECK(original.world.activated_target_ids==parked.world.activated_target_ids);
+    CHECK(original.world.doors.back().open_fraction==1.F);
+    CHECK(original.world.usables.back().consumed);
 }
