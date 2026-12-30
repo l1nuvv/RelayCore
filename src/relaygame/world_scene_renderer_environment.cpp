@@ -523,26 +523,40 @@ namespace RelayGame
                 case EnvironmentKind::Dial:
                     dial_finish_.submit(render_queue_, dial_case_, model);
                     record_render_draw(RenderPass::Opaque, static_cast<std::uint32_t>(dial_case_.index_count() / 3));
-                    draw(dial_needle_, glm::rotate(model, glm::radians(210.F - 240.F * effect.strength), {0, 0, 1}));
+                    draw(
+                        dial_needle_,
+                        glm::rotate(
+                            model,
+                            glm::radians(210.F - 240.F * glm::smoothstep(0.F, 1.F, effect.strength)),
+                            {0, 0, 1}
+                        )
+                    );
                     break;
                 case EnvironmentKind::FilterVessel:
                     draw(filter_vessel_, model);
                     break;
                 case EnvironmentKind::Lever:
-                    draw(lever_, glm::rotate(model, glm::radians(48.F - 96.F * effect.strength), {1, 0, 0}));
+                    draw(
+                        lever_,
+                        glm::rotate(
+                            model,
+                            glm::radians(48.F - 96.F * glm::smoothstep(0.F, 1.F, effect.strength)),
+                            {1, 0, 0}
+                        )
+                    );
                     break;
                 case EnvironmentKind::Handwheel:
                     wheel_finish_.submit(
                         render_queue_,
                         handwheel_,
-                        glm::rotate(model, glm::radians(-135.F * effect.strength), {0, 0, 1})
+                        glm::rotate(model, glm::radians(-135.F * glm::smoothstep(0.F, 1.F, effect.strength)), {0, 0, 1})
                     );
                     record_render_draw(RenderPass::Opaque, static_cast<std::uint32_t>(handwheel_.index_count() / 3));
                     break;
                 case EnvironmentKind::Damper:
                 case EnvironmentKind::DoorLouvers:
                 {
-                    float travel = effect.strength;
+                    float travel = glm::smoothstep(0.F, 1.F, effect.strength);
                     if (effect.kind == EnvironmentKind::DoorLouvers)
                     {
                         const auto door = std::ranges::find(

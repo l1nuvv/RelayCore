@@ -666,10 +666,11 @@ TEST_CASE("power restoration corridor edges keep the player grounded")
     for (const auto& solid : session.level.solids)
         blockers.push_back({solid.mins, solid.maxs});
 
-    for (const glm::vec2 point : {glm::vec2{13.0F, 27.0F}, glm::vec2{9.72F, -0.99F}})
+    // The cable basement stair now crosses the former reserve corridor.
+    for (const glm::vec3 support : {glm::vec3{13.F, -2.1F, 27.F}, glm::vec3{9.72F, 0.F, -.99F}})
     {
         RelayCore::physics::PlayerMotionState state{};
-        state.position = {point.x, 0.01F, point.y};
+        state.position = {support.x, 0.01F, support.z};
         for (int frame = 0; frame < 120; ++frame)
             RelayCore::physics::update_grounded(
                 state,
@@ -679,10 +680,10 @@ TEST_CASE("power restoration corridor edges keep the player grounded")
                 RelayCore::test::WorldQueryFixture{blockers},
                 {}
             );
-        CAPTURE(point.x);
-        CAPTURE(point.y);
+        CAPTURE(support.x);
+        CAPTURE(support.z);
         CHECK(state.grounded);
-        CHECK(state.position.y >= -0.001F);
+        CHECK(std::abs(state.position.y - support.y) < .005F);
     }
 }
 

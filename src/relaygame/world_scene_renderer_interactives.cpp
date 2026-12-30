@@ -642,19 +642,36 @@ namespace RelayGame
                     const auto tilt = [&](float degrees) {
                         return glm::rotate(handle, glm::radians(degrees), {1, 0, 0});
                     };
+                    const bool engaged = usable.consumed || usable.latched_on;
+                    const float t = feedback && usable.feedback_total_seconds > 0
+                                        ? glm::clamp(
+                                              1.F - usable.feedback_remaining_seconds / usable.feedback_total_seconds,
+                                              0.F,
+                                              1.F
+                                          )
+                                        : 1.F;
+                    // The linkage reaches its detent before the contact spring settles.
+                    const float travel =
+                        glm::smoothstep(0.F, .78F, t)
+                        + .035F * glm::smoothstep(.62F, .78F, t) * (1.F - glm::smoothstep(.78F, 1.F, t));
+                    const float stroke = warning ? 0.F : 1.F - travel;
+                    const float position = engaged ? 1.F - stroke : stroke;
+                    const float press = glm::smoothstep(0.F, .25F, t) * (1.F - glm::smoothstep(.46F, .94F, t));
                     if (presentation == P::Bridge)
                     {
                         const auto drive =
                             std::ranges::find(doors, usable.target, &RelayCore::gameplay::RuntimeDoor::name);
-                        const float travel = drive == doors.end() ? (success ? 1.F : 0.F) : drive->open_fraction;
-                        handle = tilt(glm::mix(-36.F, 36.F, travel));
+                        const float deck = drive == doors.end() ? (engaged ? 1.F : 0.F) : drive->open_fraction;
+                        handle = tilt(glm::mix(-36.F, 36.F, deck));
                     } else if (presentation == P::Breaker)
-                        handle = tilt(success ? 0.F : 56.F);
+                        handle = tilt(56.F * (1.F - position));
                     else if (presentation == P::Rotary)
-                        handle = glm::rotate(handle, glm::radians(success ? -60.F : 60.F), {0, 0, 1});
+                        handle = glm::rotate(handle, glm::radians(60.F - 120.F * position), {0, 0, 1});
                     else if (presentation == P::Rocker)
-                        handle = tilt(feedback ? 17.F : -17.F);
-                    else if (success && (presentation == P::Starter || presentation == P::Emergency))
+                        handle = tilt(-17.F + (warning ? 7.F : 34.F) * press);
+                    else if (presentation == P::Starter)
+                        handle = glm::translate(handle, {0, 0, (warning ? -.02F : -.068F) * press});
+                    else if (presentation == P::Emergency && success)
                         handle = glm::translate(handle, {0, 0, -.068F});
                     const auto submit =
                         [&](const auto& mesh, const glm::mat4& transform, const EquipmentFinish* finish = nullptr) {

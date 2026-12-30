@@ -2236,6 +2236,26 @@ int main(int argc, char** argv)
             (void) render("upper-turret.bmp", {8.2F, 1.62F, 29.6F}, {7.2F, 1.1F, 32.65F}, combat.turrets);
             (void) render("lower-turret.bmp", {1.1F, -1.97F, 32.7F}, {4.1F, -2.4F, 31.25F}, combat.turrets);
             inspect("idle");
+            const auto capture_control = [&](const char* name, glm::vec3 eye, glm::vec3 aim) {
+                const auto panel = std::ranges::find(usables, name, &RelayCore::gameplay::RuntimeUsable::name);
+                if (panel == usables.end())
+                    throw std::runtime_error(std::string{"Missing control: "} + name);
+                const auto initial = *panel;
+                panel->locked = false;
+                panel->feedback_style = RelayCore::gameplay::UsableFeedbackStyle::Success;
+                panel->feedback_total_seconds = .34F;
+                panel->latched_on = true;
+                for (int frame : {0, 4, 8, 12, 16, 20})
+                {
+                    panel->feedback_remaining_seconds = .34F * (1.F - frame / 20.F);
+                    (void) render((std::string{name} + "-" + std::to_string(frame) + ".bmp").c_str(), eye, aim);
+                }
+                *panel = initial;
+            };
+            capture_control("power_breaker", {14.3F, 1.56F, 20.32F}, {14.3F, 1.6F, 21.76F});
+            capture_control("switchroom_load_exhaust", {10.21F, 1.59F, 21.05F}, {10, 1.5F, 21.75F});
+            capture_control("switchroom_load_pump", {11.85F, 1.59F, 21.05F}, {11.6F, 1.5F, 21.75F});
+            capture_control("airlock_reader", {2.32F, 1.48F, 4.F}, {2.1F, 1.4F, 4.76F});
             for (const auto* name :
                  {"spare_fuse",
                   "maintenance_isolator",
