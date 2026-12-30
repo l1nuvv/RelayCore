@@ -9,7 +9,7 @@
 | Задача | Где принимается решение | Как выполнить или проверить |
 | --- | --- | --- |
 | Запуск, ввод и маршруты | [Быстрый старт и управление](../README.md) | [Инструкция игроку без решения](PLAYTEST_GUIDE.txt) |
-| Сюжет и устройство мира | [Замысел и границы канона](GAMEPLAY_PLAN.md#границы-лора-и-решения-автора) | [Мир и реле](WORLD_LORE.md), [сценарий 15 миссий](CAMPAIGN_NARRATIVE.md) — предложения автору |
+| Сюжет и устройство мира | [Замысел и границы канона](GAMEPLAY_PLAN.md#границы-лора-и-решения-автора) | [Утверждённая идентичность и глоссарий](WORLD_LORE.md), [Lore-first](GAMEPLAY_PLAN.md#lore-first), [сценарий 15 миссий](CAMPAIGN_NARRATIVE.md) |
 | Миссия кампании, масштаб карты, длительность | [Механика каждой миссии](CAMPAIGN_NARRATIVE.md#ритм-кампании), [масштаб](CAMPAIGN_NARRATIVE.md#масштаб-одной-миссии), [приёмка](PLAYABLE_SLICE_ROADMAP.md#приёмка-кампании) | [Проектирование уровня](../.agents/skills/relaycore-level-design/SKILL.md), [проверка прохождения](../.agents/skills/relaycore-playtest/SKILL.md) |
 | Бой, исследование, новая встреча | [Игра и мир](GAMEPLAY_PLAN.md), [граница канона](GAMEPLAY_PLAN.md#границы-лора-и-решения-автора) | [Оружие и попадания](../.agents/skills/relaycore-combat/SKILL.md), [поведение противников](../.agents/skills/relaycore-enemy-ai/SKILL.md), [плейтест](../.agents/skills/relaycore-playtest/SKILL.md), [дизайнерские источники](DESIGN_REFERENCES.md) |
 | Помещение, противник, предмет, звук | [Назначение в мире](GAMEPLAY_PLAN.md#логика-помещений-и-предметов), [семейство модели](ART_DIRECTION.md#семейства-моделей) | [Art direction](../.agents/skills/relaycore-art-direction/SKILL.md), [приёмка в игре](ART_DIRECTION.md#художественная-приёмка) |

@@ -11,6 +11,8 @@ Start from the [room and equipment function](../../../docs/GAMEPLAY_PLAN.md#ло
 
 ## Make the decision in the gameplay view
 
+First apply [Lore-first](../../../docs/GAMEPLAY_PLAN.md#lore-first) and the [approved identity](../../../docs/WORLD_LORE.md#идентичность-и-глоссарий). English/Latin world signage and neutral fictional identity are mandatory; Russian HUD and subtitles are localization. Model a working apparatus, its support, failed state and clear physical feedback rather than illustrating an arbitrary prompt.
+
 - Establish purpose, distance, sightlines, interaction cues and the reusable kit. Inspect adjacent work. Reuse forms, material variations or decals where they fit. Apply reference principles to original silhouettes, labels, symbols and layouts.
 - Resolve scale, silhouette, negative space and construction before surface detail. Spend geometry on profile, depth, joints and interaction. Use supported materials and decals for smaller marks. Match detail to the player view and modular dimensions.
 - Check practical, ritual and infernal light sources against the intended focal hierarchy. Keep scene lighting out of textures unless required by the asset type. Compare neutral material views with the intended gameplay lighting.

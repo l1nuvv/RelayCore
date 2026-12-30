@@ -7,6 +7,8 @@ description: Design or review RelayCore campaign scale, distinct mission mechani
 
 ## Size a campaign mission
 
+Before production apply [Lore-first](../../../docs/GAMEPLAY_PLAN.md#lore-first) to every mandatory action and mechanism. A plausible pre-accident function, actual fault, character motive and visible operating consequence are gates; redesign an artificial lock instead of adding decoration or instructions. The [setting and nomenclature](../../../docs/WORLD_LORE.md#идентичность-и-глоссарий) apply to every authored chapter.
+
 For a whole campaign map, find its [distinct mechanic](../../../docs/CAMPAIGN_NARRATIVE.md#ритм-кампании), read that mission and compare adjacent decisions. Treat the existing map as a scene to build around. Preserve its purpose and required campaign connections. A local bug fix, isolated experiment or room review does not authorize a level rebuild.
 
 - Sketch the [whole playable route](../../../docs/CAMPAIGN_NARRATIVE.md#масштаб-одной-миссии) before dressing a room. Show how the player discovers the rule, applies it independently and adapts when a condition changes. State the visible consequence, wrong move, recovery and saved state. A combat manoeuvre or inference can carry a mission without a new engine system.
