@@ -3,21 +3,22 @@
     "id": "workshop",
     "type": "room",
     "center": [
-      -0.5,
-      2.52,
-      -3.8
+      -2.6,
+      2.906,
+      -3.575
     ],
     "facing": "+z",
     "size": [
-      1.42,
-      0.56
+      2.06,
+      0.478
     ],
-    "stand_off": 0.075,
+    "stand_off": 0.063,
     "title": "WORKSHOP",
-    "detail": "OPTICAL / REPAIR",
+    "detail": "RECEIVING / OPTICAL INSPECTION",
     "sector": "INTAKE",
     "tag": "SECTOR 01",
-    "footer": "TOOLS / INSPECTION"
+    "footer": "TOOLS / INSPECTION",
+    "number": "01"
   },
   {
     "id": "pump_transfer",
@@ -202,5 +203,44 @@
     "sector": "INTAKE",
     "tag": "WORKSHOP",
     "footer": "ACCESS VIA RECEIVING TRACK"
+  },
+  {
+    "id": "sump",
+    "type": "equipment",
+    "center": [
+      -7.414,
+      -1.37,
+      -12.3
+    ],
+    "facing": "-x",
+    "size": [
+      0.854,
+      0.405
+    ],
+    "stand_off": 0.08,
+    "title": "DRAIN SUMP",
+    "detail": "STRAINER ACCESS",
+    "sector": "INTAKE",
+    "tag": "LOWER PIT",
+    "footer": "ISOLATE BEFORE OPENING"
+  },
+  {
+    "id": "office_release",
+    "type": "route",
+    "center": [
+      3.1,
+      2.61,
+      -8.736
+    ],
+    "facing": "-z",
+    "size": [
+      1.19,
+      0.406
+    ],
+    "stand_off": 0.081,
+    "title": "PUMP SECTOR",
+    "detail": "SERVICE RETURN",
+    "arrow": "up",
+    "sector": "INTAKE"
   }
 ]

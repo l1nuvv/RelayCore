@@ -15,7 +15,7 @@ entries = [
 [[entity]]
 classname = "prop_static"
 model = "models/safety_notice.rcmodel"
-origin = [-3.85,1.2,-2.55]
+origin = [-3.78,1.4,-1.98]
 angles = [90,0,0]
 
 [[entity]]
@@ -35,12 +35,12 @@ boxes = [
   { origin = [-2.5,1.7,3], size = [3,3.4,0.25], material = "WallPanel" },
   { origin = [2.5,1.7,3], size = [3,3.4,0.25], material = "WallPanel" },
   { origin = [0,3.15,3], size = [2,0.5,0.25], material = "WallPanel" },
-  { origin = [-2,0.45,0], size = [1.5,0.9,1], material = "Metal" },
+  { origin = [-2,0.46,0], size = [1.54,0.92,1.04], material = "Metal" },
 ]
 [[entity]]
 classname = "player_spawn"
 origin = [0,0.01,-2]
-angles = [0,0,0]
+angles = [-134,0,0]
 [[entity]]
 classname = "level_entry"
 targetname = "return"
@@ -151,8 +151,8 @@ mark = "01"
 [[entity]]
 classname = "level_entry"
 targetname = "campaign_arrival"
-origin = [0,0.01,-3.2]
-angles = [-105,0,0]
+origin = [-1.47,0.01,-1.29]
+angles = [-158,3,0]
 
 # Tool issue and the motor test stand have separate aisles around the glazed screen.
 [[solid_group]]
@@ -184,18 +184,13 @@ boxes = [
   { origin = [0,2.975,6], size = [2.2,0.85,0.25], material = "Beam" },
 ]
 
-# This is a blind wall, not an unused lift. A fixed information panel occupies it.
+# This is a blind wall, not an unused lift. The pressure test panel occupies it.
 [[solid_group]]
 boxes = [
   { origin = [0,1.35,-3.84], size = [2.2,2.7,0.06], material = "Wall" },
+  { origin = [0.06,1.34,-3.755], size = [2.06,2.32,0.062], material = "Metal" },
   { origin = [0,0.09,-3.79], size = [2.36,0.14,0.06], material = "Trim" },
   { origin = [0,2.95,-3.79], size = [2.56,0.12,0.16], material = "Trim" },
-]
-
-[[entity_group]]
-classname = "prop_static"
-entries = [
-  { model = "models/electrical_notes_board.rcmodel", origin = [0,1.35,-3.79], scale = [0.9,0.9,0.9] },
 ]
 
 # The receiving hall opens beside the interlocked shutter. The office is visible
@@ -226,7 +221,7 @@ boxes = [
   { origin = [-2.5,2.3,-14], size = [3,0.2,4.8], material = "Metal" },
   { origin = [-4,2.94,-14], size = [0.12,1.08,4.8], material = "Trim", tint = [0.94,0.61,0.24] },
   { origin = [-1,2.94,-14], size = [0.12,1.08,4.8], material = "Trim", tint = [0.94,0.61,0.24] },
-  { origin = [-5.55,0.46,-12.8], size = [1.65,0.92,1.1], material = "Metal" },
+  { origin = [-5.55,0.46,-12.8], size = [1.65,0.92,1.15], material = "Metal" },
   { origin = [-5.55,0.98,-12.8], size = [1.77,0.12,1.23], material = "Trim" },
 
   { origin = [-8.5,-2.525,-14], size = [3,0.25,12], material = "Concrete" },
@@ -297,7 +292,9 @@ boxes = [
 boxes = [
   { origin = [1.64,2.7,-8.4], size = [0.88,5.4,0.18], material = "WallPanel" },
   { origin = [4.56,2.7,-8.4], size = [0.88,5.4,0.18], material = "WallPanel" },
-  { origin = [3.1,3.825,-8.4], size = [2.04,3.15,0.18], material = "WallPanel" },
+  # Twin skins leave the full lift travel clear.
+  { origin = [3.1,3.825,-8.575], size = [2.04,3.15,0.09], material = "WallPanel" },
+  { origin = [3.1,3.825,-8.225], size = [2.04,3.15,0.09], material = "WallPanel" },
   { origin = [1.2,2.7,-9], size = [0.18,5.4,1.2], material = "WallPanel" },
   { origin = [1.2,2.7,-15.4], size = [0.18,5.4,5.2], material = "WallPanel" },
   { origin = [1.2,3.9,-11.2], size = [0.18,3,3.2], material = "WallPanel" },
@@ -312,17 +309,17 @@ boxes = [
   { origin = [1.2,1.2,-11.6], size = [0.08,2.4,0.045], material = "Metal" },
   { origin = [1.2,1.2,-11.2], size = [0.08,2.4,0.045], material = "Metal" },
   { origin = [1.2,1.2,-10.8], size = [0.08,2.4,0.045], material = "Metal" },
-  { origin = [1.2,1.2,-10.4], size = [0.08,2.4,0.045], material = "Metal" },
+  { origin = [1.2,1.2,-10.28], size = [0.08,2.4,0.045], material = "Metal" },
   { origin = [1.2,1.2,-10], size = [0.08,2.4,0.045], material = "Metal" },
   { origin = [1.2,1.2,-9.6], size = [0.08,2.4,0.045], material = "Metal" },
-  { origin = [1.2,0.07,-11.2], size = [0.08,0.045,3.2], material = "Metal" },
-  { origin = [1.2,0.55,-11.2], size = [0.08,0.045,3.2], material = "Metal" },
+  { origin = [1.2,0.48,-11.2], size = [0.19,0.96,3.2], material = "Metal" },
+  { origin = [1.2,1.0,-11.2], size = [0.33,0.07,3.25], material = "Metal" },
   { origin = [1.2,1.04,-11.2], size = [0.08,0.045,3.2], material = "Metal" },
-  { origin = [1.2,1.57,-11.2], size = [0.08,0.045,3.2], material = "Metal" },
+  { origin = [1.2,1.66,-11.2], size = [0.08,0.045,3.2], material = "Metal" },
   { origin = [1.2,2.12,-11.2], size = [0.08,0.045,3.2], material = "Metal" },
   { origin = [1.2,2.37,-11.2], size = [0.08,0.045,3.2], material = "Metal" },
 
-  { origin = [3.9,0.45,-11.2], size = [1.4,0.9,1.55], material = "Metal" },
+  { origin = [3.9,0.45,-11.2], size = [1.41,0.9,1.56], material = "Metal" },
   # Shift board. One tag remains in the lower bank, with a fresh stripe across it.
   { origin = [4.78,1.52,-11.2], size = [0.12,0.86,1.36], material = "Matte", tint = [0.54,0.44,0.31] },
   { origin = [4.705,1.52,-11.2], size = [0.04,0.78,0.035], material = "Trim" },
@@ -341,7 +338,7 @@ entries = [
   { origin = [-2.6,2.34,-5.4], color = [0.95,0.76,0.53], radius = 4.7, intensity = 0.86, fixture_width = 1.15, fixture_offset = 0.24 },
   { origin = [-5.36,2.67,-6.62], color = [0.85,0.87,0.78], radius = 4, intensity = 0.88, fixture_width = 1.29, fixture_offset = 0.24 },
   { origin = [-5,4.8,-9.2], color = [0.72,0.86,0.93], radius = 8.6, intensity = 1.78, fixture_width = 1.68, fixture_offset = 0.24, calibration_dim = 0.15 },
-  { origin = [-8.5,-0.3,-13.4], color = [0.59,0.76,0.88], radius = 6.1, intensity = 1.16, fixture_width = 1.3, fixture_offset = 0.43 },
+  { origin = [-8.5,-0.3,-13.4], color = [0.59,0.76,0.88], radius = 5.1, intensity = 0.82, fixture_width = 1.3, fixture_offset = 0.43 },
   { origin = [-2.5,4.72,-14], color = [0.95,0.79,0.55], radius = 6.5, intensity = 1.26, fixture_width = 1.38, fixture_offset = 0.24, calibration_dim = 0.20, dimmer = "intake_rear_holder" },
   { origin = [-4,4.8,-19.4], color = [0.76,0.85,0.87], radius = 9, intensity = 1.46, fixture_width = 1.68, fixture_offset = 0.24 },
   { origin = [-5.78,3.84,-16.6], color = [0.99,0.79,0.54], radius = 5.1, intensity = 1.18, fixture_width = 1.25, fixture_offset = 0.24, calibration_dim = 0.22 },
@@ -355,7 +352,7 @@ entries = [
 # Training cabinet. Only the front slot gives access to the template drawer.
 [[solid_group]]
 boxes = [
-  { origin = [-5.25,0.45,-5.68], size = [2.5,0.9,0.94], material = "Metal" },
+  { origin = [-5.25,0.45,-5.71], size = [2.5,0.9,1.0], material = "Metal" },
   { origin = [-5.25,1.57,-5.26], size = [2.5,1.34,0.16], material = "Metal" },
   { origin = [-5.25,2.22,-5.68], size = [2.5,0.14,0.98], material = "Trim" },
   { origin = [-6.44,1.56,-5.68], size = [0.12,1.32,0.94], material = "Metal" },
@@ -394,7 +391,7 @@ boxes = [
 boxes = [
   { origin = [1.96,0.018,-18.29], size = [4.5,0.036,0.09], material = "Metal" },
   { origin = [1.96,0.018,-18.12], size = [4.5,0.036,0.09], material = "Metal" },
-  { origin = [-0.29,0.17,-18.21], size = [0.2,0.34,0.33], material = "Trim", tint = [0.94,0.61,0.24] },
+  { origin = [-0.268,0.15,-18.21], size = [0.19,0.3,0.33], material = "Trim", tint = [0.94,0.61,0.24] },
   { origin = [4.53,0.77,-18.27], size = [0.62,1.54,0.36], material = "Metal" },
   { origin = [4.53,1.87,-18.23], size = [0.73,0.46,0.16], material = "Metal", tint = [0.32,0.34,0.32] },
   { origin = [4.53,1.822,-18.315], size = [0.7,0.017,0.014], material = "Trim" },
@@ -463,15 +460,15 @@ entries = [
   { kind = "door", targetname = "intake_training_drawer", door_visual = "plate", origin = [-4.48,0.9,-6.14], size = [0.76,0.64,0.10], move_offset = [0,0.64,0], move_speed = 2.25 },
   { kind = "door", targetname = "intake_front_holder", door_visual = "plate", origin = [-5.55,0.23,-12.8], size = [0.12,0.14,0.08], move_offset = [0,0.16,0], move_speed = 2.25, blocks_when_closed = false, activation_mode = "open_only" },
   { kind = "door", targetname = "intake_rear_holder", door_visual = "plate", origin = [-4.03,2.52,-15.43], size = [0.12,0.14,0.08], move_offset = [0,0.16,0], move_speed = 2.25, blocks_when_closed = false },
-  { kind = "door", targetname = "intake_hoist_blank", door_visual = "suspended_blank", origin = [-5.52,2.73,-15.03], size = [0.56,0.94,0.22], move_offset = [-1.08,0,0], move_speed = 1.25, blocks_when_closed = false },
+  { kind = "door", targetname = "intake_hoist_blank", door_visual = "suspended_blank", origin = [-5.52,2.73,-15.03], size = [0.56,0.94,0.22], move_offset = [-1.08,0,0], move_speed = 1.25, moving_platform = true },
 
   { kind = "panel", targetname = "intake_training_turn", target = "intake_training_drawer", origin = [-5.69,1.35,-6.18], size = [0.28,0.27,0.15], mount_axis = "-z", panel_style = "rotary", label = "Открыть кассету с запасным эталоном", success_message = "Это запасной эталон. Рабочий калибр уже установлен в компараторе." },
   { kind = "pickup", targetname = "intake_training_stencil", item_id = "intake_stencil", item_name = "Шаблон светового стенда", origin = [-4.48,1.04,-5.82], size = [0.32,0.14,0.22], success_message = "Запасная эталонная пластина мастерской." },
   { kind = "usable", targetname = "intake_front_turn", target = "intake_front_holder", origin = [-5.75,1.60,-12.76], track_target_door = false, use_radius = 2.0, single_use = true, label = "Взять рабочий калибр", success_message = "Контрольный профиль совпал. Допуск транспорта подтверждён." },
   { kind = "panel", targetname = "intake_rear_turn", target = "intake_rear_holder", origin = [-3.605,3.2,-15.43], size = [0.28,0.27,0.15], mount_axis = "+x", panel_style = "breaker", label = "Рабочий свет балкона" },
   { kind = "panel", targetname = "intake_hoist_move", target = "intake_hoist_blank", origin = [-5.55,1.27,-14.285], size = [0.30,0.30,0.15], mount_axis = "-z", panel_style = "rocker", label = "Таль · отвести груз к парковочному упору" },
-  { kind = "door", targetname = "intake_carriage", door_visual = "carriage", origin = [3.15,0,-18.215], size = [2.14,2.42,0.23], move_offset = [-2.24,0,0], move_speed = 0.95, activation_mode = "open_only" },
-  { kind = "door", targetname = "intake_office_shortcut", door_visual = "leaf", origin = [3.1,0,-8.4], size = [2.12,2.26,0.2], move_offset = [0,2.36,0], activation_mode = "open_only" },
+  { kind = "door", targetname = "intake_carriage", door_visual = "carriage", moving_platform = true, origin = [3.15,0,-18.215], size = [2.14,2.42,0.23], move_offset = [-2.24,0,0], move_speed = 0.95, activation_mode = "open_only" },
+  { kind = "door", targetname = "intake_office_shortcut", door_visual = "leaf", moving_platform = true, origin = [3.1,0,-8.4], size = [2.04,2.25,0.2], move_offset = [0,2.36,0], activation_mode = "open_only" },
   { kind = "panel", targetname = "intake_probe", target = "intake_carriage", origin = [4.53,1.28,-18.45], size = [0.33,0.33,0.15], mount_axis = "-z", panel_style = "starter", required_open_doors = ["intake_front_holder", "intake_hoist_blank"], single_use = true, label = "Отвести каретку", locked_message = "Транспорт заблокирован: сверка профиля не закончена или таль не припаркована.", success_message = "Профиль принят, груз припаркован. Каретка освобождает проход к табелю." },
   { kind = "panel", targetname = "intake_office_latch", target = "intake_office_shortcut", origin = [4.52,1.3,-8.49], size = [0.3,0.37,0.15], mount_axis = "-z", panel_style = "breaker", required_item = "service_key", required_item_name = "Сервисный ключ", single_use = true, label = "Открыть служебный выход к насосной" },
 ]
@@ -531,4 +528,71 @@ entries = [
 classname = "world_effect"
 entries = [
   { kind = "projection_fixture", fixture = "parking_stop", door = "intake_hoist_blank", origin = [-6.94,3.77,-15.03], angles = [90,0,0] },
+]
+
+
+# Steel cores inside the fitted equipment. Keep the optical ray, hand controls
+# and cassette opening clear. The rails use short solid kick plates.
+[[solid_group]]
+boxes = [
+  { origin = [-2,1.51,0.527], size = [1.39,1.16,0.025], material = "Metal" },
+  { origin = [-2.48,1.08,-0.135], size = [0.28,0.27,0.33], material = "Metal" },
+  { origin = [-5.55,1.12,-12.105], size = [0.16,0.16,0.15], material = "Metal" },
+  { origin = [-5.75,1.24,-12.87], size = [0.102,0.36,0.102], material = "Metal" },
+  { origin = [-6.36,0.39,-14.31], size = [0.59,0.55,0.24], material = "Metal" },
+  { origin = [-6.36,1.53,-14.23], size = [0.21,1.76,0.066], material = "Metal" },
+  { origin = [-1.675,1.585,2.769], size = [0.32,0.31,0.165], material = "Metal" },
+  { origin = [-9.542,-0.89,-12.35], size = [0.275,0.144,0.144], material = "Metal" },
+  { origin = [-9.542,-0.89,-15.74], size = [0.275,0.144,0.144], material = "Metal" },
+  { origin = [-7.414,-1.307,-14.82], size = [0.169,0.689,0.689], material = "Metal" },
+  { origin = [-9.782,-0.76,-14], size = [0.15,0.87,5.55], material = "Metal" },
+  { origin = [-7.226,-1.32,-14.82], size = [0.28,1.56,1.34], material = "Metal" },
+  { origin = [-7.198,-1.37,-12.3], size = [0.2,1.09,1.18], material = "Metal" },
+  { origin = [2.01,1.13,-8.4], size = [0.14,2.26,0.43], material = "Metal" },
+  { origin = [4.19,1.13,-8.4], size = [0.14,2.26,0.43], material = "Metal" },
+  { origin = [-0.268,1.23,-18.215], size = [0.14,2.46,0.43], material = "Metal" },
+  { origin = [-3.65,1.225,-3.83], size = [0.16,2.45,0.32], material = "Metal" },
+  { origin = [-1.55,1.225,-3.83], size = [0.16,2.45,0.32], material = "Metal" },
+  { origin = [-3.91,0.475,-8.6], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-3.91,0.875,-9.2], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-3.91,1.275,-9.8], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-3.91,1.675,-10.4], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-3.91,2.075,-11], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-3.91,2.475,-11.45], size = [0.066,0.57,0.3], material = "Metal" },
+  { origin = [-3.91,0.475,-19.4], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-3.91,0.875,-18.8], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-3.91,1.275,-18.2], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-3.91,1.675,-17.6], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-3.91,2.075,-17], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-3.91,2.475,-16.55], size = [0.066,0.57,0.3], material = "Metal" },
+  { origin = [-1.09,0.475,-8.6], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-1.09,0.875,-9.2], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-1.09,1.275,-9.8], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-1.09,1.675,-10.4], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-1.09,2.075,-11], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-1.09,2.475,-11.45], size = [0.066,0.57,0.3], material = "Metal" },
+  { origin = [-1.09,0.475,-19.4], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-1.09,0.875,-18.8], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-1.09,1.275,-18.2], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-1.09,1.675,-17.6], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-1.09,2.075,-17], size = [0.066,0.57,0.6], material = "Metal" },
+  { origin = [-1.09,2.475,-16.55], size = [0.066,0.57,0.3], material = "Metal" },
+  { origin = [-9.756,2.46,-6.76], size = [0.244,4.92,0.28], material = "Metal" },
+  { origin = [4.756,2.46,-6.76], size = [0.244,4.92,0.28], material = "Metal" },
+  { origin = [-9.756,2.46,-11.5], size = [0.244,4.92,0.28], material = "Metal" },
+  { origin = [-9.756,2.46,-16.5], size = [0.244,4.92,0.28], material = "Metal" },
+  { origin = [4.756,2.46,-16.5], size = [0.244,4.92,0.28], material = "Metal" },
+  { origin = [-9.756,2.46,-21.8], size = [0.244,4.92,0.28], material = "Metal" },
+  { origin = [4.756,2.46,-21.8], size = [0.244,4.92,0.28], material = "Metal" },
+]
+
+[[entity_group]]
+classname = "render_light"
+entries = [
+  { origin = [-2.57,2.59,-3.03], color = [0.98,0.82,0.59], radius = 4.25, intensity = 0.86, fixture_width = 1.5, fixture_offset = 0.277 },
+  { origin = [-7.96,-0.65,-15.84], color = [0.99,0.71,0.42], radius = 3.5, intensity = 0.76, fixture_width = 0 },
+  { origin = [-8.51,1.1,-18.61], color = [0.62,0.79,0.79], radius = 4.4, intensity = 0.83, fixture_width = 1.12, fixture_offset = 0.23 },
+  { origin = [-8.51,1.1,-9.39], color = [0.62,0.79,0.79], radius = 4.4, intensity = 0.83, fixture_width = 1.12, fixture_offset = 0.23 },
+  { origin = [2.98,2.42,-9.45], color = [0.74,0.86,0.88], radius = 4.4, intensity = 0.82, fixture_width = 1.21, fixture_offset = 0.23 },
+  { origin = [3.15,2.69,-7.45], color = [0.87,0.79,0.58], radius = 4.5, intensity = 0.74, fixture_width = 1.21, fixture_offset = 0.23 },
 ]

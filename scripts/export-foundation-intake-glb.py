@@ -170,6 +170,9 @@ def hall(m, level):
         for solid in group["boxes"]:
             x, y, z = solid["origin"]
             w, height, d = solid["size"]
+            if w == .066 and height == .57:
+                B("Stringer guard", (x, y, z), (.074, .58, d-.004), green)
+                B("Folded cap", (x, y+.282, z), (.084, .028, d-.002), steel)
             if w == 3 and d == .3 and solid["material"] == "Metal":
                 top = y+height/2
                 side = 1 if (z > -14) == (x == -2.5) else -1
@@ -190,7 +193,7 @@ def hall(m, level):
     for x, z0, z1, y0, y1 in ((-2.5, -8.45, -11.6, .2, 2.3), (-2.5, -19.55, -16.4, .2, 2.3),
                            (-8.5, -8.15, -11.3, -.2, -2.3), (-8.5, -19.85, -16.7, -.2, -2.3)):
         for edge in (-1.41, 1.41):
-            xx = x+edge
+            xx = x+edge if x == -2.5 else x+edge*.83
             for t in (0, .38, .762, .953):
                 y = y0+(y1-y0)*t
                 z = z0+(z1-z0)*t
@@ -328,6 +331,231 @@ def service_details(m):
         B("Lamp bracket", (4.71, 1.975, z), (.28, .078, .044), m["steel"])
 
 
+def arrival_bay(m):
+    # The same tiled transfer lane and low sage dado seen through the power lock.
+    green, steel, dark = m["green"], m["steel"], m["dark"]
+    for x in (-3.65, -1.55):
+        B("Cast portal leg", (x, 1.23, -3.83), (.181, 2.46, .34), green, .018)
+        B("Wearing shoe", (x, .276, -3.81), (.196, .552, .398), steel, .01)
+        for y in (.12, .423, 2.28):
+            R("Portal anchor", (x, y, -3.674), (x, y, -3.592), .026, dark, 6)
+        B("Door stop", (x, 1.34, -3.65), (.082, 1.47, .031), dark)
+        for y in (.84, 1.02, 1.2, 1.38):
+            B("Impact tape", (x, y, -3.631), (.081, .074, .008), m["ochre"], .001)
+    for y, width, depth, mat in ((2.51, 2.32, .38, steel), (2.635, 2.52, .33, green),
+                                  (3.197, 2.62, .35, dark)):
+        B("Stepped head", (-2.6, y, -3.832), (width, .117, depth), mat)
+    B("Enamel frieze", (-2.6, 2.91, -3.794), (2.38, .496, .313), green)
+    for z in (-3.58, -4.21):
+        B("Expansion sill", (-2.6, .009, z), (1.94, .017, .155), steel, .002)
+        for dz in (-.037, .037):
+            B("Sill groove", (-2.6, .019, z+dz), (1.86, .004, .014), dark, 0)
+    for x in (-3.37, -1.83):
+        B("Painted threshold line", (x, .004, -4.986), (.08, .006, 1.38), m["ochre"], 0)
+    # A boxed-in test circuit beside the entrance, with porcelain fuse holders.
+    B("Test panel backing", (.066, 1.33, -3.792), (2.18, 2.53, .064), green)
+    for x in (-.866, .041, .949):
+        B("Panel reveal", (x, 1.419, -3.745), (.035, 2.24, .034), dark)
+    for x in (-.406, .501):
+        B("Lower access hatch", (x, .73, -3.735), (.842, .871, .047), m["blue"])
+        for i in range(6):
+            B("Stamped slot", (x, .443+.052*i, -3.701), (.593, .023, .038), dark)
+        B("Indicator fascia", (x, 1.843, -3.718), (.845, 1.22, .094), m["paint"])
+        h.gauge("Delivery pressure", x, 3.558, 2.106, m)
+        for dx in (-.193, 0, .193):
+            R("Ceramic holder", (x+dx, 1.56, -3.69), (x+dx, 1.56, -3.608), .055, m["ivory"])
+            R("Bakelite cap", (x+dx, 1.56, -3.611), (x+dx, 1.56, -3.56), .041, dark)
+    for z in (-2.482, -2.744):
+        R("Test line", (-3.868, 2.703, z), (1.31, 2.703, z), .048, green)
+        for x in (-3.51, -1.61, .776):
+            R("Union", (x-.033, 2.703, z), (x+.033, 2.703, z), .078, steel, 10)
+            R("Hanger", (x, 2.76, z), (x, 3.346, z), .012, steel, 10)
+        R("Wall feed", (1.31, 2.703, z), (1.31, 2.703, -3.875), .048, green)
+        B("Elbow", (1.31, 2.703, z), (.148, .148, .148), steel, .027)
+    for x in (-3.752, 1.352, 3.61):
+        B("Transfer wall rib", (x, 1.668, -3.79), (.16, 3.336, .149), green)
+    for x in (-3.682, -1.52):
+        R("Transfer conduit", (x, 2.84, -3.45), (x, 2.84, -1.16), .029, steel)
+    B("Recessed strip housing", (-2.57, 2.937, -3.03), (1.68, .126, .32), dark)
+    for x in (-3.25, -1.89):
+        R("Luminaire stem", (x, 2.951, -3.03), (x, 3.36, -3.03), .021, steel)
+
+
+def repair_gallery(m):
+    # The underpass is the low point of the service mains. Branches terminate
+    # at a strainer and the removable pump access cover above a grated drain.
+    green, steel, dark = m["green"], m["steel"], m["dark"]
+    for side, x in ((1, -9.868), (-1, -7.096)):
+        for i in range(6):
+            z = -11.75-i*.9
+            B("Lower wall lining", (x, -1.81, z), (.026, 1.13, .89), green, .003)
+            B("Salt line", (x+side*.016, -1.213, z), (.025, .052, .895), m["deposit"])
+            B("Coved toe", (x+side*.023, -2.272, z), (.061, .215, .9), dark)
+        for z in (-11.31, -13.58, -14.43, -16.69):
+            B("Formwork joint", (x+side*.019, -1.179, z), (.038, 2.35, .036), steel)
+            for y in (-.28, -1.12, -2.19):
+                R("Tie cap", (x, y, z), (x+side*.048, y, z), .037, dark, 8)
+    for z in (-13.767, -14.233):
+        B("Bridge soffit nosing", (-8.5, -.068, z), (2.76, .076, .146), green)
+        for x in (-9.68, -7.252):
+            B("Bridge shoe", (x, -.149, z), (.361, .126, .184), steel)
+            R("Corbel", (x, -.14, z), (x+(.18 if x < -8.5 else -.18), -.43, z), .046, green)
+    for z in (-12.35, -15.74):
+        for y in (-.415, -.89):
+            R("Service valve body", (-9.692, y, z), (-9.408, y, z), .116, green)
+            R("Gland", (-9.444, y, z), (-9.379, y, z), .09, m["brass"], 8)
+        R("Bleed stem", (-9.387, -.89, z), (-9.308, -.89, z), .022, steel)
+        lead("Handwheel", [(-9.308, -.89+.156*sin(i*pi/16), z+.156*cos(i*pi/16))
+                           for i in range(33)], .018, m["red"])
+        for a in (0, 2*pi/3, 4*pi/3):
+            R("Spoke", (-9.308, -.89, z), (-9.308, -.89+.152*sin(a), z+.152*cos(a)), .012, m["red"], 10)
+        R("Drain leg", (-9.61, -1.16, z), (-9.61, -2.38, z), .045, steel)
+        R("Drain collar", (-9.61, -2.4, z), (-9.61, -2.31, z), .093, dark)
+    for z in (-12.89, -15.12):
+        B("Drain bed", (-9.192, -2.397, z), (.38, .01, 2.209), dark)
+        for j in range(28):
+            B("Grating", (-9.192, -2.388, z-1.077+j*.0795), (.377, .016, .029), steel, .001)
+    for x in (-9.399, -8.988):
+        B("Drain edge", (x, -2.387, -14), (.036, .023, 4.46), steel)
+    for i in range(6):
+        B("Inspection slab", (-8.072, -2.396, -11.75-i*.9), (1.776, .012, .889), m["floor"], .002)
+    B("Strainer housing", (-7.226, -1.32, -14.82), (.292, 1.573, 1.361), green, .037)
+    B("Access frame", (-7.388, -1.32, -14.82), (.057, 1.421, 1.218), dark, .01)
+    for r, x, length, finish in ((.534, -7.414, .061, steel), (.441, -7.475, .027, green),
+                                  (.333, -7.502, .012, dark)):
+        R("Cleanout", (x, -1.307, -14.82), (x-length, -1.307, -14.82), r, finish, 48)
+    for i in range(12):
+        a = i*pi/6
+        y, z = -1.307+.491*sin(a), -14.82+.491*cos(a)
+        R("Cleanout stud", (-7.474, y, z), (-7.511, y, z), .032, m["brass"], 6)
+    for i in range(-4, 5):
+        span = (.326**2-(i*.069)**2)**.5
+        B("Strainer rib", (-7.523, -1.307+i*.069, -14.82), (.024, .031, span*2), steel)
+    B("Inspection box", (-7.198, -1.37, -12.3), (.22, 1.11, 1.195), m["blue"], .025)
+    B("Inspection flange", (-7.314, -1.37, -12.3), (.042, .99, 1.07), green)
+    for z in (-12.73, -11.88):
+        for y in (-1.783, -.957):
+            R("Hatch screw", (-7.334, y, z), (-7.36, y, z), .025, steel, 6)
+    for y in (-.31, -.458):
+        R("Impulse line", (-7.189, y, -16.794), (-7.189, y, -11.206), .026, steel, 16)
+        for z in (-16.7, -15.41, -14.1, -12.95, -11.3):
+            B("Standoff", (-7.135, y, z), (.149, .087, .047), dark)
+    for z in (-15.217, -12.639):
+        R("Takeoff", (-7.184, -.463, z), (-7.184, -1, z), .029, steel)
+    for z in (-9.39, -18.61):
+        B("Landing lamp", (-8.51, 1.382, z), (1.22, .095, .298), green)
+        for x in (-8.981, -8.039):
+            R("Suspension", (x, 1.427, z), (x, 5.356, z), .014, steel, 12)
+    for y in (-.61, -.94):
+        R("Cage rim", (-7.088, y, -15.84), (-7.445, y, -15.84), .097, dark)
+    R("Wall bulkhead", (-7.38, -.94, -15.84), (-7.38, -.61, -15.84), .078, m["ivory"])
+    for dz in (-.066, 0, .066):
+        R("Cage", (-7.464, -.934, -15.84+dz), (-7.464, -.61, -15.84+dz), .007, steel, 10)
+
+
+def office_hardware(m):
+    green, dark, steel = m["green"], m["dark"], m["steel"]
+    # The office has a stationary issue grille. Two bays share a wear-resistant
+    # counter. The opening at eye height keeps the register visible on approach.
+    for x, sign in ((1.096, -1), (1.304, 1)):
+        for z in (-12, -10.4):
+            B("Counter skirt", (x, .504, z), (.043, .847, 1.526), green, .009)
+            B("Pressed inset", (x+sign*.023, .51, z), (.024, .627, 1.312), m["blue"])
+            for dz in (-.608, .608):
+                for y in (.244, .766):
+                    R("Inset bolt", (x+sign*.031, y, z+dz), (x+sign*.042, y, z+dz), .016, steel, 6)
+        for z in (-12.81, -11.21, -9.59):
+            for y in (1.091, 2.296):
+                B("Strap cleat", (x, y, z), (.119, .129, .158), steel)
+                R("Coach bolt", (x, y, z), (x+sign*.072, y, z), .028, dark, 6)
+    B("Register sill", (1.2, 1.002, -11.2), (.383, .081, 3.33), steel, .013)
+    for i in range(15):
+        z = -12.7+.21*i
+        R("Guard wire", (1.196, 1.664, z), (1.196, 2.367, z), .01, green, 10)
+    for y in (1.864, 2.021, 2.221):
+        R("Guard crosswire", (1.18, y, -12.82), (1.18, y, -9.58), .009, green, 10)
+    # A separate vertical return shutter travels in a double-skinned hood.
+    for side in (-1, 1):
+        for x in (2.01, 4.19):
+            B("Lift channel", (x, 1.188, -8.4+side*.182), (.144, 2.376, .095), green)
+            B("Guide lip", (x, 1.218, -8.4+side*.237), (.073, 2.428, .022), steel)
+            B("Foot", (x, .158, -8.4+side*.224), (.164, .316, .116), dark)
+            for y in (.19, .982, 1.956):
+                R("Rail fixing", (x, y, -8.4+side*.236), (x, y, -8.4+side*.289), .024, steel, 6)
+        B("Cassette", (3.1, 3.484, -8.4+side*.227), (2.296, 2.416, .053), green)
+        for y in (2.359, 2.925, 3.495, 4.065, 4.635):
+            B("Fold", (3.1, y, -8.4+side*.26), (2.261, .036, .051), steel)
+        for x in (2.021, 4.179):
+            B("Slide cover", (x, 3.478, -8.4+side*.266), (.105, 2.373, .092), dark)
+        for y in (2.507, 2.579, 2.651, 2.723):
+            B("Cooling louvre", (3.848, y, -8.4+side*.279), (.36, .039, .066), dark)
+        B("Clearance bar", (3.1, 2.308, -8.4+side*.319), (2.103, .077, .087), m["ochre"])
+    for x in (2.38, 3.82):
+        R("Hood spindle", (x, 4.769, -8.535), (x, 4.769, -8.265), .139, steel)
+    R("Lift shaft", (2.127, 4.776, -8.4), (4.034, 4.776, -8.4), .071, dark)
+    for z, y in ((-9.45, 2.703), (-7.45, 2.973)):
+        B("Luminaire tray", (2.98 if z < -8 else 3.15, y, z), (1.344, .087, .318), green)
+        for x in (2.61, 3.53):
+            R("Lamp stem", (x, y, z), (x, 5.359, z), .012, steel, 10)
+    R("Release conduit", (4.535, 1.498, -8.559), (4.535, 2.619, -8.559), .024, steel)
+    R("Release conduit", (4.535, 2.619, -8.559), (4.19, 2.619, -8.559), .024, steel)
+    # The transport carriage parks parallel to the office, on the exposed
+    # continuation of the two rails. Nothing crosses its swept envelope.
+    B("End column", (-.268, 1.23, -18.215), (.151, 2.483, .453), green)
+    B("End base", (-.268, .153, -18.215), (.193, .307, .525), steel)
+    for y in (.46, 1.911):
+        R("Bump stop", (-.204, y, -18.215), (-.174, y, -18.215), .073, dark)
+    for z in (-18.367, -18.068):
+        B("Trolley runner", (1.978, 2.449, z), (4.457, .05, .068), steel)
+        for x in (-.317, 4.308):
+            B("Bearing plate", (x, 2.597, z), (.22, .37, .138), dark)
+    R("Travel gearbox", (-.304, 2.685, -18.482), (-.304, 2.685, -18.054), .185, green)
+    R("Drive cover", (-.304, 2.685, -18.49), (-.304, 2.685, -18.561), .126, steel)
+    R("Travel motor", (-.271, 2.738, -18.239), (.426, 2.738, -18.239), .141, m["blue"])
+    for i in range(8):
+        x = -.007+.05*i
+        R("Motor fin", (x, 2.738, -18.239), (x+.018, 2.738, -18.239), .163, green)
+    for x in (.354, 1.519):
+        R("Track hanger", (x, 2.643, -18.314), (x, 5.384, -18.314), .033, steel)
+    for i in range(8):
+        B("Keep clear dash", (.019+i*.273, .011, -18.665), (.164, .012, .067), m["ochre"], .001)
+    for x in (1.92, 4.368):
+        B("Portal armor", (x, 1.206, -17.879), (.218, 2.411, .074), green)
+    for z in (-16.934, -15.268, -13.602):
+        B("Office lining", (4.845, 2.398, z), (.045, 2.019, 1.643), m["wall"])
+        B("Lining seam", (4.806, 2.416, z-.819), (.039, 2.044, .046), steel)
+    for y in (2.559, 2.716):
+        R("Lighting bus", (4.689, y, -17.892), (4.689, y, -8.5), .035, green)
+        for z in (-17.31, -14.73, -12.14, -9.16):
+            B("Bus clip", (4.773, y, z), (.255, .095, .047), steel)
+
+
+def wall_bays(m):
+    # Cold joints, pilaster shoulders and wall ties are aligned to the trusses.
+    for x, side in ((-9.844, 1), (4.844, -1)):
+        for z in (-5.463, -9.13, -13.977, -19.177, -22.918):
+            if x > 0 and -18 < z < -8.4:
+                continue
+            B("Pour stop", (x, 3.302, z), (.049, 3.913, .052), m["dark"])
+            for y in (1.672, 2.966, 4.455):
+                B("Tie plate", (x+side*.019, y, z), (.049, .206, .132), m["steel"])
+                R("Anchor", (x, y, z), (x+side*.062, y, z), .032, m["dark"], 8)
+        for z in (-6.76, -11.5, -16.5, -21.8):
+            if x > 0 and z == -11.5:
+                continue
+            for y in (.966, 3.714, 4.522):
+                B("Pilaster band", (x+side*.12, y, z), (.231, .081, .355), m["green"])
+    for x in (-8.276, -5.253, -2.25, .753, 3.756):
+        B("End wall slab", (x, 3.355, -23.841), (2.972, 3.841, .049), m["wall"])
+        B("Recessed joint", (x-1.481, 3.349, -23.816), (.028, 3.876, .025), m["dark"])
+        for y in (1.49, 3.056, 4.917):
+            B("Tie bar", (x, y, -23.797), (2.981, .038, .055), m["green"])
+    for x in (-8.647, -5.681, .338, 3.463):
+        B("Base access cover", (x, .695, -23.831), (1.301, .767, .059), m["blue"])
+        for dx in (-.563, .563):
+            B("Latch", (x+dx, .695, -23.787), (.034, .171, .043), m["steel"])
+
+
 def receiving_shop(m, level):
     m["green"] = h.material("intake_machine_enamel", (.235, .34, .31), .48, .12,
                             sheet="content/graphics/prop_materials_source.png", cell=0, variation=.58)
@@ -338,6 +566,10 @@ def receiving_shop(m, level):
     m["brass"] = h.material("intake_bushed_brass", (.47, .283, .087), .39, .78)
     for key, metres, strength in (("green", .75, .082), ("floor", 2.4, .25), ("tread", .48, .19)):
         h.surface_normal(m[key], metres, strength)
+    arrival_bay(m)
+    repair_gallery(m)
+    office_hardware(m)
+    wall_bays(m)
     service_details(m)
     comparator(m)
     transfer(m)

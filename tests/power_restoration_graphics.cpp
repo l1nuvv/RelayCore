@@ -895,6 +895,14 @@ int main(int argc, char** argv)
                 int operation_count = -1;
             };
             std::vector views{
+                View{"foundation_intake", "intake-arrival.bmp", {}, {}},
+                View{"foundation_intake", "intake-sump.bmp", {-8.5F, -.78F, -11.56F}, {-8.28F, -1.F, -16.78F}},
+                View{"foundation_intake", "intake-return.bmp", {-8.5F, 1.62F, -21.65F}, {-8.6F, -.56F, -14}},
+                View{"foundation_intake", "intake-grille.bmp", {-.33F, 1.62F, -10.3F}, {1.2F, 1.54F, -11.29F}},
+                View{"foundation_intake", "intake-shutter.bmp", {3.15F, 1.62F, -12.55F}, {3.1F, 1.61F, -8.4F}},
+                View{"foundation_intake", "intake-shutter-open.bmp", {3.15F, 1.62F, -12.55F}, {3.1F, 1.61F, -8.4F}},
+                View{"foundation_intake", "intake-track.bmp", {2.57F, 1.62F, -21.93F}, {2.45F, 1.48F, -18.2F}},
+                View{"foundation_intake", "intake-track-open.bmp", {2.57F, 1.62F, -21.93F}, {2.45F, 1.48F, -18.2F}},
                 View{"foundation_intake", "optics.bmp", {-5.75F, 1.62F, -11.42F}, {-5.75F, 1.6F, -12.87F}},
                 View{"foundation_intake", "optics-held.bmp", {-5.75F, 1.62F, -11.42F}, {-5.75F, 1.6F, -12.87F}},
                 View{"foundation_intake", "optics-aligned.bmp", {-5.75F, 1.62F, -11.42F}, {-5.75F, 1.6F, -12.87F}},
@@ -1600,6 +1608,9 @@ int main(int argc, char** argv)
             std::size_t captured_views = 0;
             for (const auto& view : views)
             {
+                if (intake_views && argc == 3 && std::string_view{argv[2]} == "--arrival-only"
+                    && view.image != "intake-arrival.bmp")
+                    continue;
                 const std::string_view map{view.map};
                 if (!character_views && !hardware_views && !material_views && !wear_views && !surface_views
                     && !instrument_views && !lighting_views
@@ -1608,9 +1619,10 @@ int main(int argc, char** argv)
                 if (b17_views && map != "occult_lab_b17")
                     continue;
                 const auto start = std::chrono::steady_clock::now();
-                const auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build(
-                    RelayCore::core::asset_path(std::string{"levels/"} + view.map + ".toml")
-                );
+                const auto path = RelayCore::core::asset_path(std::string{"levels/"} + view.map + ".toml");
+                const RelayGame::LevelSessionBuilder builder{config.gameplay};
+                const bool arrival = view.image == "intake-arrival.bmp";
+                const auto session = arrival ? builder.build_at_entry(path, "campaign_arrival") : builder.build(path);
                 const auto loaded = std::chrono::steady_clock::now();
                 const auto prepared = RelayGame::build_prepared_world_scene_data(
                     session.level,
@@ -1629,8 +1641,16 @@ int main(int argc, char** argv)
                           << " initialize_ms=" << milliseconds(initialized - prepared_at) << '\n';
                 if (character_views)
                     renderer.on_resize(view.capture_width, view.capture_height);
-                renderer.camera().set_position(view.eye);
-                renderer.camera().set_target(view.target);
+                if (arrival)
+                {
+                    renderer.camera().set_position(session.spawn_position + glm::vec3{0, 1.62F, 0});
+                    const auto angles = session.spawn_view_angles.value();
+                    renderer.camera().set_orientation(angles.x, angles.y);
+                } else
+                {
+                    renderer.camera().set_position(view.eye);
+                    renderer.camera().set_target(view.target);
+                }
                 renderer.camera().apply_projection_config({.vertical_fov_radians = glm::radians(view.fov)});
                 if (lighting_views)
                     renderer.set_spot_light(
@@ -1860,6 +1880,14 @@ int main(int argc, char** argv)
                     }
                     route_environment = session.environment;
                     RelayGame::settle_restored_world_environment(route_environment, view_targets);
+                }
+                if (view.image == "intake-track-open.bmp" || view.image == "intake-shutter-open.bmp")
+                {
+                    const auto name =
+                        view.image == "intake-track-open.bmp" ? "intake_carriage" : "intake_office_shortcut";
+                    if (!RelayCore::gameplay::activate_target(name, view_doors))
+                        throw std::runtime_error("Missing intake office drive");
+                    static_cast<void>(RelayCore::gameplay::update_doors(2.F, {}, view_doors));
                 }
                 if (intake_views && (view.image == "optics-held.bmp" || view.image == "optics-aligned.bmp"))
                 {
