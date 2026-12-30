@@ -109,8 +109,10 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
             REQUIRE(player.alive);
         }
         CAPTURE(position.x);
+        CAPTURE(position.y);
         CAPTURE(position.z);
         CAPTURE(destination.x);
+        CAPTURE(destination.y);
         CAPTURE(destination.z);
         REQUIRE(glm::distance(position, destination) < .07F);
         REQUIRE(RelayCore::physics::probe_ground(world(), position, {}));
@@ -135,10 +137,33 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     };
     walk({1.3F, .01F, 1.5F});
     CHECK(use("intake_button") == RelayCore::gameplay::UseInteractionOutcome::MissingRequiredItem);
-    walk({0, .01F, -1});
-    walk({-2, .01F, -1});
+    walk({0, .01F, -2.5F});
+    walk({-2.6F, .01F, -3.2F});
+    walk({-2.6F, .01F, -6.5F});
+    walk({.6F, .01F, -10.3F});
+    const auto key = std::ranges::find(session.usables, "intake_key", &RelayCore::gameplay::RuntimeUsable::name);
+    REQUIRE(key != session.usables.end());
+    const auto eye = position + glm::vec3{0, 1.62F, 0};
+    const auto to_key = key->origin - eye;
+    CHECK_FALSE(world().raycast(eye, glm::normalize(to_key), glm::length(to_key)));
+    CHECK(
+        RelayCore::gameplay::find_focused_usable(eye, glm::normalize(to_key), session.usables, 2.25F, .75F, world())
+            .usable_index
+        != key - session.usables.begin()
+    );
+
+    walk({-8.5F, .01F, -6.9F});
+    walk({-8.5F, -2.39F, -14});
+    walk({-8.5F, .01F, -21});
+    walk({2.75F, .01F, -21});
+    walk({2.75F, .01F, -11.2F});
     CHECK(use("intake_key") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
-    walk({0, .01F, -1});
+    walk({2.75F, .01F, -21});
+    walk({-2.5F, .01F, -21});
+    walk({-2.5F, 2.41F, -14});
+    walk({-2.5F, .01F, -6.5F});
+    walk({-2.6F, .01F, -3.2F});
+    walk({0, .01F, -2.5F});
     walk({1.3F, .01F, 1.5F});
     CHECK(use("intake_button") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
     for (int i = 0; i < 180; ++i)

@@ -895,10 +895,10 @@ int main(int argc, char** argv)
                 int operation_count = -1;
             };
             std::vector views{
-                View{"foundation_intake", "foundation-entrance.bmp", {0, 1.65F, -2}, {0, 1.35F, 2}},
-                View{"foundation_intake", "foundation-key.bmp", {-.9F, 1.65F, -1.2F}, {-2, 1, 0}},
-                View{"foundation_intake", "foundation-focused.bmp", {-.9F, 1.65F, -1.2F}, {-2, 1, 0}},
-                View{"foundation_intake", "foundation-collected.bmp", {-.9F, 1.65F, -1.2F}, {-2, 1, 0}},
+                View{"foundation_intake", "foundation-entrance.bmp", {-2.6F, 1.65F, -5.5F}, {0, 1.45F, -12}},
+                View{"foundation_intake", "foundation-key.bmp", {2.75F, 1.65F, -11.2F}, {3.9F, 1, -11.2F}},
+                View{"foundation_intake", "foundation-focused.bmp", {2.75F, 1.65F, -11.2F}, {3.9F, 1, -11.2F}},
+                View{"foundation_intake", "foundation-collected.bmp", {2.75F, 1.65F, -11.2F}, {3.9F, 1, -11.2F}},
                 View{"foundation_intake", "foundation-open.bmp", {0, 1.65F, 1}, {0, 1.65F, 4.5F}},
                 View{"foundation_intake", "foundation-reverse.bmp", {0, 1.65F, 4.9F}, {0, 1.65F, -1}},
                 View{"foundation_intake", "foundation-ceiling-shadow.bmp", {-1, 1.65F, .8F}, {-3.4F, 2.5F, .8F}},

@@ -354,6 +354,7 @@ namespace RelayGame
     static constexpr std::uint64_t containment_with_observation = 6527226507166082837ULL;
     static constexpr std::uint64_t lab_before_airlock = 9229601518091353902ULL;
     static constexpr std::uint64_t lab_with_airlock = 14749576425127799254ULL;
+    static constexpr std::uint64_t intake_with_receiving_hall = 11221346971171919501ULL;
 
     // Exact pairs only. A subsequent edit to either layout must be reviewed separately.
     static constexpr struct {
@@ -361,7 +362,8 @@ namespace RelayGame
         std::uint64_t current;
     } campaign_layouts[] = {
         {11799253273604179606ULL, 16042443374720053412ULL}, // Power
-        {15807246144113286635ULL, 9298560201205353421ULL},  // Intake
+        {15807246144113286635ULL, intake_with_receiving_hall},
+        {9298560201205353421ULL, intake_with_receiving_hall},
         {9282882850539547578ULL, 14381289495629835265ULL},  // Pump
         {17864894255063530332ULL, 16514163584248020625ULL}, // Relay
         {6779909512412172717ULL, 6164626893101828113ULL},   // Transfer

@@ -1,4 +1,4 @@
-# Two-map foundation scenario: intake workshop.
+# Sector 01: intake workshop and transfer to the pumps.
 [[entity]]
 classname = "prop_static"
 model = "models/foundation_intake.rcmodel"
@@ -15,7 +15,8 @@ entries = [
 [[entity]]
 classname = "prop_static"
 model = "models/safety_notice.rcmodel"
-origin = [-2.4,1.2,-3.82]
+origin = [-3.85,1.2,-2.55]
+angles = [90,0,0]
 
 [[entity]]
 classname = "prop_static"
@@ -27,7 +28,9 @@ boxes = [
   { origin = [0,3.5,1], size = [8,0.25,10], material = "Ceiling" },
   { origin = [-4,1.7,1], size = [0.25,3.4,10], material = "Wall" },
   { origin = [4,1.7,1], size = [0.25,3.4,10], material = "Wall" },
-  { origin = [0,1.7,-4], size = [8,3.4,0.25], material = "Wall" },
+  { origin = [-3.875,1.7,-4], size = [0.25,3.4,0.25], material = "Wall" },
+  { origin = [1.275,1.7,-4], size = [5.45,3.4,0.25], material = "Wall" },
+  { origin = [-2.6,2.95,-4], size = [2.3,0.9,0.25], material = "Beam" },
   { origin = [-2.55,1.7,6], size = [2.9,3.4,0.25], material = "concrete" },
   { origin = [-2.5,1.7,3], size = [3,3.4,0.25], material = "WallPanel" },
   { origin = [2.5,1.7,3], size = [3,3.4,0.25], material = "WallPanel" },
@@ -73,7 +76,7 @@ collision_material = "Metal"
 classname = "gameplay_entity"
 kind = "pickup"
 targetname = "intake_key"
-origin = [-2,1,0]
+origin = [3.9,1,-11.2]
 item_id = "service_key"
 item_name = "Сервисный ключ"
 size = [0.25,0.12,0.2]
@@ -96,14 +99,14 @@ label = "Открыть технический проход"
 required_item = "service_key"
 required_item_name = "Сервисный ключ"
 single_use = true
-denied_message = "Ключ насосной лежит на столе справа."
+denied_message = "Ключ насосной у табеля за сеткой в приёмке."
 success_message = "Допуск в сектор 02 открыт. Ключ нужен для пуска насосов; без них служебный выход заблокирован."
 [[entity]]
 classname = "mission_step"
 kind = "pickup"
 target = "service_key"
 title = "Получить ключ насосной — сектор 01"
-detail = "Нужно восстановить насосы в секторе 02 и открыть служебный выход. Ключ — на столе справа."
+detail = "В приёмке за сеткой виден ключ. К табелю ведут ремонтная яма и балкон."
 [[entity]]
 classname = "mission_step"
 kind = "door_open"
@@ -140,14 +143,14 @@ completion_detail = "Восстановите насосы в секторе 02,
 [[entity]]
 classname = "world_effect"
 kind = "decal"
-origin = [-2.4,2.5,-3.874]
+origin = [-2.6,2.9,-3.868]
 mark = "01"
 
 [[entity]]
 classname = "level_entry"
 targetname = "campaign_arrival"
 origin = [0,0.01,-3.2]
-angles = [0, 0, 0]
+angles = [-105,0,0]
 
 # Tool issue and the motor test stand have separate aisles around the glazed screen.
 [[solid_group]]
@@ -191,6 +194,140 @@ boxes = [
 classname = "prop_static"
 entries = [
   { model = "models/door_lift.rcmodel", origin = [0,1.35,-3.685], scale = [2.18,2.7,0.23] },
+]
+
+# The receiving hall opens beside the interlocked shutter. The office is visible
+# from the near aisle and entered from the far aisle behind the test-stand wall.
+[[solid_group]]
+boxes = [
+  { origin = [-2.5,-0.125,-6], size = [15,0.25,4], material = "Concrete" },
+  { origin = [-1,-0.125,-14], size = [12,0.25,12], material = "Concrete" },
+  { origin = [-2.5,-0.125,-22], size = [15,0.25,4], material = "Concrete" },
+  { origin = [-2.5,5.525,-14], size = [15,0.25,20], material = "Ceiling" },
+  { origin = [-10,1.5,-14], size = [0.25,7.8,20], material = "Wall" },
+  { origin = [5,2.7,-14], size = [0.25,5.4,20], material = "Wall" },
+  { origin = [-2.5,2.7,-24], size = [15,5.4,0.25], material = "Wall" },
+  { origin = [-6.875,2.7,-4], size = [5.75,5.4,0.25], material = "Wall" },
+  { origin = [1.775,2.7,-4], size = [6.45,5.4,0.25], material = "Wall" },
+  { origin = [-2.6,4.3,-4], size = [2.3,2.2,0.25], material = "Wall" },
+  { origin = [-2.6,2.48,-4.18], size = [2.55,0.18,0.18], material = "Trim", tint = [0.94,0.61,0.24] },
+
+  # The left span leaves 2.35 m of headroom in the pit. The balcony crosses the
+  # only opening above floor level; its deck is flush with both stair flights.
+  { origin = [-7,2.675,-14], size = [6,5.45,0.38], material = "WallPanel" },
+  { origin = [-2.5,1.1,-14], size = [3,2.2,0.38], material = "WallPanel" },
+  { origin = [0.13,2.7,-14], size = [2.26,5.4,0.38], material = "WallPanel" },
+  { origin = [-2.5,2.3,-14], size = [3,0.2,4.8], material = "Metal" },
+  { origin = [-4,2.94,-14], size = [0.12,1.08,4.8], material = "Trim", tint = [0.94,0.61,0.24] },
+  { origin = [-1,2.94,-14], size = [0.12,1.08,4.8], material = "Trim", tint = [0.94,0.61,0.24] },
+  { origin = [-5.55,0.46,-12.8], size = [1.65,0.92,1.1], material = "Metal" },
+  { origin = [-5.55,0.98,-12.8], size = [1.77,0.12,1.23], material = "Trim" },
+
+  { origin = [-8.5,-2.525,-14], size = [3,0.25,12], material = "Concrete" },
+  { origin = [-7,-1.2,-14], size = [0.18,2.4,12], material = "Concrete" },
+  { origin = [-7,0.59,-10.9], size = [0.12,1.18,5.8], material = "Trim", tint = [0.94,0.61,0.24] },
+  { origin = [-7,0.59,-17.1], size = [0.12,1.18,5.8], material = "Trim", tint = [0.94,0.61,0.24] },
+]
+
+# Repair pit, two flights with 0.20 m risers and 0.30 m treads.
+[[solid_group]]
+boxes = [
+  { origin = [-8.5,-1.3,-8.15], size = [3,2.2,0.3], material = "Metal" },
+  { origin = [-8.5,-1.4,-8.45], size = [3,2,0.3], material = "Metal" },
+  { origin = [-8.5,-1.5,-8.75], size = [3,1.8,0.3], material = "Metal" },
+  { origin = [-8.5,-1.6,-9.05], size = [3,1.6,0.3], material = "Metal" },
+  { origin = [-8.5,-1.7,-9.35], size = [3,1.4,0.3], material = "Metal" },
+  { origin = [-8.5,-1.8,-9.65], size = [3,1.2,0.3], material = "Metal" },
+  { origin = [-8.5,-1.9,-9.95], size = [3,1,0.3], material = "Metal" },
+  { origin = [-8.5,-2,-10.25], size = [3,0.8,0.3], material = "Metal" },
+  { origin = [-8.5,-2.1,-10.55], size = [3,0.6,0.3], material = "Metal" },
+  { origin = [-8.5,-2.2,-10.85], size = [3,0.4,0.3], material = "Metal" },
+  { origin = [-8.5,-2.3,-11.15], size = [3,0.2,0.3], material = "Metal" },
+
+  { origin = [-8.5,-1.3,-19.85], size = [3,2.2,0.3], material = "Metal" },
+  { origin = [-8.5,-1.4,-19.55], size = [3,2,0.3], material = "Metal" },
+  { origin = [-8.5,-1.5,-19.25], size = [3,1.8,0.3], material = "Metal" },
+  { origin = [-8.5,-1.6,-18.95], size = [3,1.6,0.3], material = "Metal" },
+  { origin = [-8.5,-1.7,-18.65], size = [3,1.4,0.3], material = "Metal" },
+  { origin = [-8.5,-1.8,-18.35], size = [3,1.2,0.3], material = "Metal" },
+  { origin = [-8.5,-1.9,-18.05], size = [3,1,0.3], material = "Metal" },
+  { origin = [-8.5,-2,-17.75], size = [3,0.8,0.3], material = "Metal" },
+  { origin = [-8.5,-2.1,-17.45], size = [3,0.6,0.3], material = "Metal" },
+  { origin = [-8.5,-2.2,-17.15], size = [3,0.4,0.3], material = "Metal" },
+  { origin = [-8.5,-2.3,-16.85], size = [3,0.2,0.3], material = "Metal" },
+
+]
+
+# Balcony stairs meet the same aisles as the pit.
+[[solid_group]]
+boxes = [
+  { origin = [-2.5,0.1,-8.45], size = [3,0.2,0.3], material = "Metal" },
+  { origin = [-2.5,0.2,-8.75], size = [3,0.4,0.3], material = "Metal" },
+  { origin = [-2.5,0.3,-9.05], size = [3,0.6,0.3], material = "Metal" },
+  { origin = [-2.5,0.4,-9.35], size = [3,0.8,0.3], material = "Metal" },
+  { origin = [-2.5,0.5,-9.65], size = [3,1,0.3], material = "Metal" },
+  { origin = [-2.5,0.6,-9.95], size = [3,1.2,0.3], material = "Metal" },
+  { origin = [-2.5,0.7,-10.25], size = [3,1.4,0.3], material = "Metal" },
+  { origin = [-2.5,0.8,-10.55], size = [3,1.6,0.3], material = "Metal" },
+  { origin = [-2.5,0.9,-10.85], size = [3,1.8,0.3], material = "Metal" },
+  { origin = [-2.5,1,-11.15], size = [3,2,0.3], material = "Metal" },
+  { origin = [-2.5,1.1,-11.45], size = [3,2.2,0.3], material = "Metal" },
+
+  { origin = [-2.5,0.1,-19.55], size = [3,0.2,0.3], material = "Metal" },
+  { origin = [-2.5,0.2,-19.25], size = [3,0.4,0.3], material = "Metal" },
+  { origin = [-2.5,0.3,-18.95], size = [3,0.6,0.3], material = "Metal" },
+  { origin = [-2.5,0.4,-18.65], size = [3,0.8,0.3], material = "Metal" },
+  { origin = [-2.5,0.5,-18.35], size = [3,1,0.3], material = "Metal" },
+  { origin = [-2.5,0.6,-18.05], size = [3,1.2,0.3], material = "Metal" },
+  { origin = [-2.5,0.7,-17.75], size = [3,1.4,0.3], material = "Metal" },
+  { origin = [-2.5,0.8,-17.45], size = [3,1.6,0.3], material = "Metal" },
+  { origin = [-2.5,0.9,-17.15], size = [3,1.8,0.3], material = "Metal" },
+  { origin = [-2.5,1,-16.85], size = [3,2,0.3], material = "Metal" },
+  { origin = [-2.5,1.1,-16.55], size = [3,2.2,0.3], material = "Metal" },
+
+]
+
+[[solid_group]]
+boxes = [
+  { origin = [3.1,2.7,-8.4], size = [3.8,5.4,0.18], material = "WallPanel" },
+  { origin = [1.2,2.7,-9], size = [0.18,5.4,1.2], material = "WallPanel" },
+  { origin = [1.2,2.7,-15.4], size = [0.18,5.4,5.2], material = "WallPanel" },
+  { origin = [1.2,3.9,-11.2], size = [0.18,3,3.2], material = "WallPanel" },
+  { origin = [1.65,2.7,-18], size = [0.9,5.4,0.18], material = "WallPanel" },
+  { origin = [4.6,2.7,-18], size = [0.8,5.4,0.18], material = "WallPanel" },
+  { origin = [3.15,3.9,-18], size = [2.1,3,0.18], material = "WallPanel" },
+
+  # Welded mesh across the issue window.
+  { origin = [1.2,1.2,-12.8], size = [0.08,2.4,0.045], material = "Metal" },
+  { origin = [1.2,1.2,-12.4], size = [0.08,2.4,0.045], material = "Metal" },
+  { origin = [1.2,1.2,-12], size = [0.08,2.4,0.045], material = "Metal" },
+  { origin = [1.2,1.2,-11.6], size = [0.08,2.4,0.045], material = "Metal" },
+  { origin = [1.2,1.2,-11.2], size = [0.08,2.4,0.045], material = "Metal" },
+  { origin = [1.2,1.2,-10.8], size = [0.08,2.4,0.045], material = "Metal" },
+  { origin = [1.2,1.2,-10.4], size = [0.08,2.4,0.045], material = "Metal" },
+  { origin = [1.2,1.2,-10], size = [0.08,2.4,0.045], material = "Metal" },
+  { origin = [1.2,1.2,-9.6], size = [0.08,2.4,0.045], material = "Metal" },
+  { origin = [1.2,0.07,-11.2], size = [0.08,0.045,3.2], material = "Metal" },
+  { origin = [1.2,0.55,-11.2], size = [0.08,0.045,3.2], material = "Metal" },
+  { origin = [1.2,1.04,-11.2], size = [0.08,0.045,3.2], material = "Metal" },
+  { origin = [1.2,1.57,-11.2], size = [0.08,0.045,3.2], material = "Metal" },
+  { origin = [1.2,2.12,-11.2], size = [0.08,0.045,3.2], material = "Metal" },
+  { origin = [1.2,2.37,-11.2], size = [0.08,0.045,3.2], material = "Metal" },
+
+  { origin = [3.9,0.45,-11.2], size = [1.4,0.9,1.55], material = "Metal" },
+  { origin = [4.78,1.52,-11.2], size = [0.12,0.86,1.36], material = "Trim" },
+]
+
+[[entity_group]]
+classname = "render_light"
+entries = [
+  { origin = [-2.6,2.34,-5.4], color = [0.92,0.74,0.5], radius = 5.5, intensity = 0.85 },
+  { origin = [-5,4.8,-9.2], color = [0.85,0.83,0.75], radius = 9, intensity = 1.45 },
+  { origin = [-8.5,-0.3,-13.4], color = [0.72,0.82,0.92], radius = 5, intensity = 1.1 },
+  { origin = [-2.5,4.72,-14], color = [0.9,0.8,0.64], radius = 6.5, intensity = 1.1 },
+  { origin = [-4,4.8,-19.4], color = [0.85,0.83,0.75], radius = 9, intensity = 1.45 },
+  { origin = [3.35,2.25,-11.2], color = [0.91,0.79,0.52], radius = 5, intensity = 1.25 },
+  { origin = [2.95,2.65,-17.3], color = [0.8,0.82,0.73], radius = 5.5, intensity = 0.85 },
 ]
 
 # Through the transfer opening — foundation_pump, static receiving side.
