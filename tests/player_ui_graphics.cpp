@@ -295,7 +295,7 @@ int main(int argc, char** argv)
             renderer.player_ui().prepare_fonts(size.x, size.y);
             check_prepared_fonts();
             (void) draw("menu-" + std::to_string(size.x));
-            require(control("new-game")->IsVisible(true), "Resize hid the main action");
+            require(control("campaign-start")->IsVisible(true), "Resize hid the campaign action");
         }
         require(SDL_SetWindowSize(window.handle(), 1280, 720), "Restore size failed");
         renderer.on_resize(1280, 720);
@@ -322,8 +322,21 @@ int main(int argc, char** argv)
             require(!select->IsSelectBoxVisible() && select->GetValue() == selected, "Esc did not dismiss the list");
             require(Rml::GetContext("player")->GetFocusElement() == select, "Dismissing a list lost keyboard focus");
         };
+        require(!control("route-picker")->IsVisible(true), "Route picker should start collapsed");
+        click("route-picker-toggle");
+        (void) draw("menu-levels");
         dismiss_list("scenario", true);
-        change("scenario", "levels/signal_exchange.toml");
+        dismiss_list("standalone", false);
+        dismiss_list("testing", false);
+        change("scenario", "levels/foundation_settling.toml");
+        (void) draw("");
+        require(control("menu-title")->GetInnerRML() == "Грязный колодец", "New chapter was not selectable");
+        click("route-picker-toggle");
+        (void) draw("");
+        require(!control("new-game")->IsVisible(true), "A chapter action escaped the collapsed picker");
+        click("route-picker-toggle");
+        (void) draw("");
+        change("standalone", "levels/signal_exchange.toml");
         (void) draw("");
         require(
             !control("new-game")->IsVisible(true) && control("practice-route")->IsVisible(true),
@@ -339,7 +352,7 @@ int main(int argc, char** argv)
         );
         click("to-menu");
         require(!std::filesystem::exists(user_path / "progress.toml"), "The standalone puzzle created a campaign save");
-        change("scenario", "levels/sluice_gallery.toml");
+        change("standalone", "levels/sluice_gallery.toml");
         (void) draw("");
         require(
             !control("new-game")->IsVisible(true) && control("practice-route")->IsVisible(true),
@@ -351,7 +364,7 @@ int main(int argc, char** argv)
         require(control("menu-title")->GetInnerRML() == "Шлюзовая галерея", "The gallery did not open from the picker");
         click("to-menu");
         require(!std::filesystem::exists(user_path / "progress.toml"), "The gallery created a campaign save");
-        change("scenario", "levels/service_shaft.toml");
+        change("standalone", "levels/service_shaft.toml");
         (void) draw("");
         require(
             !control("new-game")->IsVisible(true) && control("practice-route")->IsVisible(true),
@@ -797,8 +810,12 @@ title = "Finish"
         Rml::GetContext("player")->Update();
         auto* relay = hud_document->GetElementById("relay");
         require(relay && !relay->IsVisible(), "Relay visible without equipment");
-        const auto visible = [&](const char* id) { return hud_document->GetElementById(id)->IsVisible(); };
-        const auto action_text = [&] { return hud_document->GetElementById("relay-action-text")->GetInnerRML(); };
+        const auto visible = [&](const char* id) {
+            return hud_document->GetElementById(id)->IsVisible();
+        };
+        const auto action_text = [&] {
+            return hud_document->GetElementById("relay-action-text")->GetInnerRML();
+        };
         const auto present_relay = [&](RelayState mode, float charge = 1, const std::string& hint = "") {
             combat_hud.relay = mode;
             combat_hud.relay_charge = charge;
@@ -812,14 +829,19 @@ title = "Finish"
             combat_hud.reticle_radius = radius;
             present_relay(RelayState::Idle);
             require(visible("relay-left") && visible("relay-right"), "Missing idle contacts");
-            require(!visible("relay-link") && !visible("relay-meter") && !visible("relay-denied")
-                        && !visible("relay-action"), "Idle shows a stale active cue");
+            require(
+                !visible("relay-link") && !visible("relay-meter") && !visible("relay-denied")
+                    && !visible("relay-action"),
+                "Idle shows a stale active cue"
+            );
             present_relay(RelayState::Available);
             require(visible("relay-link") && action_text() == "ПКМ · Обмен", "Missing available connection");
             require(!visible("relay-denied") && !visible("relay-meter"), "Mixed availability");
             present_relay(RelayState::Blocked, 1, "Встаньте на опору");
-            require(visible("relay-denied") && !visible("relay-link") && action_text() == "Встаньте на опору",
-                    "Blocked state does not replace available state");
+            require(
+                visible("relay-denied") && !visible("relay-link") && action_text() == "Встаньте на опору",
+                "Blocked state does not replace available state"
+            );
             present_relay(RelayState::Available);
             require(visible("relay-link") && !visible("relay-denied"), "Stale denial");
             present_relay(RelayState::Idle);
@@ -827,19 +849,29 @@ title = "Finish"
             for (float fraction : {0.F, .5F, .99F})
             {
                 present_relay(RelayState::Charging, fraction);
-                require(visible("relay-meter") && !visible("relay-left") && !visible("relay-right")
-                            && !visible("relay-link") && !visible("relay-denied"), "Mixed charge state");
+                require(
+                    visible("relay-meter") && !visible("relay-left") && !visible("relay-right")
+                        && !visible("relay-link") && !visible("relay-denied"),
+                    "Mixed charge state"
+                );
                 require(action_text() == "Заряд", "Stale swap action while charging");
-                require(std::abs(hud_document->GetElementById("relay-fill")->GetLocalProperty("width")->Get<float>()
-                                 - fraction * 100.F) < .01F, "Charge meter disagrees with presentation");
+                require(
+                    std::abs(
+                        hud_document->GetElementById("relay-fill")->GetLocalProperty("width")->Get<float>()
+                        - fraction * 100.F
+                    ) < .01F,
+                    "Charge meter disagrees with presentation"
+                );
             }
             present_relay(RelayState::Available);
             require(visible("relay-link") && !visible("relay-meter"), "Charge meter not cleared on readiness");
             require(visible("dot") && visible("spread") == (radius > 0), "Ordinary center layout changed");
             auto* symbol = hud_document->GetElementById("relay-symbol");
             auto* center = hud_document->GetElementById("dot");
-            require(symbol->GetAbsoluteOffset().y - center->GetAbsoluteOffset().y > radius,
-                    "Relay glyph overlaps center layout");
+            require(
+                symbol->GetAbsoluteOffset().y - center->GetAbsoluteOffset().y > radius,
+                "Relay glyph overlaps center layout"
+            );
         }
         for (auto screen : {PlayerUiScreen::Menu, PlayerUiScreen::Hidden})
         {

@@ -41,6 +41,7 @@ namespace RelayGame
                 {"power_restoration.toml", "Восстановление питания"},
                 {"foundation_intake.toml", "Мастерская сектора 01"},
                 {"foundation_pump.toml", "Насосная сектора 02"},
+                {"foundation_settling.toml", "Грязный колодец"},
                 {"bench_relay.toml", "Реле мастерской"},
                 {"pressure_transfer.toml", "Перепуск давления"},
                 {"cooling_loop.toml", "Контур охлаждения"},
@@ -257,7 +258,20 @@ namespace RelayGame
             const auto source_screen = screen_;
             if (name == "continue" && screen_ == Screen::MainMenu)
                 request_episode(EpisodeRequest::Continue, services);
-            else if (name == "new" && screen_ == Screen::MainMenu)
+            else if (name == "campaign-start" && screen_ == Screen::MainMenu && !development_sandbox_)
+            {
+                new_game_level_ = "levels/power_restoration.toml";
+                show_routes_ = false;
+                request_episode(EpisodeRequest::New, services);
+            } else if (name == "route-picker-toggle" && screen_ == Screen::MainMenu && !development_sandbox_)
+            {
+                show_routes_ = !show_routes_;
+                if (!show_routes_)
+                {
+                    new_game_level_.clear();
+                    confirm_new_game_ = false;
+                }
+            } else if (name == "new" && screen_ == Screen::MainMenu)
                 request_episode(EpisodeRequest::New, services);
             else if (name == "practice-route" && screen_ == Screen::MainMenu)
                 request_episode(EpisodeRequest::PracticeRoute, services);
@@ -273,8 +287,8 @@ namespace RelayGame
                 request_episode(EpisodeRequest::ConfirmedNew, services);
             else if (name == "cancel")
                 confirm_new_game_ = false;
-            else if (name == "scenario" && screen_ == Screen::MainMenu && !development_sandbox_
-                     && new_game_level_ != action.value)
+            else if ((name == "scenario" || name == "standalone" || name == "testing") && screen_ == Screen::MainMenu
+                     && !development_sandbox_ && new_game_level_ != action.value)
             {
                 new_game_level_ = action.value;
                 confirm_new_game_ = false;
@@ -325,10 +339,10 @@ namespace RelayGame
                 }
             } else if (name == "volume" || name == "sensitivity" || name == "invert-mouse-y" || name == "fov"
                        || name == "camera-motion" || name == "vsync" || name == "hdr" || name == "bloom"
-                       || name == "ssao" || name == "ssr"
-                       || name == "volumetrics" || name == "taa" || name == "render-scale"
-                       || name == "dynamic-resolution" || name == "ssgi-quality" || name == "reflection-quality"
-                       || name == "dof-quality" || name == "motion-blur-quality" || name == "graphics-preset")
+                       || name == "ssao" || name == "ssr" || name == "volumetrics" || name == "taa"
+                       || name == "render-scale" || name == "dynamic-resolution" || name == "ssgi-quality"
+                       || name == "reflection-quality" || name == "dof-quality" || name == "motion-blur-quality"
+                       || name == "graphics-preset")
             {
                 const auto previous = settings_;
                 if (name == "graphics-preset")
@@ -511,18 +525,10 @@ namespace RelayGame
         const auto pause_title = paused_game ? level_label(level) : std::string_view{};
         ui.set_text(
             "menu-title",
-            development_sandbox_ ? "ИСПЫТАТЕЛЬНЫЙ ПОЛИГОН"
-            : !pause_title.empty() ? std::string{pause_title}
-            : pressure           ? "ПЕРЕПУСК ДАВЛЕНИЯ"
-            : cooling            ? "КОНТУР ОХЛАЖДЕНИЯ"
-            : bench              ? "РЕЛЕ МАСТЕРСКОЙ"
-            : occult             ? "ЛАБОРАТОРИЯ B-17"
-            : containment        ? "КОНТУР СДЕРЖИВАНИЯ"
-            : shaft              ? "СЕРВИСНАЯ ШАХТА"
-            : gallery            ? "ШЛЮЗОВАЯ ГАЛЕРЕЯ"
-            : standalone_puzzle  ? "УЗЕЛ СВЯЗИ"
-            : countercurrent     ? "ВСТРЕЧНЫЙ ТОК"
-                                 : "КОНТУР 03 / ВОССТАНОВЛЕНИЕ"
+            development_sandbox_                     ? "ИСПЫТАТЕЛЬНЫЙ ПОЛИГОН"
+            : !pause_title.empty()                   ? std::string{pause_title}
+            : main && show_routes_ && !level.empty() ? std::string{level_label(level)}
+                                                     : "Кампания"
         );
         ui.set_visible("main-actions", main);
         ui.set_visible("pause-actions", !main && !complete);
@@ -532,9 +538,10 @@ namespace RelayGame
         ui.set_visible("pause-objective", pause_mission.active);
         if (pause_mission.active)
         {
-            const auto prefix = pause_mission.completed
-                                    ? "Выполнено: "
-                                    : std::format("Задача {}/{}: ", pause_mission.current_step, pause_mission.total_steps);
+            const auto prefix =
+                pause_mission.completed
+                    ? "Выполнено: "
+                    : std::format("Задача {}/{}: ", pause_mission.current_step, pause_mission.total_steps);
             ui.set_text("pause-objective-title", prefix + pause_mission.title);
             ui.set_text("pause-objective-detail", pause_mission.detail);
         }
@@ -548,7 +555,10 @@ namespace RelayGame
             ui.set_text(
                 "mission-history-button",
                 std::format(
-                    "{} · {}/{}", show_mission_history_ ? "Скрыть журнал" : "Выполненные задачи", steps.size(), total
+                    "{} · {}/{}",
+                    show_mission_history_ ? "Скрыть журнал" : "Выполненные задачи",
+                    steps.size(),
+                    total
                 )
             );
             if (show_mission_history_)
@@ -568,24 +578,27 @@ namespace RelayGame
         ui.set_text(
             "description",
             paused_practice ? "Попытка на паузе: " + practice_time(played_seconds_) + ". Прогресс кампании не меняется."
-            : !main ? (editor_.active() ? "Редактор приостановлен" : "Игра приостановлена")
+            : !main         ? (editor_.active() ? "Редактор приостановлен" : "Игра приостановлена")
             : development_sandbox_
                 ? "Движение, устройства, стрельбище и арена. F7 — сброс карты; F9/F10 — повтор встречи."
+            : !show_routes_ || new_game_level_.empty()
+                ? "Девять глав от восстановления питания до сдерживания Хранителя."
             : shaft ? "Заберите карту осмотра наверху и считайте её в нижней приёмной. Прогресс кампании не изменится."
-            : gallery ? "Пройдите отдельный маршрут через шлюзовую галерею. Прогресс кампании не изменится."
+            : gallery           ? "Пройдите отдельный маршрут через шлюзовую галерею. Прогресс кампании не изменится."
             : standalone_puzzle ? "Восстановите связь с диспетчерской и получите подтверждение. "
                                   "Отдельная головоломка без записи прогресса."
-            : countercurrent          ? "Доберитесь до верхней двери."
-            : new_game_level_.empty() ? "Весь комплекс: питание, два сектора, мастерская, перепуск давления, "
-                                        "охлаждение, лаборатория B-17 и финальный контур сдерживания Хранителя. "
-                                        "Главы связаны переходами; прогресс сохраняется."
+            : countercurrent    ? "Доберитесь до верхней двери."
+            : level == "levels/power_restoration.toml" ? "Верните питание и откройте путь в сервисную мастерскую."
+            : level == "levels/foundation_pump.toml"   ? "Подготовьте насосы и откройте путь в отстойник."
+            : level == "levels/foundation_settling.toml"
+                ? "Выберите чашу для перелива, осушите колодец и поднимите решётку."
             : pressure ? "Перепускной сектор. Два оружия, служебный зал и длинная галерея. Запустите перепуск и "
                          "откройте выход."
             : bench    ? "Ремонтный зал, два оружия и охрана среди рабочих столов. Включите реле и откройте выход."
             : cooling  ? "Утечка в охлаждающем секторе. Изолируйте аварийную линию, запустите оборудование и откройте "
                          "служебный выход."
             : occult   ? "Наблюдательный пост и резонансная лаборатория. Осмотрите оборудование и проверьте изолятор."
-            : containment ? "Архивно-исследовательский корпус. Graybox G-019: найдите кассету, восстановите захват, "
+            : containment ? "Архивно-исследовательский корпус. Найдите кассету, восстановите захват, "
                             "заведите Хранителя в ловушку и запустите сдерживание."
                           : "Сервисная мастерская и насосная галерея. Найдите ключ и откройте путь через оба сектора."
         );
@@ -609,12 +622,23 @@ namespace RelayGame
             save_summary += std::format(" · {}:{:02}", seconds / 60, seconds % 60);
         }
         ui.set_text("save-summary", save_summary);
-        ui.set_visible("scenario-row", !development_sandbox_);
-        ui.set_visible("new-game", !standalone_puzzle);
-        ui.set_visible("practice-route", main && !development_sandbox_ && !new_game_level_.empty());
+        ui.set_visible("continue", save_file_exists_ || development_sandbox_);
+        ui.set_visible("campaign-start", !development_sandbox_);
+        ui.set_visible("route-picker-toggle", !development_sandbox_);
+        ui.set_text("route-picker-toggle", show_routes_ ? "Свернуть выбор уровня" : "Выбор уровня");
+        ui.set_visible("route-picker", show_routes_ && !development_sandbox_);
+        ui.set_visible(
+            "new-game",
+            development_sandbox_ || (show_routes_ && !standalone_puzzle && !new_game_level_.empty())
+        );
+        ui.set_visible("practice-route", main && show_routes_ && !development_sandbox_ && !new_game_level_.empty());
         if (!development_sandbox_)
-            ui.set_value("scenario", new_game_level_);
-        ui.set_text("new-game", development_sandbox_ ? "Начать испытания" : "Начать прохождение");
+        {
+            ui.set_value("scenario", standalone_puzzle || countercurrent ? "" : new_game_level_);
+            ui.set_value("standalone", standalone_puzzle ? new_game_level_ : "");
+            ui.set_value("testing", countercurrent ? new_game_level_ : "");
+        }
+        ui.set_text("new-game", development_sandbox_ || countercurrent ? "Начать испытания" : "Начать с этой главы");
         ui.set_visible("confirmation", confirm_new_game_);
         ui.set_text(
             "confirmation-text",
@@ -645,7 +669,8 @@ namespace RelayGame
             );
             if (practice_result)
                 ui.set_text(
-                    "practice-best", "Лучшее за этот запуск: " + practice_time(practice_bests_.at(new_game_level_))
+                    "practice-best",
+                    "Лучшее за этот запуск: " + practice_time(practice_bests_.at(new_game_level_))
                 );
         }
         ui.set_text("progress-error", progress_message_);

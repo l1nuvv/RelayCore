@@ -124,6 +124,7 @@ namespace RelayGame
         [[nodiscard]] auto practice_clock_text() const -> std::string;
         bool menu_bindings_dirty_ = true;
         bool show_settings_ = false;
+        bool show_routes_ = false;
         bool show_mission_history_ = false;
         [[nodiscard]] auto mission_history_available() const noexcept -> bool;
         bool confirm_new_game_ = false;

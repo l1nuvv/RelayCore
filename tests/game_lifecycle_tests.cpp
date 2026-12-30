@@ -1115,7 +1115,9 @@ namespace
             const auto attempt_profile = profile / attempt;
             RelayGame::DemoGame fresh{attempt_profile};
             fresh.on_startup(services);
-            auto* scenario = dynamic_cast<Rml::ElementFormControl*>(draw_menu(fresh)->GetElementById("scenario"));
+            draw_menu(fresh)->GetElementById("route-picker-toggle")->Click();
+            fresh.on_update({}, services);
+            auto* scenario = dynamic_cast<Rml::ElementFormControl*>(draw_menu(fresh)->GetElementById("testing"));
             require(scenario != nullptr, "Countercurrent scenario selector unavailable");
             scenario->SetValue("levels/countercurrent.toml");
             scenario->DispatchEvent("change", {});
@@ -1309,7 +1311,7 @@ namespace
             "Enter did not retry the unreadable save safely"
         );
 
-        click("new-game");
+        click("campaign-start");
         require(
             confirmation->IsVisible() && read_file(progress) == malformed,
             "New must confirm replacing unreadable progress"
@@ -2353,7 +2355,7 @@ int main(int argc, char** argv)
             auto* menu = context->GetDocument("menu");
             auto* confirmation = menu->GetElementById("confirmation");
             game.on_ui(services);
-            menu->GetElementById("new-game")->DispatchEvent("click", {});
+            menu->GetElementById("campaign-start")->DispatchEvent("click", {});
             game.on_update({}, services);
             game.on_ui(services);
             context->Update();
@@ -2368,7 +2370,7 @@ int main(int argc, char** argv)
             require(!confirmation->IsVisible(), "Escape left the new-game confirmation open");
 
             // Reopen, queue a click, then cancel before the next game update handles that click.
-            menu->GetElementById("new-game")->DispatchEvent("click", {});
+            menu->GetElementById("campaign-start")->DispatchEvent("click", {});
             game.on_update({}, services);
             game.on_ui(services);
             context->Update();
@@ -2444,7 +2446,7 @@ int main(int argc, char** argv)
                 const auto restored_file = read_file(progress);
                 if (!incompatible)
                 {
-                    click("new-game");
+                    click("campaign-start");
                     require(
                         recovering.has_custom_ui() && menu->GetElementById("confirmation")->IsVisible()
                             && read_file(progress) == restored_file,

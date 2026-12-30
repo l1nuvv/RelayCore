@@ -78,6 +78,16 @@ button, input, select { tab-index: auto; }
 #seal { display: block; flex-shrink: 0; width: 54dp; height: 54dp; margin: 5dp 0; }
 #menu-title { border-left: 3dp #853e32; padding-left: 9dp; margin-bottom: 7dp; }
 #description { margin-bottom: 14dp; line-height: 1.35; }
+#route-picker { display: none; padding: 3dp 12dp 7dp; background-color: #141d17; border-left: 2dp #796f4d; }
+#route-picker-toggle { margin-top: 13dp; border-left: 3dp #796f4d; }
+#campaign-start { margin-top: 11dp; }
+#settings-button, button[data-action="quit"] { background-color: transparent; border-color: #394438; }
+#settings-button:hover, button[data-action="quit"]:hover { background-color: #253227; border-color: #9b8d61; }
+.route-section { margin-top: 10dp; }
+.route-section label { display: block; color: #c4b477; font-size: 13dp; }
+#extra-routes { display: flex; flex-direction: row; margin-top: 6dp; border-top: 1dp #4c5444; }
+#extra-routes .route-section { flex: 1; min-width: 0; }
+#extra-routes .route-section:first-child { margin-right: 12dp; }
 scrollbarvertical { width: 10dp; margin-left: 8dp; }
 scrollbarvertical slidertrack { width: 10dp; background-color: #20281f; }
 scrollbarvertical sliderbar { width: 10dp; min-height: 24dp; background-color: #6c6e54; }
@@ -88,10 +98,11 @@ button { display: block; width: 100%; box-sizing: border-box; padding: 9dp 12dp;
 button:hover { background-color: #303e2e; border-color: #9b8d61; }
 button:focus { border-color: #dfd09e; }
 button:active { background-color: #45513a; }
-.primary, #continue:disabled ~ #new-game { padding: 12dp 14dp; background-color: #c4b477; border: 1dp #dfd09e; border-left-width: 4dp; color: #151b14; font-size: 17dp; }
-.primary:hover, #continue:disabled ~ #new-game:hover { background-color: #dfd09e; }
-.primary:focus, #continue:disabled ~ #new-game:focus { border-color: #f7efcf; }
-.primary:active, #continue:disabled ~ #new-game:active { background-color: #aa985e; }
+.primary, #continue:disabled ~ #campaign-start { padding: 12dp 14dp; background-color: #c4b477; border: 1dp #dfd09e; border-left-width: 4dp; color: #151b14; font-size: 17dp; }
+#continue:disabled ~ #campaign-start { padding: 17dp 16dp; font-size: 21dp; }
+.primary:hover, #continue:disabled ~ #campaign-start:hover { background-color: #dfd09e; }
+.primary:focus, #continue:disabled ~ #campaign-start:focus { border-color: #f7efcf; }
+.primary:active, #continue:disabled ~ #campaign-start:active { background-color: #aa985e; }
 button:disabled, .primary:disabled { color: #7d8472; background-color: #111914; border-color: #343e30; }
 select { display: block; width: 100%; box-sizing: border-box; margin: 7dp 0; padding: 7dp; background-color: #18231c; border: 1dp #5c624b; }
 select selectbox { padding: 4dp; }
