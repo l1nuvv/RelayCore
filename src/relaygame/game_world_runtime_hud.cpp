@@ -99,10 +99,8 @@ namespace RelayGame
             hud.prompt = "["
                          + (interaction_state_.use_binding_label.empty() ? "E" : interaction_state_.use_binding_label)
                          + "] " + build_focused_usable_label(usable);
-            hud.prompt_detail = power_load_status(usable);
-            if (hud.prompt_detail.empty())
-                hud.prompt_detail = build_focused_usable_detail(usable);
-            hud.interaction_ready = usable.enabled && !usable.locked && usable.requirement_met && !usable.consumed;
+            hud.prompt_detail = build_focused_usable_detail(usable);
+            hud.interaction_ready = interaction_available(usable);
         }
         const auto mission = mission_status();
         if (mission.total_steps > 0)
@@ -129,9 +127,7 @@ namespace RelayGame
                              : transient_hud_event_.style == RelayCore::render::HudEventStyle::Warning
                                  ? RelayCore::render::HudEventTone::Warning
                                  : RelayCore::render::HudEventTone::Neutral;
-            hud.event_strength = transient_hud_event_.total_seconds > 0
-                                     ? transient_hud_event_.remaining_seconds / transient_hud_event_.total_seconds
-                                     : 0;
+            hud.event_strength = transient_hud_event_.strength();
             if (hud.event_is_visible() && hud.event == hud.prompt_detail)
                 hud.prompt_detail.clear();
         }

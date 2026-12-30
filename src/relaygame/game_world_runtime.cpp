@@ -232,6 +232,7 @@ namespace RelayGame
         combat_state_.hazards = loaded_level_hazards_;
         RelayCore::gameplay::reset_player_combat_state(combat_state_.player);
         transient_hud_event_ = {};
+        instruction_journal_.clear();
         damage_numbers_.clear();
         bullet_impact_marks_.clear();
         bullet_impact_marks_.reserve(256);
@@ -666,7 +667,16 @@ namespace RelayGame
     auto GameWorldRuntime::mission_status() const -> RelayGame::MissionStatus
     {
         RELAYCORE_PROFILE_FUNCTION();
-        return mission_runtime_.status();
+        auto status = mission_runtime_.status();
+        if (!status.completed && status.current_step > 0
+            && status.current_step <= loaded_mission_definition_.steps.size())
+        {
+            const auto& step = loaded_mission_definition_.steps[status.current_step - 1];
+            return guide_campaign_objective(
+                std::move(status), step, level_path(), doors_, inventory_item_ids_, activated_target_ids_
+            );
+        }
+        return status;
     }
 
     auto GameWorldRuntime::player_combat_state() const noexcept -> const RelayCore::gameplay::PlayerCombatState&
@@ -693,6 +703,29 @@ namespace RelayGame
         return signaled_target_ids_;
     }
 
+    auto GameWorldRuntime::interaction_available(const RelayCore::gameplay::RuntimeUsable& usable) const -> bool
+    {
+        using namespace RelayCore::gameplay;
+        if (!usable.enabled || usable.consumed || !usable_targets_met(usable, activated_target_ids_, doors_))
+            return false;
+        if (is_power_load(usable.target))
+        {
+            const auto bridge = std::ranges::find(doors_, bridge_load, &RuntimeDoor::name);
+            if (bridge == doors_.end() || std::ranges::find(activated_target_ids_, "facility_power")
+                                         == activated_target_ids_.end())
+                return false;
+            const bool retracting = bridge->state == DoorState::Closing;
+            const bool active = std::ranges::find(activated_target_ids_, usable.target) != activated_target_ids_.end();
+            return active || (usable.target == bridge_load && retracting)
+                || occupied_power_loads(activated_target_ids_, retracting) < power_load_capacity;
+        }
+        if (usable.locked || (!usable.required_item.empty() && !has_inventory_item(usable.required_item)))
+            return false;
+        if (const auto pump = pump_instruction(usable.target, activated_target_ids_))
+            return pump->allowed;
+        return true;
+    }
+
     auto GameWorldRuntime::power_load_status(const RelayCore::gameplay::RuntimeUsable& usable) const -> std::string
     {
         const auto& target = usable.target;
@@ -713,7 +746,7 @@ namespace RelayGame
                 status += " · " + std::string{name};
         }
         if (target == bridge_load && retracting)
-            status = "Ячейка освободится после подъёма. " + status;
+            status = "Можно снова опустить мост. Ячейка освободится после подъёма. " + status;
         else if (std::ranges::find(activated_target_ids_, target) != activated_target_ids_.end())
             status = "Под током · отключить. " + status;
         else if (!usable_targets_met(usable, activated_target_ids_, doors_))
@@ -745,12 +778,9 @@ namespace RelayGame
                 return event;
 
             const bool is_bridge = usable.target == bridge_load;
-            const bool retracting = bridge->state == DoorState::Closing;
             const auto active = std::ranges::find(activated_target_ids_, usable.target);
             const bool turning_on = active == activated_target_ids_.end();
-            if (std::ranges::find(activated_target_ids_, "facility_power") == activated_target_ids_.end()
-                || (turning_on && !(is_bridge && retracting)
-                    && occupied_power_loads(activated_target_ids_, retracting) >= power_load_capacity))
+            if (!interaction_available(usable))
             {
                 usable.locked_message = power_load_status(usable);
                 return event;
@@ -810,6 +840,7 @@ namespace RelayGame
         RelayCore::gameplay::RuntimeUsable& usable = usables_[usable_index];
         const RelayCore::gameplay::InteractionEvent event = apply_runtime_usable_interaction(usable);
         remember_interaction_event(event);
+        record_interaction_instruction(usable, event, false);
         refresh_runtime_usables_and_focus();
         refresh_active_door_count();
         return event;
@@ -1156,6 +1187,7 @@ namespace RelayGame
             flashlight
         };
         save.level_entry = runtime_state_.level_entry;
+        save.instructions = instruction_journal_;
         for (const auto& enemy : enemies_)
             save.enemies.push_back(enemy.state);
         return save;
@@ -1288,6 +1320,7 @@ namespace RelayGame
         }
         player_feedback_.reset();
         simulation_loop_.reset(save.world.simulation_tick);
+        instruction_journal_ = restored.instructions;
         settle_restored_world_environment(environment_, activated_target_ids_);
         refresh_runtime_usables_and_focus();
     }

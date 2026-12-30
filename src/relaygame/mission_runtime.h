@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace RelayCore
@@ -49,6 +50,14 @@ namespace RelayGame
         std::string title{};
         std::string detail{};
     };
+
+    // Presentation of the current authored step. Does not advance or add mission steps.
+    [[nodiscard]] auto guide_campaign_objective(
+        MissionStatus status, const MissionStep& step, std::string_view level_path,
+        std::span<const RelayCore::gameplay::RuntimeDoor> doors,
+        std::span<const std::string> inventory,
+        std::span<const std::string> activated
+    ) -> MissionStatus;
 
     struct MissionRuntimeSnapshot {
         bool active = false;

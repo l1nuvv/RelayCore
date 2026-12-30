@@ -126,6 +126,18 @@ namespace RelayGame
                 if (save.level_entry.empty())
                     throw std::runtime_error("Save: empty level_entry");
             }
+            // Old saves have no journal. Presentation-only malformed entries
+            // must never make otherwise valid campaign progress unplayable.
+            if (const auto* entries = table["instructions"].as_array())
+                for (const auto& node : *entries)
+                    if (const auto* item = node.as_table())
+                    {
+                        const auto id = (*item)["id"].value<std::string>();
+                        const auto label = (*item)["label"].value<std::string>();
+                        const auto text = (*item)["text"].value<std::string>();
+                        if (id && label && text)
+                            remember_instruction(save.instructions, {*id, *label, *text});
+                    }
             save.player.position = vector(table, "position");
             save.player.velocity = vector(table, "velocity");
             save.player.view_angles = {
@@ -1027,6 +1039,13 @@ namespace RelayGame
         table.insert("visited_levels", std::move(levels));
         if (!save.level_entry.empty())
             table.insert("level_entry", save.level_entry);
+        if (!save.instructions.empty())
+        {
+            toml::array instructions;
+            for (const auto& entry : save.instructions)
+                instructions.push_back(toml::table{{"id",entry.id},{"label",entry.label},{"text",entry.text}});
+            table.insert("instructions", std::move(instructions));
+        }
         return table;
     }
 

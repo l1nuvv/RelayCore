@@ -3,7 +3,9 @@
 #include "relaycore/core/profiling.h"
 #include "relaycore/gameplay/interaction_runtime_detail.h"
 
+#include <algorithm>
 #include <array>
+#include <utility>
 
 namespace RelayGame
 {
@@ -49,15 +51,53 @@ namespace RelayGame
                 targets.erase(found);
         }
 
-        auto pump_start_problem(const PumpLine& line, const std::vector<std::string>& targets) -> const char*
+        enum class PumpCondition { InletClosed, AirInBody, VentOpen, Ready };
+
+        auto pump_condition(const PumpLine& line, const std::span<const std::string> targets) -> PumpCondition
         {
             if ((std::ranges::find(targets, line.inlet) != targets.end()) == line.inlet_initially_open)
-                return "забор закрыт. Откройте его на линии.";
+                return PumpCondition::InletClosed;
             if (std::ranges::find(targets, line.primed) == targets.end())
-                return "в корпусе воздух. Откройте воздушник и проверьте поплавок.";
+                return PumpCondition::AirInBody;
             if (std::ranges::find(targets, line.vent) != targets.end())
-                return "из воздушника идёт вода. Закройте воздушник перед пуском.";
+                return PumpCondition::VentOpen;
+            return PumpCondition::Ready;
+        }
+
+        auto pump_problem_text(PumpCondition state) -> const char*
+        {
+            switch (state)
+            {
+                case PumpCondition::InletClosed: return "подача воды закрыта. Откройте входной клапан.";
+                case PumpCondition::AirInBody: return "в корпусе воздух. Откройте воздушник и проверьте поплавок.";
+                case PumpCondition::VentOpen: return "из воздушника идёт вода. Закройте воздушник перед пуском.";
+                case PumpCondition::Ready: return nullptr;
+            }
             return nullptr;
+        }
+
+        auto pump_start_problem(const PumpLine& line, const std::vector<std::string>& targets) -> const char*
+        {
+            return pump_problem_text(pump_condition(line, targets));
+        }
+
+        auto pump_condition_id(PumpCondition state) -> std::string_view
+        {
+            switch (state)
+            {
+                case PumpCondition::InletClosed: return "inlet-closed";
+                case PumpCondition::AirInBody: return "air";
+                case PumpCondition::VentOpen: return "vent-open";
+                case PumpCondition::Ready: return "ready";
+            }
+            return "unknown";
+        }
+
+        auto pump_next_target(const PumpLine& line, PumpCondition state) -> std::string_view
+        {
+            if (state == PumpCondition::InletClosed) return line.inlet;
+            if (state == PumpCondition::AirInBody || state == PumpCondition::VentOpen) return line.vent;
+            return line.started;
         }
 
         enum class PumpUse {
@@ -156,6 +196,60 @@ namespace RelayGame
             return event;
         }
     } // namespace
+
+    auto pump_instruction(const std::string_view target, const std::span<const std::string> targets)
+        -> std::optional<PumpInstruction>
+    {
+        const auto active = [&](std::string_view id) {
+            return std::ranges::find(targets, id) != targets.end();
+        };
+        if (target == "pump_running")
+        {
+            if (active("pump_running"))
+                return PumpInstruction{"running", "Обе ступени работают.", {}, false};
+            for (const auto& line : pump_lines)
+            {
+                if (active(line.started)) continue;
+                const auto state = pump_condition(line, targets);
+                const char* problem = pump_problem_text(state);
+                return PumpInstruction{
+                    std::string{line.started} + "/" + std::string{pump_condition_id(state)},
+                    std::string{line.label} + " · " + (problem ? problem : "нажмите местную клавишу пуска."),
+                    pump_next_target(line, state), false
+                };
+            }
+            return PumpInstruction{"both-ready", "Обе ступени запущены. Вставьте сервисный ключ в пульт P-02.",
+                                   "pump_running", true};
+        }
+        for (const auto& line : pump_lines)
+        {
+            if (target != line.inlet && target != line.vent && target != line.started) continue;
+            if (active("pump_running"))
+                return PumpInstruction{"under-load", "Насосы уже работают. Клапаны зафиксированы.", {}, false};
+            const auto state = pump_condition(line, targets);
+            const char* problem = pump_problem_text(state);
+            const auto next = pump_next_target(line, state);
+            std::string key{pump_condition_id(state)};
+            std::string text{line.label}; text += " · ";
+            if (target == line.inlet)
+            {
+                const bool open = active(line.inlet) != line.inlet_initially_open;
+                key += open ? "/inlet-on" : "/inlet-off";
+                if (open) text += "Подача воды открыта." ;
+            }
+            else if (target == line.vent)
+            {
+                const bool open = active(line.vent);
+                key += open ? "/vent-on" : "/vent-off";
+                text += open ? "Воздушник открыт." : "Воздушник закрыт.";
+            }
+            if (target == line.vent || (target == line.inlet && state != PumpCondition::InletClosed)) text += " ";
+            text += problem ? problem : active(line.started) ? "Насос запущен." : "Вода в корпусе, воздушник закрыт. Пуск разрешён.";
+            return PumpInstruction{std::move(key), std::move(text), next,
+                                   target != line.started || state == PumpCondition::Ready};
+        }
+        return std::nullopt;
+    }
 
     auto pump_priming_produces(std::span<const RuntimeUsable> usables, std::string_view target) -> bool
     {

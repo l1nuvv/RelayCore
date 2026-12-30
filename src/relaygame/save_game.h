@@ -2,6 +2,7 @@
 
 #include "relaygame/enemy_runtime.h"
 #include "relaygame/player_controller.h"
+#include "relaygame/player_feedback.h"
 #include "relaygame/runtime_model.h"
 
 #include <filesystem>
@@ -24,6 +25,8 @@ namespace RelayGame
         std::vector<EnemyState> enemies;
         // Named arrival retained for respawning; old saves use the level's default spawn.
         std::string level_entry;
+        // Optional version-5 presentation state, also kept in each visited map.
+        std::vector<InstructionEntry> instructions;
     };
 
     [[nodiscard]] auto fingerprint_level(const RelayCore::BlockoutLevel& level) -> std::uint64_t;

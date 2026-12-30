@@ -5,6 +5,9 @@
 
 #include <optional>
 #include <span>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace RelayCore::gameplay
 {
@@ -13,6 +16,16 @@ namespace RelayCore::gameplay
 
 namespace RelayGame
 {
+    // A discovered instruction belongs to a stable authored interaction, not a UI string or entity index.
+    struct InstructionEntry {
+        std::string id;
+        std::string label;
+        std::string text;
+    };
+    inline constexpr std::size_t max_instruction_entries = 128;
+    void remember_instruction(std::vector<InstructionEntry>& journal, InstructionEntry entry);
+    [[nodiscard]] auto instruction_read_seconds(std::string_view text) noexcept -> float;
+
     struct BulletImpactMark {
         RelayCore::physics::WorldQueryHit hit;
         float radius = 0.032F;

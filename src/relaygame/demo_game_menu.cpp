@@ -499,9 +499,10 @@ namespace RelayGame
 
     auto DemoGame::mission_history_available() const noexcept -> bool
     {
+        // The journal is readable as soon as the player enters a route, not
+        // only after the first coarse mission step has been completed.
         return !show_settings_ && !editor_return_
-               && ((screen_ == Screen::Paused && paused_screen_ == Screen::Playing) || screen_ == Screen::Complete)
-               && !runtime_.completed_mission_steps().empty();
+               && ((screen_ == Screen::Paused && paused_screen_ == Screen::Playing) || screen_ == Screen::Complete);
     }
 
     void DemoGame::draw_pause_menu(RelayCore::EngineServices& services)
@@ -556,7 +557,7 @@ namespace RelayGame
                 "mission-history-button",
                 std::format(
                     "{} · {}/{}",
-                    show_mission_history_ ? "Скрыть журнал" : "Выполненные задачи",
+                    show_mission_history_ ? "Скрыть журнал" : "Журнал",
                     steps.size(),
                     total
                 )
@@ -564,12 +565,38 @@ namespace RelayGame
             if (show_mission_history_)
             {
                 std::string entries;
-                for (std::size_t i = 0; i < steps.size(); ++i)
+                if (!steps.empty())
                 {
-                    if (i != 0)
-                        entries += '\n';
-                    entries += std::format("{}. {}", i + 1, steps[i].title);
+                    entries = "ВЫПОЛНЕННЫЕ ЗАДАЧИ";
+                    for (std::size_t i = 0; i < steps.size(); ++i)
+                        entries += std::format("\n{}. {}", i + 1, steps[i].title);
                 }
+                // The active chapter and visited snapshots hold only discovered
+                // instructions. A practice route has its own in-memory history.
+                std::vector<std::string_view> seen_ids;
+                const auto append = [&](std::string_view chapter, std::span<const InstructionEntry> instructions) {
+                    bool heading = false;
+                    for (const auto& instruction : instructions)
+                    {
+                        if (std::ranges::find(seen_ids, std::string_view{instruction.id}) != seen_ids.end())
+                            continue;
+                        seen_ids.emplace_back(instruction.id);
+                        if (!heading)
+                        {
+                            if (!entries.empty()) entries += "\n\n";
+                            entries += "ПОДСКАЗКИ · " + std::string{level_label(chapter)};
+                            heading = true;
+                        }
+                        entries += "\n";
+                        if (!instruction.label.empty()) entries += instruction.label + ": ";
+                        entries += instruction.text;
+                    }
+                };
+                append(runtime_.level_path(), runtime_.instruction_journal());
+                for (auto previous = visited_levels_.rbegin(); previous != visited_levels_.rend(); ++previous)
+                    append(previous->world.level_path, previous->instructions);
+                if (entries.empty())
+                    entries = "Пока нет записей. Здесь появятся инструкции, которые вы уже получили.";
                 ui.set_text("mission-history-list", entries);
             }
         }

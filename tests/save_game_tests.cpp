@@ -42,8 +42,18 @@ TEST_CASE("saved game survives disk round trip and atomic replacement")
     RelayCore::test::ScopedTempDirectory directory;
     const auto path = directory.path() / "profile/progress.toml";
     auto save = sample_save();
+    RelayGame::remember_instruction(save.instructions, {"map/test/blocked/air", "Пуск", "Воздух в корпусе."});
+    RelayGame::remember_instruction(save.instructions, {"map/test/blocked/air", "Пуск", "Выпустите воздух."});
+    RelayGame::remember_instruction(save.instructions, {"map/test/blocked/inlet", "Пуск", "Откройте клапан."});
+    REQUIRE(save.instructions.size() == 2);
+    CHECK(RelayGame::instruction_read_seconds("Клапан") == doctest::Approx(4.25F));
+    CHECK(RelayGame::instruction_read_seconds(std::string(500, 'a')) == 8.F);
     RelayGame::write_saved_game(path, save);
     auto loaded = RelayGame::load_saved_game(path);
+    REQUIRE(loaded.instructions.size() == 2);
+    CHECK(loaded.instructions[0].id == "map/test/blocked/air");
+    CHECK(loaded.instructions[0].text == "Выпустите воздух.");
+    CHECK(loaded.instructions[1].text == "Откройте клапан.");
     CHECK(loaded.level_fingerprint == save.level_fingerprint);
     CHECK(loaded.world.registry_signature == save.world.registry_signature);
     CHECK(loaded.world.simulation_tick == save.world.simulation_tick);

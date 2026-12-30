@@ -20,6 +20,7 @@
 #include "relaygame/world_audio_zones.h"
 
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -216,6 +217,10 @@ namespace RelayGame
         {
             return mission_runtime_.completed_steps();
         }
+        [[nodiscard]] auto instruction_journal() const noexcept -> std::span<const InstructionEntry>
+        {
+            return instruction_journal_;
+        }
 
         [[nodiscard]] auto player_combat_state() const noexcept -> const RelayCore::gameplay::PlayerCombatState&;
 
@@ -387,6 +392,12 @@ namespace RelayGame
             RelayCore::render::HudEventStyle style = RelayCore::render::HudEventStyle::Neutral;
             float remaining_seconds = 0.0F;
             float total_seconds = 0.0F;
+            bool instruction = false;
+            [[nodiscard]] auto strength() const noexcept -> float
+            {
+                const float fade = instruction ? .65F : total_seconds;
+                return fade > 0 ? std::clamp(remaining_seconds/fade, 0.F, 1.F) : 0.F;
+            }
         };
 
         struct InspectorState {
@@ -410,6 +421,7 @@ namespace RelayGame
 
         void refresh_runtime_usables_and_focus();
         [[nodiscard]] auto power_load_status(const RelayCore::gameplay::RuntimeUsable& usable) const -> std::string;
+        [[nodiscard]] auto interaction_available(const RelayCore::gameplay::RuntimeUsable& usable) const -> bool;
 
         void refresh_interaction_focus();
 
@@ -449,7 +461,14 @@ namespace RelayGame
             float duration_seconds
         ) noexcept;
 
-        void push_transient_hud_event(std::string text, RelayCore::render::HudEventStyle style, float duration_seconds);
+        void push_transient_hud_event(
+            std::string text, RelayCore::render::HudEventStyle style, float duration_seconds, bool instruction = false
+        );
+        void record_interaction_instruction(
+            const RelayCore::gameplay::RuntimeUsable& usable,
+            const RelayCore::gameplay::InteractionEvent& event,
+            bool show_toast
+        );
 
         [[nodiscard]] auto advance_dead_player_state(float sim_delta_seconds) noexcept -> bool;
 
@@ -553,6 +572,7 @@ namespace RelayGame
         InspectorState inspector_state_{};
         CombatState combat_state_{};
         TransientHudEvent transient_hud_event_{};
+        std::vector<InstructionEntry> instruction_journal_;
         struct DamageNumber {
             glm::vec3 position{};
             float amount = 0, remaining_seconds = 0;

@@ -163,6 +163,7 @@ namespace RelayGame
         const RelayCore::gameplay::InteractionEvent event = apply_runtime_usable_interaction(usable);
         remember_interaction_event(event);
         const RelayCore::gameplay::UseInteractionOutcome outcome = event.kind;
+        record_interaction_instruction(usable, event, true);
 
         // A cabinet beeps in the room; collecting an item is feedback for the player.
         const auto panel_position = usable.visual_kind == RelayCore::gameplay::UsableVisualKind::Panel
@@ -178,25 +179,12 @@ namespace RelayGame
         {
             play_gameplay_audio(services, audio_cues_.access_denied, panel_position);
             push_usable_feedback(usable, RelayCore::gameplay::UsableFeedbackStyle::Warning, 0.44F);
-            push_transient_hud_event(
-                usable.locked_message.empty() ? std::string{"Заблокировано"} : usable.locked_message,
-                RelayCore::render::HudEventStyle::Warning,
-                1.4F
-            );
             return;
         }
 
         if (outcome == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem)
         {
             play_gameplay_audio(services, audio_cues_.pickup);
-            push_transient_hud_event(
-                !usable.success_message.empty() ? usable.success_message : ([&usable]() {
-                    const std::string item_label = usable.item_name.empty() ? usable.item_id : usable.item_name;
-                    return item_label.empty() ? std::string{"Предмет получен"} : "Получено: " + item_label;
-                })(),
-                RelayCore::render::HudEventStyle::Success,
-                1.8F
-            );
             return;
         }
 
@@ -213,10 +201,6 @@ namespace RelayGame
                     containment_ ? std::optional{usable.origin} : panel_position
                 );
             push_usable_feedback(usable, RelayCore::gameplay::UsableFeedbackStyle::Success, 0.34F);
-            if (!usable.success_message.empty())
-            {
-                push_transient_hud_event(usable.success_message, RelayCore::render::HudEventStyle::Success, 1.35F);
-            }
             return;
         }
 
@@ -224,10 +208,6 @@ namespace RelayGame
         {
             play_gameplay_audio(services, audio_cues_.panel_press, panel_position);
             push_usable_feedback(usable, RelayCore::gameplay::UsableFeedbackStyle::Success, 0.34F);
-            if (!usable.success_message.empty())
-            {
-                push_transient_hud_event(usable.success_message, RelayCore::render::HudEventStyle::Success, 1.35F);
-            }
             return;
         }
 
@@ -235,16 +215,87 @@ namespace RelayGame
         {
             play_gameplay_audio(services, audio_cues_.access_denied, panel_position);
             push_usable_feedback(usable, RelayCore::gameplay::UsableFeedbackStyle::Warning, 0.44F);
-            const std::string requirement =
-                usable.required_item_name.empty() ? usable.required_item : usable.required_item_name;
-            push_transient_hud_event(
-                !usable.denied_message.empty() ? usable.denied_message
-                                               : (requirement.empty() ? std::string{"Доступ запрещен"}
-                                                                      : "Доступ запрещен: требуется " + requirement),
-                RelayCore::render::HudEventStyle::Warning,
-                1.4F
-            );
         }
+    }
+
+    void GameWorldRuntime::record_interaction_instruction(
+        const RelayCore::gameplay::RuntimeUsable& usable,
+        const RelayCore::gameplay::InteractionEvent& event,
+        const bool show_toast
+    )
+    {
+        using namespace RelayCore::gameplay;
+        using Style = RelayCore::render::HudEventStyle;
+        std::string text, outcome;
+        Style style = Style::Success;
+        const auto pump = pump_instruction(usable.target, activated_target_ids_);
+        switch (event.kind)
+        {
+            case UseInteractionOutcome::Locked:
+                text = build_focused_usable_detail(usable);
+                if (text.empty()) text = "Заблокировано";
+                outcome = "blocked";
+                style = Style::Warning;
+                break;
+            case UseInteractionOutcome::MissingRequiredItem:
+            {
+                const auto& name = usable.required_item_name.empty() ? usable.required_item : usable.required_item_name;
+                text = !usable.denied_message.empty() ? usable.denied_message : "Требуется: " + name;
+                outcome = "missing-item";
+                style = Style::Warning;
+                break;
+            }
+            case UseInteractionOutcome::PickedUpItem:
+                text = !usable.success_message.empty() ? usable.success_message :
+                    "Получено: " + (usable.item_name.empty() ? usable.item_id : usable.item_name);
+                outcome = "pickup";
+                break;
+            case UseInteractionOutcome::ActivatedTarget:
+            case UseInteractionOutcome::SignaledTarget:
+                text = usable.success_message;
+                outcome = "success";
+                break;
+            default: return;
+        }
+        if (text.empty()) return;
+        if (show_toast)
+            push_transient_hud_event(text, style, instruction_read_seconds(text), true);
+
+        // Only instructions actually produced by a named authored interaction enter
+        // the journal. No enumeration of the level's future clues or combat spam.
+        const auto authored = usable.authored_entity_index;
+        if (authored < 0 || static_cast<std::size_t>(authored) >= level_.entities.size()
+            || !level_.entities[authored].properties.contains("targetname") || usable.name.empty()
+            || text == "Заблокировано" || (outcome == "missing-item" && usable.required_item.empty()))
+            return;
+        std::string id = std::filesystem::path(level_path()).stem().string() + "/"
+                       + level_.entities[authored].properties.at("targetname") + "/" + outcome;
+        if (pump)
+            id += "/" + pump->state_id;
+        else if (const auto power = power_load_status(usable); !power.empty())
+        {
+            const bool active = std::ranges::find(activated_target_ids_, usable.target) != activated_target_ids_.end();
+            id += active ? "/on" : "/off";
+            if (outcome == "blocked")
+                id += std::ranges::find(activated_target_ids_, "facility_power") == activated_target_ids_.end()
+                    ? "/no-power" : "/interlock";
+        }
+        else if (outcome == "blocked")
+        {
+            for (const auto& target : usable.required_targets)
+                if (std::ranges::find(activated_target_ids_, target) == activated_target_ids_.end())
+                    id += "/" + target;
+            for (const auto& name : usable.required_open_doors)
+                if (const auto d = std::ranges::find(doors_, name, &RuntimeDoor::name);
+                    d == doors_.end() || d->state != DoorState::Open || d->open_fraction != 1.F)
+                    id += "/" + name;
+        }
+        else if (const auto door = std::ranges::find(doors_, usable.target, &RuntimeDoor::name); door != doors_.end())
+        {
+            // Opening/Open and Closing/Closed are the same advertised action.
+            id += (door->state == DoorState::Opening || door->state == DoorState::Open) ? "/open" : "/closed";
+        }
+        remember_instruction(instruction_journal_, {std::move(id), usable.label, std::move(text)});
     }
 
     void GameWorldRuntime::remember_interaction_event(const RelayCore::gameplay::InteractionEvent& event) noexcept
@@ -536,11 +587,16 @@ namespace RelayGame
     void GameWorldRuntime::push_transient_hud_event(
         std::string text,
         const RelayCore::render::HudEventStyle style,
-        const float duration_seconds
+        const float duration_seconds,
+        const bool instruction
     )
     {
         RELAYCORE_PROFILE_FUNCTION();
+        if (!instruction && transient_hud_event_.instruction && transient_hud_event_.remaining_seconds > .65F
+            && style != RelayCore::render::HudEventStyle::Warning)
+            return; // A kill notification must not cut off an instruction being read.
         transient_hud_event_.text = std::move(text);
+        transient_hud_event_.instruction = instruction;
         transient_hud_event_.style = style;
         transient_hud_event_.remaining_seconds = std::max(duration_seconds, 0.0F);
         transient_hud_event_.total_seconds = transient_hud_event_.remaining_seconds;
@@ -593,19 +649,34 @@ namespace RelayGame
         -> std::string
     {
         RELAYCORE_PROFILE_FUNCTION();
+        if (const auto load = power_load_status(usable); !load.empty())
+            return load;
         if (usable.locked || !usable_targets_met(usable, activated_target_ids_, doors_))
-        {
+            {
+            if (usable.name == "intake_probe")
+            {
+                using RelayCore::gameplay::RuntimeDoor;
+                using RelayCore::gameplay::DoorState;
+                for (const auto& name : usable.required_open_doors)
+                {
+                    const auto d = std::ranges::find(doors_, name, &RuntimeDoor::name);
+                    if (d != doors_.end() && d->state == DoorState::Open && d->open_fraction == 1.F) continue;
+                    if (name == "intake_front_holder") return "Поверните шаблон в держателе у лампы.";
+                    if (name == "intake_rear_holder") return "Поверните дальний держатель на балконе.";
+                    if (name == "intake_hoist_blank") return "Переместите заготовку талью, чтобы убрать тень.";
+                }
+            }
             return usable.locked_message.empty() ? std::string{"Заблокировано"} : usable.locked_message;
         }
-
-        if (usable.required_item.empty() || has_inventory_item(usable.required_item))
+        if (!usable.required_item.empty() && !has_inventory_item(usable.required_item))
         {
-            return {};
+            if (!usable.denied_message.empty()) return usable.denied_message;
+            const auto& requirement = usable.required_item_name.empty() ? usable.required_item : usable.required_item_name;
+            return "Требуется: " + requirement;
         }
-
-        const std::string requirement =
-            usable.required_item_name.empty() ? usable.required_item : usable.required_item_name;
-        return "Требуется: " + requirement;
+        if (const auto pump = pump_instruction(usable.target, activated_target_ids_))
+            return pump->detail;
+        return {};
     }
 
     auto GameWorldRuntime::interaction_query_distance() const noexcept -> float

@@ -295,10 +295,7 @@ namespace RelayGame
             transient_hud_event_.remaining_seconds > 0.0F && !transient_hud_event_.text.empty();
         diagnostics.transient_event_text = transient_hud_event_.text;
         diagnostics.transient_event_style = transient_hud_event_.style;
-        diagnostics.transient_event_strength =
-            transient_hud_event_.total_seconds > 0.001F
-                ? std::clamp(transient_hud_event_.remaining_seconds / transient_hud_event_.total_seconds, 0.0F, 1.0F)
-                : 0.0F;
+        diagnostics.transient_event_strength = transient_hud_event_.strength();
         return diagnostics;
     }
 

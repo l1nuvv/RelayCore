@@ -4,6 +4,7 @@
 #include "relaycore/world/blockout_level.h"
 #include "relaycore/world/blockout_loader.h"
 #include "relaygame/mission_runtime.h"
+#include "relaygame/usable_interaction.h"
 
 #include <algorithm>
 #include <doctest/doctest.h>
@@ -459,4 +460,31 @@ TEST_CASE("named retry points announce the crossing once; mission completion tak
     CHECK(advance() == MissionMilestone::Completed);
     mission.reset({});
     CHECK(advance() == MissionMilestone::None);
+}
+
+TEST_CASE("campaign guidance follows current pump constraints without advancing mission")
+{
+    const MissionStep step{.kind = MissionStepKind::ActivateTarget, .target = "pump_running"};
+    const RelayGame::MissionStatus status{.active = true, .current_step = 1, .total_steps = 3};
+    std::vector<std::string> active;
+    const std::vector<std::string> inventory{"service_key"};
+    const auto guidance = [&] {
+        return RelayGame::guide_campaign_objective(status, step, "levels/foundation_pump.toml", {}, inventory, active);
+    };
+    CHECK(guidance().title == "Откройте подачу воды насоса I");
+    CHECK_FALSE(RelayGame::pump_instruction("pump_i_started", active)->allowed);
+    active.emplace_back("pump_i_inlet");
+    CHECK(guidance().title == "Выпустите воздух из насоса I");
+    active.insert(active.end(), {"pump_i_primed", "pump_i_vent"});
+    CHECK(guidance().title == "Закройте воздушник насоса I");
+    active.pop_back();
+    CHECK(guidance().title == "Нажмите пуск насоса I");
+    CHECK(RelayGame::pump_instruction("pump_i_started", active)->allowed);
+    active.emplace_back("pump_i_started");
+    CHECK(guidance().title == "Выпустите воздух из насоса II");
+    active.insert(active.end(), {"pump_ii_primed", "pump_ii_started"});
+    CHECK(guidance().title == "Вставьте ключ в пульт P-02");
+    CHECK(guidance().current_step == 1);
+    CHECK(guidance().total_steps == 3);
+    CHECK_FALSE(guidance().completed);
 }

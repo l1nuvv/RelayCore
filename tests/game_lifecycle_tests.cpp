@@ -2484,6 +2484,7 @@ int main(int argc, char** argv)
             start.world.doors[0].state = RelayCore::gameplay::DoorState::Open;
             start.world.usables[0].consumed = true;
             start.world.mission = {true, true, 3};
+            start.instructions = {{"foundation_intake/intake_probe/success/open", "Щуп", "Каретка освобождена."}};
             RelayGame::write_saved_game(campaign_path, start);
             RelayGame::DemoGame campaign{campaign_dir};
             campaign.on_startup(services);
@@ -2607,14 +2608,14 @@ int main(int argc, char** argv)
             auto* context = Rml::GetContext("player");
             context->Update();
             auto* menu = context->GetDocument("menu");
-            const auto& first_pump_step = pump_session.mission_definition.steps.front();
             require(
                 menu->GetElementById("menu-title")->GetInnerRML() == "Насосная сектора 02"
-                    && !menu->GetElementById("mission-history-button")->IsVisible(true)
+                    && menu->GetElementById("mission-history-button")->IsVisible(true)
+                    && !menu->GetElementById("mission-history-list")->IsVisible(true)
                     && menu->GetElementById("pause-objective")->IsVisible(true)
                     && menu->GetElementById("pause-objective-title")->GetInnerRML()
-                           == "Задача 1/3: " + first_pump_step.title
-                    && menu->GetElementById("pause-objective-detail")->GetInnerRML() == first_pump_step.detail,
+                           == "Задача 1/3: Откройте подачу воды насоса I"
+                    && menu->GetElementById("pause-objective-detail")->GetInnerRML().find("нижней площадке") != std::string::npos,
                 "Pause did not identify the current campaign chapter and its live objective"
             );
             campaign.on_event(escape, services);
@@ -2663,6 +2664,7 @@ int main(int argc, char** argv)
                 history_list->IsVisible(true)
                     && history_list->GetInnerRML().find("1. Получить ключ насосной") != std::string::npos
                     && history_list->GetInnerRML().find("3. Перейти к насосам") != std::string::npos
+                    && history_list->GetInnerRML().find("Каретка освобождена.") != std::string::npos
                     && read_file(campaign_path) == before_reading
                     && std::filesystem::last_write_time(campaign_path) == write_time,
                 "The journal omitted a completed step or changed the save while reading"

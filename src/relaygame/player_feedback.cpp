@@ -8,9 +8,34 @@
 #include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
 #include <limits>
+#include <utility>
 
 namespace RelayGame
 {
+    void remember_instruction(std::vector<InstructionEntry>& journal, InstructionEntry entry)
+    {
+        if (entry.id.empty() || entry.id.size() > 192 || entry.label.size() > 256
+            || entry.text.empty() || entry.text.size() > 1024)
+            return;
+        const auto found = std::ranges::find(journal, entry.id, &InstructionEntry::id);
+        if (found != journal.end())
+        {
+            *found = std::move(entry);
+            return;
+        }
+        if (journal.size() < max_instruction_entries)
+            journal.push_back(std::move(entry));
+    }
+
+    auto instruction_read_seconds(const std::string_view text) noexcept -> float
+    {
+        // UTF-8 Cyrillic uses multiple bytes; count visible code point starts.
+        const auto characters = std::ranges::count_if(text, [](const unsigned char c) {
+            return (c & 0xc0U) != 0x80U;
+        });
+        return std::clamp(4.F + static_cast<float>(characters)/24.F, 4.F, 8.F);
+    }
+
     auto weapon_impact_is_metal(const RelayCore::SurfaceMaterial surface) -> bool
     {
         using M = RelayCore::SurfaceMaterial;
