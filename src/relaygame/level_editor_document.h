@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <optional>
 #include <unordered_map>
+#include <vector>
 
 namespace RelayGame
 {
@@ -14,6 +15,13 @@ namespace RelayGame
         std::size_t index = 0;
         auto operator==(const EditorSelection&) const -> bool = default;
     };
+
+    struct EditorEntityLink {
+        const char* property;
+        std::string target;
+    };
+
+    [[nodiscard]] auto editor_entity_links(const RelayCore::EntitySpawnData& entity) -> std::vector<EditorEntityLink>;
 
     class LevelEditorDocument {
     public:

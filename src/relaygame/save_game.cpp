@@ -415,11 +415,12 @@ namespace RelayGame
                 return pair.previous == expected && pair.current == current;
             }))
             return LevelMatch::CampaignLayout;
-        if (current == expected
-            || (current == settling_with_water && expected == settling_before_water)
-            || (current == settling_water_optics && (expected == settling_before_water || expected == settling_with_water))
-            || (current == settling_hydraulic && (expected == settling_before_water || expected == settling_with_water
-                                                    || expected == settling_water_optics))
+        if (current == expected || (current == settling_with_water && expected == settling_before_water)
+            || (current == settling_water_optics
+                && (expected == settling_before_water || expected == settling_with_water))
+            || (current == settling_hydraulic
+                && (expected == settling_before_water || expected == settling_with_water
+                    || expected == settling_water_optics))
             || (current == settling_no_floating_fixtures
                 && (expected == settling_before_water || expected == settling_with_water
                     || expected == settling_water_optics || expected == settling_hydraulic))
@@ -552,9 +553,11 @@ namespace RelayGame
     }
 
     auto remap_settling_hydraulic(
-        const RelayCore::BlockoutLevel& level, const RuntimeObjectRegistry& registry,
+        const RelayCore::BlockoutLevel& level,
+        const RuntimeObjectRegistry& registry,
         std::span<const RelayCore::gameplay::RuntimeDoor> doors,
-        std::span<const RelayCore::gameplay::RuntimeUsable> usables, const SavedGame& save
+        std::span<const RelayCore::gameplay::RuntimeUsable> usables,
+        const SavedGame& save
     ) -> std::optional<RuntimeLevelSnapshot>
     {
         const auto current = fingerprint_level(level);
@@ -567,7 +570,7 @@ namespace RelayGame
         const auto incompatible = [] {
             return std::runtime_error("Сохранение отстойника не соответствует прежним приводам.");
         };
-        if (doors.size() < 2 || doors[doors.size()-2].name != "settling_valve_west"
+        if (doors.size() < 2 || doors[doors.size() - 2].name != "settling_valve_west"
             || doors.back().name != "settling_valve_east")
             throw incompatible();
         auto authored = level;
@@ -579,18 +582,19 @@ namespace RelayGame
             for (std::size_t i = 0; i < authored.entities.size(); ++i)
             {
                 auto& source = authored.entity_sources.at(i);
-                if (source.valid()) source.line += removed;
+                if (source.valid())
+                    source.line += removed;
                 const auto& entity = authored.entities[i];
-                if (entity.classname == "render_light" && entity.origin.y == -.75F
-                    && entity.origin.z == 12.F && entity.properties.contains("fixture_width")
-                    && entity.properties.at("fixture_width") == "0")
+                if (entity.classname == "render_light" && entity.origin.y == -.75F && entity.origin.z == 12.F
+                    && entity.properties.contains("fixture_width") && entity.properties.at("fixture_width") == "0")
                     ++removed;
             }
-            if (removed != 3) throw incompatible();
+            if (removed != 3)
+                throw incompatible();
         }
         const auto count = doors.size() - (had_valves ? 0 : 2);
         RuntimeObjectRegistry previous;
-        previous.build(authored,doors.first(count),{},usables);
+        previous.build(authored, doors.first(count), {}, usables);
         const auto& world = save.world;
         if (previous.signature() != world.registry_signature || world.doors.size() != count
             || world.usables.size() != usables.size() || !world.triggers.empty())
@@ -601,33 +605,38 @@ namespace RelayGame
         {
             const auto* old_handle = previous.find_door(i);
             const auto* new_handle = registry.find_door(i);
-            if (!old_handle || !new_handle) throw incompatible();
-            const auto entry = std::ranges::find(updated.doors,old_handle->id,&RuntimeDoorSnapshot::runtime_id);
-            if (entry == updated.doors.end()) throw incompatible();
+            if (!old_handle || !new_handle)
+                throw incompatible();
+            const auto entry = std::ranges::find(updated.doors, old_handle->id, &RuntimeDoorSnapshot::runtime_id);
+            if (entry == updated.doors.end())
+                throw incompatible();
             entry->runtime_id = new_handle->id;
         }
         for (std::size_t i = 0; i < usables.size(); ++i)
         {
             const auto* old_handle = previous.find_usable(i);
             const auto* new_handle = registry.find_usable(i);
-            if (!old_handle || !new_handle) throw incompatible();
-            const auto entry = std::ranges::find(updated.usables,old_handle->id,&RuntimeUsableSnapshot::runtime_id);
-            if (entry == updated.usables.end()) throw incompatible();
+            if (!old_handle || !new_handle)
+                throw incompatible();
+            const auto entry = std::ranges::find(updated.usables, old_handle->id, &RuntimeUsableSnapshot::runtime_id);
+            if (entry == updated.usables.end())
+                throw incompatible();
             entry->runtime_id = new_handle->id;
         }
-        if (had_valves) return updated;
+        if (had_valves)
+            return updated;
         using RelayCore::gameplay::DoorState;
         int selected = 0;
-        for (std::size_t i=0;i<2;++i)
+        for (std::size_t i = 0; i < 2; ++i)
         {
-            const auto name = i==0 ? "settling_fill_west" : "settling_fill_east";
-            const auto drive = std::ranges::find(doors,name,&RelayCore::gameplay::RuntimeDoor::name);
+            const auto name = i == 0 ? "settling_fill_west" : "settling_fill_east";
+            const auto drive = std::ranges::find(doors, name, &RelayCore::gameplay::RuntimeDoor::name);
             if (drive == doors.end())
                 throw incompatible();
-            const auto* handle = previous.find_door(static_cast<std::size_t>(drive-doors.begin()));
+            const auto* handle = previous.find_door(static_cast<std::size_t>(drive - doors.begin()));
             if (!handle)
                 throw incompatible();
-            const auto saved = std::ranges::find(world.doors,handle->id,&RuntimeDoorSnapshot::runtime_id);
+            const auto saved = std::ranges::find(world.doors, handle->id, &RuntimeDoorSnapshot::runtime_id);
             if (saved == world.doors.end())
                 throw incompatible();
             const bool active = saved->state == DoorState::Opening || saved->state == DoorState::Open;
@@ -635,10 +644,11 @@ namespace RelayGame
                 throw incompatible();
             // The old save owns receiver displacement; the added sluice starts open for a running
             // transfer so Continue never discards the water already transferred.
-            updated.doors.push_back({
-                registry.find_door(doors.size()-2+i)->id,
-                active ? 1.F : 0.F, active ? DoorState::Open : DoorState::Closed
-            });
+            updated.doors.push_back(
+                {registry.find_door(doors.size() - 2 + i)->id,
+                 active ? 1.F : 0.F,
+                 active ? DoorState::Open : DoorState::Closed}
+            );
         }
         return updated;
     }

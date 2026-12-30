@@ -19,6 +19,11 @@ namespace RelayGame
 {
     namespace
     {
+        constexpr const char* single_links[] =
+            {"target", "chain_target", "on_activate_target", "required_target", "stop_target", "close_door", "door"};
+        constexpr const char* list_links[] =
+            {"chain_targets", "required_open_doors", "transfer_drives", "transfer_valves"};
+
         auto property(const RelayCore::EntitySpawnData& entity, const char* key) -> std::string
         {
             const auto found = entity.properties.find(key);
@@ -64,6 +69,22 @@ namespace RelayGame
             return toml::array{value.x, value.y, value.z};
         }
     } // namespace
+
+    auto editor_entity_links(const RelayCore::EntitySpawnData& entity) -> std::vector<EditorEntityLink>
+    {
+        std::vector<EditorEntityLink> links;
+        for (const char* key : single_links)
+            if (auto target = property(entity, key); !target.empty())
+                links.push_back({key, std::move(target)});
+        for (const char* key : list_links)
+            if (auto value = property(entity, key); !value.empty())
+            {
+                std::istringstream targets{std::move(value)};
+                for (std::string target; targets >> target;)
+                    links.push_back({key, target});
+            }
+        return links;
+    }
 
     void LevelEditorDocument::reset(RelayCore::BlockoutLevel level)
     {
@@ -377,9 +398,25 @@ namespace RelayGame
         if (!old_name.empty() && old_name != value)
             for (auto& entity : level_.entities)
             {
-                for (const char* link : {"target", "chain_target", "required_target", "stop_target", "close_door"})
+                for (const char* link : single_links)
                     if (property(entity, link) == old_name)
                         entity.properties[link] = value;
+                for (const char* link : list_links)
+                    if (auto found = entity.properties.find(link); found != entity.properties.end())
+                    {
+                        std::istringstream targets{found->second};
+                        std::string updated;
+                        bool renamed = false;
+                        for (std::string name; targets >> name;)
+                        {
+                            renamed |= name == old_name;
+                            if (!updated.empty())
+                                updated += ' ';
+                            updated += name == old_name ? value : name;
+                        }
+                        if (renamed)
+                            found->second = std::move(updated);
+                    }
                 if (selected.classname == "level_entry" && entity.classname == "mission_step")
                     if (const auto retry = entity.properties.find("retry_entry");
                         retry != entity.properties.end() && retry->second == old_name)
@@ -420,8 +457,8 @@ namespace RelayGame
             if (!selection_->entity && selection_->index == i)
                 continue;
             const auto& solid = level_.solids[i];
-            const bool supports = box.mins.x < solid.maxs.x && box.maxs.x > solid.mins.x
-                                  && box.mins.z < solid.maxs.z && box.maxs.z > solid.mins.z;
+            const bool supports = box.mins.x < solid.maxs.x && box.maxs.x > solid.mins.x && box.mins.z < solid.maxs.z
+                                  && box.maxs.z > solid.mins.z;
             if (supports && solid.maxs.y <= center.y && (!floor || solid.maxs.y > *floor))
                 floor = solid.maxs.y;
         }
@@ -475,10 +512,6 @@ namespace RelayGame
                 for (std::size_t i = 0; i < level_.entities.size(); ++i)
                 {
                     const auto& other = level_.entities[i];
-                    for (const char* key : {"target", "chain_target", "required_target"})
-                        if (property(other, key) == name)
-                            throw std::runtime_error("Объект используется другим объектом: " + name);
-
                     const char* local_link = nullptr;
                     if (is_entry && other.classname == "mission_step")
                         local_link = "retry_entry";
@@ -486,9 +519,15 @@ namespace RelayGame
                         local_link = "close_door";
                     if (local_link && property(other, local_link) == name)
                         throw std::runtime_error(
-                            "Нельзя удалить «" + name + "»: объект #" + std::to_string(i + 1) + " ссылается на него через "
-                            + other.classname + "." + local_link
+                            "Нельзя удалить «" + name + "»: объект #" + std::to_string(i + 1)
+                            + " ссылается на него через " + other.classname + "." + local_link
                         );
+                    for (const auto& link : editor_entity_links(other))
+                        if (link.target == name)
+                            throw std::runtime_error(
+                                "Нельзя удалить «" + name + "»: объект #" + std::to_string(i + 1)
+                                + " ссылается на него через " + other.classname + "." + link.property
+                            );
                 }
             }
         }

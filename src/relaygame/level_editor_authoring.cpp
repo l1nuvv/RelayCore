@@ -255,7 +255,10 @@ namespace RelayGame
     }
 
     auto LevelEditorDocument::place_selected_on_surface(
-        glm::vec3 origin, glm::vec3 direction, std::optional<float> grid, float range
+        glm::vec3 origin,
+        glm::vec3 direction,
+        std::optional<float> grid,
+        float range
     ) -> bool
     {
         float nearest = range;
@@ -366,7 +369,8 @@ namespace RelayGame
                 }
             const RelayCore::core::GameplayConfig config{};
             const LevelSessionBuilder builder{config};
-            const auto session = builder.build(level_, source_map.empty() ? std::filesystem::path{"editor"} : source_map);
+            const auto session =
+                builder.build(level_, source_map.empty() ? std::filesystem::path{"editor"} : source_map);
             const auto blocked_spawn = find_default_spawn_overlap(session, config.spawn_classname);
             if (blocked_spawn)
                 messages.push_back(describe_default_spawn_overlap(session, *blocked_spawn));
@@ -380,7 +384,8 @@ namespace RelayGame
                         "Переход в '" + exit.destination.string() + "', вход '" + exit.entry + "': " + error.what()
                     );
                 }
-            const auto spawn = std::ranges::find(level_.entities, config.spawn_classname, &RelayCore::EntitySpawnData::classname);
+            const auto spawn =
+                std::ranges::find(level_.entities, config.spawn_classname, &RelayCore::EntitySpawnData::classname);
             if (spawn == level_.entities.end())
                 messages.push_back("Нет старта игрока.");
             for (const auto& door : session.doors)
@@ -401,6 +406,8 @@ namespace RelayGame
                                        [&](const auto& source) {
                                            return source.enabled && !source.locked
                                                   && (source.chain_target == usable.name
+                                                      || std::ranges::find(source.chain_targets, usable.name)
+                                                             != source.chain_targets.end()
                                                       || (source.action_kind == UsableActionKind::SignalTarget
                                                           && source.target == usable.name));
                                        }

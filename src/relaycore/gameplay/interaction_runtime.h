@@ -260,7 +260,10 @@ namespace RelayCore::gameplay
 
     [[nodiscard]] auto update_doors(float dt, std::vector<RuntimeDoor>& doors) -> std::uint32_t;
 
-    [[nodiscard]] auto update_doors(float dt, const physics::Aabb& actor_bounds, std::vector<RuntimeDoor>& doors,
-        std::span<const DoorDriveOverride> overrides = {})
-        -> std::uint32_t;
+    [[nodiscard]] auto update_doors(
+        float dt,
+        const physics::Aabb& actor_bounds,
+        std::vector<RuntimeDoor>& doors,
+        std::span<const DoorDriveOverride> overrides = {}
+    ) -> std::uint32_t;
 } // namespace RelayCore::gameplay

@@ -27,13 +27,15 @@ namespace RelayGame
     }
 
     auto water_surface_height(
-        const EnvironmentEffect& effect, std::span<const RelayCore::gameplay::RuntimeDoor> doors
+        const EnvironmentEffect& effect,
+        std::span<const RelayCore::gameplay::RuntimeDoor> doors
     ) noexcept -> float
     {
         if (effect.hydraulic)
-            return read_water_transfer(*effect.hydraulic,doors).donor_height;
+            return read_water_transfer(*effect.hydraulic, doors).donor_height;
         const auto travel = [&](int entity) {
-            const auto drive = std::ranges::find(doors, entity, &RelayCore::gameplay::RuntimeDoor::authored_entity_index);
+            const auto drive =
+                std::ranges::find(doors, entity, &RelayCore::gameplay::RuntimeDoor::authored_entity_index);
             return drive == doors.end() ? 0.F : drive->open_fraction;
         };
         // The shared well follows the receiving drive, not the independent access shutter.
@@ -126,9 +128,9 @@ namespace RelayGame
                     const auto linked = std::ranges::find(*doors, name, &RelayCore::gameplay::DoorDesc::name);
                     if (name.empty() || linked == doors->end())
                         throw std::runtime_error("world_effect." + kind + " needs an existing door: " + name);
-                    effect.kind =
-                        kind == "door_louvers" ? EnvironmentKind::DoorLouvers
-                        : kind == "projection_strip" ? EnvironmentKind::ProjectionStrip : EnvironmentKind::WaterSurface;
+                    effect.kind = kind == "door_louvers"       ? EnvironmentKind::DoorLouvers
+                                  : kind == "projection_strip" ? EnvironmentKind::ProjectionStrip
+                                                               : EnvironmentKind::WaterSurface;
                     effect.door_entity = linked->authored_entity_index;
                     if (effect.kind == EnvironmentKind::ProjectionStrip)
                         effect.projection_turn = number("turn_degrees", 0);
@@ -137,7 +139,8 @@ namespace RelayGame
                         effect.water_width = number("width", 0);
                         effect.water_depth = number("depth", 0);
                         effect.water_travel = number("travel", 0);
-                        effect.water_bottom = number("bottom", std::min(effect.origin.y, effect.origin.y + effect.water_travel));
+                        effect.water_bottom =
+                            number("bottom", std::min(effect.origin.y, effect.origin.y + effect.water_travel));
                         std::istringstream transfer{property("transfer_drives")};
                         for (std::string target; transfer >> target;)
                         {
@@ -145,30 +148,36 @@ namespace RelayGame
                             if (drive == doors->end()
                                 || std::ranges::find(effect.water_transfer_drives, drive->authored_entity_index)
                                        != effect.water_transfer_drives.end())
-                                throw std::runtime_error("world_effect.water_surface invalid transfer drive: " + target);
+                                throw std::runtime_error(
+                                    "world_effect.water_surface invalid transfer drive: " + target
+                                );
                             effect.water_transfer_drives.push_back(drive->authored_entity_index);
                         }
                         std::istringstream valves{property("transfer_valves")};
                         for (std::string target; valves >> target;)
                         {
-                            const auto valve = std::ranges::find(*doors,target,&RelayCore::gameplay::DoorDesc::name);
+                            const auto valve = std::ranges::find(*doors, target, &RelayCore::gameplay::DoorDesc::name);
                             if (valve == doors->end())
-                                throw std::runtime_error("world_effect.water_surface invalid hydraulic valve: " + target);
+                                throw std::runtime_error(
+                                    "world_effect.water_surface invalid hydraulic valve: " + target
+                                );
                             if (!effect.hydraulic)
                                 effect.hydraulic.emplace();
                             effect.hydraulic->valves.push_back(valve->authored_entity_index);
                         }
                         if (effect.hydraulic)
                         {
-                            effect.hydraulic->pump_head = number("pump_head",0);
-                            effect.hydraulic->discharge = number("discharge_coefficient",.68F);
-                            effect.hydraulic->time_scale = number("hydraulic_time_scale",1);
-                            effect.hydraulic->ceiling = number("water_ceiling",effect.origin.y);
-                            effect.hydraulic->release_speed = number("access_release_speed",.55F);
+                            effect.hydraulic->pump_head = number("pump_head", 0);
+                            effect.hydraulic->discharge = number("discharge_coefficient", .68F);
+                            effect.hydraulic->time_scale = number("hydraulic_time_scale", 1);
+                            effect.hydraulic->ceiling = number("water_ceiling", effect.origin.y);
+                            effect.hydraulic->release_speed = number("access_release_speed", .55F);
                         }
                         if (effect.water_bottom >= std::max(effect.origin.y, effect.origin.y + effect.water_travel)
                             || effect.water_width <= 0 || effect.water_depth <= 0 || effect.water_travel == 0)
-                            throw std::runtime_error("world_effect.water_surface needs a positive footprint, depth and nonzero travel");
+                            throw std::runtime_error(
+                                "world_effect.water_surface needs a positive footprint, depth and nonzero travel"
+                            );
                     }
                 } else
                     throw std::runtime_error(
@@ -217,7 +226,7 @@ namespace RelayGame
         }
         update_world_environment(result, {}, 0);
         if (doors)
-            configure_water_transfers(result,level,*doors);
+            configure_water_transfers(result, level, *doors);
         return result;
     }
 

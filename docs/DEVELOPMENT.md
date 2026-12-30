@@ -359,8 +359,9 @@ queue families и включённые device extensions. Fallback и developer 
 для Vulkan 1.3 удалены; старый `RELAYCORE_VULKAN_FORCE_1_3` больше не влияет на запуск.
 Loader/GPU ниже 1.4 отклоняются с диагностикой. SPIR-V 1.5 и
 существующие feature chains сохраняются. Runtime также проверяет dynamic rendering, synchronization2, timeline semaphore,
-graphics/present queues для SDL surface, `VK_KHR_swapchain`, `VK_KHR_swapchain_maintenance1` /
-`swapchainMaintenance1`, `VK_KHR_surface_maintenance1` и `VK_KHR_get_surface_capabilities2`.
+graphics/present queues для SDL surface, `VK_KHR_swapchain`, `VK_KHR_get_surface_capabilities2`
+и пару расширений `surface_maintenance1` / `swapchain_maintenance1` с функцией `swapchainMaintenance1`.
+Runtime проверяет пару KHR, затем пробует пару EXT, если с KHR не нашлось подходящего устройства.
 Tracy требует также host query reset и graphics timestamp queries. Presentation fences
 используют maintenance feature для lifetime semaphore/swapchain; это осознанное
 ограничение совместимости. На новом GPU/драйвере проверяйте настоящий запуск игры и

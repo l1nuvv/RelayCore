@@ -587,7 +587,8 @@ TEST_CASE("upper landing screen protects the pump approach and survives Continue
     RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
     const RelayCore::core::EngineConfig config;
     auto session =
-        RelayGame::LevelSessionBuilder{config.gameplay}.build(RelayCore::core::asset_path("levels/foundation_pump.toml"));
+        RelayGame::LevelSessionBuilder{config.gameplay}.build(RelayCore::core::asset_path("levels/foundation_pump.toml")
+        );
     auto runtime = RelayGame::GameWorldRuntime{};
     runtime.load_level_session(config, session);
     const auto index = [&](std::string_view name) {
@@ -618,21 +619,35 @@ TEST_CASE("upper landing screen protects the pump approach and survives Continue
     CHECK(RelayCore::physics::probe_ground(world(), landing, {}));
     const auto eye = landing + glm::vec3{0, 1.65F, 0};
     const auto focus = RelayCore::gameplay::find_focused_usable(
-        eye, glm::normalize(session.usables[panel].origin-eye), session.usables, 2.25F, .75F, world()
+        eye,
+        glm::normalize(session.usables[panel].origin - eye),
+        session.usables,
+        2.25F,
+        .75F,
+        world()
     );
     CHECK(focus.usable_index == static_cast<int>(panel));
     std::vector<std::string> inventory, activated, signaled;
     REQUIRE(RelayGame::apply_usable_interaction(
-        session.usables[panel], session.doors, session.usables, inventory, activated, signaled
-    ).primary_applied);
-    for (int i=0; i<300; ++i)
-        RelayCore::gameplay::update_doors(1.F/120, RelayCore::physics::make_player_aabb(landing, .3F, 1.8F), session.doors);
+                session.usables[panel],
+                session.doors,
+                session.usables,
+                inventory,
+                activated,
+                signaled
+    )
+                .primary_applied);
+    for (int i = 0; i < 300; ++i)
+        static_cast<void>(RelayCore::gameplay::update_doors(
+            1.F / 120,
+            RelayCore::physics::make_player_aabb(landing, .3F, 1.8F),
+            session.doors
+        ));
     CHECK(shield().open_fraction == 1.F);
     CHECK(world().raycast(player, glm::normalize(ray), glm::length(ray)).has_value());
     // West lane remains wide enough for a standing player around the lowered screen.
-    const auto feet = RelayCore::physics::move_and_collide(
-        world(), {-1.45F,.01F,3.10F}, {0,0,2}, .4F, {}, true
-    ).position;
+    const auto feet =
+        RelayCore::physics::move_and_collide(world(), {-1.45F, .01F, 3.10F}, {0, 0, 2}, .4F, {}, true).position;
     CHECK(feet.z > 3.65F);
 
     auto previous = runtime.capture_saved_game(0, false);
@@ -663,7 +678,8 @@ TEST_CASE("upper landing screen protects the pump approach and survives Continue
     const auto resumed = continued.capture_saved_game(0, false);
     CHECK(resumed.world.doors.back().open_fraction == doctest::Approx(.43F));
     const auto screen_id = session.runtime_registry.find_usable(panel)->id;
-    const auto restored_panel = std::ranges::find(resumed.world.usables, screen_id, &RelayGame::RuntimeUsableSnapshot::runtime_id);
+    const auto restored_panel =
+        std::ranges::find(resumed.world.usables, screen_id, &RelayGame::RuntimeUsableSnapshot::runtime_id);
     REQUIRE(restored_panel != resumed.world.usables.end());
     CHECK(restored_panel->consumed);
     CHECK(resumed.world.inventory_item_ids == previous.world.inventory_item_ids);

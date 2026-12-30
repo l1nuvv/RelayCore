@@ -2,9 +2,9 @@
 
 #include "relaycore/world/blockout_level.h"
 #include "relaygame/world_hydraulics.h"
-#include <optional>
 
 #include <array>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -79,7 +79,8 @@ namespace RelayGame
     projection_strip_pose(const EnvironmentEffect& effect, std::span<const RelayCore::gameplay::RuntimeDoor> doors)
         -> ProjectionStripPose;
     [[nodiscard]] auto water_surface_height(
-        const EnvironmentEffect& effect, std::span<const RelayCore::gameplay::RuntimeDoor> doors
+        const EnvironmentEffect& effect,
+        std::span<const RelayCore::gameplay::RuntimeDoor> doors
     ) noexcept -> float;
     [[nodiscard]] auto build_world_environment(const RelayCore::BlockoutLevel& level) -> std::vector<EnvironmentEffect>;
     void update_world_environment(

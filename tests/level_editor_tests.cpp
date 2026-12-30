@@ -525,6 +525,46 @@ TEST_CASE("editor delete protects the Foundation Pump ending door independently 
     CHECK(preserved.doors.at(preserved.ending->closing_door).name == door);
 }
 
+TEST_CASE("editor preserves settling valve links through rename preview save and undo")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto source = RelayCore::core::asset_path("levels/foundation_settling.toml");
+    RelayGame::LevelEditorDocument document;
+    document.reset(RelayCore::load_blockout_level(source));
+    const auto valve = editor_entity(document, "gameplay_entity", "targetname", "settling_valve_west");
+    document.select(valve);
+    CHECK_THROWS_WITH(document.erase(), doctest::Contains("chain_targets"));
+    CHECK_FALSE(document.dirty());
+
+    document.set_property("targetname", "settling_valve_west_renamed");
+    const RelayCore::core::GameplayConfig config;
+    const RelayGame::LevelSessionBuilder builder{config};
+    const auto check_links = [](const RelayGame::LevelSession& session, std::string_view expected) {
+        const auto panel =
+            std::ranges::find(session.usables, "settling_choose_west", &RelayCore::gameplay::RuntimeUsable::name);
+        REQUIRE(panel != session.usables.end());
+        REQUIRE(panel->chain_targets.size() == 7);
+        CHECK(panel->chain_targets.back() == expected);
+        const auto donor = std::ranges::find_if(session.environment, [](const auto& effect) {
+            return effect.hydraulic.has_value();
+        });
+        REQUIRE(donor != session.environment.end());
+        REQUIRE(donor->hydraulic->receivers.size() == 2);
+        const auto& receiver = donor->hydraulic->receivers.front();
+        const auto door =
+            std::ranges::find(session.doors, receiver.valve, &RelayCore::gameplay::RuntimeDoor::authored_entity_index);
+        REQUIRE(door != session.doors.end());
+        CHECK(door->name == expected);
+    };
+    check_links(builder.build_for_editor_preview(document.level(), source), "settling_valve_west_renamed");
+    const auto copy = temp.path() / "settling.toml";
+    document.save(copy);
+    check_links(builder.build(copy), "settling_valve_west_renamed");
+    document.undo();
+    check_links(builder.build_for_editor_preview(document.level(), source), "settling_valve_west");
+}
+
 TEST_CASE("editor floor placement uses the selected object's bottom and undo restores height")
 {
     RelayGame::LevelEditorDocument document;

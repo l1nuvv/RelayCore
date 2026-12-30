@@ -389,15 +389,12 @@ namespace RelayGame
             {
                 const auto& entities = document_.level().entities;
                 for (std::size_t i = 0; i < entities.size(); ++i)
-                    for (const char* key : {"target", "chain_target", "required_target", "stop_target", "close_door"})
+                    for (const auto& link : editor_entity_links(entities[i]))
                     {
-                        const auto link = entities[i].properties.find(key);
-                        if (link == entities[i].properties.end())
-                            continue;
                         for (std::size_t j = 0; j < entities.size(); ++j)
                         {
                             const auto name = entities[j].properties.find("targetname");
-                            if (name == entities[j].properties.end() || name->second != link->second
+                            if (name == entities[j].properties.end() || name->second != link.target
                                 || (i != selection->index && j != selection->index))
                                 continue;
                             const auto from = document_.bounds({true, i}), to = document_.bounds({true, j});
@@ -407,7 +404,7 @@ namespace RelayGame
                             {
                                 draw->AddLine(*a, *b, IM_COL32(90, 220, 235, 230), 2);
                                 draw->AddCircleFilled(*b, 5, IM_COL32(90, 220, 235, 230));
-                                draw->AddText(*a, IM_COL32(90, 220, 235, 230), link->second.c_str());
+                                draw->AddText(*a, IM_COL32(90, 220, 235, 230), link.target.c_str());
                             }
                         }
                     }

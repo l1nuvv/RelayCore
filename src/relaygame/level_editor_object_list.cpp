@@ -16,7 +16,6 @@ namespace RelayGame
             return;
         const auto& entities = document.level().entities;
         const auto& source = entities[selected->index];
-        constexpr const char* fields[] = {"target", "chain_target", "required_target", "stop_target", "close_door"};
         const auto property = [](const RelayCore::EntitySpawnData& entity, const char* key) -> std::string_view {
             const auto it = entity.properties.find(key);
             return it == entity.properties.end() ? std::string_view{} : std::string_view{it->second};
@@ -31,11 +30,8 @@ namespace RelayGame
         };
 
         // Outgoing rows navigate to the named destination, not back to the selected source.
-        for (const char* field : fields)
+        for (const auto& [field, target] : editor_entity_links(source))
         {
-            const auto target = property(source, field);
-            if (target.empty())
-                continue;
             bool matched = false;
             for (std::size_t i = 0; i < entities.size(); ++i)
                 if (property(entities[i], "targetname") == target)
@@ -58,8 +54,8 @@ namespace RelayGame
         {
             if (i == selected->index)
                 continue;
-            for (const char* field : fields)
-                if (property(entities[i], field) == name)
+            for (const auto& [field, target] : editor_entity_links(entities[i]))
+                if (target == name)
                     row(i, field, "←");
         }
     }
@@ -68,7 +64,11 @@ namespace RelayGame
     {
         ImGui::SetNextItemWidth(-1);
         ImGui::InputTextWithHint(
-            "##object_search", "Имя, модель или тип", query_, sizeof(query_), ImGuiInputTextFlags_EscapeClearsAll
+            "##object_search",
+            "Имя, модель или тип",
+            query_,
+            sizeof(query_),
+            ImGuiInputTextFlags_EscapeClearsAll
         );
         if (!ImGui::BeginListBox("##object_results", {-1, ImGui::GetTextLineHeightWithSpacing() * 7}))
             return;
@@ -112,7 +112,11 @@ namespace RelayGame
             if (ImGui::Selectable(label.c_str(), document.selection() == selection))
                 document.select(selection);
             ImGui::SetItemTooltip(
-                "%s  (%.2f, %.2f, %.2f)", entity.classname.c_str(), entity.origin.x, entity.origin.y, entity.origin.z
+                "%s  (%.2f, %.2f, %.2f)",
+                entity.classname.c_str(),
+                entity.origin.x,
+                entity.origin.y,
+                entity.origin.z
             );
             ImGui::PopID();
         }

@@ -1242,7 +1242,12 @@ namespace RelayGame
         const auto lab = remap_lab_airlock(level_, runtime_registry_, usables_, restored);
         const auto pump = remap_pump_priming(level_, runtime_registry_, doors_, usables_, restored);
         const auto hydraulic = remap_settling_hydraulic(level_, runtime_registry_, doors_, usables_, restored);
-        const auto result = restore_runtime_snapshot(hydraulic ? *hydraulic : pump ? *pump : lab ? *lab : restored.world);
+        const auto result = restore_runtime_snapshot(
+            hydraulic ? *hydraulic
+            : pump    ? *pump
+            : lab     ? *lab
+                      : restored.world
+        );
         if (!result.restored)
             throw std::runtime_error("Сохранение несовместимо с текущим уровнем: " + result.error);
         for (std::size_t i = 0; i < enemies_.size(); ++i)

@@ -1476,6 +1476,7 @@ namespace
                 "power_restoration",
                 "foundation_intake",
                 "foundation_pump",
+                "foundation_settling",
                 "bench_relay",
                 "pressure_transfer",
                 "cooling_loop",
@@ -1547,6 +1548,22 @@ namespace
                         require(
                             returned.level_entry == "return" && returned.world.level_path == current.world.level_path,
                             "Pump return lost the visited workshop source path"
+                        );
+                        game.transition_to(exit, services);
+                    }
+                    if (destination == "foundation_settling")
+                    {
+                        const auto settling = builder.build(exit.destination);
+                        const auto back = std::ranges::find_if(settling.exits, [](const auto& candidate) {
+                            return candidate.destination.stem() == "foundation_pump";
+                        });
+                        require(back != settling.exits.end(), "Settling return exit was not found");
+                        game.transition_to(*back, services);
+                        const auto returned = RelayGame::load_saved_game(progress);
+                        require(
+                            returned.level_entry == "settling_return"
+                                && returned.world.level_path == current.world.level_path,
+                            "Settling return lost the visited pump source path"
                         );
                         game.transition_to(exit, services);
                     }

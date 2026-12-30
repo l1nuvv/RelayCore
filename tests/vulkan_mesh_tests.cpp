@@ -3658,13 +3658,20 @@ namespace
             std::vector<RelayCore::gameplay::RuntimeUsable> usables;
             RelayCore::gameplay::build_runtime_interactions(level, doors, triggers, usables);
             const bool pressure = std::string_view{level_name} == "pressure_transfer";
-            const std::array positions = pressure ? std::array{glm::vec3{4, 1.65F, 2}, glm::vec3{32, 1.65F, 29}}
-                                                  : std::array{glm::vec3{4.5F, 1.65F, 7}, glm::vec3{0, 1.65F, -3.5F}};
-            for (size_t view = 0; view < positions.size(); ++view)
+            constexpr std::array pressure_views{
+                PerspectiveCameraConfig{.position = {4, 1.65F, 2}, .target = {4, 1.65F, 3}},
+                PerspectiveCameraConfig{.position = {32, 1.65F, 29}, .target = {32, 1.65F, 30}}
+            };
+            constexpr std::array power_views{
+                PerspectiveCameraConfig{.position = {1.75F, -1.98F, 31.25F}, .target = {4.1F, -2.05F, 31.25F}},
+                PerspectiveCameraConfig{.position = {0, 1.65F, -3.5F}, .target = {0, 1.65F, -2.5F}}
+            };
+            const auto& views = pressure ? pressure_views : power_views;
+            for (size_t view = 0; view < views.size(); ++view)
             {
                 if (pressure_slice_only && view != 1)
                     continue;
-                PerspectiveCamera camera{{.position = positions[view], .target = positions[view] + glm::vec3{0, 0, 1}}};
+                PerspectiveCamera camera{views[view]};
                 camera.set_viewport(width, height);
                 scene.prepare_render_queue(camera, 0, doors, {}, usables, -1, {}, false);
                 require(
@@ -3691,7 +3698,7 @@ namespace
                 }
             }
             scene.initialize(prepared, models);
-            PerspectiveCamera reload_camera{{.position = positions[0], .target = positions[0] + glm::vec3{0, 0, 1}}};
+            PerspectiveCamera reload_camera{views[0]};
             reload_camera.set_viewport(width, height);
             scene.prepare_render_queue(reload_camera, 0, doors, {}, usables, -1, {}, false);
             renderer.set_local_lights(scene.local_lights());

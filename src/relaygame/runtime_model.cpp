@@ -514,7 +514,9 @@ namespace RelayGame
             }
             for (const auto& target : usables[index].chain_targets)
                 append_binding(
-                    *handle, RuntimeBindingKind::ChainTarget, target,
+                    *handle,
+                    RuntimeBindingKind::ChainTarget,
+                    target,
                     resolve_signal_target_handles(target, doors, usables, *this)
                 );
         }

@@ -560,14 +560,17 @@ namespace RelayGame
                 if (door.name == "settling_grille" && catch_debris_.cpu_data())
                     for (int i = 0; i < 3; ++i)
                     {
-                        const auto position = center + glm::vec3{(i%2)?.36F:-.28F,-.91F+i*.29F,-.14F};
+                        const auto position = center + glm::vec3{(i % 2) ? .36F : -.28F, -.91F + i * .29F, -.14F};
                         auto transform = glm::translate(glm::mat4{1}, position);
-                        transform = glm::rotate(transform, glm::radians(i%2?-8.F:11.F), {0,0,1});
-                        transform = glm::scale(transform, glm::vec3{size.x*.70F,.22F,.12F});
+                        transform = glm::rotate(transform, glm::radians(i % 2 ? -8.F : 11.F), {0, 0, 1});
+                        transform = glm::scale(transform, glm::vec3{size.x * .70F, .22F, .12F});
                         if (visible)
                         {
                             render_queue_.push(catch_debris_, transform);
-                            record_render_draw(RelayCore::render::RenderPass::Opaque, mesh_triangle_count(catch_debris_));
+                            record_render_draw(
+                                RelayCore::render::RenderPass::Opaque,
+                                mesh_triangle_count(catch_debris_)
+                            );
                         } else
                             shadow_casters_.push(catch_debris_, transform);
                     }

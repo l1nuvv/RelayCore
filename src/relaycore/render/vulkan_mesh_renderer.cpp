@@ -3343,9 +3343,10 @@ namespace RelayCore::render
                 frame().commands,
                 VK_PIPELINE_BIND_POINT_GRAPHICS,
                 inputs ? (scene_source_receiver && pass == RenderPass::Transparent
-                              ? scene_source_transparent_inputs : input_pipelines[static_cast<size_t>(pass)])
-                       : scene_source_receiver && pass == RenderPass::Transparent ? scene_source_transparent_pipeline
-                       : pipelines[static_cast<size_t>(pass)]
+                              ? scene_source_transparent_inputs
+                              : input_pipelines[static_cast<size_t>(pass)])
+                : scene_source_receiver && pass == RenderPass::Transparent ? scene_source_transparent_pipeline
+                                                                           : pipelines[static_cast<size_t>(pass)]
             );
             mesh_pipeline_bound = false;
             if (material_table)

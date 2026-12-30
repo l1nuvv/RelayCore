@@ -1,6 +1,7 @@
 #pragma once
 
 #include "relaycore/world/blockout_level.h"
+
 #include <span>
 #include <vector>
 
@@ -8,7 +9,7 @@ namespace RelayCore::gameplay
 {
     struct DoorDesc;
     struct RuntimeDoor;
-}
+} // namespace RelayCore::gameplay
 namespace RelayCore::physics
 {
     struct Aabb;
@@ -53,21 +54,29 @@ namespace RelayGame
     };
 
     [[nodiscard]] auto build_water_volume_curve(
-        std::span<const RelayCore::BlockoutSolid> solids, glm::vec3 center,
-        double width, double length, double low, double high
+        std::span<const RelayCore::BlockoutSolid> solids,
+        glm::vec3 center,
+        double width,
+        double length,
+        double low,
+        double high
     ) -> WaterVolumeCurve;
 
     void configure_water_transfers(
-        std::span<EnvironmentEffect> effects, const RelayCore::BlockoutLevel& level,
+        std::span<EnvironmentEffect> effects,
+        const RelayCore::BlockoutLevel& level,
         std::span<const RelayCore::gameplay::DoorDesc> doors
     );
 
     [[nodiscard]] auto read_water_transfer(
-        const WaterHydraulics& hydraulics, std::span<const RelayCore::gameplay::RuntimeDoor> doors
+        const WaterHydraulics& hydraulics,
+        std::span<const RelayCore::gameplay::RuntimeDoor> doors
     ) noexcept -> WaterTransferReading;
 
     [[nodiscard]] auto update_hydraulic_doors(
-        float dt, const RelayCore::physics::Aabb& actor,
-        std::span<const EnvironmentEffect> effects, std::vector<RelayCore::gameplay::RuntimeDoor>& doors
+        float dt,
+        const RelayCore::physics::Aabb& actor,
+        std::span<const EnvironmentEffect> effects,
+        std::vector<RelayCore::gameplay::RuntimeDoor>& doors
     ) -> std::uint32_t;
-}
+} // namespace RelayGame

@@ -207,8 +207,9 @@ namespace RelayCore::detail
                     "Entity " + format_entity_label(entity, entity_index) + " is a pickup and may not start locked"
                 );
             }
-            if (is_trigger && (has_non_empty_property("chain_target") || has_non_empty_property("on_activate_target")
-                               || has_non_empty_property("chain_targets")))
+            if (is_trigger
+                && (has_non_empty_property("chain_target") || has_non_empty_property("on_activate_target")
+                    || has_non_empty_property("chain_targets")))
             {
                 throw std::runtime_error(
                     "Entity " + format_entity_label(entity, entity_index)
@@ -603,13 +604,17 @@ namespace RelayCore::detail
                 for (std::string name; targets >> name;)
                 {
                     if (!unique.insert(name).second)
-                        throw std::runtime_error("Entity " + format_entity_label(entity, entity_index)
-                                                 + " has duplicate chain target '" + name + "'");
+                        throw std::runtime_error(
+                            "Entity " + format_entity_label(entity, entity_index) + " has duplicate chain target '"
+                            + name + "'"
+                        );
                     const auto found = target_name_kinds.find(name);
                     if (found == target_name_kinds.end()
                         || (found->second != "door" && !signal_receiver_names.contains(name)))
-                        throw std::runtime_error("Entity " + format_entity_label(entity, entity_index)
-                                                 + " references invalid chain_targets receiver '" + name + "'");
+                        throw std::runtime_error(
+                            "Entity " + format_entity_label(entity, entity_index)
+                            + " references invalid chain_targets receiver '" + name + "'"
+                        );
                 }
             }
 

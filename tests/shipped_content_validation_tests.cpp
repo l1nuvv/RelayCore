@@ -944,7 +944,7 @@ TEST_CASE("power restoration final threshold needs no jump at walking speed")
     }
 }
 
-TEST_CASE("power pump pipes and laboratory camera block queries without filling the service aisle")
+TEST_CASE("power pump pipes filter equipment and laboratory camera block queries without filling service aisles")
 {
     RelayCore::test::ScopedTempDirectory temp;
     RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
@@ -960,18 +960,18 @@ TEST_CASE("power pump pipes and laboratory camera block queries without filling 
     CHECK(pump_query.move_axis({5.8F, 0.6F, 7.7F}, {}, 0, -0.7F).hit);
     CHECK_FALSE(pump_query.raycast({5.8F, 1.5F, 7.7F}, {-1, 0, 0}, 0.4F));
     for (const auto& ray : std::array{
-             std::pair{glm::vec3{3, 0.55F, 26}, glm::vec3{0, 0, 1}},
-             std::pair{glm::vec3{5.8F, 1.2F, 29}, glm::vec3{-1, 0, 0}}
+             std::pair{glm::vec3{3.9F, -1.74F, 26.6F}, glm::vec3{0, 0, 1}},
+             std::pair{glm::vec3{-3.8F, -1.38F, 30.08F}, glm::vec3{-1, 0, 0}}
          })
     {
         const auto filter_pipe = pump_query.raycast(ray.first, ray.second, 1.5F);
         REQUIRE(filter_pipe);
-        CHECK(filter_pipe->object.kind == RelayCore::physics::WorldObjectKind::CollisionMesh);
+        CHECK(filter_pipe->object.kind == RelayCore::physics::WorldObjectKind::Solid);
         CHECK(filter_pipe->surface == RelayCore::SurfaceMaterial::Metal);
     }
-    CHECK(pump_query.move_axis({3, 0.02F, 26}, {}, 2, 2).hit);
-    CHECK(pump_query.move_axis({5.8F, 0.02F, 29}, {}, 0, -1).hit);
-    CHECK_FALSE(pump_query.move_axis({7.5F, 0.02F, 28}, {}, 2, 1).hit);
+    CHECK(pump_query.move_axis({3.9F, -3.58F, 28.8F}, {}, 2, 0.7F).hit);
+    CHECK(pump_query.move_axis({-3.8F, -3.58F, 31.68F}, {}, 0, -1).hit);
+    CHECK_FALSE(pump_query.move_axis({4.5F, -3.59F, 32.55F}, {}, 0, 1.95F).hit);
 
     auto paint_level = pump.level;
     const auto paint = std::find_if(paint_level.entities.begin(), paint_level.entities.end(), [](const auto& entity) {

@@ -1,15 +1,15 @@
-#include <iostream>
 #include "relaycore/core/paths.h"
-#include "relaycore/physics/physics_world.h"
-#include "relaygame/usable_interaction.h"
-#include "relaygame/world_environment.h"
 #include "relaycore/physics/collision.h"
+#include "relaycore/physics/physics_world.h"
 #include "relaygame/game_world_runtime.h"
 #include "relaygame/mission_runtime.h"
+#include "relaygame/usable_interaction.h"
+#include "relaygame/world_environment.h"
 
 #include <algorithm>
 #include <array>
 #include <doctest/doctest.h>
+#include <iostream>
 
 #include "scoped_temp_directory.h"
 #include "scoped_test_logger.h"
@@ -341,7 +341,7 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
     REQUIRE(session.level_path.filename() == "foundation_settling.toml");
     REQUIRE(session.authoring_warnings.empty());
     REQUIRE(session.usables.size() == 5);
-    CHECK(RelayGame::match_saved_level(session.level,498376565409360375ULL)==RelayGame::LevelMatch::Compatible);
+    CHECK(RelayGame::match_saved_level(session.level, 498376565409360375ULL) == RelayGame::LevelMatch::Compatible);
     auto feet = session.spawn_position;
     RelayCore::physics::PhysicsWorld collision{session.world_colliders};
     RelayGame::MissionRuntime mission;
@@ -360,39 +360,54 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
         mission.update(bounds, session.doors, inventory, activated, signaled);
         ++ticks;
     };
-    const auto settle = [&] { for (int i=0; i<510; ++i) tick(); };
+    const auto settle = [&] {
+        for (int i = 0; i < 510; ++i)
+            tick();
+    };
     const auto walk = [&](glm::vec3 destination) {
-        for (int i=0; i<3000 && glm::distance(feet,destination)>.065F; ++i)
+        for (int i = 0; i < 3000 && glm::distance(feet, destination) > .065F; ++i)
         {
-            auto delta=destination-feet;delta.y=0;
-            const auto v=glm::length(delta)>.01F?glm::normalize(delta)*3.F:glm::vec3{};
-            feet=RelayCore::physics::move_and_collide(world(),feet,v-glm::vec3{0,1,0},1.F/120,{},true).position;
+            auto delta = destination - feet;
+            delta.y = 0;
+            const auto v = glm::length(delta) > .01F ? glm::normalize(delta) * 3.F : glm::vec3{};
+            feet = RelayCore::physics::move_and_collide(world(), feet, v - glm::vec3{0, 1, 0}, 1.F / 120, {}, true)
+                       .position;
             tick();
         }
-        CAPTURE(feet.x); CAPTURE(feet.y); CAPTURE(feet.z);
-        CAPTURE(destination.x); CAPTURE(destination.y); CAPTURE(destination.z);
-        REQUIRE(glm::distance(feet,destination)<.075F);
-        REQUIRE(RelayCore::physics::probe_ground(world(),feet,{}));
+        CAPTURE(feet.x);
+        CAPTURE(feet.y);
+        CAPTURE(feet.z);
+        CAPTURE(destination.x);
+        CAPTURE(destination.y);
+        CAPTURE(destination.z);
+        REQUIRE(glm::distance(feet, destination) < .075F);
+        REQUIRE(RelayCore::physics::probe_ground(world(), feet, {}));
     };
-    const auto operate = [&](std::string_view name, bool focus=true) {
-        auto found=std::ranges::find(session.usables,name,&RelayCore::gameplay::RuntimeUsable::name);
-        REQUIRE(found!=session.usables.end());
+    const auto operate = [&](std::string_view name, bool focus = true) {
+        auto found = std::ranges::find(session.usables, name, &RelayCore::gameplay::RuntimeUsable::name);
+        REQUIRE(found != session.usables.end());
         if (focus)
         {
-            const auto eye=feet+glm::vec3{0,1.65F,0};
-            const auto hit=RelayCore::gameplay::find_focused_usable(
-                eye,glm::normalize(found->origin-eye),session.usables,2.25F,.75F,world());
+            const auto eye = feet + glm::vec3{0, 1.65F, 0};
+            const auto hit = RelayCore::gameplay::find_focused_usable(
+                eye,
+                glm::normalize(found->origin - eye),
+                session.usables,
+                2.25F,
+                .75F,
+                world()
+            );
             CAPTURE(name);
-            REQUIRE(hit.usable_index==found-session.usables.begin());
+            REQUIRE(hit.usable_index == found - session.usables.begin());
         }
-        const auto result=RelayGame::apply_usable_interaction(
-            *found,session.doors,session.usables,inventory,activated,signaled);
+        const auto result =
+            RelayGame::apply_usable_interaction(*found, session.doors, session.usables, inventory, activated, signaled);
         tick();
         return result.kind;
     };
     const auto door = [&](std::string_view name) -> const RelayCore::gameplay::RuntimeDoor& {
-        auto found=std::ranges::find(session.doors,name,&RelayCore::gameplay::RuntimeDoor::name);
-        REQUIRE(found!=session.doors.end());
+        auto found = std::ranges::find(session.doors, name, &RelayCore::gameplay::RuntimeDoor::name);
+        REQUIRE(found != session.doors.end());
         return *found;
     };
     const auto surface = [&](std::string_view name) {
@@ -401,16 +416,22 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
                    && effect.door_entity == door(name).authored_entity_index;
         });
         REQUIRE(found != session.environment.end());
-        return RelayGame::water_surface_height(*found,session.doors);
+        return RelayGame::water_surface_height(*found, session.doors);
     };
-    const auto hydraulic = std::ranges::find_if(session.environment,[](const auto& effect){return effect.hydraulic.has_value();});
+    const auto hydraulic = std::ranges::find_if(session.environment, [](const auto& effect) {
+        return effect.hydraulic.has_value();
+    });
     REQUIRE(hydraulic != session.environment.end());
     const auto& transfer = *hydraulic->hydraulic;
     const auto volume = [&] {
         double total = transfer.donor.volume_at(surface("settling_drain"));
         for (const auto& receiver : transfer.receivers)
         {
-            const auto found = std::ranges::find(session.doors,receiver.drive,&RelayCore::gameplay::RuntimeDoor::authored_entity_index);
+            const auto found = std::ranges::find(
+                session.doors,
+                receiver.drive,
+                &RelayCore::gameplay::RuntimeDoor::authored_entity_index
+            );
             REQUIRE(found != session.doors.end());
             total += receiver.curve.volume_at(surface(found->name));
         }
@@ -420,58 +441,87 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
     CHECK(capacity == doctest::Approx(227.78165).epsilon(.0001));
     const auto capture = [&] {
         RelayGame::SavedGame saved;
-        saved.world=RelayGame::capture_runtime_level_snapshot(
-            session.level_path.string(),session.runtime_registry,session.doors,session.triggers,session.usables,
-            session.combat.turrets,inventory,activated,signaled,player,mission,ticks);
-        saved.player.position=feet; saved.player.grounded=true;
-        saved.level_entry=session.level_entry;saved.level_fingerprint=RelayGame::fingerprint_level(session.level);
+        saved.world = RelayGame::capture_runtime_level_snapshot(
+            session.level_path.string(),
+            session.runtime_registry,
+            session.doors,
+            session.triggers,
+            session.usables,
+            session.combat.turrets,
+            inventory,
+            activated,
+            signaled,
+            player,
+            mission,
+            ticks
+        );
+        saved.player.position = feet;
+        saved.player.grounded = true;
+        saved.level_entry = session.level_entry;
+        saved.level_fingerprint = RelayGame::fingerprint_level(session.level);
         return saved;
     };
-    using Outcome=RelayCore::gameplay::UseInteractionOutcome;
-    REQUIRE(operate("settling_winch",false)==Outcome::Locked);
-    CHECK(surface("settling_drain")==doctest::Approx(-1.71220F).epsilon(.0001));
-    CHECK(volume()==doctest::Approx(capacity).epsilon(.0001));
-    walk({-5.7F,.01F,3});
-    REQUIRE(operate("settling_measure_east")==Outcome::ActivatedTarget);settle();
-    CHECK(door("settling_measure_float").open_fraction==1.F);
-    walk({-10.74F,.01F,3});
-    REQUIRE(operate("settling_measure_west")==Outcome::ActivatedTarget);settle();
-    CHECK(door("settling_measure_float").open_fraction==0.F);
-    walk({-11.33F,.01F,3});walk({-11.33F,.01F,5.55F});walk({0,.01F,5.55F});
-    float side=-1;
+    using Outcome = RelayCore::gameplay::UseInteractionOutcome;
+    REQUIRE(operate("settling_winch", false) == Outcome::Locked);
+    CHECK(surface("settling_drain") == doctest::Approx(-1.71220F).epsilon(.0001));
+    CHECK(volume() == doctest::Approx(capacity).epsilon(.0001));
+    walk({-5.7F, .01F, 3});
+    REQUIRE(operate("settling_measure_east") == Outcome::ActivatedTarget);
+    settle();
+    CHECK(door("settling_measure_float").open_fraction == 1.F);
+    walk({-10.74F, .01F, 3});
+    REQUIRE(operate("settling_measure_west") == Outcome::ActivatedTarget);
+    settle();
+    CHECK(door("settling_measure_float").open_fraction == 0.F);
+    walk({-11.33F, .01F, 3});
+    walk({-11.33F, .01F, 5.55F});
+    walk({0, .01F, 5.55F});
+    float side = -1;
     SUBCASE("west return") {}
-    SUBCASE("east return") {side=1;}
-    const std::string chosen=side<0?"east":"west", dry=side<0?"west":"east";
-    walk({-side*6.F,.01F,5.55F});walk({-side*6.F,.01F,7.42F});
-    REQUIRE(operate("settling_choose_"+chosen)==Outcome::ActivatedTarget);
-    for(int i=0;i<45;++i)tick();
-    REQUIRE(door("settling_drain").open_fraction>0.F);
-    REQUIRE(door("settling_drain").open_fraction<1.F);
-    CHECK(volume()==doctest::Approx(capacity).epsilon(.0001));
-    auto midway=capture();
-    auto checkpoint=temp.path()/"settling-partial.toml";
-    RelayGame::write_saved_game(checkpoint,midway);
+    SUBCASE("east return")
+    {
+        side = 1;
+    }
+    const std::string chosen = side < 0 ? "east" : "west", dry = side < 0 ? "west" : "east";
+    walk({-side * 6.F, .01F, 5.55F});
+    walk({-side * 6.F, .01F, 7.42F});
+    REQUIRE(operate("settling_choose_" + chosen) == Outcome::ActivatedTarget);
+    for (int i = 0; i < 45; ++i)
+        tick();
+    REQUIRE(door("settling_drain").open_fraction > 0.F);
+    REQUIRE(door("settling_drain").open_fraction < 1.F);
+    CHECK(volume() == doctest::Approx(capacity).epsilon(.0001));
+    auto midway = capture();
+    auto checkpoint = temp.path() / "settling-partial.toml";
+    RelayGame::write_saved_game(checkpoint, midway);
     RelayGame::GameWorldRuntime resumed;
-    resumed.load_level_session(config,builder.build_for_continue(midway));
+    resumed.load_level_session(config, builder.build_for_continue(midway));
     REQUIRE_NOTHROW(resumed.restore_saved_game(RelayGame::load_saved_game(checkpoint)));
-    const auto restored_drive=std::ranges::find(resumed.doors(),"settling_drain",&RelayCore::gameplay::RuntimeDoor::name);
-    REQUIRE(restored_drive!=resumed.doors().end());
-    CHECK(restored_drive->open_fraction==doctest::Approx(door("settling_drain").open_fraction));
-    const auto restored_source = std::ranges::find_if(resumed.environment(),[](const auto& effect){return effect.hydraulic.has_value();});
+    const auto restored_drive =
+        std::ranges::find(resumed.doors(), "settling_drain", &RelayCore::gameplay::RuntimeDoor::name);
+    REQUIRE(restored_drive != resumed.doors().end());
+    CHECK(restored_drive->open_fraction == doctest::Approx(door("settling_drain").open_fraction));
+    const auto restored_source = std::ranges::find_if(resumed.environment(), [](const auto& effect) {
+        return effect.hydraulic.has_value();
+    });
     REQUIRE(restored_source != resumed.environment().end());
-    const auto expected_reading = RelayGame::read_water_transfer(transfer,session.doors);
-    const auto actual_reading = RelayGame::read_water_transfer(*restored_source->hydraulic,resumed.doors());
+    const auto expected_reading = RelayGame::read_water_transfer(transfer, session.doors);
+    const auto actual_reading = RelayGame::read_water_transfer(*restored_source->hydraulic, resumed.doors());
     CHECK(actual_reading.donor_volume == doctest::Approx(expected_reading.donor_volume));
     CHECK(actual_reading.received_volume == doctest::Approx(expected_reading.received_volume));
     CHECK(actual_reading.flow == doctest::Approx(expected_reading.flow));
-    const auto repeat = resumed.capture_saved_game(0,false);
-    RelayGame::write_saved_game(checkpoint,repeat);
+    const auto repeat = resumed.capture_saved_game(0, false);
+    RelayGame::write_saved_game(checkpoint, repeat);
     REQUIRE_NOTHROW(resumed.restore_saved_game(RelayGame::load_saved_game(checkpoint)));
-    CHECK(RelayGame::read_water_transfer(*restored_source->hydraulic,resumed.doors()).received_volume
-          == doctest::Approx(expected_reading.received_volume));
+    CHECK(
+        RelayGame::read_water_transfer(*restored_source->hydraulic, resumed.doors()).received_volume
+        == doctest::Approx(expected_reading.received_volume)
+    );
 
-    const auto restored_other=std::ranges::find(resumed.usables(),"settling_choose_"+dry,&RelayCore::gameplay::RuntimeUsable::name);
-    REQUIRE(restored_other!=resumed.usables().end()); CHECK(restored_other->locked);
+    const auto restored_other =
+        std::ranges::find(resumed.usables(), "settling_choose_" + dry, &RelayCore::gameplay::RuntimeUsable::name);
+    REQUIRE(restored_other != resumed.usables().end());
+    CHECK(restored_other->locked);
     auto previous_level = session.level;
     // All persistent controls occur after the three removed fixture_depth lines.
     for (const auto& entry : session.runtime_registry.objects())
@@ -480,162 +530,239 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
         previous_level.entity_sources[entry.authored_entity_index].line += 3;
     }
     RelayGame::RuntimeObjectRegistry legacy, legacy_hydraulic;
-    legacy.build(previous_level,std::span{session.doors}.first(session.doors.size()-2),{},session.usables);
-    legacy_hydraulic.build(previous_level,session.doors,session.triggers,session.usables);
-    for (const auto old : {6945934273387386628ULL,11323314834061785801ULL,12516059229507796529ULL,498376565409360375ULL})
+    legacy.build(previous_level, std::span{session.doors}.first(session.doors.size() - 2), {}, session.usables);
+    legacy_hydraulic.build(previous_level, session.doors, session.triggers, session.usables);
+    for (const auto old :
+         {6945934273387386628ULL, 11323314834061785801ULL, 12516059229507796529ULL, 498376565409360375ULL})
     {
         auto previous_water = midway;
         previous_water.level_fingerprint = old;
         const bool had_valves = old == 498376565409360375ULL;
         const auto& prior = had_valves ? legacy_hydraulic : legacy;
         previous_water.world.registry_signature = prior.signature();
-        if (!had_valves) previous_water.world.doors.resize(previous_water.world.doors.size()-2);
+        if (!had_valves)
+            previous_water.world.doors.resize(previous_water.world.doors.size() - 2);
         for (std::size_t i = 0; i < previous_water.world.doors.size(); ++i)
             previous_water.world.doors[i].runtime_id = prior.find_door(i)->id;
         for (std::size_t i = 0; i < previous_water.world.usables.size(); ++i)
             previous_water.world.usables[i].runtime_id = prior.find_usable(i)->id;
         REQUIRE_NOTHROW(resumed.restore_saved_game(previous_water));
-        const auto migrated = resumed.capture_saved_game(0,false);
+        const auto migrated = resumed.capture_saved_game(0, false);
         CHECK(migrated.world.inventory_item_ids == inventory);
         CHECK(migrated.world.doors.size() == session.doors.size());
-        const auto valve = std::ranges::find(resumed.doors(),"settling_valve_"+chosen,&RelayCore::gameplay::RuntimeDoor::name);
+        const auto valve =
+            std::ranges::find(resumed.doors(), "settling_valve_" + chosen, &RelayCore::gameplay::RuntimeDoor::name);
         REQUIRE(valve != resumed.doors().end());
-        CHECK(valve->open_fraction == doctest::Approx(had_valves ? midway.world.doors[session.doors.size()-(chosen=="west"?2:1)].open_fraction : 1.F));
+        CHECK(
+            valve->open_fraction
+            == doctest::Approx(
+                had_valves ? midway.world.doors[session.doors.size() - (chosen == "west" ? 2 : 1)].open_fraction : 1.F
+            )
+        );
     }
 
     settle();
-    CHECK(surface("settling_drain")==doctest::Approx(-3.60F));
-    CHECK(surface("settling_fill_"+chosen)==doctest::Approx(-.35F));
-    CHECK(surface("settling_fill_"+dry)==doctest::Approx(-3.60F));
-    CHECK(volume()==doctest::Approx(capacity).epsilon(.0001));
-    CHECK(door("settling_"+chosen+"_lower_gate").open_fraction==1.F);
-    CHECK(door("settling_"+chosen+"_upper_gate").open_fraction==1.F);
-    CHECK(door("settling_"+dry+"_lower_gate").open_fraction==0.F);
-    REQUIRE(operate("settling_choose_"+dry,false)==Outcome::Locked);
-    walk({-side*6.F,.01F,5.55F});walk({-3.75F,.01F,5.55F});
-    walk({-3.75F,-3.59F,14.15F});walk({-3.75F,-3.59F,13.85F});walk({0,-3.59F,13.85F});
-    REQUIRE(operate("settling_winch")==Outcome::ActivatedTarget);settle();
-    CHECK(door("settling_grille").open_fraction==1.F);
-    walk({side*2.F,-3.59F,13.85F});walk({side*2.F,-3.59F,17.1F});walk({0,-3.59F,17.1F});
-    walk({0,-3.59F,22.2F});
+    CHECK(surface("settling_drain") == doctest::Approx(-3.60F));
+    CHECK(surface("settling_fill_" + chosen) == doctest::Approx(-.35F));
+    CHECK(surface("settling_fill_" + dry) == doctest::Approx(-3.60F));
+    CHECK(volume() == doctest::Approx(capacity).epsilon(.0001));
+    CHECK(door("settling_" + chosen + "_lower_gate").open_fraction == 1.F);
+    CHECK(door("settling_" + chosen + "_upper_gate").open_fraction == 1.F);
+    CHECK(door("settling_" + dry + "_lower_gate").open_fraction == 0.F);
+    REQUIRE(operate("settling_choose_" + dry, false) == Outcome::Locked);
+    walk({-side * 6.F, .01F, 5.55F});
+    walk({-3.75F, .01F, 5.55F});
+    walk({-3.75F, -3.59F, 14.15F});
+    walk({-3.75F, -3.59F, 13.85F});
+    walk({0, -3.59F, 13.85F});
+    REQUIRE(operate("settling_winch") == Outcome::ActivatedTarget);
+    settle();
+    CHECK(door("settling_grille").open_fraction == 1.F);
+    walk({side * 2.F, -3.59F, 13.85F});
+    walk({side * 2.F, -3.59F, 17.1F});
+    walk({0, -3.59F, 17.1F});
+    walk({0, -3.59F, 22.2F});
     REQUIRE_FALSE(mission.completed());
-    walk({0,-3.59F,17.1F});
-    CHECK(world().raycast({0,-1.94F,17.1F},{-side,0,0},7.8F).has_value());
-    walk({side*7.95F,-3.59F,17.1F});walk({side*7.95F,-3.59F,12.35F});
-    walk({side*10.F,-3.59F,12.35F});walk({side*10.F,.01F,21.F});walk({0,.01F,24.F});
+    walk({0, -3.59F, 17.1F});
+    CHECK(world().raycast({0, -1.94F, 17.1F}, {-side, 0, 0}, 7.8F).has_value());
+    walk({side * 7.95F, -3.59F, 17.1F});
+    walk({side * 7.95F, -3.59F, 12.35F});
+    walk({side * 10.F, -3.59F, 12.35F});
+    walk({side * 10.F, .01F, 21.F});
+    walk({0, .01F, 24.F});
     REQUIRE(mission.completed());
-    walk({0,.01F,30.55F});
-    const auto forward=std::ranges::find(session.exits,true,&RelayGame::LevelExit::requires_completion);
-    REQUIRE(forward!=session.exits.end());CHECK(forward->destination.filename()=="bench_relay.toml");
-    const auto back=std::ranges::find(session.exits,false,&RelayGame::LevelExit::requires_completion);
-    REQUIRE(back!=session.exits.end()); CHECK(back->destination==pump_map);CHECK(back->entry=="settling_return");
+    walk({0, .01F, 30.55F});
+    const auto forward = std::ranges::find(session.exits, true, &RelayGame::LevelExit::requires_completion);
+    REQUIRE(forward != session.exits.end());
+    CHECK(forward->destination.filename() == "bench_relay.toml");
+    const auto back = std::ranges::find(session.exits, false, &RelayGame::LevelExit::requires_completion);
+    REQUIRE(back != session.exits.end());
+    CHECK(back->destination == pump_map);
+    CHECK(back->entry == "settling_return");
     RelayGame::GameWorldRuntime departed_pump;
-    departed_pump.load_level_session(config,pump);
-    auto parked=departed_pump.capture_saved_game(60,true);
-    parked.level_fingerprint=3996587296208963089ULL;
-    parked.world.activated_target_ids={"pump_i_inlet","pump_i_primed"};
-    parked.world.inventory_item_ids={"service_key"};
-    parked.world.doors.back().state=RelayCore::gameplay::DoorState::Open;
-    parked.world.doors.back().open_fraction=1.F;
-    parked.world.usables.back().consumed=true;
+    departed_pump.load_level_session(config, pump);
+    auto parked = departed_pump.capture_saved_game(60, true);
+    parked.level_fingerprint = 3996587296208963089ULL;
+    parked.world.activated_target_ids = {"pump_i_inlet", "pump_i_primed"};
+    parked.world.inventory_item_ids = {"service_key"};
+    parked.world.doors.back().state = RelayCore::gameplay::DoorState::Open;
+    parked.world.doors.back().open_fraction = 1.F;
+    parked.world.usables.back().consumed = true;
     RelayGame::GameWorldRuntime returned;
-    returned.load_level_session(config,builder.build_at_entry(back->destination,back->entry));
-    const auto arrival=returned.capture_saved_game(0,false);
-    parked.player=arrival.player;parked.level_entry=arrival.level_entry;
+    // The transition builds a visited map using the source path stored in its snapshot.
+    returned.load_level_session(config, builder.build_at_entry(parked.world.level_path, back->entry));
+    const auto arrival = returned.capture_saved_game(0, false);
+    parked.player = arrival.player;
+    parked.level_entry = arrival.level_entry;
     REQUIRE_NOTHROW(returned.restore_saved_game(parked));
-    const auto original=returned.capture_saved_game(0,false);
-    CHECK(original.world.inventory_item_ids==parked.world.inventory_item_ids);
-    CHECK(original.world.activated_target_ids==parked.world.activated_target_ids);
-    CHECK(original.world.doors.back().open_fraction==1.F);
+    const auto original = returned.capture_saved_game(0, false);
+    CHECK(original.world.inventory_item_ids == parked.world.inventory_item_ids);
+    CHECK(original.world.activated_target_ids == parked.world.activated_target_ids);
+    CHECK(original.world.doors.back().open_fraction == 1.F);
     CHECK(original.world.usables.back().consumed);
 }
 
 TEST_CASE("hydraulic volume union is exact even for overlapping submerged solids")
 {
     const std::array solids{
-        RelayCore::BlockoutSolid{.mins={0,0,0},.maxs={2,2,2}},
-        RelayCore::BlockoutSolid{.mins={1,0,1},.maxs={3,1,3}}
+        RelayCore::BlockoutSolid{.mins = {0, 0, 0}, .maxs = {2, 2, 2}},
+        RelayCore::BlockoutSolid{.mins = {1, 0, 1}, .maxs = {3, 1, 3}}
     };
-    const auto curve=RelayGame::build_water_volume_curve(solids,{2,0,2},4,4,0,2);
-    CHECK(curve.capacity==doctest::Approx(21));
-    CHECK(curve.volume_at(0)==0);
-    CHECK(curve.volume_at(1)==doctest::Approx(9));
-    CHECK(curve.volume_at(1.5)==doctest::Approx(15));
-    CHECK(curve.height_at(15)==doctest::Approx(1.5));
-    CHECK(curve.height_at(200)==2);
+    const auto curve = RelayGame::build_water_volume_curve(solids, {2, 0, 2}, 4, 4, 0, 2);
+    CHECK(curve.capacity == doctest::Approx(21));
+    CHECK(curve.volume_at(0) == 0);
+    CHECK(curve.volume_at(1) == doctest::Approx(9));
+    CHECK(curve.volume_at(1.5) == doctest::Approx(15));
+    CHECK(curve.height_at(15) == doctest::Approx(1.5));
+    CHECK(curve.height_at(200) == 2);
 }
 
 TEST_CASE("hydraulic discharge is bounded and conservative at three tick rates")
 {
     RelayCore::test::ScopedTempDirectory temp;
-    RelayCore::test::ScopedTestLogger logger{temp.path()/"logs"};
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
     const RelayCore::core::EngineConfig config;
-    const auto base=RelayGame::LevelSessionBuilder{config.gameplay}.build(
-        RelayCore::core::asset_path("levels/foundation_settling.toml"));
-    for (const auto* side : {"west","east"})
-        for (const int hz : {60,120,240})
-          for (const bool initially_blocked : {false,true})
-        {
-            auto session=base;
-            const auto source=std::ranges::find_if(session.environment,[](const auto& e){return e.hydraulic.has_value();});
-            REQUIRE(source!=session.environment.end());
-            const auto& transfer=*source->hydraulic;
-            auto panel=std::ranges::find(session.usables,std::string{"settling_choose_"}+side,&RelayCore::gameplay::RuntimeUsable::name);
-            REQUIRE(panel!=session.usables.end());
-            std::vector<std::string> inventory,activated,signaled;
-            REQUIRE(RelayGame::apply_usable_interaction(*panel,session.doors,session.usables,inventory,activated,signaled).primary_applied);
-            const auto receiver=std::ranges::find_if(transfer.receivers,[&](const auto& r){
-                return std::ranges::any_of(session.doors,[&](const auto& d){return d.authored_entity_index==r.drive && d.name==std::string{"settling_fill_"}+side;});
-            });
-            REQUIRE(receiver!=transfer.receivers.end());
-            const auto actor=RelayCore::physics::make_player_aabb({0,.01F,5.55F},.3F,1.8F);
-            const auto active=std::ranges::find(session.doors,receiver->drive,&RelayCore::gameplay::RuntimeDoor::authored_entity_index);
-            REQUIRE(active!=session.doors.end());
-            const auto access=std::ranges::find(session.doors,source->door_entity,&RelayCore::gameplay::RuntimeDoor::authored_entity_index);
-            REQUIRE(access!=session.doors.end());
-            // Occupied float cannot advance (and must not silently drain the donor).
-            const auto blocked=RelayCore::physics::make_player_aabb(
-                (active->closed_bounds.mins+active->closed_bounds.maxs)*.5F+glm::vec3{0,.3F,0},.3F,1.8F);
-            if (initially_blocked)
-                for (int i=0;i<hz/2;++i)static_cast<void>(RelayGame::update_hydraulic_doors(1.F/hz,blocked,session.environment,session.doors));
-            CHECK(active->open_fraction==0.F);
-            CHECK(RelayGame::read_water_transfer(transfer,session.doors).received_volume==0.);
-            // Save and compare a stationary step; the hydraulic rate is derived, not integrated twice.
-            static_cast<void>(RelayGame::update_hydraulic_doors(0,actor,session.environment,session.doors));
-            double previous=0,peak=0,peak_delivered=0,largest_error=0;
-            int done=-1,gate=-1;
-            for (int i=0;i<hz*6;++i)
+    const auto base = RelayGame::LevelSessionBuilder{config.gameplay}.build(
+        RelayCore::core::asset_path("levels/foundation_settling.toml")
+    );
+    for (const auto* side : {"west", "east"})
+        for (const int hz : {60, 120, 240})
+            for (const bool initially_blocked : {false, true})
             {
-                static_cast<void>(RelayGame::update_hydraulic_doors(1.F/hz,actor,session.environment,session.doors));
-                const auto reading=RelayGame::read_water_transfer(transfer,session.doors);
-                CHECK(reading.received_volume+1e-6>=previous);
-                CHECK(reading.received_volume<=transfer.total_volume+1e-6);
-                CHECK(reading.donor_volume>=0);
-                if (reading.donor_volume>.005)
-                    CHECK(access->open_fraction<=.25001F);
-                double independent=transfer.donor.volume_at(RelayGame::water_surface_height(*source,session.doors));
-                for (const auto& basin : transfer.receivers)
+                auto session = base;
+                const auto source = std::ranges::find_if(session.environment, [](const auto& e) {
+                    return e.hydraulic.has_value();
+                });
+                REQUIRE(source != session.environment.end());
+                const auto& transfer = *source->hydraulic;
+                auto panel = std::ranges::find(
+                    session.usables,
+                    std::string{"settling_choose_"} + side,
+                    &RelayCore::gameplay::RuntimeUsable::name
+                );
+                REQUIRE(panel != session.usables.end());
+                std::vector<std::string> inventory, activated, signaled;
+                REQUIRE(RelayGame::apply_usable_interaction(
+                            *panel,
+                            session.doors,
+                            session.usables,
+                            inventory,
+                            activated,
+                            signaled
+                )
+                            .primary_applied);
+                const auto receiver = std::ranges::find_if(transfer.receivers, [&](const auto& r) {
+                    return std::ranges::any_of(session.doors, [&](const auto& d) {
+                        return d.authored_entity_index == r.drive && d.name == std::string{"settling_fill_"} + side;
+                    });
+                });
+                REQUIRE(receiver != transfer.receivers.end());
+                const auto actor = RelayCore::physics::make_player_aabb({0, .01F, 5.55F}, .3F, 1.8F);
+                const auto active = std::ranges::find(
+                    session.doors,
+                    receiver->drive,
+                    &RelayCore::gameplay::RuntimeDoor::authored_entity_index
+                );
+                REQUIRE(active != session.doors.end());
+                const auto access = std::ranges::find(
+                    session.doors,
+                    source->door_entity,
+                    &RelayCore::gameplay::RuntimeDoor::authored_entity_index
+                );
+                REQUIRE(access != session.doors.end());
+                // Occupied float cannot advance (and must not silently drain the donor).
+                const auto blocked = RelayCore::physics::make_player_aabb(
+                    (active->closed_bounds.mins + active->closed_bounds.maxs) * .5F + glm::vec3{0, .3F, 0},
+                    .3F,
+                    1.8F
+                );
+                if (initially_blocked)
+                    for (int i = 0; i < hz / 2; ++i)
+                        static_cast<void>(
+                            RelayGame::update_hydraulic_doors(1.F / hz, blocked, session.environment, session.doors)
+                        );
+                CHECK(active->open_fraction == 0.F);
+                CHECK(RelayGame::read_water_transfer(transfer, session.doors).received_volume == 0.);
+                // Save and compare a stationary step; the hydraulic rate is derived, not integrated twice.
+                static_cast<void>(RelayGame::update_hydraulic_doors(0, actor, session.environment, session.doors));
+                double previous = 0, peak = 0, peak_delivered = 0, largest_error = 0;
+                int done = -1, gate = -1;
+                for (int i = 0; i < hz * 6; ++i)
                 {
-                    const auto effect=std::ranges::find_if(session.environment,[&](const auto& e){return e.kind==RelayGame::EnvironmentKind::WaterSurface&&e.door_entity==basin.drive;});
-                    REQUIRE(effect!=session.environment.end());
-                    independent+=basin.curve.volume_at(RelayGame::water_surface_height(*effect,session.doors));
+                    static_cast<void>(
+                        RelayGame::update_hydraulic_doors(1.F / hz, actor, session.environment, session.doors)
+                    );
+                    const auto reading = RelayGame::read_water_transfer(transfer, session.doors);
+                    CHECK(reading.received_volume + 1e-6 >= previous);
+                    CHECK(reading.received_volume <= transfer.total_volume + 1e-6);
+                    CHECK(reading.donor_volume >= 0);
+                    if (reading.donor_volume > .005)
+                        CHECK(access->open_fraction <= .25001F);
+                    double independent =
+                        transfer.donor.volume_at(RelayGame::water_surface_height(*source, session.doors));
+                    for (const auto& basin : transfer.receivers)
+                    {
+                        const auto effect = std::ranges::find_if(session.environment, [&](const auto& e) {
+                            return e.kind == RelayGame::EnvironmentKind::WaterSurface && e.door_entity == basin.drive;
+                        });
+                        REQUIRE(effect != session.environment.end());
+                        independent += basin.curve.volume_at(RelayGame::water_surface_height(*effect, session.doors));
+                    }
+                    largest_error = std::max(largest_error, std::abs(independent - transfer.total_volume));
+                    CHECK(largest_error < .002);
+                    peak = std::max(peak, reading.flow);
+                    peak_delivered =
+                        std::max(peak_delivered, (reading.received_volume - previous) * hz / transfer.time_scale);
+                    previous = reading.received_volume;
+                    if (done < 0 && reading.donor_volume <= .005)
+                        done = i + 1;
+                    if (access->open_fraction == 1.F)
+                    {
+                        gate = i + 1;
+                        break;
+                    }
                 }
-                largest_error=std::max(largest_error,std::abs(independent-transfer.total_volume));
-                CHECK(largest_error<.002);
-                peak=std::max(peak,reading.flow);
-                peak_delivered=std::max(peak_delivered,(reading.received_volume-previous)*hz/transfer.time_scale);
-                previous=reading.received_volume;
-                if(done<0 && reading.donor_volume<=.005)done=i+1;
-                if(access->open_fraction==1.F){gate=i+1;break;}
+                CAPTURE(side);
+                CAPTURE(hz);
+                CAPTURE(done);
+                CAPTURE(gate);
+                CAPTURE(peak);
+                CAPTURE(largest_error);
+                CHECK(done > 0);
+                CHECK(gate > done);
+                CHECK(double(gate) / hz < 4.25);
+                CHECK(peak > 1.0);
+                CHECK(peak < 8.0);
+                CHECK(peak_delivered > 1.0);
+                CHECK(peak_delivered < 8.0);
+                const auto final = RelayGame::read_water_transfer(transfer, session.doors);
+                CHECK(final.received_volume == doctest::Approx(transfer.total_volume).epsilon(.00001));
+                CHECK(final.flow == 0);
+                CHECK(active->open_fraction == 1.F);
+                std::cout << "HYDRAULICS " << side << " " << hz << "Hz "
+                          << (initially_blocked ? "after-block" : "normal") << " volume=" << transfer.total_volume
+                          << " peak_m3s=" << peak << " delivered_peak_m3s=" << peak_delivered
+                          << " drain_s=" << double(done) / hz << " access_s=" << double(gate) / hz
+                          << " max_balance_error_m3=" << largest_error << '\n';
             }
-            CAPTURE(side);CAPTURE(hz);CAPTURE(done);CAPTURE(gate);CAPTURE(peak);CAPTURE(largest_error);
-            CHECK(done>0);CHECK(gate>done);CHECK(double(gate)/hz<4.25);CHECK(peak>1.0);CHECK(peak<8.0);CHECK(peak_delivered>1.0);CHECK(peak_delivered<8.0);
-            const auto final=RelayGame::read_water_transfer(transfer,session.doors);
-            CHECK(final.received_volume==doctest::Approx(transfer.total_volume).epsilon(.00001));
-            CHECK(final.flow==0);
-            CHECK(active->open_fraction==1.F);
-            std::cout<<"HYDRAULICS "<<side<<" "<<hz<<"Hz "<<(initially_blocked?"after-block":"normal")<<" volume="<<transfer.total_volume
-                <<" peak_m3s="<<peak<<" delivered_peak_m3s="<<peak_delivered<<" drain_s="<<double(done)/hz<<" access_s="<<double(gate)/hz
-                <<" max_balance_error_m3="<<largest_error<<'\n';
-        }
 }
