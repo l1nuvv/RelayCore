@@ -80,6 +80,83 @@ def machine(m):
         R("Gauge scale tick", a, b, .003, m["dark"], 6)
 
 
+def handwheel(name, x, y, z, radius, m):
+    R(name + " stem", (x-.16, y, z), (x+.16, y, z), .026, m["steel"], 16)
+    ring = [(x, y+radius*cos(i*pi/16), z+radius*sin(i*pi/16)) for i in range(33)]
+    pipe(name + " rim", ring, .018, m["ochre"])
+    for angle in (0, pi/3, 2*pi/3):
+        dy, dz = radius*cos(angle), radius*sin(angle)
+        R(name + " spoke", (x, y-dy, z-dz), (x, y+dy, z+dz), .012, m["ochre"], 12)
+
+
+def float_indicator(x, y, z, m):
+    # The open frame lets the operator read the float from either side.
+    for end in (-.27, .27):
+        B("Float chamber end", (x, y+end, z), (.16, .07, .25), m["steel"], .006)
+    for dz in (-.10, .10):
+        R("Float chamber guide", (x, y-.27, z+dz), (x, y+.27, z+dz), .017, m["steel"], 16)
+    R("Float spindle", (x, y-.25, z), (x, y+.25, z), .012, m["dark"], 16)
+    R("Low float collar", (x, y-.22, z), (x, y-.12, z), .075, m["ochre"], 32)
+    B("Float scale backing", (x, y, z+.132), (.12, .56, .035), m["dark"])
+    for side in (-1, 1):
+        for mark in range(5):
+            width = .065 if mark in (0, 4) else .038
+            B("Float scale graduation", (x+side*.063, y-.20+.10*mark, z+.132),
+              (.005, .013, width), m["ivory"])
+
+
+def service_hall(m):
+    p.portal(3, -.825, 4.35, m, "x", "PUMP GALLERY")
+    p.portal(3, 4.525, 1.95, m, "x", "P-02 / SERVICE AISLE")
+    S("I / SUCTION", (5.20, 1.86, 1.55), .86, m, "-x")
+    S("I / AIR VENT", (5.52, 3.87, 1.55), .90, m, "+x")
+    S("I / FLOAT", (5.18, 2.37, 2.10), .74, m, "-x")
+    S("I / FLOAT", (5.52, 2.37, 2.10), .74, m, "+x")
+    S("II / RESERVE PUMP", (10.44, 4.67, 2.15), 1.72, m, "-x")
+    S("II / SUCTION", (8.42, 3.48, .96), .92, m, "-x")
+    S("II / AIR VENT", (8.42, 4.27, .96), 1.02, m, "-x")
+    S("II / FLOAT", (8.42, 4.12, 1.93), .88, m, "-x")
+
+    # The inlet, raised vent and float belong to the pipe feeding the old drive.
+    pipe("Stage I suction riser", [(5.42, 0, 1.55), (5.42, 3.60, 1.55)], .093, m["blue"])
+    pipe("Stage I suction branch", [(1.6, 2.54, 1.87), (1.6, 2.54, 1.34),
+                                   (1.83, 2.54, 1.11), (5.19, 2.54, 1.11),
+                                   (5.42, 2.54, 1.34), (5.42, 2.54, 1.55)], .075, m["steel"])
+    flange("Stage I takeoff union", 3.43, 2.54, 1.11, m["dark"], "x", .11)
+    flange("Stage I air vent outlet", 5.42, 3.60, 1.55, m["dark"], "y", .12)
+    handwheel("Stage I intake", 5.16, 1.30, 1.55, .19, m)
+    handwheel("Stage I vent", 5.22, 3.49, 1.55, .125, m)
+    float_indicator(5.33, 2.89, 2.10, m)
+    for y in (2.62, 3.16):
+        pipe("Stage I float takeoff", [(5.42, y, 1.55), (5.42, y, 2.10), (5.33, y, 2.10)], .028, m["steel"])
+
+    B("Stage II drive housing", (9.34, 2.58, 2.34), (1.70, .762, 1.92), m["blue"], .012)
+    B("Stage II skid deck", (9.34, 2.96, 2.34), (1.72, .07, 1.94), m["dark"], .006)
+    R("Stage II motor", (9.34, 3.25, 2.52), (9.34, 3.25, 3.17), .26, m["blue"], 48)
+    for z in (2.58, 2.68, 2.78, 2.88, 2.98, 3.08):
+        R("Stage II motor cooling fin", (9.34, 3.25, z), (9.34, 3.25, z+.022), .28, m["blue"], 48)
+    R("Stage II coupling cover", (9.34, 3.25, 2.29), (9.34, 3.25, 2.53), .14, m["ochre"], 32)
+    R("Stage II pump casting", (9.34, 3.25, 1.58), (9.34, 3.25, 2.31), .31, m["blue"], 48)
+    flange("Stage II inlet flange", 9.34, 3.25, 1.58, m["steel"])
+    pipe("Stage II independent inlet", [(9.34, 3.25, 1.58), (9.34, 3.25, .94),
+                                       (9.12, 3.25, .72), (8.65, 3.25, .72), (8.65, 0, .72)],
+         .084, m["blue"])
+    pipe("Stage II upper vent", [(8.65, 3.25, .72), (8.65, 4.20, .72), (8.65, 4.20, .52)], .047, m["steel"])
+    handwheel("Stage II intake", 8.43, 3.05, .72, .16, m)
+    handwheel("Stage II vent", 8.48, 3.98, .72, .105, m)
+    float_indicator(8.56, 3.58, 1.93, m)
+    for y in (3.31, 3.85):
+        pipe("Stage II float takeoff", [(8.56, y, 1.93), (8.83, y, 1.93),
+                                       (8.83, y, .72), (8.65, y, .72)], .028, m["steel"])
+    pipe("Stage II discharge", [(9.49, 3.42, 1.97), (9.49, 4.58, 1.97),
+                                (10.47, 4.58, 1.97)], .075, m["steel"])
+    flange("Stage II discharge wall sleeve", 10.43, 4.58, 1.97, m["dark"], "x", .13)
+
+    for edge, direction in ((-.65, -1), (4.05, 1)):
+        for x in (5.78, 7.55):
+            pipe("Stair handrail", [(x, 3.17, edge), (x, 1.08, edge+direction*3.2)], .035, m["ochre"])
+
+
 def room(m):
     level = tomllib.loads((ROOT / "assets/levels/foundation_pump.toml").read_text(encoding="utf-8"))
     for group in level["solid_group"]:
@@ -101,8 +178,6 @@ def room(m):
     S("02 / SERVICE EXIT", (0, 3.16, 5.852), 2.3, m)
     S("02 / PUMP SECTOR", (0, 3.16, 6.148), 2.3, m, "+z")
     h.sector_portal(0, 10, "RELAY WORKSHOP", m)
-    S("02 / PUMP SERVICES", (2.848, 2.6, 4.5), 1.85, m, "-x")
-    S("ISOLATE BEFORE SERVICE", (2.848, 2.14, 4.5), 2.05, m, "-x", "ochre")
     B("Ceiling field", (0, 3.365, 3), (5.74, .018, 13.74), m["ivory"], .001)
     for z in (-2, 1, 4, 6, 9):
         B("Ceiling cross tee", (0, 3.344, z), (5.74, .024, .035), m["steel"], .002)
@@ -136,12 +211,7 @@ def room(m):
     S("EXIT RELEASE", (-1.66, 2.10, 5.852), 1.48, m)
     R("Exit reader conduit", (-1.4, 1.54, 5.85), (-1.4, 2.66, 5.85), .018, m["steel"], 24)
     R("Reader feed to jamb", (-1.4, 2.66, 5.85), (-1.04, 2.66, 5.85), .018, m["steel"], 24)
-    # Suction joins the existing wall utility at y=2.5; bends have real radius.
-    points = [(1.6, 2.54, 1.87), (1.6, 2.54, 1.69)]
-    points += [(1.6-.18*(1-cos(i*pi/16)), 2.54, 1.69-.18*sin(i*pi/16)) for i in range(1, 9)]
-    points += [(-2.60, 2.54, 1.51)]
-    pipe("P-02 suction branch", points, .075, m["steel"])
-    flange("Utility takeoff sleeve", -2.60, 2.54, 1.51, m["dark"], "x", .13)
+    service_hall(m)
     points = [(1.78, 2.98, 2.27)]
     points += [(1.78-.15*(1-cos(i*pi/16)), 2.98+.15*sin(i*pi/16), 2.27) for i in range(1, 9)]
     points += [(1.63, 3.13, 4.45), (1.63, 3.13, 5.90)]
