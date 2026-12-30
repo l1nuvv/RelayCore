@@ -44,7 +44,7 @@ namespace RelayGame
         void set_pump_target(std::vector<std::string>& targets, std::string_view id, bool active)
         {
             if (active)
-                detail::append_unique_string(targets, id);
+                RelayCore::gameplay::detail::append_unique_string(targets, id);
             else if (const auto found = std::ranges::find(targets, id); found != targets.end())
                 targets.erase(found);
         }
