@@ -354,7 +354,10 @@ namespace RelayGame
     static constexpr std::uint64_t containment_with_observation = 6527226507166082837ULL;
     static constexpr std::uint64_t lab_before_airlock = 9229601518091353902ULL;
     static constexpr std::uint64_t lab_with_airlock = 14749576425127799254ULL;
+    static constexpr std::uint64_t intake_before_workshop_dressing = 15807246144113286635ULL;
+    static constexpr std::uint64_t intake_before_receiving_hall = 9298560201205353421ULL;
     static constexpr std::uint64_t intake_with_receiving_hall = 11221346971171919501ULL;
+    static constexpr std::uint64_t intake_with_light_bench = 761091978289729387ULL;
 
     // Exact pairs only. A subsequent edit to either layout must be reviewed separately.
     static constexpr struct {
@@ -362,8 +365,11 @@ namespace RelayGame
         std::uint64_t current;
     } campaign_layouts[] = {
         {11799253273604179606ULL, 16042443374720053412ULL}, // Power
-        {15807246144113286635ULL, intake_with_receiving_hall},
-        {9298560201205353421ULL, intake_with_receiving_hall},
+        {intake_before_workshop_dressing, intake_with_receiving_hall},
+        {intake_before_receiving_hall, intake_with_receiving_hall},
+        {intake_before_workshop_dressing, intake_with_light_bench},
+        {intake_before_receiving_hall, intake_with_light_bench},
+        {intake_with_receiving_hall, intake_with_light_bench},
         {9282882850539547578ULL, 14381289495629835265ULL},  // Pump
         {17864894255063530332ULL, 16514163584248020625ULL}, // Relay
         {6779909512412172717ULL, 6164626893101828113ULL},   // Transfer
@@ -424,6 +430,45 @@ namespace RelayGame
         updated.doors.push_back({door->id, isolated ? 1.F : 0.F, isolated ? DoorState::Open : DoorState::Closed});
         if (updated.mission.completed)
             ++updated.mission.current_step; // The old mission ended at the isolator.
+        return updated;
+    }
+
+    auto remap_intake_light_bench(
+        const RelayCore::BlockoutLevel& level,
+        const RuntimeObjectRegistry& registry,
+        std::span<const RelayCore::gameplay::RuntimeDoor> doors,
+        std::span<const RelayCore::gameplay::RuntimeUsable> usables,
+        const SavedGame& save
+    ) -> std::optional<RuntimeLevelSnapshot>
+    {
+        if ((save.level_fingerprint != intake_before_workshop_dressing
+             && save.level_fingerprint != intake_before_receiving_hall
+             && save.level_fingerprint != intake_with_receiving_hall)
+            || fingerprint_level(level) != intake_with_light_bench)
+            return std::nullopt;
+
+        // The light bench appends its drives and controls after the key and pump gate.
+        constexpr std::size_t previous_doors = 1;
+        constexpr std::size_t previous_usables = 2;
+        const auto& world = save.world;
+        if (world.doors.size() != previous_doors || world.usables.size() != previous_usables
+            || doors.size() < previous_doors || usables.size() < previous_usables)
+            throw std::runtime_error("Сохранение мастерской не соответствует прежнему составу оборудования.");
+        RuntimeObjectRegistry previous;
+        previous.build(level, doors.first(previous_doors), {}, usables.first(previous_usables));
+        if (world.registry_signature != previous.signature())
+            throw std::runtime_error("Сохранение мастерской не соответствует прежнему составу оборудования.");
+
+        auto updated = world;
+        updated.registry_signature = registry.signature();
+        for (const auto& handle : registry.objects())
+        {
+            if (handle.kind == RuntimeObjectKind::Door && handle.storage_index >= previous_doors)
+                updated.doors.push_back({handle.id});
+            else if ((handle.kind == RuntimeObjectKind::Pickup || handle.kind == RuntimeObjectKind::Usable)
+                     && handle.storage_index >= previous_usables)
+                updated.usables.push_back({handle.id});
+        }
         return updated;
     }
 

@@ -589,6 +589,18 @@ namespace RelayGame
                     draw(decal_meshes_[effect.decal_index], model);
                     break;
                 }
+                case EnvironmentKind::ProjectionStrip:
+                {
+                    const auto strip = projection_strip_pose(effect, doors);
+                    if (strip.visible_fraction == 0)
+                        break;
+                    model = glm::rotate(model, glm::radians(strip.turn_degrees), {0, 0, 1});
+                    model = glm::translate(model, {(1 - strip.visible_fraction) * .5F, 0, 0});
+                    draw(lamp_meshes_.back(), glm::scale(model, {strip.visible_fraction, .16F, 1}));
+                    auto& item = render_queue_.items().back();
+                    item.casts_shadow = item.casts_directional_shadow = false;
+                    break;
+                }
                 case EnvironmentKind::Lamp:
                 case EnvironmentKind::StatusStrip:
                     if (effect.fixture_width > 0)

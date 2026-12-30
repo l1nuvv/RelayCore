@@ -214,7 +214,11 @@ boxes = [
 
   # The left span leaves 2.35 m of headroom in the pit. The balcony crosses the
   # only opening above floor level; its deck is flush with both stair flights.
-  { origin = [-7,2.675,-14], size = [6,5.45,0.38], material = "WallPanel" },
+  { origin = [-7,1.295,-14], size = [6,2.69,0.38], material = "WallPanel" },
+  { origin = [-7,4.725,-14], size = [6,1.35,0.38], material = "WallPanel" },
+  { origin = [-8.6,3.345,-14], size = [2.8,1.41,0.38], material = "WallPanel" },
+  { origin = [-4.2,3.345,-14], size = [0.4,1.41,0.38], material = "WallPanel" },
+  { origin = [-5.8,3.345,-14], size = [2.8,1.41,0.08], material = "Glass", tint = [0.67,0.73,0.68] },
   { origin = [-2.5,1.1,-14], size = [3,2.2,0.38], material = "WallPanel" },
   { origin = [0.13,2.7,-14], size = [2.26,5.4,0.38], material = "WallPanel" },
   { origin = [-2.5,2.3,-14], size = [3,0.2,4.8], material = "Metal" },
@@ -330,6 +334,43 @@ entries = [
   { origin = [2.95,2.65,-17.3], color = [0.8,0.82,0.73], radius = 5.5, intensity = 0.85 },
 ]
 
+# Training cabinet. Only the front slot gives access to the template drawer.
+[[solid_group]]
+boxes = [
+  { origin = [-5.25,0.45,-5.68], size = [2.5,0.9,0.94], material = "Metal" },
+  { origin = [-5.25,1.57,-5.26], size = [2.5,1.34,0.16], material = "Metal" },
+  { origin = [-5.25,2.22,-5.68], size = [2.5,0.14,0.98], material = "Trim" },
+  { origin = [-6.44,1.56,-5.68], size = [0.12,1.32,0.94], material = "Metal" },
+  { origin = [-4.9,1.56,-5.68], size = [0.12,1.32,0.94], material = "Metal" },
+  { origin = [-4.06,1.56,-5.68], size = [0.12,1.32,0.94], material = "Metal" },
+  { origin = [-4.48,1.89,-6.15], size = [0.76,0.66,0.16], material = "Metal" },
+  { origin = [-5.69,1.72,-6.11], size = [1.48,1.02,0.14], material = "Matte", tint = [0.32,0.34,0.32] },
+  { origin = [-5.69,1.745,-6.188], size = [0.85,0.025,0.014], material = "Trim" },
+  { origin = [-5.69,1.895,-6.188], size = [0.85,0.025,0.014], material = "Trim" },
+]
+
+# Work screen and the witness glass on the balcony. The two holders each
+# control one end of the profile. The suspended blank shades the middle.
+[[solid_group]]
+boxes = [
+  { origin = [-5.55,1.82,-13.36], size = [2.38,1.02,0.16], material = "Matte", tint = [0.32,0.34,0.32] },
+  { origin = [-5.55,1.76,-13.271], size = [2.17,0.025,0.018], material = "Trim" },
+  { origin = [-5.55,1.94,-13.271], size = [2.17,0.025,0.018], material = "Trim" },
+  { origin = [-6.63,1.08,-13.36], size = [0.1,0.42,0.16], material = "Post" },
+  { origin = [-4.47,1.08,-13.36], size = [0.1,0.42,0.16], material = "Post" },
+  { origin = [-5.55,1.1,-12.33], size = [0.48,0.38,0.32], material = "Metal" },
+  { origin = [-6.25,1.17,-12.78], size = [0.27,0.23,0.6], material = "Metal" },
+  { origin = [-6.25,1.17,-13.085], size = [0.15,0.15,0.05], material = "Glass" },
+  { origin = [-4.03,2.90,-15.43], size = [0.85,1,0.8], material = "Metal" },
+  { origin = [-3.95,3.7,-15.43], size = [0.10,0.6,0.82], material = "Glass", tint = [0.64,0.69,0.65] },
+  { origin = [-3.946,4,-15.43], size = [0.14,0.06,0.89], material = "Trim" },
+
+  { origin = [-5.95,3.83,-15.03], size = [2.84,0.19,0.24], material = "Beam", tint = [0.83,0.61,0.3] },
+  { origin = [-7.26,3.83,-14.57], size = [0.18,0.19,0.9], material = "Metal" },
+  { origin = [-4.64,3.83,-14.57], size = [0.18,0.19,0.9], material = "Metal" },
+  { origin = [-5.55,1.27,-14.23], size = [0.48,0.42,0.11], material = "Metal" },
+]
+
 # Through the transfer opening — foundation_pump, static receiving side.
 [[solid_group]]
 boxes = [
@@ -384,4 +425,29 @@ classname = "render_light"
 entries = [
   { origin = [0,2.9,11], fixture_width = 1.09, fixture_depth = 0.26, fixture_offset = 0.0265, color = [0.55,0.7,0.85], radius = 7, intensity = 1.5 },
   { origin = [-3.82,2.88,11.5], color = [0.64,0.82,0.9], radius = 3.7, intensity = 1.15 },
+]
+
+[[entity_group]]
+classname = "gameplay_entity"
+entries = [
+  { kind = "door", targetname = "intake_training_drawer", origin = [-4.48,0.9,-6.14], size = [0.76,0.64,0.10], move_offset = [0,0.64,0], move_speed = 2.25 },
+  { kind = "door", targetname = "intake_front_holder", origin = [-5.55,0.23,-12.8], size = [0.12,0.14,0.08], move_offset = [0,0.16,0], move_speed = 2.25, blocks_when_closed = false },
+  { kind = "door", targetname = "intake_rear_holder", origin = [-4.03,2.52,-15.43], size = [0.12,0.14,0.08], move_offset = [0,0.16,0], move_speed = 2.25, blocks_when_closed = false },
+  { kind = "door", targetname = "intake_hoist_blank", origin = [-5.52,2.73,-15.03], size = [0.56,0.94,0.22], move_offset = [-1.08,0,0], move_speed = 1.25, blocks_when_closed = false },
+
+  { kind = "panel", targetname = "intake_training_turn", target = "intake_training_drawer", origin = [-5.69,1.35,-6.18], size = [0.28,0.27,0.15], mount_axis = "-z", panel_style = "rotary", label = "Учебный стенд · повернуть пластину", success_message = "Совместите полосу света с прорезью, чтобы открыть кассету с шаблоном." },
+  { kind = "pickup", targetname = "intake_training_stencil", item_id = "intake_stencil", item_name = "Шаблон светового стенда", origin = [-4.48,1.04,-5.82], size = [0.32,0.14,0.22], success_message = "Шаблон подходит к держателю у большого экрана." },
+  { kind = "panel", targetname = "intake_front_turn", target = "intake_front_holder", origin = [-5.55,1.12,-12.17], size = [0.28,0.27,0.15], mount_axis = "+z", panel_style = "rotary", required_item = "intake_stencil", required_item_name = "Шаблон светового стенда", label = "Держатель у лампы · повернуть шаблон", denied_message = "Возьмите шаблон из кассеты учебного стенда." },
+  { kind = "panel", targetname = "intake_rear_turn", target = "intake_rear_holder", origin = [-3.605,3.2,-15.43], size = [0.28,0.27,0.15], mount_axis = "+x", panel_style = "rotary", label = "Балкон · повернуть дальний держатель" },
+  { kind = "panel", targetname = "intake_hoist_move", target = "intake_hoist_blank", origin = [-5.55,1.27,-14.285], size = [0.30,0.30,0.15], mount_axis = "-z", panel_style = "rocker", label = "Таль · перегнать заготовку" },
+]
+
+[[entity_group]]
+classname = "world_effect"
+entries = [
+  { kind = "projection_strip", door = "intake_training_drawer", origin = [-5.69,1.82,-6.207], angles = [180,0,0], scale = 0.78, turn_degrees = 90 },
+  { kind = "projection_strip", door = "intake_front_holder", origin = [-6.22,1.85,-13.26], scale = 0.69, turn_degrees = 90 },
+  { kind = "projection_strip", door = "intake_hoist_blank", origin = [-5.55,1.85,-13.26], scale = 0.69 },
+  { kind = "projection_strip", door = "intake_rear_holder", origin = [-4.88,1.85,-13.26], scale = 0.69, turn_degrees = -90 },
+  { kind = "projection_strip", door = "intake_rear_holder", origin = [-3.892,3.7,-15.43], angles = [90,0,0], scale = 0.49, turn_degrees = -90 },
 ]

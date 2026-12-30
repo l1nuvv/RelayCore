@@ -6,6 +6,11 @@
 #include <span>
 #include <string_view>
 
+namespace RelayCore::gameplay
+{
+    struct RuntimeDoor;
+}
+
 namespace RelayGame
 {
     inline constexpr std::array<std::string_view, 8>
@@ -24,7 +29,8 @@ namespace RelayGame
         Dial,
         FilterVessel,
         Lever,
-        Handwheel
+        Handwheel,
+        ProjectionStrip
     };
 
     struct EnvironmentEffect {
@@ -49,9 +55,18 @@ namespace RelayGame
         float audible_gain = 0;
         bool active = false;
         float audio_forward_offset = 0; // Metres along the effect direction, audio only.
-        int door_entity = -1;           // DoorLouvers read the linked door's actual travel, not the command to move.
+        int door_entity = -1;           // Linked effects read actual travel, not the command to move.
+        float projection_turn = 0;
     };
 
+    struct ProjectionStripPose {
+        float turn_degrees = 0;
+        float visible_fraction = 0;
+    };
+
+    [[nodiscard]] auto
+    projection_strip_pose(const EnvironmentEffect& effect, std::span<const RelayCore::gameplay::RuntimeDoor> doors)
+        -> ProjectionStripPose;
     [[nodiscard]] auto build_world_environment(const RelayCore::BlockoutLevel& level) -> std::vector<EnvironmentEffect>;
     void update_world_environment(
         std::span<EnvironmentEffect> effects,

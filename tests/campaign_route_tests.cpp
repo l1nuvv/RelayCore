@@ -204,7 +204,12 @@ TEST_CASE("pre-airlock B17 saves retain the isolator, mission and visited worksh
     RelayGame::GameWorldRuntime runtime;
     runtime.load_level_session(config, intake);
     auto workshop = runtime.capture_saved_game(41, true);
+    RelayGame::RuntimeObjectRegistry legacy_workshop;
+    legacy_workshop.build(intake.level, std::span{intake.doors}.first(1), {}, std::span{intake.usables}.first(2));
     workshop.level_fingerprint = 15807246144113286635ULL;
+    workshop.world.registry_signature = legacy_workshop.signature();
+    workshop.world.doors.resize(1);
+    workshop.world.usables.resize(2);
     workshop.player.position = {2.4F, .01F, 0}; // Now occupied by an instrument rack.
     workshop.world.inventory_item_ids = {"service_key"};
     workshop.world.usables.at(0).consumed = true;
@@ -252,7 +257,11 @@ TEST_CASE("pre-airlock B17 saves retain the isolator, mission and visited worksh
 
     const auto disk = RelayGame::load_saved_game(file);
     const RelayCore::physics::WorldQuery world{intake.world_colliders};
-    for (const auto fingerprint : {workshop.level_fingerprint, std::uint64_t{9298560201205353421ULL}})
+    for (const auto fingerprint : {
+             workshop.level_fingerprint,
+             std::uint64_t{9298560201205353421ULL},
+             std::uint64_t{11221346971171919501ULL},
+         })
     {
         auto visited = disk.visited_levels.at(0);
         visited.level_fingerprint = fingerprint;
@@ -261,6 +270,10 @@ TEST_CASE("pre-airlock B17 saves retain the isolator, mission and visited worksh
         const auto restored = runtime.capture_saved_game(41, true);
         CHECK(restored.world.inventory_item_ids == workshop.world.inventory_item_ids);
         CHECK(restored.world.usables.at(0).consumed);
+        CHECK(restored.world.usables.size() == intake.usables.size());
+        CHECK(restored.world.doors.size() == intake.doors.size());
+        CHECK(restored.world.doors.back().state == RelayCore::gameplay::DoorState::Closed);
+        CHECK_FALSE(restored.world.usables.back().consumed);
         CHECK(glm::distance(restored.player.position, workshop.player.position) < 1.F);
         CHECK_FALSE(world.overlaps_box(RelayCore::physics::make_player_aabb(restored.player.position, .3F, 1.8F), .001F)
         );

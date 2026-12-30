@@ -687,8 +687,13 @@ namespace RelayGame
                     } else if (presentation == P::Breaker)
                         handle = tilt(56.F * (1.F - position));
                     else if (presentation == P::Rotary)
-                        handle = glm::rotate(handle, glm::radians(60.F - 120.F * position), {0, 0, 1});
-                    else if (presentation == P::Rocker)
+                    {
+                        const auto drive =
+                            std::ranges::find(doors, usable.target, &RelayCore::gameplay::RuntimeDoor::name);
+                        const float degrees =
+                            drive == doors.end() ? 60.F - 120.F * position : 45.F - 90.F * drive->open_fraction;
+                        handle = glm::rotate(handle, glm::radians(degrees), {0, 0, 1});
+                    } else if (presentation == P::Rocker)
                         handle = tilt(-17.F + (warning ? 7.F : 34.F) * press);
                     else if (presentation == P::Starter)
                         handle = glm::translate(handle, {0, 0, (warning ? -.02F : -.068F) * press});

@@ -1237,8 +1237,10 @@ namespace RelayGame
                 || save.enemies[i].health > enemies_[i].max_health
                 || (save.enemies[i].mode == EnemyMode::Lunging && !enemies_[i].lunge_attack))
                 throw std::runtime_error("Сохранение противника несовместимо с картой.");
-        const auto lab = remap_lab_airlock(level_, runtime_registry_, usables_, save);
-        const auto result = restore_runtime_snapshot(lab ? *lab : save.world);
+        auto remapped = remap_lab_airlock(level_, runtime_registry_, usables_, save);
+        if (!remapped)
+            remapped = remap_intake_light_bench(level_, runtime_registry_, doors_, usables_, save);
+        const auto result = restore_runtime_snapshot(remapped ? *remapped : save.world);
         if (!result.restored)
             throw std::runtime_error("Сохранение несовместимо с текущим уровнем: " + result.error);
         for (std::size_t i = 0; i < enemies_.size(); ++i)

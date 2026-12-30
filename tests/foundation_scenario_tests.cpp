@@ -2,6 +2,7 @@
 #include "relaygame/game_world_runtime.h"
 #include "relaygame/usable_interaction.h"
 #include "relaygame/world_audio_zones.h"
+#include "relaygame/world_environment.h"
 
 #include <algorithm>
 #include <doctest/doctest.h>
@@ -23,9 +24,9 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
             RelayCore::gameplay::UsableVisualKind::Pickup,
             &RelayCore::gameplay::RuntimeUsable::visual_kind
         )
-        == 1
+        == 2
     );
-    REQUIRE(session.usables.size() == 2);
+    REQUIRE(session.usables.size() == 7);
     RelayGame::MissionRuntime mission;
     mission.reset(session.mission_definition);
     auto position = session.spawn_position;
@@ -135,10 +136,79 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
         tick();
         return result.kind;
     };
+    const auto projection = [](auto&& environment, auto&& drives, std::string_view name) {
+        const auto door = std::ranges::find(drives, name, &RelayCore::gameplay::RuntimeDoor::name);
+        REQUIRE(door != drives.end());
+        const auto strip = std::ranges::find_if(environment, [&](const auto& effect) {
+            return effect.kind == RelayGame::EnvironmentKind::ProjectionStrip
+                   && effect.door_entity == door->authored_entity_index;
+        });
+        REQUIRE(strip != environment.end());
+        return RelayGame::projection_strip_pose(*strip, drives);
+    };
+    const auto pose = [&](std::string_view name) {
+        return projection(session.environment, session.doors, name);
+    };
+    const auto settle = [&](std::string_view name) {
+        REQUIRE(use(name) == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
+        for (int i = 0; i < 120; ++i)
+            tick();
+    };
+    const auto capture = [&] {
+        RelayGame::SavedGame save;
+        save.world = RelayGame::capture_runtime_level_snapshot(
+            session.level_path.string(),
+            session.runtime_registry,
+            session.doors,
+            session.triggers,
+            session.usables,
+            session.combat.turrets,
+            inventory,
+            activated,
+            signaled,
+            player,
+            mission,
+            ticks
+        );
+        save.player.position = position;
+        save.player.grounded = true;
+        save.level_fingerprint = RelayGame::fingerprint_level(session.level);
+        for (const auto& enemy : session.enemies)
+            save.enemies.push_back(enemy.state);
+        return save;
+    };
     walk({1.3F, .01F, 1.5F});
     CHECK(use("intake_button") == RelayCore::gameplay::UseInteractionOutcome::MissingRequiredItem);
     walk({0, .01F, -2.5F});
     walk({-2.6F, .01F, -3.2F});
+    walk({-2.6F, .01F, -6.5F});
+    walk({-5.55F, .01F, -7});
+    walk({-5.55F, .01F, -11.05F});
+    CHECK(use("intake_front_turn") == RelayCore::gameplay::UseInteractionOutcome::MissingRequiredItem);
+    CHECK(pose("intake_front_holder").turn_degrees == 90);
+    CHECK(pose("intake_rear_holder").turn_degrees == -90);
+    CHECK(pose("intake_hoist_blank").visible_fraction == 0);
+    walk({-5.55F, .01F, -7});
+    walk({-4.48F, .01F, -6.91F});
+    const auto stencil =
+        std::ranges::find(session.usables, "intake_training_stencil", &RelayCore::gameplay::RuntimeUsable::name);
+    REQUIRE(stencil != session.usables.end());
+    const auto training_eye = position + glm::vec3{0, 1.62F, 0};
+    const auto to_stencil = stencil->origin - training_eye;
+    const auto drawer_hit = world().raycast(training_eye, glm::normalize(to_stencil), glm::length(to_stencil));
+    REQUIRE(drawer_hit.has_value());
+    CHECK(drawer_hit->object.kind == RelayCore::physics::WorldObjectKind::Door);
+    CHECK(pose("intake_training_drawer").turn_degrees == 90);
+    walk({-5.69F, .01F, -7});
+    settle("intake_training_turn");
+    CHECK(pose("intake_training_drawer").turn_degrees == 0);
+    walk({-4.48F, .01F, -6.91F});
+    REQUIRE(use("intake_training_stencil") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
+    walk({-5.55F, .01F, -7});
+    walk({-5.55F, .01F, -11.05F});
+    settle("intake_front_turn");
+    CHECK(pose("intake_front_holder").turn_degrees == 0);
+    walk({-5.55F, .01F, -7});
     walk({-2.6F, .01F, -6.5F});
     walk({.6F, .01F, -10.3F});
     const auto key = std::ranges::find(session.usables, "intake_key", &RelayCore::gameplay::RuntimeUsable::name);
@@ -155,11 +225,36 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     walk({-8.5F, .01F, -6.9F});
     walk({-8.5F, -2.39F, -14});
     walk({-8.5F, .01F, -21});
+    walk({-5.55F, .01F, -21});
+    walk({-5.55F, .01F, -15.5F});
+    settle("intake_hoist_move");
+    CHECK(pose("intake_hoist_blank").visible_fraction == 1);
+    CHECK(pose("intake_rear_holder").turn_degrees == -90);
+    walk({-5.55F, .01F, -21});
     walk({2.75F, .01F, -21});
     walk({2.75F, .01F, -11.2F});
     CHECK(use("intake_key") == RelayCore::gameplay::UseInteractionOutcome::PickedUpItem);
     walk({2.75F, .01F, -21});
     walk({-2.5F, .01F, -21});
+    walk({-2.5F, 2.41F, -15.43F});
+    settle("intake_rear_turn");
+    CHECK(pose("intake_rear_holder").turn_degrees == 0);
+    settle("intake_rear_turn");
+    CHECK(pose("intake_rear_holder").turn_degrees == -90);
+    settle("intake_rear_turn");
+    CHECK(pose("intake_rear_holder").turn_degrees == 0);
+    {
+        const auto path = temp.path() / "workshop-progress.toml";
+        RelayGame::write_saved_game(path, capture());
+        const auto saved = RelayGame::load_saved_game(path);
+        RelayGame::GameWorldRuntime continued;
+        continued.load_level_session(config, builder.build_for_continue(saved));
+        continued.restore_saved_game(saved);
+        CHECK(continued.inventory_item_ids() == inventory);
+        CHECK(projection(continued.environment(), continued.doors(), "intake_front_holder").turn_degrees == 0);
+        CHECK(projection(continued.environment(), continued.doors(), "intake_rear_holder").turn_degrees == 0);
+        CHECK(projection(continued.environment(), continued.doors(), "intake_hoist_blank").visible_fraction == 1);
+    }
     walk({-2.5F, 2.41F, -14});
     walk({-2.5F, .01F, -6.5F});
     walk({-2.6F, .01F, -3.2F});
@@ -181,36 +276,17 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     activated.clear();
     signaled.clear();
     position = session.spawn_position;
-    REQUIRE(inventory == std::vector<std::string>{"service_key"});
+    REQUIRE(inventory == std::vector<std::string>{"intake_stencil", "service_key"});
     walk({0, .01F, .7F});
     walk({-1.5F, .01F, 1.5F});
     walk({-3.9F, .01F, 1.5F});
-    inventory.clear();
+    inventory.pop_back();
     CHECK(use("pump_control") == RelayCore::gameplay::UseInteractionOutcome::MissingRequiredItem);
     inventory.push_back("service_key");
     CHECK(use("pump_control") == RelayCore::gameplay::UseInteractionOutcome::ActivatedTarget);
     CHECK(session.doors[0].state == RelayCore::gameplay::DoorState::Closed);
     const auto continue_at_pump = [&] {
-        RelayGame::SavedGame save;
-        save.world = RelayGame::capture_runtime_level_snapshot(
-            session.level_path.string(),
-            session.runtime_registry,
-            session.doors,
-            session.triggers,
-            session.usables,
-            session.combat.turrets,
-            inventory,
-            activated,
-            signaled,
-            player,
-            mission,
-            ticks
-        );
-        save.player.position = position;
-        save.player.grounded = true;
-        save.level_fingerprint = RelayGame::fingerprint_level(session.level);
-        for (const auto& enemy : session.enemies)
-            save.enemies.push_back(enemy.state);
+        const auto save = capture();
         const auto path = temp.path() / "pump-progress.toml";
         RelayGame::write_saved_game(path, save);
         RelayGame::GameWorldRuntime runtime;
@@ -260,9 +336,12 @@ TEST_CASE("foundation control housings meet their mounting surfaces")
                 continue;
             CAPTURE(map);
             CAPTURE(usable.name);
-            const glm::vec3 normal = usable.panel_mount_axis == RelayCore::gameplay::PanelMountAxis::PositiveX
-                                         ? glm::vec3{1, 0, 0}
-                                         : glm::vec3{0, 0, -1};
+            using Axis = RelayCore::gameplay::PanelMountAxis;
+            glm::vec3 normal{0, 0, -1};
+            if (usable.panel_mount_axis == Axis::PositiveX)
+                normal = {1, 0, 0};
+            else if (usable.panel_mount_axis == Axis::PositiveZ)
+                normal = {0, 0, 1};
             const auto center = (usable.visual_bounds.mins + usable.visual_bounds.maxs) * .5F;
             // The rendered housing extends 75 mm behind its model origin.
             const auto rear = center - normal * .075F;

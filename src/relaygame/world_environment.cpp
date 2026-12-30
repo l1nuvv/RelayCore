@@ -1,6 +1,7 @@
 #include "relaygame/world_environment.h"
 
 #include "relaycore/gameplay/interaction_descriptors.h"
+#include "relaycore/gameplay/interaction_runtime.h"
 
 #include <algorithm>
 #include <charconv>
@@ -11,6 +12,19 @@
 
 namespace RelayGame
 {
+    auto projection_strip_pose(const EnvironmentEffect& effect, std::span<const RelayCore::gameplay::RuntimeDoor> doors)
+        -> ProjectionStripPose
+    {
+        const auto door =
+            std::ranges::find(doors, effect.door_entity, &RelayCore::gameplay::RuntimeDoor::authored_entity_index);
+        if (door == doors.end())
+            return {};
+        const float travel = door->open_fraction;
+        if (effect.projection_turn == 0)
+            return {0, travel}; // The blank withdraws across the middle of the slot.
+        return {effect.projection_turn * (1 - travel), 1};
+    }
+
     auto build_world_environment(const RelayCore::BlockoutLevel& level) -> std::vector<EnvironmentEffect>
     {
         std::vector<EnvironmentEffect> result;
@@ -80,21 +94,24 @@ namespace RelayGame
                                   : kind == "damper" ? EnvironmentKind::Damper
                                   : kind == "lever"  ? EnvironmentKind::Lever
                                                      : EnvironmentKind::Handwheel;
-                } else if (kind == "door_louvers")
+                } else if (kind == "door_louvers" || kind == "projection_strip")
                 {
                     if (!doors)
                         doors = RelayCore::gameplay::InteractionDescriptorBuilder{level}.build().doors;
                     const auto name = property("door");
                     const auto linked = std::ranges::find(*doors, name, &RelayCore::gameplay::DoorDesc::name);
                     if (name.empty() || linked == doors->end())
-                        throw std::runtime_error("world_effect.door_louvers needs an existing door: " + name);
-                    effect.kind = EnvironmentKind::DoorLouvers;
+                        throw std::runtime_error("world_effect." + kind + " needs an existing door: " + name);
+                    effect.kind =
+                        kind == "door_louvers" ? EnvironmentKind::DoorLouvers : EnvironmentKind::ProjectionStrip;
                     effect.door_entity = linked->authored_entity_index;
+                    if (effect.kind == EnvironmentKind::ProjectionStrip)
+                        effect.projection_turn = number("turn_degrees", 0);
                 } else
                     throw std::runtime_error(
                         "world_effect.kind must be fan, steam, sparks, decal, line_repeater, dial, damper, lever, "
                         "handwheel, "
-                        "filter_vessel or door_louvers: "
+                        "filter_vessel, door_louvers or projection_strip: "
                         + kind
                     );
                 if (entity.properties.contains("audio_forward_offset"))
