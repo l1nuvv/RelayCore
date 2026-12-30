@@ -2905,9 +2905,13 @@ namespace RelayCore::render
         void prepare_draw_storage(const size_t scene_count, const size_t shadow_count)
         {
             // Color, pass inputs and reflection source; two directional + spot + all point faces.
+            const int point_slots=std::min(lights.count.x,int(kMaxPointShadowLights));
+            int compulsory_points=0;
+            for(int i=0;i<point_slots;++i)if(lights.color[i].w>1.F)++compulsory_points;
             const uint64_t shadow_passes =
                 (spot.enabled ? 1 : 0)
-                + (renderer_config.shadow_enabled ? 2 + 6 * std::min(lights.count.x, int(kMaxPointShadowLights)) : 0);
+                + (renderer_config.shadow_enabled ? 2 : 0)
+                + 6 * (renderer_config.shadow_enabled ? point_slots : compulsory_points);
             const uint64_t count =
                 std::max(uint64_t{1}, uint64_t(scene_count) * 3 + uint64_t(shadow_count) * shadow_passes);
             if (count > UINT32_MAX || count > instance_storage_limit)
@@ -3681,7 +3685,6 @@ namespace RelayCore::render
                 else
                     clear_shadow_layer(map, 0);
             }
-            if (config.shadow_enabled)
             {
                 const auto planes = shadow_frustum_planes(camera.view_projection_matrix());
                 for (int i = 0; i < std::min(lights.count.x, static_cast<int>(kMaxPointShadowLights)); ++i)
@@ -3691,7 +3694,8 @@ namespace RelayCore::render
                         glm::vec3(lights.color[i]),
                         lights.position_radius[i].w
                     };
-                    if (lights.color[i].w == 0.F || light.radius <= .06F || glm::length(light.color) <= .01F
+                    if (lights.color[i].w == 0.F || (!config.shadow_enabled && lights.color[i].w<2.F)
+                        || light.radius <= .06F || glm::length(light.color) <= .01F
                         || !sphere_intersects_shadow_frustum(planes, light.position, light.radius))
                         continue;
                     shadow_parameters.flags.w |= 1 << i;
@@ -5820,7 +5824,7 @@ namespace RelayCore::render
         for (size_t i = 0; i < count; ++i)
         {
             state_->lights.position_radius[i] = {lights[i].position, lights[i].radius};
-            state_->lights.color[i] = {lights[i].color, lights[i].casts_shadow ? 1.0F : 0.0F};
+            state_->lights.color[i] = {lights[i].color, lights[i].gameplay_shadow ? 2.F : (lights[i].casts_shadow ? 1.F : 0.F)};
         }
     }
 

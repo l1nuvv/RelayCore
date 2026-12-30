@@ -437,6 +437,25 @@ namespace RelayGame
         {
             clear_pending_gameplay_actions();
         }
+        if (const auto held=std::ranges::find_if(environment_,[](const auto& effect) {
+                return effect.projection_fixture==ProjectionFixture::Shadowgraph && effect.shadowgraph_gripped;
+            }); held!=environment_.end() && !input_ownership_.mouse_blocked && services.window().relative_mouse_mode())
+        {
+            if(event.type==SDL_EVENT_MOUSE_MOTION)
+            {
+                // The mouse manipulates the held workpiece, not the camera.
+                held->shadowgraph_pose.x=std::remainder(held->shadowgraph_pose.x+event.motion.xrel*.006F,6.2831853F);
+                held->shadowgraph_pose.x=std::clamp(held->shadowgraph_pose.x,-1.15F,1.15F);
+                held->shadowgraph_pose.y=std::clamp(held->shadowgraph_pose.y-event.motion.yrel*.006F,-.90F,.90F);
+                return;
+            }
+            if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN || event.type==SDL_EVENT_MOUSE_BUTTON_UP)
+            {
+                if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button==SDL_BUTTON_LEFT)
+                    shadowgraph_check_requested_=true;
+                return; // Never shoot or swap while the calibration piece is held.
+            }
+        }
         player_controller_.on_event(event, services.window(), services);
     }
 
@@ -471,6 +490,8 @@ namespace RelayGame
 
     void GameWorldRuntime::clear_pending_gameplay_actions() noexcept
     {
+        for(auto& effect:environment_)effect.shadowgraph_gripped=false;
+        shadowgraph_check_requested_=false;
         frame_actions_.swap_target.reset();
         frame_actions_.use_pressed = false;
         frame_actions_.fire_pressed = false;
@@ -1444,6 +1465,8 @@ namespace RelayGame
 
         if (!combat_state_.player.alive)
         {
+            for(auto& effect:environment_)effect.shadowgraph_gripped=false;
+            shadowgraph_check_requested_=false;
             update_discharge();
             actions.swap_target.reset();
             actions.use_pressed = false;

@@ -307,6 +307,12 @@ namespace RelayGame
 
             light.color = RelayCore::render::visual_rgb_for_pipeline(light_color, color_pipeline_mode) * intensity;
             light.radius = radius;
+            if (const auto gameplay=entity.properties.find("gameplay_shadow"); gameplay!=entity.properties.end())
+            {
+                if(gameplay->second!="true"&&gameplay->second!="false")
+                    throw std::runtime_error("render_light.gameplay_shadow must be boolean");
+                light.gameplay_shadow=gameplay->second=="true";
+            }
             const auto required_target = entity.properties.find("required_target");
             scene_data.local_lights.push_back({
                 .light = light,

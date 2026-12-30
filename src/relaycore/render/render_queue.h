@@ -33,6 +33,9 @@ namespace RelayCore::render
         glm::vec3 color{0.0F};
         float radius = 1.0F;
         bool casts_shadow = true;
+        // An authored gameplay optical measurement must retain this local
+        // shadow even if optional environmental shadows are disabled.
+        bool gameplay_shadow = false;
     };
 
     struct RenderItem {

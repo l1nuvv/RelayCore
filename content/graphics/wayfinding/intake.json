@@ -41,7 +41,7 @@
   },
   {
     "id": "optical_training",
-    "type": "procedure",
+    "type": "room",
     "center": [
       -7.45,
       2.65,
@@ -53,13 +53,10 @@
       0.86
     ],
     "stand_off": 0.085,
-    "title": "OPTICAL CHECK",
-    "detail": "TRAINING FIXTURE",
+    "title": "REFERENCE STORE",
+    "detail": "SPARE GAUGE PLATES",
     "sector": "INTAKE",
-    "steps": [
-      "ALIGN REFERENCE",
-      "REMOVE TEMPLATE"
-    ]
+    "tag": "WORKSHOP"
   },
   {
     "id": "repair_pit",
@@ -116,7 +113,7 @@
     ],
     "stand_off": 0.075,
     "title": "INSPECTION",
-    "detail": "REAR PROFILE HOLDER",
+    "detail": "WORKLIGHT / SERVICE WALK",
     "sector": "INTAKE",
     "tag": "UPPER WALK",
     "footer": "KEEP UPPER WALK CLEAR"
@@ -158,7 +155,7 @@
     "title": "CARRIAGE INTERLOCK",
     "detail": "RECEIVING TRACK",
     "sector": "INTAKE",
-    "tag": "OPTICAL PROFILE CHECK",
+    "tag": "TRANSFER SAFETY",
     "footer": "ISOLATE BEFORE SERVICING"
   }
 ]

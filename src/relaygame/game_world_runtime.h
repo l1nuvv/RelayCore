@@ -587,6 +587,7 @@ namespace RelayGame
         std::vector<RelayCore::render::AuthoringWarningDiagnostics> authoring_warnings_{};
         std::vector<RelayGame::RuntimeAudioZone> audio_zones_{};
         std::vector<EnvironmentEffect> environment_{};
+        bool shadowgraph_check_requested_ = false;
         RelayGame::MissionDefinition loaded_mission_definition_{};
         std::vector<MissionRetrySpawn> retry_spawns_{};
         std::vector<RelayCore::gameplay::RuntimeTurret> loaded_level_turrets_{};

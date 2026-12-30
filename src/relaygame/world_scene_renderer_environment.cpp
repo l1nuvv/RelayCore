@@ -549,6 +549,58 @@ namespace RelayGame
             for(float y:{-.20F,.25F})
                 box(carriage,{0,y,0},{.8F,.045F,.91F},graphite);
 
+            // The shadowgraph casts actual dynamic point-light shadows. The
+            // exact same indexed plate vertices feed the geometric comparator.
+            if (const auto fixture=std::ranges::find_if(environment_,[](const auto& effect) {
+                    return effect.projection_fixture==ProjectionFixture::Shadowgraph;
+                }); fixture!=environment_.end())
+            {
+                CpuColorMeshData part, comparator, mount, parking;
+                const auto metal_face=color(nickel);
+                const auto vertex=[](glm::vec2 p,float z){return glm::vec3{p,z};};
+                const auto quad=[&](glm::vec3 a,glm::vec3 b,glm::vec3 c,glm::vec3 d){
+                    face(part,a,b,c,metal_face,steel);face(part,a,c,d,metal_face,steel);
+                };
+                for(unsigned i=0;i<Shadowgraph::rim.size();++i)
+                {
+                    const unsigned j=(i+1)%Shadowgraph::rim.size();
+                    const auto a=Shadowgraph::rim[i], b=Shadowgraph::rim[j];
+                    const auto c=Shadowgraph::bore(j), d=Shadowgraph::bore(i);
+                    const float h=Shadowgraph::half_thickness;
+                    quad(vertex(a,h),vertex(b,h),vertex(c,h),vertex(d,h));
+                    quad(vertex(d,-h),vertex(c,-h),vertex(b,-h),vertex(a,-h));
+                    quad(vertex(a,-h),vertex(b,-h),vertex(b,h),vertex(a,h));
+                    quad(vertex(c,-h),vertex(d,-h),vertex(d,h),vertex(c,h));
+                }
+                const auto target=Shadowgraph::profile(fixture->shadowgraph,Shadowgraph::reference_pose);
+                const auto line=[&](const auto& points){
+                    for(unsigned i=0;i<points.size();++i)
+                    {
+                        const auto p=points[i],q=points[(i+1)%points.size()];
+                        const auto dir=glm::normalize(q-p), side=glm::vec2{-dir.y,dir.x}*.005F;
+                        const auto point=[&](glm::vec2 v){return fixture->shadowgraph.receiver+glm::vec3{v,.002F};};
+                        // The fixed etched comparator profile is a reference,
+                        // not a drawn imitation of the object's live shadow.
+                        auto ink=color({.23F,.21F,.15F});
+                        face(comparator,point(p-side),point(q-side),point(q+side),ink,matte);
+                        face(comparator,point(p-side),point(q+side),point(p+side),ink,matte);
+                    }
+                };
+                line(target.outer);line(target.aperture);
+                // Bench pedestal and two-axis holder below the measuring field.
+                box(mount,{0,-.50F,0},{.40F,.09F,.31F},enamel);
+                box(mount,{0,-.34F,0},{.07F,.28F,.09F},graphite);
+                box(mount,{0,-.19F,0},{.11F,.09F,.10F},nickel);
+                box(parking,{0,.03F,-.07F},{.29F,.25F,.19F},enamel);
+                box(parking,{0,-.03F,.045F},{.25F,.19F,.075F},graphite);
+                box(parking,{0,.08F,.094F},{.11F,.075F,.08F},brass);
+                box(parking,{0,.136F,-.035F},{.38F,.065F,.25F},nickel);
+                shadowgraph_part_.initialize(std::move(part));
+                shadowgraph_template_.initialize(std::move(comparator));
+                shadowgraph_mount_.initialize(std::move(mount));
+                shadowgraph_park_stop_.initialize(std::move(parking));
+            }
+
             projection_field_.initialize(std::move(field)); projection_shadow_.initialize(std::move(shadow));
             projection_blank_shadow_.initialize(std::move(obstruction)); projection_lamp_.initialize(std::move(lamp));
             projection_stencil_frame_.initialize(std::move(frame)); projection_stencil_plate_.initialize(std::move(plate));
@@ -848,6 +900,22 @@ namespace RelayGame
                 {
                     if (effect.projection_fixture == ProjectionFixture::Lamp)
                         draw(projection_lamp_,model);
+                    else if (effect.projection_fixture == ProjectionFixture::Shadowgraph)
+                    {
+                        const auto drive=std::ranges::find(doors,effect.door_entity,
+                                                            &RelayCore::gameplay::RuntimeDoor::authored_entity_index);
+                        const bool certified=drive!=doors.end() && drive->state!=RelayCore::gameplay::DoorState::Closed;
+                        const auto pose=certified?Shadowgraph::reference_pose:effect.shadowgraph_pose;
+                        draw(shadowgraph_mount_,model);
+                        draw(shadowgraph_part_,model*Shadowgraph::pose_matrix(pose));
+                        // The rotating opaque mesh above uses the normal
+                        // world shadow caster queue for the actual lamp.
+                        draw(shadowgraph_template_,glm::mat4{1});
+                        render_queue_.items().back().casts_shadow=false;
+                        render_queue_.items().back().casts_directional_shadow=false;
+                    }
+                    else if (effect.projection_fixture == ProjectionFixture::ParkingStop)
+                        draw(shadowgraph_park_stop_,model);
                     else if (effect.projection_fixture == ProjectionFixture::Stencil)
                     {
                         draw(projection_stencil_frame_,model);

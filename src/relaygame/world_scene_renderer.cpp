@@ -184,6 +184,7 @@ namespace RelayGame
               &projection_field_, &projection_shadow_, &projection_blank_shadow_,
               &projection_lamp_, &projection_stencil_frame_, &projection_stencil_plate_,
               &projection_probe_body_, &projection_probe_rod_, &suspended_blank_, &receiving_carriage_,
+              &shadowgraph_part_, &shadowgraph_template_, &shadowgraph_mount_, &shadowgraph_park_stop_,
               &dust_mesh_,
               &casing_mesh_})
             add_mesh(*mesh);
@@ -776,7 +777,8 @@ namespace RelayGame
         steam_mesh_ = {};
         for (auto* mesh : {&projection_field_, &projection_shadow_, &projection_blank_shadow_,
                            &projection_lamp_, &projection_stencil_frame_, &projection_stencil_plate_,
-                           &projection_probe_body_, &projection_probe_rod_, &suspended_blank_, &receiving_carriage_})
+                           &projection_probe_body_, &projection_probe_rod_, &suspended_blank_, &receiving_carriage_,
+                           &shadowgraph_part_, &shadowgraph_template_, &shadowgraph_mount_, &shadowgraph_park_stop_})
             *mesh = {};
         for (auto& mesh : containment_meshes_)
             mesh = {};
@@ -1128,6 +1130,9 @@ namespace RelayGame
 
         if (!local_lights_.empty() || !active_local_lights_.empty())
         {
+            const bool optical_inspection = std::ranges::any_of(environment,[](const auto& effect) {
+                return effect.projection_fixture==ProjectionFixture::Shadowgraph && effect.shadowgraph_gripped;
+            });
             auto& sorted_lights = active_local_lights_;
             sorted_lights.reserve(local_lights_.size());
             for (const WorldLocalLight& entry : local_lights_)
@@ -1149,7 +1154,18 @@ namespace RelayGame
                     const auto index = static_cast<int>(&entry - local_lights_.data());
                     const auto state = std::ranges::find(environment, index, &EnvironmentEffect::light_index);
                     if (state != environment.end())
+                    {
                         light.color *= state->strength;
+                        // Actual room luminaires dim during optical inspection.
+                        if(optical_inspection) light.color *= state->calibration_dim;
+                        if(!state->dimmer.empty())
+                        {
+                            const auto control=std::ranges::find(doors,state->dimmer,&RelayCore::gameplay::RuntimeDoor::name);
+                            if(control!=doors.end())light.color *= 1.F-.8F*control->open_fraction;
+                        }
+                    }
+                    light.gameplay_shadow = light.gameplay_shadow
+                        && glm::distance(light.position,camera.position()) <= light.radius*1.5F;
                     sorted_lights.push_back(light);
                 }
             }
@@ -1160,6 +1176,8 @@ namespace RelayGame
                     sorted_lights.push_back({effect.origin, {1.6F, 0.85F, 0.35F}, 2.1F});
             const auto& camera_position = camera.position();
             std::ranges::sort(sorted_lights, [&camera_position](const auto& lhs, const auto& rhs) {
+                if(lhs.gameplay_shadow!=rhs.gameplay_shadow)
+                    return lhs.gameplay_shadow;
                 const float lhs_score = local_light_score(lhs, camera_position);
                 const float rhs_score = local_light_score(rhs, camera_position);
                 return detail::local_light_precedes(lhs_score, lhs.radius, rhs_score, rhs.radius);

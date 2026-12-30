@@ -2,6 +2,7 @@
 
 #include "relaycore/gameplay/interaction_descriptors.h"
 #include "relaycore/gameplay/interaction_runtime.h"
+#include "relaycore/gameplay/entity_spawn_parsing.h"
 
 #include <algorithm>
 #include <charconv>
@@ -82,6 +83,8 @@ namespace RelayGame
             {
                 effect.kind = EnvironmentKind::Lamp;
                 effect.light_index = light_index++;
+                effect.calibration_dim = std::clamp(number("calibration_dim",1.F),0.F,1.F);
+                effect.dimmer = property("dimmer");
                 const auto state = property("state", "working");
                 if (state != "working" && state != "damaged")
                     throw std::runtime_error("render_light.state must be working or damaged");
@@ -142,6 +145,20 @@ namespace RelayGame
                         if (fixture == "lamp") effect.projection_fixture = ProjectionFixture::Lamp;
                         else if (fixture == "stencil") effect.projection_fixture = ProjectionFixture::Stencil;
                         else if (fixture == "probe") effect.projection_fixture = ProjectionFixture::Probe;
+                        else if (fixture == "parking_stop") effect.projection_fixture = ProjectionFixture::ParkingStop;
+                        else if (fixture == "shadowgraph")
+                        {
+                            effect.projection_fixture = ProjectionFixture::Shadowgraph;
+                            const auto lamp_name = property("lamp");
+                            const auto lamp = std::ranges::find_if(level.entities,[&](const auto& candidate) {
+                                const auto name=candidate.properties.find("targetname");
+                                return candidate.classname=="render_light" && name!=candidate.properties.end() && name->second==lamp_name;
+                            });
+                            const auto screen=RelayCore::gameplay::detail::parse_vec3_property(entity,"receiver");
+                            if(lamp==level.entities.end()||!screen||lamp->origin.z-effect.origin.z<.3F||effect.origin.z-screen->z<.25F)
+                                throw std::runtime_error("shadowgraph needs an authored light, workpiece and receiver in that order");
+                            effect.shadowgraph={lamp->origin,effect.origin,*screen};
+                        }
                         else throw std::runtime_error("world_effect.projection_fixture needs lamp, stencil or probe");
                         effect.projection_control = property("control");
                         if (effect.projection_fixture == ProjectionFixture::Probe && effect.projection_control.empty())

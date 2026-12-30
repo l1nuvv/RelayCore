@@ -2,6 +2,7 @@
 
 #include "relaycore/world/blockout_level.h"
 #include "relaygame/world_hydraulics.h"
+#include "relaygame/shadowgraph.h"
 
 #include <array>
 #include <glm/vec2.hpp>
@@ -40,7 +41,7 @@ namespace RelayGame
         WaterSurface
     };
 
-    enum class ProjectionFixture { Lamp, Stencil, Probe };
+    enum class ProjectionFixture { Lamp, Stencil, Probe, Shadowgraph, ParkingStop };
 
     struct WaterInlet {
         glm::vec2 position{};
@@ -60,6 +61,8 @@ namespace RelayGame
         float fixture_width = 0.56F;
         float fixture_depth = 0.18F;
         bool damaged = false;
+        float calibration_dim = 1.F;
+        std::string dimmer;
         int light_index = -1;
         float elapsed = 0;
         float age = 0;
@@ -73,6 +76,9 @@ namespace RelayGame
         float projection_turn = 0;
         ProjectionFixture projection_fixture = ProjectionFixture::Lamp;
         std::string projection_control;
+        Shadowgraph::Station shadowgraph{};
+        glm::vec2 shadowgraph_pose = Shadowgraph::initial_pose;
+        bool shadowgraph_gripped = false;
         float water_width = 0;
         float water_depth = 0;
         float water_travel = 0;

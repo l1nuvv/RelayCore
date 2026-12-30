@@ -350,6 +350,7 @@ namespace RelayGame
         RelayCore::render::StaticColorMesh projection_lamp_, projection_stencil_frame_, projection_stencil_plate_;
         RelayCore::render::StaticColorMesh projection_probe_body_, projection_probe_rod_;
         RelayCore::render::StaticColorMesh suspended_blank_, receiving_carriage_;
+        RelayCore::render::StaticColorMesh shadowgraph_part_, shadowgraph_template_, shadowgraph_mount_, shadowgraph_park_stop_;
         struct EnvironmentPuff {
             glm::vec3 position;
             float size;

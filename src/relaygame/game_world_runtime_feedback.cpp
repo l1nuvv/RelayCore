@@ -153,13 +153,46 @@ namespace RelayGame
     {
         RELAYCORE_PROFILE_FUNCTION();
         interaction_state_.use_pressed = interaction_state_.use_pressed || use_pressed_this_step;
-        if (!use_pressed_this_step || interaction_state_.focused_usable_index < 0)
+        auto optical=std::ranges::find_if(environment_,[](const auto& effect) {
+            return effect.projection_fixture==ProjectionFixture::Shadowgraph;
+        });
+        int selected=interaction_state_.focused_usable_index;
+        bool certified=false;
+        if(optical!=environment_.end() && optical->shadowgraph_gripped)
         {
+            if(use_pressed_this_step || glm::distance(player_controller_.position()+glm::vec3{0,1.4F,0},optical->origin)>2.15F)
+            {
+                optical->shadowgraph_gripped=false;
+                shadowgraph_check_requested_=false;
+                return;
+            }
+            if(!shadowgraph_check_requested_)return;
+            shadowgraph_check_requested_=false;
+            const float fit=Shadowgraph::fit(optical->shadowgraph,optical->shadowgraph_pose);
+            if(fit<Shadowgraph::acceptance)
+            {
+                push_transient_hud_event("Контуры не совпали ("+std::to_string(static_cast<int>(fit*100))+
+                    "%). Поверните калибр и повторите проверку.",RelayCore::render::HudEventStyle::Warning,4.F);
+                return;
+            }
+            auto control=std::ranges::find(usables_,std::string_view{"intake_front_turn"},&RelayCore::gameplay::RuntimeUsable::name);
+            if(control==usables_.end())return;
+            selected=static_cast<int>(control-usables_.begin());
+            optical->shadowgraph_gripped=false;
+            optical->shadowgraph_pose=Shadowgraph::reference_pose;
+            certified=true;
+        }
+        if((!use_pressed_this_step&&!certified)||selected<0)return;
+        RelayCore::gameplay::RuntimeUsable& usable=usables_[static_cast<std::size_t>(selected)];
+        if(usable.name=="intake_front_turn"&&optical!=environment_.end()&&!certified)
+        {
+            if(!usable.enabled||usable.consumed)return;
+            optical->shadowgraph_gripped=true;
+            shadowgraph_check_requested_=false;
+            push_transient_hud_event("Мышь — вращать калибр; ЛКМ — сверить тень; "+interaction_state_.use_binding_label+
+                " — отпустить.",RelayCore::render::HudEventStyle::Neutral,8.F);
             return;
         }
-
-        RelayCore::gameplay::RuntimeUsable& usable =
-            usables_[static_cast<std::size_t>(interaction_state_.focused_usable_index)];
         const RelayCore::gameplay::InteractionEvent event = apply_runtime_usable_interaction(usable);
         remember_interaction_event(event);
         const RelayCore::gameplay::UseInteractionOutcome outcome = event.kind;
@@ -642,6 +675,9 @@ namespace RelayGame
         -> std::string
     {
         RELAYCORE_PROFILE_FUNCTION();
+        if(usable.name=="intake_front_turn" && std::ranges::any_of(environment_,[](const auto& effect) {
+                return effect.projection_fixture==ProjectionFixture::Shadowgraph&&effect.shadowgraph_gripped;
+            }))return "Калибр в руках · вращайте мышью";
         return usable.label;
     }
 
@@ -649,6 +685,15 @@ namespace RelayGame
         -> std::string
     {
         RELAYCORE_PROFILE_FUNCTION();
+        if(usable.name=="intake_front_turn")
+        {
+            if(const auto optical=std::ranges::find_if(environment_,[](const auto& effect) {
+                    return effect.projection_fixture==ProjectionFixture::Shadowgraph;
+                }); optical!=environment_.end())
+                return optical->shadowgraph_gripped
+                    ? "Мышь — вращать; ЛКМ — сверить; "+interaction_state_.use_binding_label+" — отпустить"
+                    : "Сверьте тень детали с контуром на матовой поверхности. Рабочий свет приглушится.";
+        }
         if (const auto load = power_load_status(usable); !load.empty())
             return load;
         if (usable.locked || !usable_targets_met(usable, activated_target_ids_, doors_))
@@ -661,9 +706,8 @@ namespace RelayGame
                 {
                     const auto d = std::ranges::find(doors_, name, &RuntimeDoor::name);
                     if (d != doors_.end() && d->state == DoorState::Open && d->open_fraction == 1.F) continue;
-                    if (name == "intake_front_holder") return "Поверните шаблон в держателе у лампы.";
-                    if (name == "intake_rear_holder") return "Поверните дальний держатель на балконе.";
-                    if (name == "intake_hoist_blank") return "Переместите заготовку талью, чтобы убрать тень.";
+                    if (name == "intake_front_holder") return "Сверьте тень рабочего калибра с эталоном у лампы.";
+                    if (name == "intake_hoist_blank") return "Переместите груз талью к парковочному упору.";
                 }
             }
             return usable.locked_message.empty() ? std::string{"Заблокировано"} : usable.locked_message;

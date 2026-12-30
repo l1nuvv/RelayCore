@@ -406,6 +406,7 @@ namespace RelayGame
         switch (fingerprint)
         {
             case 13138645336496989894ULL: return 5815741620657459764ULL; // Meridian power signage
+            case 14682582332273107472ULL: return 12730800720740083874ULL; // Shadowgraph transport clearance
             case 3691971693563973082ULL: return 12730800720740083874ULL; // Meridian intake signage
             case 997880308414370444ULL: return 9118057716889797198ULL; // Meridian pump signage
             case 9686507178727407813ULL: return 14759400666536887879ULL; // Meridian settling signage
