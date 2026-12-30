@@ -564,7 +564,7 @@ TEST_CASE("power restoration bridge turret threatens the crossing only while pow
             return usable.name == name;
         }));
     };
-    const glm::vec3 feet{3.2F, .01F, 31.3F};
+    const glm::vec3 feet{-6.6F, .01F, 31.3F};
     const glm::vec3 eye = feet + glm::vec3{0, 1.61F, 0};
     const auto bounds = RelayCore::physics::make_player_aabb(feet, .3F, 1.8F);
     static_cast<void>(runtime.debug_apply_combat_threats(bounds, eye, .1F));

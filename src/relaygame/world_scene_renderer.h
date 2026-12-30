@@ -248,6 +248,7 @@ namespace RelayGame
 
         std::array<glm::vec4, 6> frustum_planes_{};
         RelayCore::render::StaticColorMesh door_guide_mesh_{};
+        RelayCore::render::StaticColorMesh bridge_tread_mesh_{};
         RelayCore::render::StaticColorMesh panel_mesh_{};
         std::array<std::shared_ptr<const RelayCore::render::ModelAsset>, 2> door_models_;
         std::array<std::shared_ptr<const RelayCore::render::ModelAsset>, 4> panel_models_;

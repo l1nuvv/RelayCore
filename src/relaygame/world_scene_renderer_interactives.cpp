@@ -494,30 +494,35 @@ namespace RelayGame
             if (door.moving_platform)
             {
                 const auto center = (bounds.mins + bounds.maxs) * .5F;
-                const auto member = [&](glm::vec2 offset, glm::vec2 footprint, float top_depth, float bottom_depth) {
-                    const glm::vec3 member_center{
-                        center.x + offset.x,
-                        bounds.maxs.y - size.y * (top_depth + bottom_depth) * .5F,
-                        center.z + offset.y
+                const auto member =
+                    [&](glm::vec2 offset, glm::vec2 footprint, float top_depth, float bottom_depth, const auto& mesh) {
+                        const glm::vec3 member_center{
+                            center.x + offset.x,
+                            bounds.maxs.y - size.y * (top_depth + bottom_depth) * .5F,
+                            center.z + offset.y
+                        };
+                        const glm::vec3 extent{footprint.x, size.y * (bottom_depth - top_depth), footprint.y};
+                        const auto transform = make_centered_box_model_matrix(member_center, extent * .5F);
+                        if (visible)
+                        {
+                            record_render_draw(RelayCore::render::RenderPass::Opaque, mesh_triangle_count(mesh));
+                            render_queue_.push(mesh, transform, RelayCore::render::RenderPass::Opaque);
+                        } else
+                            shadow_casters_.push(mesh, transform);
                     };
-                    const glm::vec3 extent{footprint.x, size.y * (bottom_depth - top_depth), footprint.y};
-                    const auto transform = make_centered_box_model_matrix(member_center, extent * .5F);
-                    if (visible)
-                    {
-                        record_render_draw(
-                            RelayCore::render::RenderPass::Opaque,
-                            mesh_triangle_count(door_guide_mesh_)
-                        );
-                        render_queue_.push(door_guide_mesh_, transform, RelayCore::render::RenderPass::Opaque);
-                    } else
-                        shadow_casters_.push(door_guide_mesh_, transform);
-                };
                 // Recess the rails and ribs along all axes so their joints have no coincident faces.
-                member({}, {size.x, size.z}, 0.F, .30F);
+                for (int panel = 0; panel < 12; ++panel)
+                    member(
+                        {(panel - 5.5F) * size.x / 12.F, 0},
+                        {size.x / 12.F, size.z},
+                        0.F,
+                        .30F,
+                        door.name == "power_load_bridge" ? bridge_tread_mesh_ : door_guide_mesh_
+                    );
                 for (float side : {-1.F, 1.F})
-                    member({0, side * (size.z * .5F - .11F)}, {size.x * .99F, .12F}, .24F, .90F);
+                    member({0, side * (size.z * .5F - .11F)}, {size.x * .99F, .12F}, .24F, .90F, door_guide_mesh_);
                 for (int rib = 0; rib < 9; ++rib)
-                    member({(rib - 4) * size.x / 9.F, 0}, {.09F, size.z - .26F}, .26F, .78F);
+                    member({(rib - 4) * size.x / 9.F, 0}, {.09F, size.z - .26F}, .26F, .78F, door_guide_mesh_);
                 continue;
             }
 

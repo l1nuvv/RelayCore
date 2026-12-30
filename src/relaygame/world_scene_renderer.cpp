@@ -141,6 +141,7 @@ namespace RelayGame
         };
         for (const auto* mesh :
              {&door_guide_mesh_,
+              &bridge_tread_mesh_,
               &panel_mesh_,
               &scientist_thigh_mesh_,
               &scientist_shin_mesh_,
@@ -511,6 +512,13 @@ namespace RelayGame
                 vertex.material_kind = static_cast<float>(RelayCore::surface_material_count() + 2);
 
         door_guide_mesh_.initialize(door_mesh_data);
+        for (auto& vertex : door_mesh_data.vertices)
+        {
+            vertex.color =
+                RelayCore::render::visual_rgb_for_pipeline({.53F, .58F, .56F}, scene_data.color_pipeline_mode);
+            vertex.material_kind = static_cast<float>(RelayCore::SurfaceMaterial::PlatformTop);
+        }
+        bridge_tread_mesh_.initialize(door_mesh_data);
         pickup_mesh_.initialize(pickup_mesh_data);
         pickup_highlight_mesh_.initialize(pickup_highlight_mesh_data);
         inspector_usable_mesh_.initialize(inspector_usable_mesh_data);
@@ -673,6 +681,7 @@ namespace RelayGame
         destroyed_turret_model_.reset();
 
         door_guide_mesh_ = RelayCore::render::StaticColorMesh{};
+        bridge_tread_mesh_ = {};
         door_models_ = {};
         panel_models_ = {};
         controls_ = {};
@@ -948,6 +957,7 @@ namespace RelayGame
             render_shot_trace(camera, turret.shot_trace, true);
         for (const auto& enemy : enemies)
             render_shot_trace(camera, enemy.shot_trace, true);
+        active_local_lights_.clear();
         if (enemy_model_)
             for (const auto& enemy : enemies)
             {
@@ -1020,7 +1030,15 @@ namespace RelayGame
                         );
                     }
                 }
-                if ((state.mode == EnemyMode::Windup && (!enemy.ranged_attack || std::sin(state.timer * 24) >= 0))
+                if (live_rover)
+                {
+                    const bool recovering = state.mode == EnemyMode::Recovery;
+                    const auto eye = glm::vec3{transform * glm::vec4{0, .83F, .28F, 1}};
+                    active_local_lights_.push_back(
+                        {eye, recovering ? glm::vec3{.45F, .17F, .029F} : glm::vec3{.56F, .024F, .016F}, 1.85F, false}
+                    );
+                }
+                if (live_rover || (state.mode == EnemyMode::Windup && std::sin(state.timer * 24) >= 0)
                     || state.mode == EnemyMode::Lunging || state.mode == EnemyMode::Recovery)
                 {
                     const auto& signal = rover_signal_meshes_[state.mode == EnemyMode::Recovery ? 1 : 0];
@@ -1042,7 +1060,6 @@ namespace RelayGame
             render_inspector_pick(camera, scene_time_seconds, inspector);
         }
 
-        active_local_lights_.clear();
         if (emitter_.cpu_data())
             render_discharge(discharge, camera);
         if (relay_exchange.active() && relay_exchange_mesh_.cpu_data())

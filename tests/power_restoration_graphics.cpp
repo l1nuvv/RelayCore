@@ -2242,9 +2242,25 @@ int main(int argc, char** argv)
             (void) render("bus.bmp", {18, -1.98F, 34}, {24, -1.9F, 34});
             (void) render("stair.bmp", {12.98F, 1.62F, 22.55F}, {13, -1.16F, 30});
             (void) render("basement.bmp", {13, -1.97F, 34.52F}, {15, -1.86F, 31.15F});
-            (void) render("upper-turret.bmp", {8.2F, 1.62F, 29.6F}, {6.28F, 1.1F, 33.35F}, combat.turrets);
+            (void) render("upper-turret.bmp", {8.2F, 1.62F, 29.6F}, {6.20F, 1.35F, 32.38F}, combat.turrets);
             (void) render("lower-turret.bmp", {1.1F, -1.97F, 32.7F}, {4.1F, -2.4F, 31.25F}, combat.turrets);
             inspect("idle");
+            if (!use("spare_fuse").primary_applied || !use("maintenance_isolator").primary_applied)
+                throw std::runtime_error("Could not open the reserve room for the lighting check");
+            (void) RelayCore::gameplay::update_doors(5, {}, doors);
+            const glm::vec3 reserve_eye{17.8F, -1.98F, 34};
+            const glm::vec3 reserve_aim{23, -2.75F, 34};
+            const auto emergency =
+                render("reserve-emergency.bmp", reserve_eye, reserve_aim, {}, nullptr, reserve_enemies);
+            const auto emergency_without_rover = render("reserve-emergency-empty.bmp", reserve_eye, reserve_aim);
+            if (emergency <= emergency_without_rover)
+                throw std::runtime_error("The living rover must visibly light the reserve room");
+            if (!use("bus_relay").primary_applied)
+                throw std::runtime_error("Could not energize the reserve lighting");
+            RelayGame::settle_restored_world_environment(environment, activated);
+            const auto powered = render("reserve-restored.bmp", reserve_eye, reserve_aim, {}, nullptr, reserve_enemies);
+            if (powered <= emergency + 1)
+                throw std::runtime_error("Closing the reserve relay must brighten the room");
             const auto capture_control = [&](const char* name, glm::vec3 eye, glm::vec3 aim) {
                 const auto panel = std::ranges::find(usables, name, &RelayCore::gameplay::RuntimeUsable::name);
                 if (panel == usables.end())
@@ -2266,10 +2282,7 @@ int main(int argc, char** argv)
             capture_control("filter_load_pump", {1.6F, -1.97F, 30.2F}, {1.4F, -2.15F, 29.16F});
             capture_control("airlock_reader", {2.32F, 1.48F, 4.F}, {2.1F, 1.4F, 4.76F});
             for (const auto* name :
-                 {"spare_fuse",
-                  "maintenance_isolator",
-                  "bus_relay",
-                  "power_breaker",
+                 {"power_breaker",
                   "switchroom_load_exhaust",
                   "exhaust_damper",
                   "filter_load_pump",

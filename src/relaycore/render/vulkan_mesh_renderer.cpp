@@ -3670,7 +3670,7 @@ namespace RelayCore::render
                         glm::vec3(lights.color[i]),
                         lights.position_radius[i].w
                     };
-                    if (light.radius <= .06F || glm::length(light.color) <= .01F
+                    if (lights.color[i].w == 0.F || light.radius <= .06F || glm::length(light.color) <= .01F
                         || !sphere_intersects_shadow_frustum(planes, light.position, light.radius))
                         continue;
                     shadow_parameters.flags.w |= 1 << i;
@@ -5760,7 +5760,7 @@ namespace RelayCore::render
         for (size_t i = 0; i < count; ++i)
         {
             state_->lights.position_radius[i] = {lights[i].position, lights[i].radius};
-            state_->lights.color[i] = {lights[i].color, 0};
+            state_->lights.color[i] = {lights[i].color, lights[i].casts_shadow ? 1.0F : 0.0F};
         }
     }
 

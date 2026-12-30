@@ -992,7 +992,7 @@ namespace RelayGame
                 }))
             {
                 constexpr glm::vec3 colors[] =
-                    {{.86F, .5F, .08F}, {.49F, .1F, .045F}, {1.F, .8F, .31F}, {.22F, .83F, .38F}, {1.F, .16F, .04F}};
+                    {{.86F, .5F, .08F}, {.72F, .17F, .055F}, {1.F, .8F, .31F}, {.22F, .83F, .38F}, {1.F, .16F, .04F}};
                 for (std::size_t i = 0; i < pilot_lights_.size(); ++i)
                 {
                     CpuColorMeshData lens;

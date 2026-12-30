@@ -26,6 +26,7 @@ namespace RelayCore::render
         glm::vec3 position{0.0F};
         glm::vec3 color{0.0F};
         float radius = 1.0F;
+        bool casts_shadow = true;
     };
 
     struct RenderItem {
