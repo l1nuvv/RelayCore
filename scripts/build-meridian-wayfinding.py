@@ -48,19 +48,39 @@ def hazard(draw,x,y,r,kind,ink):
         draw.polygon([(x+r*.10,y-r*.55),(x-r*.30,y+r*.05),(x-r*.03,y+r*.05),
                       (x-r*.12,y+r*.51),(x+r*.29,y-r*.10),(x+r*.05,y-r*.10)],fill=ink)
     elif kind=='load':
-        draw.line([(x,y-r*.48),(x,y-r*.20)],fill=ink,width=int(r*.1))
+        draw.line([(x,y-r*.48),(x,y-r*.20)],fill=ink,width=int(r*.10))
         draw.arc((x-r*.20,y-r*.26,x+r*.20,y+r*.14),10,300,fill=ink,width=int(r*.09))
-        draw.rectangle((x-r*.37,y+r*.22,x+r*.37,y+r*.49),fill=ink)
+        # Two taut slings make the hook and load read as one assembly.
+        draw.line([(x,y+r*.10),(x-r*.30,y+r*.30)],fill=ink,width=int(r*.06))
+        draw.line([(x,y+r*.10),(x+r*.30,y+r*.30)],fill=ink,width=int(r*.06))
+        draw.rectangle((x-r*.37,y+r*.28,x+r*.37,y+r*.49),fill=ink)
     elif kind=='fall':
-        draw.ellipse((x-r*.20,y-r*.45,x-r*.01,y-r*.26),fill=ink)
-        draw.line([(x-r*.08,y-r*.20),(x+r*.09,y+r*.03),(x-r*.13,y+r*.20)],fill=ink,width=int(r*.13))
-        draw.line([(x+r*.03,y-r*.06),(x+r*.34,y-r*.10)],fill=ink,width=int(r*.09))
-        draw.line([(x-r*.44,y+r*.42),(x-r*.05,y+r*.42),(x-r*.05,y+r*.13),(x+r*.42,y+r*.13)],fill=ink,width=int(r*.10))
+        draw.ellipse((x-r*.23,y-r*.45,x-r*.02,y-r*.24),fill=ink)
+        def limb(points):
+            draw.line([(x+r*u,y+r*v) for u,v in points],fill=ink,width=max(3,int(r*.10)),joint='curve')
+        limb([(-.10,-.20),(.05,.05)])
+        limb([(-.10,-.18),(-.34,.00),(-.46,-.10)])
+        limb([(-.07,-.14),(.16,-.13),(.28,-.31)])
+        limb([(.05,.05),(.26,.18),(.40,.04)])
+        limb([(.05,.05),(-.14,.19),(-.24,.08)])
+        draw.line([(x-r*.44,y+r*.46),(x-r*.05,y+r*.46),(x-r*.05,y+r*.23),(x+r*.42,y+r*.23)],fill=ink,width=int(r*.09))
     else:
-        draw.ellipse((x-r*.15,y-r*.43,x+r*.15,y-r*.13),fill=ink)
-        draw.line([(x,y-r*.08),(x+r*.19,y+r*.19)],fill=ink,width=int(r*.15))
-        for j in (0,.24):
-            draw.line([(x-r*.45,y+r*(.25+j)),(x-r*.20,y+r*(.12+j)),(x+r*.05,y+r*(.25+j)),(x+r*.31,y+r*(.12+j))],fill=ink,width=int(r*.08))
+        # Front-facing, flailing figure: separate head, torso, two bent arms
+        # and two splayed legs. The water surface breaks beside the waist,
+        # leaving the limb silhouette unbroken, with a second wave below.
+        draw.ellipse((x-r*.115,y-r*.55,x+r*.115,y-r*.32),fill=ink)
+        def limb(points,width=.105):
+            draw.line([(x+r*u,y+r*v) for u,v in points],fill=ink,width=max(3,int(r*width)),joint='curve')
+        draw.polygon([(x-r*.105,y-r*.29),(x+r*.105,y-r*.29),(x+r*.085,y+r*.10),
+                      (x-r*.085,y+r*.10)],fill=ink)
+        limb([(-.085,-.25),(-.25,-.06),(-.32,-.28)])
+        limb([(.085,-.25),(.25,-.06),(.32,-.28)])
+        limb([(-.05,.06),(-.17,.31),(-.35,.46)])
+        limb([(.05,.06),(.17,.31),(.35,.46)])
+        # Water line at the thighs, split around the legs to keep them legible.
+        limb([(-.57,.19),(-.44,.10),(-.31,.19),(-.24,.14)],.065)
+        limb([(.24,.14),(.31,.19),(.44,.10),(.57,.19)],.065)
+        limb([(-.58,.51),(-.39,.44),(-.20,.51),(0,.44),(.20,.51),(.39,.44),(.58,.51)],.055)
 
 def artwork(item):
     # Work in image pixels with a consistently scaled 420px face height.
@@ -75,9 +95,15 @@ def artwork(item):
     d.rounded_rectangle((7,7,w-8,h-8),radius=12,outline=fg,width=3)
     # Two narrow stamped rules, a header registration rail, and a restrained
     # stripe distinguish the institution without fictional company emblems.
-    d.line((20,73,w-20,73),fill=fg,width=2)
     header = 'MERIDIAN WORKS'
-    label(d,header,23,26,w-46,30,fg,True)
+    if item.get('legacy')=='upper':
+        # The accepted upper arrow has a 0.65 m-scaled near-full height.
+        # Keep registration above its precise extent rather than behind it.
+        label(d,header,23,12,w-46,23,fg,True)
+        d.line((20,38,w-20,38),fill=fg,width=2)
+    else:
+        d.line((20,73,w-20,73),fill=fg,width=2)
+        label(d,header,23,26,w-46,30,fg,True)
     if kind=='route':
         d.rectangle((22,h-78,w-22,h-23),fill='#42594a')
     elif kind=='hazard':
@@ -93,7 +119,7 @@ def artwork(item):
         label(d,item.get('footer','ISOLATE BEFORE SERVICE'),30,352,w-60,25,INK)
     elif item.get('legacy')=='upper':
         # The accepted VIS-26 glyph is still an engine decal in this field.
-        d.rounded_rectangle((26,95,w-26,265),radius=8,fill=SAGE,outline=INK,width=3)
+        d.rounded_rectangle((26,42,w-26,265),radius=8,fill=SAGE,outline=INK,width=3)
         label(d,item['title'],w//2,276,w-40,55,fg,True,'center')
         label(d,item['detail'],w//2,357,w-48,21,footer_fg,False,'center')
     elif kind=='procedure':
@@ -102,16 +128,18 @@ def artwork(item):
         gap=155//len(rows)
         for i,row in enumerate(rows):
             y=164+i*gap
-            d.rectangle((28,y,65,y+gap-7),fill=BLUE)
-            label(d,('AB'[i] if item.get('alternatives') else str(i+1)),46,y+3,30,gap-12,IVORY,True,'center')
-            label(d,row,83,y+3,w-115,gap-11,fg,True)
+            index='AB'[i] if item.get('alternatives') else str(i+1)
+            # Painted ordinary numerals/letters and a slash: no UI/keycap tile.
+            label(d,index+' /',30,y+3,86,gap-14,fg,True)
+            label(d,row,123,y+3,w-155,gap-13,fg,True)
         label(d,item['detail'],30,352,w-60,26,footer_fg)
     else:
         glyph=item.get('legacy')=='left' or item.get('arrow') or kind=='hazard'
-        left = round(w*.31) if glyph else 30
+        legacy=item.get('legacy')=='left'
+        left = round(w*(.36 if legacy else .31)) if glyph else 30
         if glyph:
             # Recessed/matted field for either the old world glyph or a printed arrow.
-            d.rounded_rectangle((24,90,left-18,326),radius=6,fill=('#37463c' if item.get('legacy') else bg),outline=fg,width=3)
+            d.rounded_rectangle((24,80 if legacy else 90,left-18,329 if legacy else 326),radius=6,fill=('#37463c' if legacy else bg),outline=fg,width=3)
             if item.get('arrow'):
                 arrow(d,((left+6)//2,208),min(left-66,155),item['arrow'],fg)
             if kind=='hazard':
