@@ -381,9 +381,9 @@ boxes = [
   { origin = [-0.52, -2.98, 15.33], size = [0.38, 0.55, 0.44], material = "Metal" },
   { origin = [0.52, -2.98, 15.33], size = [0.38, 0.55, 0.44], material = "Metal" },
   { origin = [0, -2.88, 15.37], size = [1.28, 0.19, 0.19], material = "Metal", tint = [0.8, 0.61, 0.23] },
-  { origin = [-1.97, -1.8, 22.15], size = [0.18, 3.6, 4], material = "WallPanel" },
+  { origin = [-1.97, -1.8, 22.495], size = [0.18, 3.6, 4.69], material = "WallPanel" },
   { origin = [-1.97, -1.8, 19.65], size = [0.16, 3.6, 0.38], material = "Beam" },
-  { origin = [1.97, -1.8, 22.15], size = [0.18, 3.6, 4], material = "WallPanel" },
+  { origin = [1.97, -1.8, 22.495], size = [0.18, 3.6, 4.69], material = "WallPanel" },
   { origin = [1.97, -1.8, 19.65], size = [0.16, 3.6, 0.38], material = "Beam" },
 ]
 
@@ -676,9 +676,9 @@ automatic_use = false
 classname = "gameplay_entity"
 kind = "door"
 targetname = "settling_west_lower_gate"
-origin = [-6.7, 2.86, 16.5]
+origin = [-6.7, -3.6, 10.04]
 size = [0.18, 2.86, 3]
-move_offset = [0, -6.46, 0]
+move_offset = [0, 0, 6.46]
 move_speed = 0.6
 activation_policy = "open_only"
 moving_platform = true
@@ -724,9 +724,9 @@ automatic_use = false
 classname = "gameplay_entity"
 kind = "door"
 targetname = "settling_east_lower_gate"
-origin = [6.7, 2.86, 16.5]
+origin = [6.7, -3.6, 10.04]
 size = [0.18, 2.86, 3]
-move_offset = [0, -6.46, 0]
+move_offset = [0, 0, 6.46]
 move_speed = 0.6
 activation_policy = "open_only"
 moving_platform = true
@@ -846,7 +846,7 @@ completion_detail = "Открыт путь к мастерской реле."
 [[entity]]
 classname = "level_exit"
 origin = [0, 0.01, -5.7]
-size = [2.6, 2.5, 0.7]
+size = [6.0, 3.1, 0.7]
 next_map = "levels/foundation_pump.toml"
 next_entry = "settling_return"
 requires_completion = false
@@ -854,7 +854,7 @@ requires_completion = false
 [[entity]]
 classname = "level_exit"
 origin = [0, 0.01, 30.55]
-size = [2.6, 2.5, 0.7]
+size = [6.0, 3.1, 0.7]
 next_map = "levels/bench_relay.toml"
 next_entry = "campaign_arrival"
 requires_completion = true
@@ -947,3 +947,15 @@ activation_policy = "open_only"
 blocks_when_closed = false
 moving_platform = false
 automatic_use = false
+
+# Close the ends of transition approaches before their static receiving space,
+# and support the raised catch grille above its existing lower guide posts.
+# The hoist structure lies above the maximum hydraulic water level.
+[[solid_group]]
+boxes = [
+  { origin = [0,1.55,-6.65], size = [6,3.1,0.20], material = "WallPanel" },
+  { origin = [0,1.55,31.50], size = [6,3.1,0.20], material = "WallPanel" },
+  { origin = [-1.97,1.92,19.65], size = [0.16,3.84,0.38], material = "Beam" },
+  { origin = [1.97,1.92,19.65], size = [0.16,3.84,0.38], material = "Beam" },
+  { origin = [0,3.91,19.65], size = [4.10,0.14,0.38], material = "Beam" },
+]

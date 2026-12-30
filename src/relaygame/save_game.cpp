@@ -372,6 +372,51 @@ namespace RelayGame
     static constexpr std::uint64_t settling_hydraulic = 498376565409360375ULL;
     static constexpr std::uint64_t settling_no_floating_fixtures = 3606198226235919952ULL;
 
+    // P0 portal caps and the retaining-wall barrier correction preserve every
+    // persistent object's authored source position and its inventory/door state.
+    // Resolve only these exact successor fingerprints through the existing migrations.
+    static constexpr std::uint64_t intake_with_safe_portal = 12526593884006890486ULL;
+    static constexpr std::uint64_t pump_with_safe_portals = 9118057716889797198ULL;
+    static constexpr std::uint64_t settling_with_safe_portals = 14759400666536887879ULL;
+
+    static auto layout_before_portal_rework(const std::uint64_t fingerprint) noexcept -> std::uint64_t
+    {
+        switch (fingerprint)
+        {
+            case intake_with_safe_portal: return intake_with_carriage;
+            case pump_with_safe_portals: return pump_with_settling_exit;
+            case settling_with_safe_portals: return settling_no_floating_fixtures;
+            default: return fingerprint;
+        }
+    }
+
+    auto repaired_portal_position(const RelayCore::BlockoutLevel& level, const glm::vec3 position)
+        -> std::optional<glm::vec3>
+    {
+        // A save made on the now-inaccessible scenery side of a failed exit must
+        // resume at the matching playable entrance, not behind the new bulkhead.
+        switch (fingerprint_level(level))
+        {
+            case intake_with_safe_portal:
+                if (position.z > 6.65F) return glm::vec3{0, .01F, 5.35F};
+                break;
+            case pump_with_safe_portals:
+                if (position.z < -4.65F) return glm::vec3{0, .01F, -3.2F};
+                if (position.z > 10.65F) return glm::vec3{0, .01F, 9.F};
+                break;
+            case settling_with_safe_portals:
+                if (position.z < -6.23F) return glm::vec3{0, .01F, -3.2F};
+                if (position.z > 31.08F) return glm::vec3{0, .01F, 29.4F};
+                // Behind the grille, the old side-wall gap reached an isolated
+                // under-deck pocket. Keep the intended inspection floor accessible.
+                if (position.y < -.3F && position.z > 23.85F && std::abs(position.x) > 2.F)
+                    return glm::vec3{0, -3.59F, 22.2F};
+                break;
+            default: break;
+        }
+        return std::nullopt;
+    }
+
     // Exact pairs only. A subsequent edit to either layout must be reviewed separately.
     static constexpr struct {
         std::uint64_t previous;
@@ -410,7 +455,11 @@ namespace RelayGame
 
     auto match_saved_level(const RelayCore::BlockoutLevel& level, std::uint64_t expected) -> LevelMatch
     {
-        const auto current = fingerprint_level(level);
+        const auto fingerprint = fingerprint_level(level);
+        if (fingerprint == expected) return LevelMatch::Compatible;
+        const auto current = layout_before_portal_rework(fingerprint);
+        const bool repaired = current != fingerprint;
+        if (repaired && current == expected) return LevelMatch::CampaignLayout;
         if (std::ranges::any_of(campaign_layouts, [&](auto pair) {
                 return pair.previous == expected && pair.current == current;
             }))
@@ -428,7 +477,7 @@ namespace RelayGame
             || (current == containment_after_encounter_pass && expected == containment_before_encounter_pass)
             || (current == containment_with_service_entrance
                 && (expected == containment_before_encounter_pass || expected == containment_after_encounter_pass)))
-            return LevelMatch::Compatible;
+            return repaired ? LevelMatch::CampaignLayout : LevelMatch::Compatible;
         // An older version of the same map may predate its audio-only stop gate.
         const bool has_audio_gate = std::ranges::any_of(level.entities, [](const auto& entity) {
             return entity.classname == "audio_zone" && entity.properties.contains("stop_target");
@@ -480,7 +529,7 @@ namespace RelayGame
     {
         const bool from_gallery = save.level_fingerprint == pump_with_gallery;
         const bool from_priming = save.level_fingerprint == pump_with_priming;
-        const auto current = fingerprint_level(level);
+        const auto current = layout_before_portal_rework(fingerprint_level(level));
         const bool to_screen = current == pump_with_screen || current == pump_with_settling_exit;
         if ((!from_gallery && !from_priming && save.level_fingerprint != pump_before_campaign
              && save.level_fingerprint != pump_with_campaign)
@@ -560,7 +609,7 @@ namespace RelayGame
         const SavedGame& save
     ) -> std::optional<RuntimeLevelSnapshot>
     {
-        const auto current = fingerprint_level(level);
+        const auto current = layout_before_portal_rework(fingerprint_level(level));
         const bool fixtures_changed = current == settling_no_floating_fixtures;
         const bool had_valves = save.level_fingerprint == settling_hydraulic;
         if ((current != settling_hydraulic && !fixtures_changed)
@@ -666,7 +715,7 @@ namespace RelayGame
             && save.level_fingerprint != intake_before_receiving_hall
             && save.level_fingerprint != intake_with_receiving_hall)
             return std::nullopt;
-        const auto current = fingerprint_level(level);
+        const auto current = layout_before_portal_rework(fingerprint_level(level));
         if (current != intake_with_carriage && (from_light_bench || current != intake_with_light_bench))
             return std::nullopt;
 

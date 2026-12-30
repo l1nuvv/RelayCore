@@ -56,7 +56,15 @@ TEST_CASE("campaign route gates eight forward transitions and preserves nine map
             for (const float offset : {-.7F, 0.F, .7F})
             {
                 const auto start = eye + offset * glm::vec3{forward.z, 0, -forward.x};
-                CHECK_FALSE(world.raycast(start, forward, 4.5F));
+                const auto beyond = world.raycast(start, forward, 4.5F);
+                if (i >= 1 && i <= 3)
+                {
+                    // A real stop bulkhead beyond the transition plane prevents
+                    // entry into the static neighbouring set if loading fails.
+                    REQUIRE(beyond.has_value());
+                    CHECK(beyond->distance > 2.8F);
+                } else
+                    CHECK_FALSE(beyond);
                 auto feet = start;
                 feet.y = .02F;
                 for (int tick = 0; tick < 180; ++tick)
@@ -134,6 +142,63 @@ TEST_CASE("campaign route gates eight forward transitions and preserves nine map
     CHECK(std::ranges::any_of(pump.exits, [](const auto& exit) {
         return !exit.requires_completion && exit.destination.filename() == "foundation_intake.toml";
     }));
+}
+
+TEST_CASE("portal rework accepts exact stock saves and returns escaped players to the playable side")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const RelayCore::core::EngineConfig config;
+    const RelayGame::LevelSessionBuilder builder{config.gameplay};
+    struct Case {
+        const char* map;
+        const char* entry;
+        std::uint64_t previous, current;
+        glm::vec3 escaped, recovered;
+    };
+    const std::array cases{
+        Case{"foundation_intake", "return", 12977937808967399950ULL, 12526593884006890486ULL,
+             {0, .01F, 8.F}, {0, .01F, 5.35F}},
+        Case{"foundation_pump", "arrival", 8214607868891669364ULL, 9118057716889797198ULL,
+             {0, .01F, -8.F}, {0, .01F, -3.2F}},
+        Case{"foundation_pump", "settling_return", 8214607868891669364ULL, 9118057716889797198ULL,
+             {0, .01F, 12.F}, {0, .01F, 9.F}},
+        Case{"foundation_settling", "campaign_arrival", 3606198226235919952ULL, 14759400666536887879ULL,
+             {0, .01F, -7.F}, {0, .01F, -3.2F}},
+        Case{"foundation_settling", "campaign_arrival", 3606198226235919952ULL, 14759400666536887879ULL,
+             {2.4F, -3.59F, 24.45F}, {0, -3.59F, 22.2F}}
+    };
+    for (const auto& test : cases)
+    {
+        CAPTURE(test.map);
+        const auto path = RelayCore::core::asset_path(std::string{"levels/"} + test.map + ".toml");
+        auto session = builder.build_at_entry(path, test.entry);
+        CHECK(RelayGame::fingerprint_level(session.level) == test.current);
+        CHECK(RelayGame::match_saved_level(session.level, test.previous) == RelayGame::LevelMatch::CampaignLayout);
+        CHECK(RelayGame::match_saved_level(session.level, test.previous + 1) == RelayGame::LevelMatch::Incompatible);
+        REQUIRE(RelayGame::repaired_portal_position(session.level, test.escaped).has_value());
+        CHECK_FALSE(RelayGame::repaired_portal_position(session.level, test.recovered).has_value());
+        RelayGame::GameWorldRuntime runtime;
+        runtime.load_level_session(config, std::move(session));
+        auto save = runtime.capture_saved_game(23.F, true);
+        save.level_fingerprint = test.previous;
+        save.player.position = test.escaped;
+        const auto original = save.world;
+        REQUIRE_NOTHROW(runtime.restore_saved_game(save));
+        const auto actual = runtime.capture_saved_game(23.F, true);
+        CHECK(glm::distance(actual.player.position, test.recovered) < .06F);
+        CHECK(actual.world.registry_signature == original.registry_signature);
+        CHECK(actual.world.inventory_item_ids == original.inventory_item_ids);
+        CHECK(actual.world.activated_target_ids == original.activated_target_ids);
+        CHECK(actual.world.mission.current_step == original.mission.current_step);
+        REQUIRE(actual.world.doors.size() == original.doors.size());
+        for (std::size_t i = 0; i < original.doors.size(); ++i)
+        {
+            CHECK(actual.world.doors[i].runtime_id == original.doors[i].runtime_id);
+            CHECK(actual.world.doors[i].open_fraction == original.doors[i].open_fraction);
+            CHECK(actual.world.doors[i].state == original.doors[i].state);
+        }
+    }
 }
 
 TEST_CASE("Continue keeps the authored return entry as the respawn point")
@@ -341,7 +406,7 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
     REQUIRE(session.level_path.filename() == "foundation_settling.toml");
     REQUIRE(session.authoring_warnings.empty());
     REQUIRE(session.usables.size() == 5);
-    CHECK(RelayGame::match_saved_level(session.level, 498376565409360375ULL) == RelayGame::LevelMatch::Compatible);
+    CHECK(RelayGame::match_saved_level(session.level, 498376565409360375ULL) == RelayGame::LevelMatch::CampaignLayout);
     auto feet = session.spawn_position;
     RelayCore::physics::PhysicsWorld collision{session.world_colliders};
     RelayGame::MissionRuntime mission;
@@ -583,6 +648,18 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
     walk({0, -3.59F, 17.1F});
     walk({0, -3.59F, 22.2F});
     REQUIRE_FALSE(mission.completed());
+    // At the former gap behind the raised grille, the retaining side wall
+    // must stop a normal-sized player rather than exposing the under-deck pocket.
+    walk({0, -3.59F, 24.45F});
+    for (int i = 0; i < 120; ++i)
+    {
+        feet = RelayCore::physics::move_and_collide(
+                   world(), feet, {3.F, -1.F, 0.F}, 1.F / 120, {}, true
+               ).position;
+        tick();
+    }
+    CHECK(feet.x < 1.63F);
+    walk({0, -3.59F, 24.45F});
     walk({0, -3.59F, 17.1F});
     CHECK(world().raycast({0, -1.94F, 17.1F}, {-side, 0, 0}, 7.8F).has_value());
     walk({side * 7.95F, -3.59F, 17.1F});

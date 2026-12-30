@@ -483,3 +483,12 @@ entries = [
   { kind = "projection_strip", door = "intake_hoist_blank", origin = [4.53,1.87,-18.326], angles = [180,0,0], scale = 0.23 },
   { kind = "projection_strip", door = "intake_rear_holder", origin = [4.31,1.87,-18.326], angles = [180,0,0], scale = 0.23, turn_degrees = -90 },
 ]
+
+# Transition vestibule: retain the distant set only as scenery. If a transition is
+# unavailable or fails, the player stops in this short, real enclosure.
+[[solid_group]]
+boxes = [
+  { origin = [-1.25,1.7,6.5625], size = [0.30,3.4,0.875], material = "WallPanel" },
+  { origin = [1.25,1.7,6.5625], size = [0.30,3.4,0.875], material = "WallPanel" },
+  { origin = [0,1.7,7.10], size = [2.8,3.4,0.20], material = "WallPanel" },
+]

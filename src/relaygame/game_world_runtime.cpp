@@ -1261,17 +1261,26 @@ namespace RelayGame
             enemies_[i].displaced = false;
             enemies_[i].shot_trace = {};
         }
-        player_controller_.restore_state(restored.player);
+        auto player = restored.player;
         if (match == LevelMatch::CampaignLayout)
         {
-            auto player = restored.player;
+            if (const auto repaired = repaired_portal_position(level_, player.position))
+            {
+                player.position = *repaired;
+                player.velocity = {};
+            }
+        }
+        player_controller_.restore_state(player);
+        if (match == LevelMatch::CampaignLayout)
+        {
+            const auto restored_position = player.position;
             player.position = clear_campaign_position(
                 world_query(),
                 player.position,
                 player_controller_.player_bounds(),
                 combat_state_.spawn_position
             );
-            if (player.position != restored.player.position)
+            if (player.position != restored_position)
             {
                 player.velocity = {};
                 player_controller_.restore_state(player);

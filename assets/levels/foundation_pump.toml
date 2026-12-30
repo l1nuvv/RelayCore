@@ -556,3 +556,15 @@ classname = "level_entry"
 entries = [
   { targetname = "settling_return", origin = [0,0.01,9.0], angles = [180,0,0] },
 ]
+
+# Physical transition vestibules at both ends of the playable pump sector.
+# The old receiving sets behind these caps are never walkable, even after a failed exit.
+[[solid_group]]
+boxes = [
+  { origin = [-1.25,1.7,-4.5625], size = [0.30,3.4,0.875], material = "WallPanel" },
+  { origin = [1.25,1.7,-4.5625], size = [0.30,3.4,0.875], material = "WallPanel" },
+  { origin = [0,1.7,-5.10], size = [2.8,3.4,0.20], material = "WallPanel" },
+  { origin = [-1.25,1.7,10.5625], size = [0.30,3.4,0.875], material = "WallPanel" },
+  { origin = [1.25,1.7,10.5625], size = [0.30,3.4,0.875], material = "WallPanel" },
+  { origin = [0,1.7,11.10], size = [2.8,3.4,0.20], material = "WallPanel" },
+]
