@@ -65,9 +65,10 @@ def glb_encode(document, binary):
             + struct.pack("<I4s", len(binary), b"BIN\0") + binary)
 
 
-def update(model, graphic, check_only):
+def update(model, graphic, check_only, image_path=None):
     path = ROOT / "content/models" / (model + ".glb")
-    image = (ROOT / "content/graphics/instruments" / (graphic + ".png")).read_bytes()
+    image_path = image_path or ROOT / "content/graphics/instruments" / (graphic + ".png")
+    image = image_path.read_bytes()
     before, binary = glb_read(path)
     matches = [i for i in before["images"] if i.get("name") == graphic and i.get("mimeType") == "image/png"]
     if len(matches) != 1:

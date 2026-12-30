@@ -6,9 +6,7 @@ import importlib.util
 from math import cos, pi, sin
 from pathlib import Path
 
-import blf
 import bpy
-import imbuf
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +14,9 @@ spec = importlib.util.spec_from_file_location("workshop", ROOT / "scripts/export
 shop = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(shop)
 box, rod = shop.box, shop.rod
+legend_spec = importlib.util.spec_from_file_location("station_legends", ROOT / "scripts/build-station-legends.py")
+legends = importlib.util.module_from_spec(legend_spec)
+legend_spec.loader.exec_module(legends)
 
 
 def sweep(name, points, radius, mat):
@@ -57,46 +58,28 @@ def image_node(mat, image, normal=False):
     return tex
 
 
-def printed(name, paper, captions):
-    """Rasterize shop legends in the game's font. Coordinates are measured from the lower left."""
+def printed(name, paper, graphic):
+    """Use the reproducible, exact station texture rather than changing UVs."""
     height, width = paper.shape[:2]
-    font_path = str(ROOT / "assets/fonts/RobotoMono-Regular.ttf")
-    font = blf.load(font_path)
-    layer = imbuf.new((width, height))
-    try:
-        with blf.bind_imbuf(font, layer):
-            blf.color(font, 1, 1, 1, 1)
-            for x, y, size, text in captions:
-                blf.size(font, size)
-                w, h = blf.dimensions(font, text)
-                blf.position(font, round(x-w/2), round(y-h/2), 0)
-                blf.draw_buffer(font, text)
-        with layer.with_buffer() as buf:
-            coverage = np.array(buf)[:, :, 3:4] / 255
-    finally:
-        blf.unload(font_path)
-        layer.free()
-    pigment = np.where(paper[:, :, 0:1] < 110, (222, 215, 186), (32, 39, 38))
-    rgba = np.ones((height, width, 4), dtype='f')
-    rgba[:, :, :3] = (paper * (1 - coverage) + pigment * coverage) / 255
-    image = bpy.data.images.new(name, width, height, alpha=False)
-    image.pixels.foreach_set(rgba.ravel())
+    image = bpy.data.images.load(str(legends.GRAPHICS / (graphic + ".png")))
+    if tuple(image.size) != (width, height):
+        raise RuntimeError(f"{graphic}: unexpected texture size {tuple(image.size)}")
+    image.name = name
     mat = shop.material(name, (1, 1, 1), .62)
     image_node(mat, image)
     mat["authored_uv"] = True
     return mat
 
 
-def cards(captions, width, height):
+def cards(captions, width, height, graphic):
     size = 256 if width > .25 else 128
     rows = round(size * height / width)
     paper = np.full((rows * len(captions), size, 3), (200, 191, 162), dtype='f')
-    labels, vertices, faces = [], [], []
+    vertices, faces = [], []
     for i, (text, x, y, z) in enumerate(captions):
-        labels.append((size/2, (i+.5)*rows, min(rows*.66, size*1.38/len(text)), text))
         vertices.extend((x+u*width/2, y, z+v*height/2) for u, v in ((-1,-1),(1,-1),(1,1),(-1,1)))
         faces.append(tuple(range(i*4, i*4+4)))
-    mat = printed("Equipment legends", paper, labels)
+    mat = printed("Equipment legends", paper, graphic)
     mesh = shop.mesh_object("Etched legends", vertices, faces, mat).data
     uv = mesh.uv_layers.new()
     for i, face in enumerate(mesh.polygons):
@@ -222,8 +205,9 @@ def pull(x, y, z, width):
 
 def glass():
     mat = shop.material("C2 trace", (1, 1, 1), .23)
-    image = bpy.data.images.load(str(ROOT / "content/graphics/instruments/waveform.png"))
-    image.scale(512, 320)
+    image = bpy.data.images.load(str(legends.GRAPHICS / "waveform.png"))
+    if tuple(image.size) != (512, 320):
+        raise RuntimeError("Unexpected station CRT display size")
     tex = image_node(mat, image)
     shader = mat.node_tree.nodes.get("Principled BSDF")
     mat.node_tree.links.new(tex.outputs["Color"], shader.inputs["Emission Color"])
@@ -294,15 +278,13 @@ def terminal():
 
 def keyboard():
     paper = np.full((180, 512, 3), (193, 185, 161), dtype='f')
-    labels, vertices, faces = [], [], []
+    vertices, faces = [], []
     def key(x, y, span, text):
         x += span * .0115
         px, py = round((x+.256)*1000), round((y+.377)*1000)
         if span != 1 and text:
             half = round(span*11.5)
             paper[py-14:py+14, px-half:px+half] = (72, 93, 85)
-        if text:
-            labels.append((px, py, min(15, 31*span/len(text)), text))
         start = len(vertices)
         for inset, z in ((.001, .036), (.0026, .049)):
             for u, v in ((-1,-1),(1,-1),(1,1),(-1,1)):
@@ -312,20 +294,14 @@ def keyboard():
             faces.append((a, b, b+4, a+4))
         faces.append(tuple(range(start+4, start+8)))
 
-    for row, (spans, letters, keypad) in enumerate((
-        ([2,2,7,2,2], ("УПР", "АЛТ", "", "АЛТ", "УПР"), "0.,="),
-        ([2]+[1]*11+[2], ("СДВ", *"ЯЧСМИТЬБЮ./", "СДВ"), "123+"),
-        ([1.75]+[1]*11+[2.25], ("РЕГ", *"ФЫВАПРОЛДЖЭ", "ВВОД"), "456-"),
-        ([1.5]+[1]*12+[1.5], ("ТАБ", *"ЙЦУКЕНГШЩЗХЪ", "/"), "789*"),
-        ([1]*13+[2], (*"Ё1234567890-=", "<-"), ("F1", "F2", "F3", "/")),
-    )):
+    for row, (spans, letters, keypad) in enumerate(legends.KEYBOARD_ROWS):
         x, y = -.233, -.346 + row*.029
         for span, text in zip(spans, letters, strict=True):
             key(x, y, span, text)
             x += span * .023
         for i, text in enumerate(keypad):
             key(.132 + i*.024, y, 1, text)
-    mat = printed("Keycaps", paper, labels)
+    mat = printed("Keycaps", paper, "keycaps")
     mesh = shop.mesh_object("Sculpted keycaps", vertices, faces, mat).data
     uv = mesh.uv_layers.new()
     for corner in mesh.loops:
@@ -346,12 +322,12 @@ def desk():
     trim("Apron", (0, -.337, .665), (1.61, .041, .097), enamel)
     box("Plinth", (-.605, 0, .044), (.412, .674, .088), ink, .008)
     box("Pedestal", (-.605, .012, .394), (.472, .745, .635), enamel, .009)
-    drawers = (("СХЕМЫ", .238, .28), ("ЗАПИСИ", .463, .155), ("БЛАНКИ", .624, .152))
+    drawers = tuple(zip(legends.DESK_LABELS, (.238, .463, .624), (.28, .155, .152), strict=True))
     for _, z, height in drawers:
         box("Drawer", (-.605, -.374, z), (.447, .03, height), enamel, .005)
         pull(-.605, -.39, z + height * .24, .173)
         trim("Card frame", (-.772, -.39, z), (.074, .005, .033), steel)
-    cards([(name, -.772, -.393, z) for name, z, _ in drawers], .063, .024)
+    cards([(name, -.772, -.393, z) for name, z, _ in drawers], .063, .024, "desk_legends")
     for x in (.737, -.726):
         rod("Cable port", (x, .327, .768), (x, .327, .773), .042, ink, 16)
         trim("Grommet flap", (x, .319, .774), (.055, .033, .002), enamel)
@@ -435,7 +411,7 @@ def rack():
               (end-.016, -.445, sag+.042), (end, -.427, .821), (end, -.403, .833),
               (end, -.346, .833)], .009, mat)
     trim("Asset label", (0, -.332, 1.877), (.505, .015, .122), ivory)
-    cards([("КОНТРОЛЬ  AC-12", 0, -.341, 1.877)], .488, .104)
+    cards([(legends.RACK_LABEL, 0, -.341, 1.877)], .488, .104, "rack_legend")
 
 
 def floor(tread):
@@ -527,7 +503,7 @@ def wall(hatch):
     sweep("Latch", [(.495, -.208, 1.12), (.495, -.267, 1.12), (.495, -.292, 1.146),
           (.495, -.292, 1.394), (.495, -.267, 1.42), (.495, -.208, 1.42)], .019, steel)
     trim("Filter tag", (0, -.191, 2.065), (.41, .02, .154), ivory)
-    cards([("ФИЛЬТР 06", 0, -.203, 2.065)], .389, .13)
+    cards([(legends.HATCH_LABEL, 0, -.203, 2.065)], .389, .13, "hatch_legend")
     for i in range(3):
         trim("Safety stripe", (0, -.187, .745 + i*.041), (.536, .005, .023), brass)
 
