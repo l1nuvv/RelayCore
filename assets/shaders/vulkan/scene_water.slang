@@ -37,14 +37,17 @@ float3 water_room_reflection(float3 position, float3 direction, float roughness)
 }
 
 #if defined(SCREEN_EFFECTS) && !defined(VOLUME_ONLY)
-float3 water_filtered_source(float2 uv, float surfaceDepth)
+bool water_filtered_source(float2 uv, float surfaceDepth, out float3 color)
 {
+    color = 0;
+    if (any(uv <= 0) || any(uv >= 1)) return false;
     // Depth-rejected bilinear reconstruction avoids foreground rail leaks at the water boundary.
     int2 size = int2(frame.viewportTimeDebug.xy);
     float2 pixel = uv*float2(size)-.5;
     int2 first = int2(floor(pixel));
     float2 f = frac(pixel);
     float center = effectNormalDepth.SampleLevel(uv,0).w;
+    if (!(center > surfaceDepth+.015)) return false;
     float3 sum = 0;
     float weightSum = 0;
     for (int y=0;y<2;++y)
@@ -57,7 +60,52 @@ float3 water_filtered_source(float2 uv, float surfaceDepth)
             sum += reflectionSource.Load(int3(at,0)).rgb*weight;
             weightSum += weight;
         }
-    return weightSum > .001 ? sum/weightSum : reflectionSource.SampleLevel(uv,0).rgb;
+    if (weightSum <= .001) return false;
+    color = sum/weightSum;
+    return true;
+}
+
+// Refine against the depth at the refracted point, not just the original camera ray.
+// A discontinuity, foreground geometry or an off-screen hit can invalidate this local
+// screen-space approximation; in that case the caller retains its unwarped sample.
+bool water_refracted_source(float3 position, float3 view, float3 refracted,
+                            float surfaceDepth, float sceneDepth, float maxPath,
+                            out float3 color, out float path, out float confidence)
+{
+    color = 0;
+    path = 0;
+    confidence = 0;
+    float depthRate = -mul(frame.viewMatrix,float4(refracted,0)).z;
+    if (depthRate <= .001 || refracted.y >= -.001) return false;
+    float t = min((sceneDepth-surfaceDepth)/depthRate,maxPath);
+    for (int step=0;step<4;++step)
+    {
+        if (!(t > .015 && t <= maxPath)) return false;
+        float3 target = position+refracted*t;
+        float4 clip = mul(frame.viewProjection,float4(target,1));
+        if (clip.w <= .05) return false;
+        float2 uv = effect_uv(clip);
+        if (any(uv <= .002) || any(uv >= .998)) return false;
+        float depth = effectNormalDepth.SampleLevel(uv,0).w;
+        if (!(depth > surfaceDepth+.025)) return false;
+        float next = (depth-surfaceDepth)/depthRate;
+        if (!(next > .015 && next <= maxPath)) return false;
+        if (abs(next-t) <= max(.035,t*.015))
+        {
+            float3 hit = effect_world(uv,depth);
+            if (hit.y >= position.y-.012) return false;
+            if (!water_filtered_source(uv,surfaceDepth,color)) return false;
+            // Fade distant screen-space guesses in camera-ray angle, not normalized UV.
+            // The same angular confidence applies at different FOVs and aspect ratios.
+            float3 cameraRay = safe_normalize_vec3(target-frame.cameraPosition.xyz,-view);
+            float chord = length(cameraRay+view);
+            confidence = 1-smoothstep(.0872,.1743,chord); // approximately 5 to 10 degrees
+            path = next;
+            return confidence > .001;
+        }
+        t = next;
+    }
+    return false;
 }
 #endif
 
@@ -119,8 +167,11 @@ float4 water_radiance(Varying input)
     }
 
     float verticalDepth = length(float3(draw.modelRow0.z,draw.modelRow1.z,draw.modelRow2.z));
-    float path = min(verticalDepth/max(abs(refracted.y),.16),16);
+    float maxPath = min(verticalDepth/max(abs(refracted.y),.16),16);
+    float path = maxPath;
     float3 background = 0;
+    float3 refractedBackground = 0;
+    float refractedPath = 0, refractionConfidence = 0;
     bool sampled = false;
 #if defined(SCREEN_EFFECTS) && !defined(VOLUME_ONLY)
     // Only use the immutable opaque source on a frame where it actually exists.
@@ -129,30 +180,14 @@ float4 water_radiance(Varying input)
         float2 uv = input.position.xy/frame.viewportTimeDebug.xy;
         float sceneDepth = effectNormalDepth.SampleLevel(uv,0).w;
         float surfaceDepth = -mul(frame.viewMatrix,float4(position,1)).z;
-        if (sceneDepth > surfaceDepth + .015)
+        if (sceneDepth > surfaceDepth+.015 && water_filtered_source(uv,surfaceDepth,background))
         {
             float3 behind = effect_world(uv,sceneDepth);
-            path = min(path,length(behind-position));
-            float3 target = position + refracted*path;
-            float4 clip = mul(frame.viewProjection,float4(target,1));
-            if (clip.w > .05)
-            {
-                float2 offset = effect_uv(clip)-uv;
-                float scale = min(1,.055/max(length(offset),.0001));
-                float2 warped = uv+offset*scale;
-                if (all(warped > .002) && all(warped < .998))
-                {
-                    float warpedDepth = effectNormalDepth.SampleLevel(warped,0).w;
-                    if (warpedDepth > surfaceDepth + .025)
-                    {
-                        float3 candidate = effect_world(warped,warpedDepth);
-                        if (candidate.y < position.y-.012 && abs(warpedDepth-sceneDepth) < max(.45,sceneDepth*.12))
-                            uv = warped;
-                    }
-                }
-            }
-            background = water_filtered_source(uv,surfaceDepth);
+            path = min(maxPath,length(behind-position));
             sampled = true;
+            if (!water_refracted_source(position,view,refracted,surfaceDepth,sceneDepth,maxPath,
+                                        refractedBackground,refractedPath,refractionConfidence))
+                refractionConfidence = 0;
         }
     }
     if (above && (frame.cameraPosition.w != 0 || frame.effects.y != 0) && (draw.flags & (4 | 32 | 64)) == 0)
@@ -167,7 +202,18 @@ float4 water_radiance(Varying input)
     float3 scatter = scatterColor*(1-transmission);
     float3 reflectedTerm = max(reflectedLight,0)*fresnel + direct;
     if (sampled)
-        return float4(reflectedTerm + (1-fresnel)*(background*transmission+scatter),1);
+    {
+        float3 transmitted = background*transmission+scatter;
+        if (refractionConfidence > .001)
+        {
+            // Apply extinction to each optical path before combining the source radiances.
+            float3 refractedTransmission = exp(-float3(.68,.42,.58)*refractedPath);
+            float3 refractedRadiance = refractedBackground*refractedTransmission+
+                                       scatterColor*(1-refractedTransmission);
+            transmitted = lerp(transmitted,refractedRadiance,refractionConfidence);
+        }
+        return float4(reflectedTerm+(1-fresnel)*transmitted,1);
+    }
     float transmittance = dot(transmission,float3(.2126,.7152,.0722));
     float opacity = saturate(1-(1-fresnel)*transmittance);
     float3 premultiplied = reflectedTerm + (1-fresnel)*scatter;
