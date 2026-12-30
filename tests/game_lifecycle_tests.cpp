@@ -50,6 +50,55 @@ namespace
             throw std::runtime_error(message);
     }
 
+    void test_intake_shadowgraph(RelayCore::EngineServices& services)
+    {
+        auto config = services.config();
+        config.gameplay.level_path = "levels/foundation_intake.toml";
+        auto session = RelayGame::LevelSessionBuilder{config.gameplay}.build();
+        session.spawn_position = {-5.75F, .02F, -11.42F};
+        session.spawn_view_angles = glm::vec2{-1.570796F, 0};
+        RelayGame::GameWorldRuntime runtime;
+        runtime.load_level_session(config, std::move(session));
+        runtime.prepare_level_session_activation(services);
+        runtime.activate_level_session(services);
+        runtime.set_paused(false, services);
+        const auto part = std::ranges::find(
+            runtime.environment(),
+            RelayGame::ProjectionFixture::Shadowgraph,
+            &RelayGame::EnvironmentEffect::projection_fixture
+        );
+        require(part != runtime.environment().end(), "Missing intake workpiece");
+        const auto send = [&](const SDL_Event& event) {
+            runtime.on_event(event, services);
+            runtime.update({.delta_seconds = 1.0 / 60}, services);
+        };
+        SDL_Event use{};
+        use.type = SDL_EVENT_KEY_DOWN;
+        use.key.scancode = SDL_SCANCODE_E;
+        SDL_Event check{};
+        check.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+        check.button.button = SDL_BUTTON_LEFT;
+        send(use);
+        require(part->shadowgraph_gripped, "Cannot grip the visible plate from the aisle");
+        send(check);
+        require(part->shadowgraph_gripped, "Rejected alignment dropped the plate");
+        SDL_Event motion{};
+        motion.type = SDL_EVENT_MOUSE_MOTION;
+        motion.motion.xrel = -193;
+        motion.motion.yrel = -105;
+        send(motion);
+        using namespace RelayGame::Shadowgraph;
+        require(fit(part->shadowgraph, part->shadowgraph_pose) >= acceptance, "Mouse did not align both axes");
+        send(check);
+        const auto& controls = runtime.usables();
+        const auto control =
+            std::ranges::find(controls, "intake_front_turn", &RelayCore::gameplay::RuntimeUsable::name);
+        require(
+            control != controls.end() && control->consumed && !part->shadowgraph_gripped,
+            "Calibration not accepted"
+        );
+    }
+
     void test_swap_input(RelayCore::EngineServices& services, bool block_return)
     {
         RelayGame::LevelSession session;
@@ -1706,6 +1755,11 @@ int main(int argc, char** argv)
         RelayCore::AudioSystem audio{config.audio};
         bool running = true;
         RelayCore::EngineServices services{config, window, renderer, audio, running};
+        if (argc == 2 && std::string_view{argv[1]} == "--intake-shadowgraph")
+        {
+            test_intake_shadowgraph(services);
+            return 0;
+        }
         test_short_jump_input(services);
         test_swap_input(services, false);
         test_swap_input(services, true);
@@ -2615,7 +2669,8 @@ int main(int argc, char** argv)
                     && menu->GetElementById("pause-objective")->IsVisible(true)
                     && menu->GetElementById("pause-objective-title")->GetInnerRML()
                            == "Задача 1/3: Откройте подачу воды насоса I"
-                    && menu->GetElementById("pause-objective-detail")->GetInnerRML().find("нижней площадке") != std::string::npos,
+                    && menu->GetElementById("pause-objective-detail")->GetInnerRML().find("нижней площадке")
+                           != std::string::npos,
                 "Pause did not identify the current campaign chapter and its live objective"
             );
             campaign.on_event(escape, services);
