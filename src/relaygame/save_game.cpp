@@ -370,6 +370,7 @@ namespace RelayGame
     static constexpr std::uint64_t settling_with_water = 11323314834061785801ULL;
     static constexpr std::uint64_t settling_water_optics = 12516059229507796529ULL;
     static constexpr std::uint64_t settling_hydraulic = 498376565409360375ULL;
+    static constexpr std::uint64_t settling_no_floating_fixtures = 3606198226235919952ULL;
 
     // Exact pairs only. A subsequent edit to either layout must be reviewed separately.
     static constexpr struct {
@@ -419,6 +420,9 @@ namespace RelayGame
             || (current == settling_water_optics && (expected == settling_before_water || expected == settling_with_water))
             || (current == settling_hydraulic && (expected == settling_before_water || expected == settling_with_water
                                                     || expected == settling_water_optics))
+            || (current == settling_no_floating_fixtures
+                && (expected == settling_before_water || expected == settling_with_water
+                    || expected == settling_water_optics || expected == settling_hydraulic))
             || (current == pump_with_settling_exit && expected == pump_with_screen)
             || (current == containment_after_encounter_pass && expected == containment_before_encounter_pass)
             || (current == containment_with_service_entrance
@@ -553,9 +557,12 @@ namespace RelayGame
         std::span<const RelayCore::gameplay::RuntimeUsable> usables, const SavedGame& save
     ) -> std::optional<RuntimeLevelSnapshot>
     {
-        if (fingerprint_level(level) != settling_hydraulic
+        const auto current = fingerprint_level(level);
+        const bool fixtures_changed = current == settling_no_floating_fixtures;
+        const bool had_valves = save.level_fingerprint == settling_hydraulic;
+        if ((current != settling_hydraulic && !fixtures_changed)
             || (save.level_fingerprint != settling_before_water && save.level_fingerprint != settling_with_water
-                && save.level_fingerprint != settling_water_optics))
+                && save.level_fingerprint != settling_water_optics && !(fixtures_changed && had_valves)))
             return std::nullopt;
         const auto incompatible = [] {
             return std::runtime_error("Сохранение отстойника не соответствует прежним приводам.");
@@ -563,14 +570,52 @@ namespace RelayGame
         if (doors.size() < 2 || doors[doors.size()-2].name != "settling_valve_west"
             || doors.back().name != "settling_valve_east")
             throw incompatible();
+        auto authored = level;
+        if (fixtures_changed)
+        {
+            // Runtime IDs also contain the source line. The three removed fixture_depth
+            // lines preceded the authored controls; reconstruct only the exact old layout.
+            std::uint32_t removed = 0;
+            for (std::size_t i = 0; i < authored.entities.size(); ++i)
+            {
+                auto& source = authored.entity_sources.at(i);
+                if (source.valid()) source.line += removed;
+                const auto& entity = authored.entities[i];
+                if (entity.classname == "render_light" && entity.origin.y == -.75F
+                    && entity.origin.z == 12.F && entity.properties.contains("fixture_width")
+                    && entity.properties.at("fixture_width") == "0")
+                    ++removed;
+            }
+            if (removed != 3) throw incompatible();
+        }
+        const auto count = doors.size() - (had_valves ? 0 : 2);
         RuntimeObjectRegistry previous;
-        previous.build(level,doors.first(doors.size()-2),{},usables);
+        previous.build(authored,doors.first(count),{},usables);
         const auto& world = save.world;
-        if (previous.signature() != world.registry_signature || world.doors.size() != doors.size()-2
-            || world.usables.size() != usables.size())
+        if (previous.signature() != world.registry_signature || world.doors.size() != count
+            || world.usables.size() != usables.size() || !world.triggers.empty())
             throw incompatible();
         auto updated = world;
         updated.registry_signature = registry.signature();
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const auto* old_handle = previous.find_door(i);
+            const auto* new_handle = registry.find_door(i);
+            if (!old_handle || !new_handle) throw incompatible();
+            const auto entry = std::ranges::find(updated.doors,old_handle->id,&RuntimeDoorSnapshot::runtime_id);
+            if (entry == updated.doors.end()) throw incompatible();
+            entry->runtime_id = new_handle->id;
+        }
+        for (std::size_t i = 0; i < usables.size(); ++i)
+        {
+            const auto* old_handle = previous.find_usable(i);
+            const auto* new_handle = registry.find_usable(i);
+            if (!old_handle || !new_handle) throw incompatible();
+            const auto entry = std::ranges::find(updated.usables,old_handle->id,&RuntimeUsableSnapshot::runtime_id);
+            if (entry == updated.usables.end()) throw incompatible();
+            entry->runtime_id = new_handle->id;
+        }
+        if (had_valves) return updated;
         using RelayCore::gameplay::DoorState;
         int selected = 0;
         for (std::size_t i=0;i<2;++i)

@@ -341,6 +341,7 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
     REQUIRE(session.level_path.filename() == "foundation_settling.toml");
     REQUIRE(session.authoring_warnings.empty());
     REQUIRE(session.usables.size() == 5);
+    CHECK(RelayGame::match_saved_level(session.level,498376565409360375ULL)==RelayGame::LevelMatch::Compatible);
     auto feet = session.spawn_position;
     RelayCore::physics::PhysicsWorld collision{session.world_colliders};
     RelayGame::MissionRuntime mission;
@@ -471,21 +472,35 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
 
     const auto restored_other=std::ranges::find(resumed.usables(),"settling_choose_"+dry,&RelayCore::gameplay::RuntimeUsable::name);
     REQUIRE(restored_other!=resumed.usables().end()); CHECK(restored_other->locked);
-    RelayGame::RuntimeObjectRegistry legacy;
-    legacy.build(session.level,std::span{session.doors}.first(session.doors.size()-2),{},session.usables);
-    for (const auto old : {6945934273387386628ULL,11323314834061785801ULL,12516059229507796529ULL})
+    auto previous_level = session.level;
+    // All persistent controls occur after the three removed fixture_depth lines.
+    for (const auto& entry : session.runtime_registry.objects())
+    {
+        REQUIRE(entry.authored_entity_index >= 0);
+        previous_level.entity_sources[entry.authored_entity_index].line += 3;
+    }
+    RelayGame::RuntimeObjectRegistry legacy, legacy_hydraulic;
+    legacy.build(previous_level,std::span{session.doors}.first(session.doors.size()-2),{},session.usables);
+    legacy_hydraulic.build(previous_level,session.doors,session.triggers,session.usables);
+    for (const auto old : {6945934273387386628ULL,11323314834061785801ULL,12516059229507796529ULL,498376565409360375ULL})
     {
         auto previous_water = midway;
         previous_water.level_fingerprint = old;
-        previous_water.world.registry_signature = legacy.signature();
-        previous_water.world.doors.resize(previous_water.world.doors.size()-2);
+        const bool had_valves = old == 498376565409360375ULL;
+        const auto& prior = had_valves ? legacy_hydraulic : legacy;
+        previous_water.world.registry_signature = prior.signature();
+        if (!had_valves) previous_water.world.doors.resize(previous_water.world.doors.size()-2);
+        for (std::size_t i = 0; i < previous_water.world.doors.size(); ++i)
+            previous_water.world.doors[i].runtime_id = prior.find_door(i)->id;
+        for (std::size_t i = 0; i < previous_water.world.usables.size(); ++i)
+            previous_water.world.usables[i].runtime_id = prior.find_usable(i)->id;
         REQUIRE_NOTHROW(resumed.restore_saved_game(previous_water));
         const auto migrated = resumed.capture_saved_game(0,false);
         CHECK(migrated.world.inventory_item_ids == inventory);
         CHECK(migrated.world.doors.size() == session.doors.size());
         const auto valve = std::ranges::find(resumed.doors(),"settling_valve_"+chosen,&RelayCore::gameplay::RuntimeDoor::name);
         REQUIRE(valve != resumed.doors().end());
-        CHECK(valve->open_fraction == 1.F);
+        CHECK(valve->open_fraction == doctest::Approx(had_valves ? midway.world.doors[session.doors.size()-(chosen=="west"?2:1)].open_fraction : 1.F));
     }
 
     settle();
