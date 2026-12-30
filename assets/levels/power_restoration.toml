@@ -1421,46 +1421,6 @@ stop_target = "filter_flushed"
 [[entity]]
 classname = "world_effect"
 kind = "decal"
-mark = "arrow"
-origin = [2.0,2.81,4.752]
-angles = [180,0,0]
-scale = 0.65
-
-[[entity]]
-classname = "world_effect"
-kind = "decal"
-mark = "arrow"
-origin = [2.188,3.0,7.55]
-angles = [90,0,0]
-scale = 0.65
-
-[[entity]]
-classname = "world_effect"
-kind = "decal"
-mark = "arrow"
-origin = [4.652,2.45,-4.35]
-angles = [-90,0,0]
-scale = 0.65
-
-[[entity]]
-classname = "world_effect"
-kind = "decal"
-mark = "02"
-origin = [11.188,2.2,5.55]
-scale = 0.65
-angles = [90,0,0]
-
-[[entity]]
-classname = "world_effect"
-kind = "decal"
-mark = "03"
-origin = [13.652,2.2,12.55]
-scale = 0.65
-angles = [270,0,0]
-
-[[entity]]
-classname = "world_effect"
-kind = "decal"
 mark = "warning"
 origin = [16.892,-1.8,36.8]
 angles = [-90,0,0]
@@ -1511,7 +1471,7 @@ intensity = 1.8
 radius = 2.6
 fixture_width = 0
 
-# VIS-26: retained route glyphs mounted on local physical carriers.
+# Meridian Works: direction and room IDs are printed on the physical carriers.
 [[entity]]
 classname = "prop_static"
 model = "models/power_route_signage.rcmodel"

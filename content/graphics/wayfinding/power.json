@@ -1,8 +1,120 @@
 [
- {"id":"airlock","type":"room","center":[2,2.65,4.76],"facing":"-z","size":[0.9,0.9],"stand_off":0.08,"legacy":"upper","title":"AIRLOCK","detail":"POWER INTAKE","sector":"POWER"},
- {"id":"intake_return","type":"route","center":[2.18,3.0,6.8],"facing":"+x","size":[2.4,0.72],"stand_off":0.08,"legacy":"left","title":"INTAKE","detail":"AIRLOCK / RETURN","sector":"POWER"},
- {"id":"service","type":"route","center":[4.66,2.45,-3.6],"facing":"-x","size":[2.4,0.72],"stand_off":0.24,"legacy":"left","title":"SERVICE","detail":"PUMP / SWITCHGEAR","sector":"POWER"},
- {"id":"cooling_pump","type":"equipment","center":[11.18,2.2,4.8],"facing":"+x","size":[2.4,0.72],"stand_off":0.08,"legacy":"left","title":"COOLING PUMP","tag":"P-02","detail":"COOLING / SERVICE AISLE","sector":"POWER"},
- {"id":"distribution","type":"room","center":[13.66,2.2,13.3],"facing":"-x","size":[2.4,0.72],"stand_off":0.22,"legacy":"left","title":"SWITCHGEAR","tag":"03 / DISTRIBUTION","detail":"SWITCHGEAR ROOM","sector":"POWER"},
- {"id":"switchgear_return","type":"route","center":[13.81,2.6,10.5],"facing":"-x","size":[2.4,0.72],"stand_off":0.08,"arrow":"right","title":"SWITCHGEAR","tag":"03 / POWER","detail":"RESERVE BUS","sector":"POWER"}
+  {
+    "id": "airlock",
+    "type": "room",
+    "center": [
+      2,
+      2.65,
+      4.76
+    ],
+    "facing": "-z",
+    "size": [
+      0.9,
+      0.9
+    ],
+    "stand_off": 0.08,
+    "title": "AIRLOCK",
+    "detail": "POWER INTAKE",
+    "sector": "POWER",
+    "compact": true,
+    "arrow": "right"
+  },
+  {
+    "id": "intake_return",
+    "type": "route",
+    "center": [
+      2.18,
+      3.0,
+      6.8
+    ],
+    "facing": "+x",
+    "size": [
+      2.4,
+      0.72
+    ],
+    "stand_off": 0.08,
+    "title": "INTAKE",
+    "detail": "AIRLOCK / RETURN",
+    "sector": "POWER",
+    "arrow": "right"
+  },
+  {
+    "id": "service",
+    "type": "route",
+    "center": [
+      4.66,
+      2.45,
+      -3.6
+    ],
+    "facing": "-x",
+    "size": [
+      2.4,
+      0.72
+    ],
+    "stand_off": 0.24,
+    "title": "SERVICE",
+    "detail": "PUMP / SWITCHGEAR",
+    "sector": "POWER",
+    "arrow": "right"
+  },
+  {
+    "id": "cooling_pump",
+    "type": "equipment",
+    "center": [
+      11.18,
+      2.2,
+      4.8
+    ],
+    "facing": "+x",
+    "size": [
+      2.4,
+      0.72
+    ],
+    "stand_off": 0.08,
+    "title": "COOLING PUMP",
+    "tag": "P-02",
+    "detail": "COOLING / SERVICE AISLE",
+    "sector": "POWER",
+    "number": "02"
+  },
+  {
+    "id": "distribution",
+    "type": "room",
+    "center": [
+      13.66,
+      2.2,
+      13.3
+    ],
+    "facing": "-x",
+    "size": [
+      2.4,
+      0.72
+    ],
+    "stand_off": 0.22,
+    "title": "SWITCHGEAR",
+    "tag": "03 / DISTRIBUTION",
+    "detail": "SWITCHGEAR ROOM",
+    "sector": "POWER",
+    "number": "03"
+  },
+  {
+    "id": "switchgear_return",
+    "type": "route",
+    "center": [
+      13.81,
+      2.6,
+      10.5
+    ],
+    "facing": "-x",
+    "size": [
+      2.4,
+      0.72
+    ],
+    "stand_off": 0.08,
+    "arrow": "right",
+    "title": "SWITCHGEAR",
+    "tag": "03 / POWER",
+    "detail": "RESERVE BUS",
+    "sector": "POWER"
+  }
 ]

@@ -55,32 +55,30 @@ def hazard(draw,x,y,r,kind,ink):
         draw.line([(x,y+r*.10),(x+r*.30,y+r*.30)],fill=ink,width=int(r*.06))
         draw.rectangle((x-r*.37,y+r*.28,x+r*.37,y+r*.49),fill=ink)
     elif kind=='fall':
-        draw.ellipse((x-r*.23,y-r*.45,x-r*.02,y-r*.24),fill=ink)
-        def limb(points):
-            draw.line([(x+r*u,y+r*v) for u,v in points],fill=ink,width=max(3,int(r*.10)),joint='curve')
-        limb([(-.10,-.20),(.05,.05)])
-        limb([(-.10,-.18),(-.34,.00),(-.46,-.10)])
-        limb([(-.07,-.14),(.16,-.13),(.28,-.31)])
-        limb([(.05,.05),(.26,.18),(.40,.04)])
-        limb([(.05,.05),(-.14,.19),(-.24,.08)])
-        draw.line([(x-r*.44,y+r*.46),(x-r*.05,y+r*.46),(x-r*.05,y+r*.23),(x+r*.42,y+r*.23)],fill=ink,width=int(r*.09))
+        # Section through an open service pit: continuous upper edge, two
+        # vertical walls and bottom, with a heavy downward arrow into the gap.
+        points=[(-.53,.03),(-.28,.03),(-.28,.48),(.28,.48),(.28,.03),(.53,.03)]
+        draw.line([(x+r*u,y+r*v) for u,v in points],fill=ink,
+                  width=max(3,int(r*.095)),joint='curve')
+        draw.polygon([(x-r*.065,y-r*.49),(x+r*.065,y-r*.49),
+                      (x+r*.065,y+r*.12),(x+r*.18,y+r*.12),
+                      (x,y+r*.34),(x-r*.18,y+r*.12),(x-r*.065,y+r*.12)],fill=ink)
     else:
-        # Front-facing, flailing figure: separate head, torso, two bent arms
-        # and two splayed legs. The water surface breaks beside the waist,
-        # leaving the limb silhouette unbroken, with a second wave below.
-        draw.ellipse((x-r*.115,y-r*.55,x+r*.115,y-r*.32),fill=ink)
-        def limb(points,width=.105):
-            draw.line([(x+r*u,y+r*v) for u,v in points],fill=ink,width=max(3,int(r*width)),joint='curve')
-        draw.polygon([(x-r*.105,y-r*.29),(x+r*.105,y-r*.29),(x+r*.085,y+r*.10),
-                      (x-r*.085,y+r*.10)],fill=ink)
-        limb([(-.085,-.25),(-.25,-.06),(-.32,-.28)])
-        limb([(.085,-.25),(.25,-.06),(.32,-.28)])
-        limb([(-.05,.06),(-.17,.31),(-.35,.46)])
-        limb([(.05,.06),(.17,.31),(.35,.46)])
-        # Water line at the thighs, split around the legs to keep them legible.
-        limb([(-.57,.19),(-.44,.10),(-.31,.19),(-.24,.14)],.065)
-        limb([(.24,.14),(.31,.19),(.44,.10),(.57,.19)],.065)
-        limb([(-.58,.51),(-.39,.44),(-.20,.51),(0,.44),(.20,.51),(.39,.44),(.58,.51)],.055)
+        # Drowning hazard: a submerged body, a head only just above the
+        # surface, and two raised bent arms reaching out of the water.
+        def limb(points,width=.10):
+            draw.line([(x+r*u,y+r*v) for u,v in points],fill=ink,
+                      width=max(3,int(r*width)),joint='curve')
+        draw.ellipse((x-r*.13,y-r*.36,x+r*.13,y-r*.10),fill=ink)
+        draw.polygon([(x-r*.12,y-r*.065),(x+r*.12,y-r*.065),
+                      (x+r*.20,y+r*.17),(x-r*.20,y+r*.17)],fill=ink)
+        limb([(-.14,-.015),(-.30,-.10),(-.22,-.38)])
+        limb([(.14,-.015),(.31,-.12),(.26,-.32)])
+        # Wave crests cover the rest of the figure so there are no exposed
+        # legs or a standing-in-shallow-water reading.
+        for yoff in (.16,.43):
+            limb([(-.59,yoff),(-.40,yoff-.09),(-.20,yoff),(0,yoff-.09),
+                  (.20,yoff),(.40,yoff-.09),(.59,yoff)],.075)
 
 def artwork(item):
     # Work in image pixels with a consistently scaled 420px face height.
@@ -96,14 +94,8 @@ def artwork(item):
     # Two narrow stamped rules, a header registration rail, and a restrained
     # stripe distinguish the institution without fictional company emblems.
     header = 'MERIDIAN WORKS'
-    if item.get('legacy')=='upper':
-        # The accepted upper arrow has a 0.65 m-scaled near-full height.
-        # Keep registration above its precise extent rather than behind it.
-        label(d,header,23,12,w-46,23,fg,True)
-        d.line((20,38,w-20,38),fill=fg,width=2)
-    else:
-        d.line((20,73,w-20,73),fill=fg,width=2)
-        label(d,header,23,26,w-46,30,fg,True)
+    d.line((20,73,w-20,73),fill=fg,width=2)
+    label(d,header,23,26,w-46,30,fg,True)
     if kind=='route':
         d.rectangle((22,h-78,w-22,h-23),fill='#42594a')
     elif kind=='hazard':
@@ -111,15 +103,15 @@ def artwork(item):
     else:
         d.rectangle((22,h-78,w-22,h-23),fill=BLUE if kind=='room' else '#d9d1b6')
     footer_fg = IVORY if kind in ('room','route') else INK
-    if kind=='equipment' and not item.get('legacy'):
+    if kind=='equipment' and not item.get('number'):
         d.rectangle((22,85,w-22,144),fill=INK)
         label(d,item.get('tag',item['sector']),34,99,w-68,34,IVORY,True)
         label(d,item['title'],29,177,w-58,92,INK,True)
         label(d,item['detail'],30,286,w-60,36,INK)
         label(d,item.get('footer','ISOLATE BEFORE SERVICE'),30,352,w-60,25,INK)
-    elif item.get('legacy')=='upper':
-        # The accepted VIS-26 glyph is still an engine decal in this field.
-        d.rounded_rectangle((26,42,w-26,265),radius=8,fill=SAGE,outline=INK,width=3)
+    elif item.get('compact'):
+        d.rounded_rectangle((26,95,w-26,265),radius=8,fill=SAGE,outline=INK,width=3)
+        arrow(d,(w//2,180),min(205,w-90),item['arrow'],IVORY)
         label(d,item['title'],w//2,276,w-40,55,fg,True,'center')
         label(d,item['detail'],w//2,357,w-48,21,footer_fg,False,'center')
     elif kind=='procedure':
@@ -134,12 +126,14 @@ def artwork(item):
             label(d,row,123,y+3,w-155,gap-13,fg,True)
         label(d,item['detail'],30,352,w-60,26,footer_fg)
     else:
-        glyph=item.get('legacy')=='left' or item.get('arrow') or kind=='hazard'
-        legacy=item.get('legacy')=='left'
-        left = round(w*(.36 if legacy else .31)) if glyph else 30
+        number=item.get('number')
+        glyph=bool(number or item.get('arrow') or kind=='hazard')
+        left = round(w*.31) if glyph else 30
         if glyph:
-            # Recessed/matted field for either the old world glyph or a printed arrow.
-            d.rounded_rectangle((24,80 if legacy else 90,left-18,329 if legacy else 326),radius=6,fill=('#37463c' if legacy else bg),outline=fg,width=3)
+            # A physical printed graphic, not a separately overlaid game glyph.
+            d.rounded_rectangle((24,90,left-18,326),radius=6,fill=SAGE if number else bg,outline=fg,width=3)
+            if number:
+                label(d,number,(left+6)//2,131,left-62,178,IVORY,True,'center')
             if item.get('arrow'):
                 arrow(d,((left+6)//2,208),min(left-66,155),item['arrow'],fg)
             if kind=='hazard':
