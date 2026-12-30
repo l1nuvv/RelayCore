@@ -342,6 +342,8 @@ entries = [
   { origin = [-2.5,4.72,-14], color = [0.95,0.79,0.55], radius = 6.5, intensity = 1.26, fixture_width = 1.38, fixture_offset = 0.24, calibration_dim = 0.20, dimmer = "intake_rear_holder" },
   { origin = [-4,4.8,-19.4], color = [0.76,0.85,0.87], radius = 9, intensity = 1.46, fixture_width = 1.68, fixture_offset = 0.24 },
   { origin = [-5.78,3.84,-16.6], color = [0.99,0.79,0.54], radius = 5.1, intensity = 1.18, fixture_width = 1.25, fixture_offset = 0.24, calibration_dim = 0.22 },
+  { origin = [3.03,2.57,-15.35], color = [0.72,0.83,0.84], radius = 4.3, intensity = 0.91, fixture_width = 1.36, fixture_offset = 0.245 },
+  { origin = [4.174,1.355,-13.854], color = [1,0.72,0.41], radius = 2.05, intensity = 0.67, fixture_width = 0 },
   { origin = [4.36,1.82,-11.2], color = [1,0.85,0.62], radius = 2.2, intensity = 0.76, fixture_width = 1.24, fixture_offset = 0.161, angles = [90,0,0] },
   { origin = [3.35,2.25,-11.2], color = [0.94,0.79,0.55], radius = 4.8, intensity = 0.94, fixture_width = 1.05, fixture_offset = 0.24 },
   { origin = [2.95,3.2,-19.12], color = [0.99,0.82,0.62], radius = 6.8, intensity = 1.68, fixture_width = 1.35, fixture_offset = 0.24 },
@@ -595,4 +597,21 @@ entries = [
   { origin = [-8.51,1.1,-9.39], color = [0.62,0.79,0.79], radius = 4.4, intensity = 0.83, fixture_width = 1.12, fixture_offset = 0.23 },
   { origin = [2.98,2.42,-9.45], color = [0.74,0.86,0.88], radius = 4.4, intensity = 0.82, fixture_width = 1.21, fixture_offset = 0.23 },
   { origin = [3.15,2.69,-7.45], color = [0.87,0.79,0.58], radius = 4.5, intensity = 0.74, fixture_width = 1.21, fixture_offset = 0.23 },
+]
+
+
+# Shift office. The clear aisle runs from the parked carriage to the release.
+[[solid_group]]
+boxes = [
+  { origin = [1.6,1.09,-15.484], size = [0.55,2.13,2.87], material = "Metal" },
+  { origin = [1.53,1.021,-11.224], size = [0.465,0.05,2.92], material = "Metal" },
+  { origin = [4.37,0.853,-13.47], size = [0.95,0.074,2.916], material = "Metal" },
+  { origin = [4.386,0.414,-12.334], size = [0.79,0.8,0.56], material = "Metal" },
+  { origin = [4.386,0.414,-14.61], size = [0.79,0.8,0.56], material = "Metal" },
+  { origin = [4.649,1.697,-12.045], size = [0.396,1.67,0.055], material = "Metal" },
+  { origin = [4.649,1.697,-14.929], size = [0.396,1.67,0.055], material = "Metal" },
+  { origin = [4.646,1.62,-13.486], size = [0.405,0.036,2.91], material = "Metal" },
+  { origin = [4.731,1.536,-10.018], size = [0.143,1.023,0.81], material = "Metal" },
+  { origin = [3.441,0.528,-13.651], size = [0.312,0.065,0.312], material = "Metal" },
+  { origin = [3.441,0.274,-13.651], size = [0.075,0.44,0.075], material = "Metal" },
 ]

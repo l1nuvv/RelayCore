@@ -556,6 +556,137 @@ def wall_bays(m):
             B("Latch", (x+dx, .695, -23.787), (.034, .171, .043), m["steel"])
 
 
+def shift_bureau(m):
+    # A returned key travels from the grille to the register, then to a hook.
+    # Keep the centre aisle and the line of sight to the loose service key clear.
+    steel, green, dark = m["steel"], m["green"], m["dark"]
+    paper, brass = m["ivory"], m["brass"]
+    wood = h.material("intake_phenolic", (.31, .185, .096), .49,
+                      sheet="content/graphics/prop_materials_source.png", cell=3, variation=.55)
+    h.surface_normal(wood, .55, .048)
+
+    def plate(text, x, y, z, width, height):
+        B("Legend carrier", (x, y, z), (.014, height, width), dark, .003)
+        h.bay_label(text, (x-.009, y-height*.215, z), min(height*.56, width/(len(text)*.76)), paper, "-x")
+
+    # Suspended acoustic ceiling below the travelling gear, inset service panels.
+    for row in range(8):
+        z = -9.19-row*1.16
+        for x in (1.904, 3.08, 4.256):
+            B("Acoustic panel", (x, 3.17, z), (1.162, .064, 1.145), m["wall"])
+        B("Cross tee", (3.08, 3.143, z-.58), (3.55, .051, .032), steel)
+    for x in (1.328, 2.492, 3.668, 4.832):
+        B("Ceiling runner", (x, 3.135, -13.25), (.043, .064, 9.28), green)
+    for z in (-16.21, -13.17):
+        B("Exhaust plenum", (1.908, 3.116, z), (.67, .065, .755), dark)
+        for i in range(12):
+            B("Angled louvre", (1.908, 3.076, z-.32+i*.058), (.603, .033, .028), steel)
+    B("Pendant hood", (3.03, 2.868, -15.35), (1.55, .106, .361), green)
+    for x in (2.441, 3.619):
+        R("Drop tube", (x, 2.887, -15.35), (x, 3.17, -15.35), .018, steel)
+    for i in range(9):
+        z = -9.15-i*1.027
+        B("Linoleum sheet", (3.08, .002, z), (3.536, .011, 1.022), m["paint"], .001)
+    for x in (1.55, 4.61):
+        B("Inlaid border", (x, .009, -13.25), (.064, .003, 9.18), dark, 0)
+    B("Clerk foot mat", (3.487, .016, -13.55), (.913, .023, 2.32), dark)
+    for i in range(16):
+        B("Ribbed rubber", (3.09+i*.053, .031, -13.55), (.028, .009, 2.261), m["scuff"], .002)
+
+    # Closed card archive opposite the desk, with a low pass-through counter.
+    B("Archive shell", (1.597, 1.088, -15.484), (.56, 2.156, 2.89), green, .026)
+    for bay in range(4):
+        z = -16.54+bay*.704
+        B("Archive reveal", (1.877, 1.117, z), (.028, 1.942, .676), dark)
+        for i in range(6):
+            y = .316+i*.319
+            B("File drawer", (1.898, y, z), (.037, .302, .65), m["blue"] if bay == 1 else green)
+            B("Card frame", (1.925, y+.048, z), (.016, .088, .234), steel)
+            B("File card", (1.935, y+.048, z), (.006, .068, .203), paper)
+            B("Pull", (1.953, y-.062, z), (.078, .03, .27), dark)
+        h.bay_label(str(bay+1).zfill(2), (1.883, 2.091, z), .064, paper, "+x")
+    B("Issue shelf", (1.529, 1.021, -11.224), (.475, .057, 2.937), wood)
+    for z in (-12.476, -11.209, -9.971):
+        R("Shelf brace", (1.32, .59, z), (1.717, .995, z), .024, steel)
+    for z in (-11.98, -10.46):
+        B("Handover tray", (1.523, 1.058, z), (.4, .027, .498), steel)
+        for side in (-1, 1):
+            B("Tray lip", (1.523, 1.086, z+side*.244), (.4, .057, .015), dark)
+
+    # The worktop turns along the wall to a writing bay with knee clearance.
+    B("Writing slab", (4.37, .853, -13.47), (.963, .085, 2.928), wood, .016)
+    B("Nosing", (3.884, .853, -13.47), (.03, .069, 2.93), brass)
+    for z in (-12.334, -14.61):
+        B("Desk pedestal", (4.386, .414, z), (.805, .818, .571), green)
+        for y in (.21, .457, .704):
+            B("Drawer front", (3.972, y, z), (.039, .226, .543), m["blue"])
+            B("Handle", (3.935, y, z), (.065, .031, .21), steel)
+    for z in (-12.045, -14.929):
+        B("Shelf end", (4.649, 1.697, z), (.404, 1.676, .062), green)
+    for y in (1.62, 2.078, 2.527):
+        B("Register shelf", (4.646, y, -13.486), (.413, .04, 2.924), wood)
+    for row, z0, count in ((0, -14.78, 10), (1, -14.77, 5), (1, -13.53, 6)):
+        for i in range(count):
+            z = z0+.119*i
+            height = .344+.018*(i%3)
+            y = 1.64+row*.458
+            B("Cloth ledger", (4.641, y+height/2, z), (.331, height, .109),
+              (green, m["blue"], wood, dark)[(i//3+row)%4])
+            B("Ledger spine", (4.471, y+.225, z), (.012, .101, .081), paper)
+            R("Binder ring", (4.469, y+.073, z), (4.454, y+.073, z), .019, steel, 16)
+    for i in range(4):
+        y = 1.667+i*.079
+        B("In tray", (4.646, y, -12.625), (.396, .024, .891), dark)
+        B("Unfiled returns", (4.606, y+.028, -12.625+.029*i), (.339, .034, .676), paper)
+    # A swivel stool pulled back from an unfinished ruled spread.
+    for y, top, r, finish in ((.03,.075,.281,dark),(.075,.105,.193,steel),(.105,.413,.055,green),
+                               (.413,.493,.034,steel),(.493,.554,.251,wood),(.554,.588,.227,m["primer"])):
+        R("Stool", (3.441,y,-13.651), (3.441,top,-13.651), r, finish, 36)
+    lead("Foot ring", [(3.441+.212*cos(i*pi/20), .224, -13.651+.212*sin(i*pi/20))
+                       for i in range(41)], .014, steel)
+    for i in range(3):
+        R("Ring spoke", (3.441,.223,-13.651), (3.441+.212*cos(i*2*pi/3),.223,-13.651+.212*sin(i*2*pi/3)), .012, steel)
+    B("Open log cover", (4.204,.907,-13.529), (.435,.022,.644), dark)
+    for z in (-13.683,-13.375):
+        B("Bound pages", (4.206,.929,z), (.406,.026,.297), paper)
+        for i in range(12):
+            B("Ruled line", (4.039+i*.03,.943,z), (.002,.001,.269), m["blue"], 0)
+        for i in range(5):
+            B("Ink entry", (4.169+i*.03,.944,z+.041), (.005,.001,.072+.022*sin(i)), dark, 0)
+    R("Fountain pen", (4.095,.954,-13.761), (4.23,.954,-13.652), .009, dark)
+    R("Pen cap", (4.095,.954,-13.761), (4.139,.954,-13.725), .011, brass)
+    # Articulated pool of light over the working copy.
+    R("Lamp base", (4.52,.895,-14.128), (4.52,.944,-14.128), .122, green)
+    for dx in (-.024,.024):
+        R("Lower arm", (4.52+dx,.935,-14.128), (4.49+dx,1.385,-14.277), .014, steel)
+        R("Upper arm", (4.49+dx,1.385,-14.277), (4.174+dx,1.542,-13.854), .014, steel)
+    R("Pivot", (4.417,1.385,-14.277), (4.565,1.385,-14.277), .041, dark)
+    for y,r in ((1.51,.069),(1.476,.105),(1.435,.141)):
+        R("Lamp shade", (4.174,y,-13.854), (4.174,y+.042,-13.854), r, green)
+    R("Opal glass", (4.174,1.411,-13.854), (4.174,1.435,-13.854), .112, paper)
+    # Key control: the vacant pump hook repeats the number on the desk tray.
+    B("Hook board", (4.731,1.536,-10.018), (.154,1.033,.823), green)
+    plate("SERVICE KEYS",4.641,1.949,-10.018,.744,.117)
+    for i in range(3):
+        z = -10.276+.252*i
+        plate(("01","02","03")[i],4.641,1.781,z,.172,.099)
+        R("Brass hook", (4.661,1.683,z), (4.55,1.683,z), .013, brass)
+        if i == 1:
+            continue
+        lead("Split ring", [(4.568,1.636+.055*sin(j*pi/12),z+.051*cos(j*pi/12)) for j in range(25)],.006,steel)
+        B("Service tag", (4.576,1.53,z), (.014,.118,.087), wood)
+        R("Hanging key", (4.552,1.589,z), (4.552,1.343,z), .012, brass)
+        B("Key bit", (4.552,1.366,z+.016), (.029,.044,.04), brass)
+    for z in (-11.444,-10.956):
+        B("Key tray lip", (3.902,.947,z), (.598,.04,.017), brass)
+    B("Key tray back", (4.19,.947,-11.2), (.027,.04,.502), brass)
+    plate("02  /  PUMPS",3.189,.815,-11.2,.451,.089)
+    B("Stamp foot", (3.96,.955,-10.701), (.146,.054,.12), dark)
+    R("Stamp handle", (3.96,.967,-10.701), (3.96,1.071,-10.701), .023, wood)
+    R("Grip", (3.96,1.061,-10.701), (3.96,1.103,-10.701), .043, wood)
+    B("Ink pad", (4.18,.952,-10.701), (.183,.048,.133), m["red"])
+
+
 def receiving_shop(m, level):
     m["green"] = h.material("intake_machine_enamel", (.235, .34, .31), .48, .12,
                             sheet="content/graphics/prop_materials_source.png", cell=0, variation=.58)
@@ -566,6 +697,7 @@ def receiving_shop(m, level):
     m["brass"] = h.material("intake_bushed_brass", (.47, .283, .087), .39, .78)
     for key, metres, strength in (("green", .75, .082), ("floor", 2.4, .25), ("tread", .48, .19)):
         h.surface_normal(m[key], metres, strength)
+    shift_bureau(m)
     arrival_bay(m)
     repair_gallery(m)
     office_hardware(m)

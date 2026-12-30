@@ -899,6 +899,9 @@ int main(int argc, char** argv)
                 View{"foundation_intake", "intake-sump.bmp", {-8.5F, -.78F, -11.56F}, {-8.28F, -1.F, -16.78F}},
                 View{"foundation_intake", "intake-return.bmp", {-8.5F, 1.62F, -21.65F}, {-8.6F, -.56F, -14}},
                 View{"foundation_intake", "intake-grille.bmp", {-.33F, 1.62F, -10.3F}, {1.2F, 1.54F, -11.29F}},
+                View{"foundation_intake", "office-arrival.bmp", {2.75F, 1.62F, -17.45F}, {3.31F, 1.32F, -12.1F}},
+                View{"foundation_intake", "office-register.bmp", {2.16F, 1.62F, -12.34F}, {4.48F, 1.43F, -11.38F}},
+                View{"foundation_intake", "office-work.bmp", {2.38F, 1.62F, -14.98F}, {4.25F, 1.22F, -13.55F}},
                 View{"foundation_intake", "intake-shutter.bmp", {3.15F, 1.62F, -12.55F}, {3.1F, 1.61F, -8.4F}},
                 View{"foundation_intake", "intake-shutter-open.bmp", {3.15F, 1.62F, -12.55F}, {3.1F, 1.61F, -8.4F}},
                 View{"foundation_intake", "intake-track.bmp", {2.57F, 1.62F, -21.93F}, {2.45F, 1.48F, -18.2F}},
@@ -1608,6 +1611,11 @@ int main(int argc, char** argv)
             std::size_t captured_views = 0;
             for (const auto& view : views)
             {
+                if (intake_views && argc == 3 && std::string_view{argv[2]} == "--office-only"
+                    && !view.image.starts_with("office-") && !view.image.starts_with("intake-shutter")
+                    && view.image != "intake-grille.bmp" && view.image != "foundation-key.bmp"
+                    && view.image != "foundation-focused.bmp" && view.image != "foundation-collected.bmp")
+                    continue;
                 if (intake_views && argc == 3 && std::string_view{argv[2]} == "--arrival-only"
                     && view.image != "intake-arrival.bmp")
                     continue;
