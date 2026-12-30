@@ -364,6 +364,7 @@ namespace RelayGame
     static constexpr std::uint64_t pump_with_campaign = 14381289495629835265ULL;
     static constexpr std::uint64_t pump_with_gallery = 185008214727115226ULL;
     static constexpr std::uint64_t pump_with_priming = 1474642022333991540ULL;
+    static constexpr std::uint64_t pump_with_screen = 3996587296208963089ULL;
 
     // Exact pairs only. A subsequent edit to either layout must be reviewed separately.
     static constexpr struct {
@@ -384,6 +385,10 @@ namespace RelayGame
         {pump_before_campaign, pump_with_priming},
         {pump_with_campaign, pump_with_priming},
         {pump_with_gallery, pump_with_priming},
+        {pump_before_campaign, pump_with_screen},
+        {pump_with_campaign, pump_with_screen},
+        {pump_with_gallery, pump_with_screen},
+        {pump_with_priming, pump_with_screen},
         {17864894255063530332ULL, 16514163584248020625ULL}, // Relay
         {6779909512412172717ULL, 6164626893101828113ULL},   // Transfer
         {17421471189822303845ULL, 7444029618031370344ULL},  // Cooling
@@ -455,16 +460,34 @@ namespace RelayGame
     ) -> std::optional<RuntimeLevelSnapshot>
     {
         const bool from_gallery = save.level_fingerprint == pump_with_gallery;
-        if ((!from_gallery && save.level_fingerprint != pump_before_campaign
+        const bool from_priming = save.level_fingerprint == pump_with_priming;
+        const auto current = fingerprint_level(level);
+        const bool to_screen = current == pump_with_screen;
+        if ((!from_gallery && !from_priming && save.level_fingerprint != pump_before_campaign
              && save.level_fingerprint != pump_with_campaign)
-            || fingerprint_level(level) != pump_with_priming)
+            || (current != pump_with_priming && !to_screen) || (from_priming && !to_screen))
             return std::nullopt;
 
         const auto incompatible = [] {
             return std::runtime_error("Сохранение насосной не соответствует прежним органам управления.");
         };
         const auto& world = save.world;
-        if (doors.size() != 2 || usables.size() != 11 || world.doors.size() != 1 || world.usables.size() != 2)
+        if (doors.size() != (to_screen ? 3U : 2U) || usables.size() != (to_screen ? 12U : 11U))
+            throw incompatible();
+        if (from_priming)
+        {
+            RuntimeObjectRegistry previous;
+            previous.build(level, doors.first(2), {}, usables.first(11));
+            if (world.registry_signature != previous.signature() || world.doors.size() != 2
+                || world.usables.size() != 11)
+                throw incompatible();
+            auto updated = world;
+            updated.registry_signature = registry.signature();
+            updated.doors.push_back({registry.find_door(2)->id, 0.F, RelayCore::gameplay::DoorState::Closed});
+            updated.usables.push_back({registry.find_usable(11)->id, false, false});
+            return updated;
+        }
+        if (world.doors.size() != 1 || world.usables.size() != 2)
             throw incompatible();
 
         auto predecessor = level;
@@ -497,6 +520,8 @@ namespace RelayGame
         updated.doors.push_back(
             {registry.find_door(1)->id, running ? 1.F : 0.F, running ? DoorState::Open : DoorState::Closed}
         );
+        if (to_screen)
+            updated.doors.push_back({registry.find_door(2)->id, 0.F, DoorState::Closed});
         for (std::size_t i = 2; i < usables.size(); ++i)
             updated.usables.push_back({registry.find_usable(i)->id, false, false});
         if (running)

@@ -580,3 +580,91 @@ TEST_CASE("pump shelter blocks turret fire while the rover retains a clear appro
         ));
     CHECK(enemies[0].state.mode == RelayGame::EnemyMode::Windup);
 }
+
+TEST_CASE("upper landing screen protects the pump approach and survives Continue")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const RelayCore::core::EngineConfig config;
+    auto session =
+        RelayGame::LevelSessionBuilder{config.gameplay}.build(RelayCore::core::asset_path("levels/foundation_pump.toml"));
+    auto runtime = RelayGame::GameWorldRuntime{};
+    runtime.load_level_session(config, session);
+    const auto index = [&](std::string_view name) {
+        const auto found = std::ranges::find(session.usables, name, &RelayCore::gameplay::RuntimeUsable::name);
+        REQUIRE(found != session.usables.end());
+        return static_cast<std::size_t>(found - session.usables.begin());
+    };
+    const auto panel = index("pump_screen_control");
+    CAPTURE(panel);
+    CAPTURE(session.usables.size());
+    REQUIRE(panel == session.usables.size() - 1);
+    REQUIRE(session.usables[panel].single_use);
+    const auto shield = [&]() -> const RelayCore::gameplay::RuntimeDoor& {
+        auto found = std::ranges::find(session.doors, "pump_screen", &RelayCore::gameplay::RuntimeDoor::name);
+        REQUIRE(found != session.doors.end());
+        return *found;
+    };
+    std::vector<RelayCore::physics::WorldCollider> dynamic;
+    auto world = [&] {
+        RelayCore::gameplay::collect_blocking_doors(session.doors, dynamic);
+        return RelayCore::physics::WorldQuery{session.world_colliders, dynamic};
+    };
+    const glm::vec3 player{-1.5F, 1.65F, 1.5F};
+    const auto turret = session.combat.turrets.front().origin;
+    const auto ray = turret - player;
+    CHECK_FALSE(world().raycast(player, glm::normalize(ray), glm::length(ray)));
+    const glm::vec3 landing{6.62F, 2.21F, 3.55F};
+    CHECK(RelayCore::physics::probe_ground(world(), landing, {}));
+    const auto eye = landing + glm::vec3{0, 1.65F, 0};
+    const auto focus = RelayCore::gameplay::find_focused_usable(
+        eye, glm::normalize(session.usables[panel].origin-eye), session.usables, 2.25F, .75F, world()
+    );
+    CHECK(focus.usable_index == static_cast<int>(panel));
+    std::vector<std::string> inventory, activated, signaled;
+    REQUIRE(RelayGame::apply_usable_interaction(
+        session.usables[panel], session.doors, session.usables, inventory, activated, signaled
+    ).primary_applied);
+    for (int i=0; i<300; ++i)
+        RelayCore::gameplay::update_doors(1.F/120, RelayCore::physics::make_player_aabb(landing, .3F, 1.8F), session.doors);
+    CHECK(shield().open_fraction == 1.F);
+    CHECK(world().raycast(player, glm::normalize(ray), glm::length(ray)).has_value());
+    // West lane remains wide enough for a standing player around the lowered screen.
+    const auto feet = RelayCore::physics::move_and_collide(
+        world(), {-1.45F,.01F,3.10F}, {0,0,2}, .4F, {}, true
+    ).position;
+    CHECK(feet.z > 3.65F);
+
+    auto previous = runtime.capture_saved_game(0, false);
+    RelayGame::RuntimeObjectRegistry old;
+    old.build(session.level, std::span{session.doors}.first(2), {}, std::span{session.usables}.first(11));
+    previous.level_fingerprint = 1474642022333991540ULL;
+    previous.world.registry_signature = old.signature();
+    previous.world.doors.resize(2);
+    previous.world.usables.resize(11);
+    previous.world.inventory_item_ids = {"service_key"};
+    previous.world.activated_target_ids = {"pump_i_inlet", "pump_i_primed"};
+    REQUIRE_NOTHROW(runtime.restore_saved_game(previous));
+    const auto bridged = runtime.capture_saved_game(0, false);
+    CHECK(bridged.world.inventory_item_ids == previous.world.inventory_item_ids);
+    CHECK(bridged.world.activated_target_ids == previous.world.activated_target_ids);
+    CHECK(bridged.world.doors.back().open_fraction == 0.F);
+    const auto screen_use = runtime.debug_apply_usable_interaction(panel);
+    REQUIRE(screen_use.primary_applied);
+    REQUIRE(screen_use.source_consumed);
+    auto saved = runtime.capture_saved_game(0, false);
+    saved.world.doors.back().open_fraction = .43F;
+    saved.world.doors.back().state = RelayCore::gameplay::DoorState::Opening;
+    auto file = temp.path() / "pump-screen.toml";
+    RelayGame::write_saved_game(file, saved);
+    RelayGame::GameWorldRuntime continued;
+    continued.load_level_session(config, session);
+    REQUIRE_NOTHROW(continued.restore_saved_game(RelayGame::load_saved_game(file)));
+    const auto resumed = continued.capture_saved_game(0, false);
+    CHECK(resumed.world.doors.back().open_fraction == doctest::Approx(.43F));
+    const auto screen_id = session.runtime_registry.find_usable(panel)->id;
+    const auto restored_panel = std::ranges::find(resumed.world.usables, screen_id, &RelayGame::RuntimeUsableSnapshot::runtime_id);
+    REQUIRE(restored_panel != resumed.world.usables.end());
+    CHECK(restored_panel->consumed);
+    CHECK(resumed.world.inventory_item_ids == previous.world.inventory_item_ids);
+}
