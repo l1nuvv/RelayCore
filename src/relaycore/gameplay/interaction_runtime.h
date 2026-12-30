@@ -251,8 +251,16 @@ namespace RelayCore::gameplay
         InteractionEvent& last_event
     ) -> std::uint32_t;
 
+    // A prepared physical controller can drive an authored door to a position for this tick.
+    // The normal directional and actor-sweep safety policy remains in update_doors.
+    struct DoorDriveOverride {
+        int entity = -1;
+        float fraction = 0;
+    };
+
     [[nodiscard]] auto update_doors(float dt, std::vector<RuntimeDoor>& doors) -> std::uint32_t;
 
-    [[nodiscard]] auto update_doors(float dt, const physics::Aabb& actor_bounds, std::vector<RuntimeDoor>& doors)
+    [[nodiscard]] auto update_doors(float dt, const physics::Aabb& actor_bounds, std::vector<RuntimeDoor>& doors,
+        std::span<const DoorDriveOverride> overrides = {})
         -> std::uint32_t;
 } // namespace RelayCore::gameplay

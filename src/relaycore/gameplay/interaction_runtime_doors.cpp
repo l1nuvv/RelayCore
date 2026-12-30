@@ -3,6 +3,7 @@
 #include "relaycore/gameplay/interaction_runtime_detail.h"
 #include "relaycore/world/blockout_level.h"
 
+#include <algorithm>
 #include <cmath>
 #include <glm/common.hpp>
 #include <numbers>
@@ -250,7 +251,8 @@ namespace RelayCore::gameplay
         return update_doors(dt, empty_actor_bounds, doors);
     }
 
-    auto update_doors(const float dt, const physics::Aabb& actor_bounds, std::vector<RuntimeDoor>& doors)
+    auto update_doors(const float dt, const physics::Aabb& actor_bounds, std::vector<RuntimeDoor>& doors,
+        std::span<const DoorDriveOverride> overrides)
         -> std::uint32_t
     {
         RELAYCORE_PROFILE_ZONE_N("gameplay::update_doors");
@@ -258,6 +260,7 @@ namespace RelayCore::gameplay
 
         for (RuntimeDoor& door : doors)
         {
+            const auto drive = std::ranges::find(overrides,door.authored_entity_index,&DoorDriveOverride::entity);
             if (door.moving_platform && (door.state == DoorState::Opening || door.state == DoorState::Closing))
             {
                 // A rider's feet touch the deck without overlapping its current collider.
@@ -280,7 +283,9 @@ namespace RelayCore::gameplay
                 const double phase = std::acos(1.0 - 2.0 * position) / pi;
                 const double step = static_cast<double>(door.move_speed) * dt;
                 const double next = glm::clamp(phase + (door.state == DoorState::Opening ? step : -step), 0.0, 1.0);
-                door.open_fraction = static_cast<float>(0.5 * (1.0 - std::cos(next * pi)));
+                door.open_fraction = drive == overrides.end() ? static_cast<float>(0.5 * (1.0 - std::cos(next * pi))) :
+                    door.state == DoorState::Opening ? std::clamp(drive->fraction,door.open_fraction,1.F) :
+                                                       std::clamp(drive->fraction,0.F,door.open_fraction);
                 if (door.state == DoorState::Opening && door.open_fraction == 1.0F)
                     door.state = DoorState::Open;
                 else if (door.state == DoorState::Closing && door.open_fraction == 0.0F)
@@ -295,7 +300,9 @@ namespace RelayCore::gameplay
                     break;
 
                 case DoorState::Opening:
-                    door.open_fraction = glm::clamp(door.open_fraction + (door.move_speed * dt), 0.0F, 1.0F);
+                    door.open_fraction = drive == overrides.end()
+                        ? glm::clamp(door.open_fraction + (door.move_speed * dt), 0.0F, 1.0F)
+                        : std::clamp(drive->fraction, door.open_fraction, 1.F);
                     ++active_doors;
                     if (door.open_fraction >= 0.999F)
                     {
@@ -311,7 +318,9 @@ namespace RelayCore::gameplay
                 case DoorState::Closing:
                 {
                     const float before_close = door.open_fraction;
-                    door.open_fraction = glm::clamp(door.open_fraction - (door.move_speed * dt), 0.0F, 1.0F);
+                    door.open_fraction = drive == overrides.end()
+                        ? glm::clamp(door.open_fraction - (door.move_speed * dt), 0.0F, 1.0F)
+                        : std::clamp(drive->fraction, 0.F, door.open_fraction);
                     ++active_doors;
                     if (!door.moving_platform && door_overlaps_actor(door, actor_bounds))
                     {

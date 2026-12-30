@@ -1,6 +1,8 @@
 #pragma once
 
 #include "relaycore/world/blockout_level.h"
+#include "relaygame/world_hydraulics.h"
+#include <optional>
 
 #include <array>
 #include <span>
@@ -65,6 +67,7 @@ namespace RelayGame
         float water_travel = 0;
         float water_bottom = 0;
         std::vector<int> water_transfer_drives{};
+        std::optional<WaterHydraulics> hydraulic{};
     };
 
     struct ProjectionStripPose {

@@ -759,7 +759,7 @@ panel_style = "breaker"
 use_radius = 1.5
 label = "I · ближний бассейн"
 action = "activate_target"
-chain_targets = ["settling_drain", "settling_drain_west", "settling_drain_east", "settling_west_lower_gate", "settling_west_upper_gate", "settling_choose_east"]
+chain_targets = ["settling_drain", "settling_drain_west", "settling_drain_east", "settling_west_lower_gate", "settling_west_upper_gate", "settling_choose_east", "settling_valve_west"]
 signal_action = "lock"
 single_use = true
 locked_message = "Поплавковая тяга блокирует второй отвод: первый бассейн уже выбран."
@@ -777,7 +777,7 @@ panel_style = "breaker"
 use_radius = 1.5
 label = "II · дальний бассейн"
 action = "activate_target"
-chain_targets = ["settling_drain", "settling_drain_west", "settling_drain_east", "settling_east_lower_gate", "settling_east_upper_gate", "settling_choose_west"]
+chain_targets = ["settling_drain", "settling_drain_west", "settling_drain_east", "settling_east_lower_gate", "settling_east_upper_gate", "settling_choose_west", "settling_valve_east"]
 signal_action = "lock"
 single_use = true
 locked_message = "Поплавковая тяга блокирует второй отвод: первый бассейн уже выбран."
@@ -884,6 +884,12 @@ depth = 13.46
 travel = -1.94739479
 bottom = -3.60
 transfer_drives = ["settling_fill_west", "settling_fill_east"]
+transfer_valves = ["settling_valve_west", "settling_valve_east"]
+pump_head = 4.5
+discharge_coefficient = 0.68
+hydraulic_time_scale = 34.0
+water_ceiling = -0.10
+access_release_speed = 0.55
 
 [[entity]]
 classname = "world_effect"
@@ -914,3 +920,33 @@ maxs = [14.95,6.0,24.82]
 resolution = 64
 samples = 128
 product = "lighting/foundation_settling.rcreflection"
+
+
+# Powered transfer sluice, independent of the dry player access shutter.
+[[entity]]
+classname = "gameplay_entity"
+kind = "door"
+targetname = "settling_valve_west"
+origin = [-7.12,-3.5,10.4]
+size = [0.12,0.80,1.05]
+move_offset = [0,0.82,0]
+move_speed = 1.4
+activation_policy = "open_only"
+blocks_when_closed = false
+moving_platform = false
+automatic_use = false
+
+
+# Powered transfer sluice, independent of the dry player access shutter.
+[[entity]]
+classname = "gameplay_entity"
+kind = "door"
+targetname = "settling_valve_east"
+origin = [7.12,-3.5,10.4]
+size = [0.12,0.80,1.05]
+move_offset = [0,0.82,0]
+move_speed = 1.4
+activation_policy = "open_only"
+blocks_when_closed = false
+moving_platform = false
+automatic_use = false

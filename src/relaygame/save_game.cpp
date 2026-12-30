@@ -369,6 +369,7 @@ namespace RelayGame
     static constexpr std::uint64_t settling_before_water = 6945934273387386628ULL;
     static constexpr std::uint64_t settling_with_water = 11323314834061785801ULL;
     static constexpr std::uint64_t settling_water_optics = 12516059229507796529ULL;
+    static constexpr std::uint64_t settling_hydraulic = 498376565409360375ULL;
 
     // Exact pairs only. A subsequent edit to either layout must be reviewed separately.
     static constexpr struct {
@@ -416,6 +417,8 @@ namespace RelayGame
         if (current == expected
             || (current == settling_with_water && expected == settling_before_water)
             || (current == settling_water_optics && (expected == settling_before_water || expected == settling_with_water))
+            || (current == settling_hydraulic && (expected == settling_before_water || expected == settling_with_water
+                                                    || expected == settling_water_optics))
             || (current == pump_with_settling_exit && expected == pump_with_screen)
             || (current == containment_after_encounter_pass && expected == containment_before_encounter_pass)
             || (current == containment_with_service_entrance
@@ -540,6 +543,57 @@ namespace RelayGame
             for (const char* target :
                  {"pump_i_inlet", "pump_i_primed", "pump_i_started", "pump_ii_primed", "pump_ii_started"})
                 updated.activated_target_ids.emplace_back(target);
+        }
+        return updated;
+    }
+
+    auto remap_settling_hydraulic(
+        const RelayCore::BlockoutLevel& level, const RuntimeObjectRegistry& registry,
+        std::span<const RelayCore::gameplay::RuntimeDoor> doors,
+        std::span<const RelayCore::gameplay::RuntimeUsable> usables, const SavedGame& save
+    ) -> std::optional<RuntimeLevelSnapshot>
+    {
+        if (fingerprint_level(level) != settling_hydraulic
+            || (save.level_fingerprint != settling_before_water && save.level_fingerprint != settling_with_water
+                && save.level_fingerprint != settling_water_optics))
+            return std::nullopt;
+        const auto incompatible = [] {
+            return std::runtime_error("Сохранение отстойника не соответствует прежним приводам.");
+        };
+        if (doors.size() < 2 || doors[doors.size()-2].name != "settling_valve_west"
+            || doors.back().name != "settling_valve_east")
+            throw incompatible();
+        RuntimeObjectRegistry previous;
+        previous.build(level,doors.first(doors.size()-2),{},usables);
+        const auto& world = save.world;
+        if (previous.signature() != world.registry_signature || world.doors.size() != doors.size()-2
+            || world.usables.size() != usables.size())
+            throw incompatible();
+        auto updated = world;
+        updated.registry_signature = registry.signature();
+        using RelayCore::gameplay::DoorState;
+        int selected = 0;
+        for (std::size_t i=0;i<2;++i)
+        {
+            const auto name = i==0 ? "settling_fill_west" : "settling_fill_east";
+            const auto drive = std::ranges::find(doors,name,&RelayCore::gameplay::RuntimeDoor::name);
+            if (drive == doors.end())
+                throw incompatible();
+            const auto* handle = previous.find_door(static_cast<std::size_t>(drive-doors.begin()));
+            if (!handle)
+                throw incompatible();
+            const auto saved = std::ranges::find(world.doors,handle->id,&RuntimeDoorSnapshot::runtime_id);
+            if (saved == world.doors.end())
+                throw incompatible();
+            const bool active = saved->state == DoorState::Opening || saved->state == DoorState::Open;
+            if (active && ++selected > 1)
+                throw incompatible();
+            // The old save owns receiver displacement; the added sluice starts open for a running
+            // transfer so Continue never discards the water already transferred.
+            updated.doors.push_back({
+                registry.find_door(doors.size()-2+i)->id,
+                active ? 1.F : 0.F, active ? DoorState::Open : DoorState::Closed
+            });
         }
         return updated;
     }

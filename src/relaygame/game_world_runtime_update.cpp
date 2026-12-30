@@ -168,7 +168,7 @@ namespace RelayGame
     {
         RELAYCORE_PROFILE_FUNCTION();
         interaction_state_.active_doors =
-            RelayCore::gameplay::update_doors(sim_delta_seconds, player_controller_.player_bounds(), doors_);
+            update_hydraulic_doors(sim_delta_seconds, player_controller_.player_bounds(), environment_, doors_);
     }
 
     void GameWorldRuntime::finalize_frame_update(RelayCore::EngineServices& services, const float delta_seconds)

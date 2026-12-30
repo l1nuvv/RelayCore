@@ -84,7 +84,8 @@ add_library(relaygame_scene_data STATIC
     world_scene_data.cpp
     world_irradiance.cpp
     static_props.cpp
-    world_environment.cpp)
+    world_environment.cpp
+    world_hydraulics.cpp)
 add_library(RelayGame::scene_data ALIAS relaygame_scene_data)
 target_include_directories(relaygame_scene_data PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_compile_features(relaygame_scene_data PUBLIC cxx_std_20)
