@@ -198,6 +198,13 @@ namespace RelayGame
                         "Hydraulic receiver needs a dry starting basin and a vertically opening sluice"
                     );
                 const auto extent = valve->closed_bounds.maxs - valve->closed_bounds.mins;
+                const auto center = (valve->closed_bounds.mins + valve->closed_bounds.maxs) * .5F;
+                const auto inward = receiver->origin - center;
+                receiver->water_inlet = WaterInlet{
+                    {center.x, center.z},
+                    extent.x < extent.z ? glm::vec2{inward.x < 0 ? -1.F : 1.F, 0.F}
+                                        : glm::vec2{0.F, inward.z < 0 ? -1.F : 1.F}
+                };
                 const double area = std::min(extent.y, valve->open_offset.y) * std::max(extent.x, extent.z);
                 WaterTransferReceiver destination{
                     .drive = drive,

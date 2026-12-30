@@ -21,6 +21,19 @@ float3 water_normal(float2 p, float time, float agitation)
     return normalize(float3(-slope.x,1,-slope.y));
 }
 
+float inlet_froth(float2 inletUV, float time)
+{
+    float downstream = inletUV.x;
+    float spread = .32 + .28*max(downstream,0);
+    float envelope = smoothstep(-.10,.25,downstream)*(1-smoothstep(1.4,3.8,downstream))
+                     *(1-smoothstep(spread*.24,spread,abs(inletUV.y)));
+    float footprint = max(length(ddx(inletUV)),length(ddy(inletUV)));
+    float resolved = 1-smoothstep(.06,.20,footprint);
+    float brokenCrests = sin(14*downstream-8*time+2*sin(7*inletUV.y-4*downstream))
+                       * sin(11*inletUV.y+4*downstream-3*time);
+    return envelope * lerp(.18,smoothstep(.18,.81,brokenCrests),resolved);
+}
+
 float3 water_room_reflection(float3 position, float3 direction, float roughness)
 {
     if (reflectionData.mins.w != 0 && all(position >= reflectionData.mins.xyz)
@@ -203,6 +216,9 @@ float4 water_radiance(Varying input)
     float3 scatterColor = float3(.055,.064,.043)*max(incident,.12);
     float3 scatter = scatterColor*(1-transmission);
     float3 reflectedTerm = max(reflectedLight,0)*fresnel + direct;
+    float froth = above && input.color.r > .5 && agitation > 0
+                ? .65*agitation*inlet_froth(input.uv,frame.viewportTimeDebug.z) : 0;
+    float3 frothRadiance = float3(.53,.57,.51)*max(incident,.12);
     if (sampled)
     {
         float3 transmitted = background*transmission+scatter;
@@ -214,10 +230,11 @@ float4 water_radiance(Varying input)
                                        scatterColor*(1-refractedTransmission);
             transmitted = lerp(transmitted,refractedRadiance,refractionConfidence);
         }
-        return float4(reflectedTerm+(1-fresnel)*transmitted,1);
+        return float4(lerp(reflectedTerm+(1-fresnel)*transmitted,frothRadiance,froth),1);
     }
     float transmittance = dot(transmission,float3(.2126,.7152,.0722));
     float opacity = saturate(1-(1-fresnel)*transmittance);
     float3 premultiplied = reflectedTerm + (1-fresnel)*scatter;
-    return float4(premultiplied/max(opacity,.0001),opacity);
+    float alpha = lerp(opacity,1,froth);
+    return float4(lerp(premultiplied,frothRadiance,froth)/max(alpha,.0001),alpha);
 }

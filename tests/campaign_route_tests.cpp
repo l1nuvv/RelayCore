@@ -677,6 +677,16 @@ TEST_CASE("hydraulic discharge is bounded and conservative at three tick rates")
                     });
                 });
                 REQUIRE(receiver != transfer.receivers.end());
+                const auto receiving_effect = std::ranges::find_if(session.environment, [&](const auto& effect) {
+                    return effect.kind == RelayGame::EnvironmentKind::WaterSurface
+                           && effect.door_entity == receiver->drive;
+                });
+                REQUIRE(receiving_effect != session.environment.end());
+                REQUIRE(receiving_effect->water_inlet.has_value());
+                const auto& inlet = *receiving_effect->water_inlet;
+                CHECK(inlet.direction == glm::vec2{side == std::string_view{"west"} ? -1.F : 1.F, 0.F});
+                CHECK(inlet.position.y == doctest::Approx(10.4F));
+                CHECK_FALSE(source->water_inlet.has_value());
                 const auto actor = RelayCore::physics::make_player_aabb({0, .01F, 5.55F}, .3F, 1.8F);
                 const auto active = std::ranges::find(
                     session.doors,

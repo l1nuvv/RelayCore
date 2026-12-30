@@ -4,6 +4,7 @@
 #include "relaygame/world_hydraulics.h"
 
 #include <array>
+#include <glm/vec2.hpp>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -38,6 +39,11 @@ namespace RelayGame
         WaterSurface
     };
 
+    struct WaterInlet {
+        glm::vec2 position{};
+        glm::vec2 direction{};
+    };
+
     struct EnvironmentEffect {
         EnvironmentKind kind = EnvironmentKind::Fan;
         glm::vec3 origin{};
@@ -67,6 +73,7 @@ namespace RelayGame
         float water_travel = 0;
         float water_bottom = 0;
         float water_agitation = 0;
+        std::optional<WaterInlet> water_inlet{};
         std::vector<int> water_transfer_drives{};
         std::optional<WaterHydraulics> hydraulic{};
     };

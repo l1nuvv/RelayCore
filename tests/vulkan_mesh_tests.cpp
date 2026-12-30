@@ -3698,11 +3698,53 @@ namespace
         const auto flowing = renderer.render_image(items, camera, width, height);
         save(still, captures / "settling-calm-vk.bmp");
         save(flowing, captures / "settling-flowing-vk.bmp");
-        std::size_t changed = 0;
-        for (std::size_t i = 0; i < flowing.pixels.size(); i += 4)
-            changed += std::abs(int(flowing.pixels[i + 1]) - int(still.pixels[i + 1])) > 3;
+        const auto changed_green_pixels = [](const auto& before, const auto& after) {
+            std::size_t count = 0;
+            for (std::size_t i = 0; i < before.pixels.size(); i += 4)
+                count += std::abs(int(before.pixels[i + 1]) - int(after.pixels[i + 1])) > 3;
+            return count;
+        };
+        const auto changed = changed_green_pixels(still, flowing);
         std::cout << "settling_water_changed_pixels=" << changed << '\n';
         require(changed > 200, "Delivered flow did not visibly change the water under the same light and camera");
+
+        camera.set_position({-9.F, 1.65F, 5.92F});
+        camera.set_target({-8.7F, -2.F, 10.7F});
+        scene.prepare_render_queue(
+            camera,
+            1.F,
+            session.doors,
+            {},
+            session.usables,
+            -1,
+            {},
+            false,
+            activated,
+            {},
+            session.environment
+        );
+        renderer.set_local_lights(scene.local_lights());
+        const auto receiving_view = scene.render_items();
+        auto no_inlet = std::vector<RenderItem>{receiving_view.begin(), receiving_view.end()};
+        StaticColorMesh no_inlet_surface;
+        const auto is_inlet = [](const auto& item) {
+            return item.requires_scene_source && item.mesh->cpu_data()->vertices.front().color.r > .5F;
+        };
+        require(std::ranges::count_if(no_inlet, is_inlet) == 1, "Only the receiving basin should expose an inlet");
+        const auto receiver = std::ranges::find_if(no_inlet, is_inlet);
+        require(receiver->model_matrix[3].x < 0.F, "West transfer should show the western inlet");
+        auto still_surface = *receiver->mesh->cpu_data();
+        for (auto& vertex : still_surface.vertices)
+            vertex.color.r = 0.F;
+        no_inlet_surface.initialize(std::move(still_surface));
+        receiver->mesh = &no_inlet_surface;
+        const auto ripples = renderer.render_image(no_inlet, camera, width, height);
+        const auto wake = renderer.render_image(receiving_view, camera, width, height);
+        save(ripples, captures / "settling-receiver-ripples-vk.bmp");
+        save(wake, captures / "settling-receiver-wake-vk.bmp");
+        const auto wake_pixels = changed_green_pixels(ripples, wake);
+        std::cout << "settling_inlet_changed_pixels=" << wake_pixels << '\n';
+        require(wake_pixels > 40 && wake_pixels < width * height / 8, "Inlet wake should be visible and localized");
     }
 
     void check_world(

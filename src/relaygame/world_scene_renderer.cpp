@@ -184,9 +184,9 @@ namespace RelayGame
               &dust_mesh_,
               &casing_mesh_})
             add_mesh(*mesh);
-        if (water_surface_.cpu_data())
+        const auto add_water_surface = [&](const RelayCore::render::StaticColorMesh& mesh) {
             resources.push(
-                water_surface_,
+                mesh,
                 glm::mat4{1},
                 RelayCore::render::RenderPass::Transparent,
                 nullptr,
@@ -202,6 +202,11 @@ namespace RelayGame
                 false,
                 true
             );
+        };
+        if (water_surface_.cpu_data())
+            add_water_surface(water_surface_);
+        for (const auto& inlet : water_inlet_meshes_)
+            add_water_surface(inlet.mesh);
         if (dial_case_.cpu_data())
             dial_finish_.submit(resources, dial_case_, glm::mat4{1});
         if (handwheel_.cpu_data())
@@ -704,6 +709,7 @@ namespace RelayGame
         door_guide_mesh_ = RelayCore::render::StaticColorMesh{};
         bridge_tread_mesh_ = {};
         water_surface_ = {};
+        water_inlet_meshes_.clear();
         catch_debris_ = {};
         door_models_ = {};
         panel_models_ = {};

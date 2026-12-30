@@ -233,8 +233,32 @@ namespace RelayGame
             for (auto& vertex : surface.vertices)
             {
                 vertex.material_kind = static_cast<float>(RelayCore::surface_material_count() + 3);
+                vertex.color = {};
             }
-            water_surface_.initialize(std::move(surface));
+            water_surface_.initialize(surface);
+            for (const auto& effect : environment_)
+                if (effect.water_inlet)
+                {
+                    const auto& inlet = *effect.water_inlet;
+                    const glm::vec2 across{-inlet.direction.y, inlet.direction.x};
+                    const glm::vec2 center{effect.origin.x, effect.origin.z};
+                    auto receiver_surface = surface;
+                    for (auto& vertex : receiver_surface.vertices)
+                    {
+                        const glm::vec2 position = center
+                                                   + glm::vec2{
+                                                       vertex.position.x * effect.water_width,
+                                                       -vertex.position.y * effect.water_depth
+                                                   };
+                        const auto delta = position - inlet.position;
+                        vertex.uv = {glm::dot(delta, inlet.direction), glm::dot(delta, across)};
+                        // Water reads vertex red as the inlet marker and UV as metres along and across the flow.
+                        vertex.color.r = 1.F;
+                    }
+                    WaterInletMesh receiver{.drive = effect.door_entity, .mesh = {}};
+                    receiver.mesh.initialize(std::move(receiver_surface));
+                    water_inlet_meshes_.push_back(std::move(receiver));
+                }
             auto debris = RelayCore::render::make_color_box_mesh_data();
             for (auto& vertex : debris.vertices)
             {
@@ -601,11 +625,15 @@ namespace RelayGame
                     const float depth = position.y - effect.water_bottom;
                     if (depth > .002F)
                     {
+                        const auto inlet =
+                            std::ranges::find(water_inlet_meshes_, effect.door_entity, &WaterInletMesh::drive);
+                        const auto& mesh =
+                            effect.water_inlet && inlet != water_inlet_meshes_.end() ? inlet->mesh : water_surface_;
                         auto surface = glm::translate(glm::mat4{1}, position);
                         surface = glm::rotate(surface, glm::radians(-90.F), {1, 0, 0});
                         surface = glm::scale(surface, glm::vec3{effect.water_width, effect.water_depth, depth});
                         render_queue_.push(
-                            water_surface_,
+                            mesh,
                             surface,
                             RenderPass::Transparent,
                             nullptr,
@@ -622,10 +650,7 @@ namespace RelayGame
                             true,
                             effect.water_agitation
                         );
-                        record_render_draw(
-                            RenderPass::Transparent,
-                            static_cast<std::uint32_t>(water_surface_.index_count() / 3)
-                        );
+                        record_render_draw(RenderPass::Transparent, static_cast<std::uint32_t>(mesh.index_count() / 3));
                     }
                     break;
                 }
