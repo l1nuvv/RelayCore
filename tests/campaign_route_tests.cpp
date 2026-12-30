@@ -448,6 +448,11 @@ TEST_CASE("settling well permits both return bowls and keeps the selected route 
     CHECK(restored_drive->open_fraction==doctest::Approx(door("settling_drain").open_fraction));
     const auto restored_other=std::ranges::find(resumed.usables(),"settling_choose_"+dry,&RelayCore::gameplay::RuntimeUsable::name);
     REQUIRE(restored_other!=resumed.usables().end()); CHECK(restored_other->locked);
+    auto previous_water = capture();
+    previous_water.level_fingerprint = 11323314834061785801ULL;
+    REQUIRE_NOTHROW(resumed.restore_saved_game(previous_water));
+    CHECK(resumed.capture_saved_game(0,false).world.inventory_item_ids == inventory);
+
     settle();
     CHECK(surface("settling_drain")==doctest::Approx(-3.60F));
     CHECK(surface("settling_fill_"+chosen)==doctest::Approx(-.35F));

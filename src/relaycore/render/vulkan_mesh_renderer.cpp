@@ -1421,6 +1421,9 @@ namespace RelayCore::render
         VkSampler input_sampler = VK_NULL_HANDLE;
         std::array<VkDescriptorSet, 4> input_sets{};
         std::array<VkPipeline, 4> input_pipelines{};
+        VkPipeline scene_source_transparent_pipeline = VK_NULL_HANDLE;
+        VkPipeline scene_source_transparent_inputs = VK_NULL_HANDLE;
+        bool scene_source_receiver = false;
         VkPipeline ao_pipeline = VK_NULL_HANDLE, temporal_pipeline = VK_NULL_HANDLE;
         VkPipeline gi_pipeline = VK_NULL_HANDLE, lens_pipeline = VK_NULL_HANDLE, reconstruct_pipeline = VK_NULL_HANDLE;
         std::filesystem::path shader_directory;
@@ -1558,6 +1561,10 @@ namespace RelayCore::render
             for (auto pipeline : input_pipelines)
                 if (pipeline)
                     vkDestroyPipeline(device.handle(), pipeline, nullptr);
+            if (scene_source_transparent_pipeline)
+                vkDestroyPipeline(device.handle(), scene_source_transparent_pipeline, nullptr);
+            if (scene_source_transparent_inputs)
+                vkDestroyPipeline(device.handle(), scene_source_transparent_inputs, nullptr);
             if (instance_pool)
                 vkDestroyDescriptorPool(device.handle(), instance_pool, nullptr);
             if (instance_layout)
@@ -1578,7 +1585,8 @@ namespace RelayCore::render
 
         auto needs_inputs() const noexcept -> bool
         {
-            return (input_view != PassInputView::off && input_view != PassInputView::volume_transmittance)
+            return scene_source_receiver
+                   || (input_view != PassInputView::off && input_view != PassInputView::volume_transmittance)
                    || renderer_config.ssao_enabled || renderer_config.ssr_enabled || renderer_config.taa_enabled
                    || renderer_config.ssgi_quality || renderer_config.dof_quality
                    || renderer_config.motion_blur_quality;
@@ -2087,7 +2095,8 @@ namespace RelayCore::render
             const std::filesystem::path& directory,
             const RenderPass pass,
             const int shadow_kind = -1,
-            const bool mesh_shader = false
+            const bool mesh_shader = false,
+            const bool force_scene_source = false
         ) const -> VkPipeline
         {
             RELAYCORE_PROFILE_ZONE_N("Vulkan mesh pipeline creation");
@@ -2134,9 +2143,9 @@ namespace RelayCore::render
                                        : gi        ? "advanced_gi"
                                                    : "advanced_lens")
                            : shadow_kind == -1
-                                   && (renderer_config.ssao_enabled || renderer_config.ssr_enabled
+                                   && (force_scene_source || renderer_config.ssao_enabled || renderer_config.ssr_enabled
                                        || renderer_config.ssgi_quality || renderer_config.volumetrics_enabled)
-                               ? (renderer_config.ssao_enabled || renderer_config.ssr_enabled
+                               ? (force_scene_source || renderer_config.ssao_enabled || renderer_config.ssr_enabled
                                           || renderer_config.ssgi_quality
                                       ? "mesh_effects"
                                       : "mesh_volume")
@@ -2225,7 +2234,10 @@ namespace RelayCore::render
                 .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT
                                   | VK_COLOR_COMPONENT_A_BIT,
             };
-            const std::array blend_attachments{blend_attachment, blend_attachment};
+            std::array blend_attachments{blend_attachment, blend_attachment};
+            // Preserve opaque depth beneath refractive surfaces, but invalidate transparent history.
+            if (inputs && force_scene_source && pass == RenderPass::Transparent)
+                blend_attachments[0].colorWriteMask = 0;
             const VkPipelineColorBlendStateCreateInfo blend{
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
                 .attachmentCount = inputs            ? 2u
@@ -3330,7 +3342,10 @@ namespace RelayCore::render
             vkCmdBindPipeline(
                 frame().commands,
                 VK_PIPELINE_BIND_POINT_GRAPHICS,
-                inputs ? input_pipelines[static_cast<size_t>(pass)] : pipelines[static_cast<size_t>(pass)]
+                inputs ? (scene_source_receiver && pass == RenderPass::Transparent
+                              ? scene_source_transparent_inputs : input_pipelines[static_cast<size_t>(pass)])
+                       : scene_source_receiver && pass == RenderPass::Transparent ? scene_source_transparent_pipeline
+                       : pipelines[static_cast<size_t>(pass)]
             );
             mesh_pipeline_bound = false;
             if (material_table)
@@ -3960,6 +3975,40 @@ namespace RelayCore::render
             input_view = view;
         }
 
+        void prepare_scene_source_receiver()
+        {
+            if (!device.capabilities().independent_blend)
+                return;
+            if (!input_pool)
+            {
+                const auto previous_view = input_view;
+                set_input_view(PassInputView::scene);
+                input_view = previous_view;
+            }
+            if (!scene_source_transparent_pipeline)
+                scene_source_transparent_pipeline =
+                    create_pipeline(shader_directory, RenderPass::Transparent, -1, false, true);
+            if (!scene_source_transparent_inputs)
+                scene_source_transparent_inputs =
+                    create_pipeline(shader_directory, RenderPass::Transparent, -2, false, true);
+        }
+
+        void update_scene_source_receiver(std::span<const RenderItem> items)
+        {
+            const bool requested = device.capabilities().independent_blend
+                                   && std::ranges::any_of(items, &RenderItem::requires_scene_source);
+            if (requested == scene_source_receiver)
+                return;
+            if (requested)
+                prepare_scene_source_receiver();
+            // Descriptor sets of both frame slots must retire before their attachments are replaced.
+            wait();
+            for (auto& slot : frames)
+                slot.inputs.reset();
+            history_valid = false;
+            scene_source_receiver = requested;
+        }
+
         void prepare_inputs(
             const std::span<const RenderItem> items,
             const std::span<const RenderItem> viewmodel,
@@ -3989,7 +4038,7 @@ namespace RelayCore::render
                     renderer_config.taa_enabled,
                     renderer_config.ssgi_quality != 0,
                     renderer_config.dof_quality || renderer_config.motion_blur_quality,
-                    renderer_config.ssr_enabled || renderer_config.ssgi_quality,
+                    scene_source_receiver || renderer_config.ssr_enabled || renderer_config.ssgi_quality,
                     input_view == PassInputView::history || input_view == PassInputView::previous_color,
                     depth_hierarchy != nullptr
                 );
@@ -5037,6 +5086,7 @@ namespace RelayCore::render
                 throw std::invalid_argument("Vulkan mesh target requires positive dimensions");
             if (static_cast<uint32_t>(width) > max_target_width || static_cast<uint32_t>(height) > max_target_height)
                 throw std::invalid_argument("Vulkan mesh target exceeds the device framebuffer/image limits");
+            update_scene_source_receiver(items);
             select_frame(!needs_inputs() && (capture || ui));
             frame().paused_scene.reset();
             const float scale =
@@ -5099,7 +5149,7 @@ namespace RelayCore::render
                 current_view_projection,
                 glm::inverse(current_view_projection),
                 camera.view_matrix(),
-                {camera.position(), 0},
+                {camera.position(), scene_source_receiver ? 1.F : 0.F},
                 {renderer_config.ssao_enabled ? 1.0F : 0.0F,
                  renderer_config.ssr_enabled ? 1.0F : 0.0F,
                  renderer_config.volumetrics_enabled ? renderer_config.volumetric_density : 0.0F,
@@ -5280,7 +5330,7 @@ namespace RelayCore::render
                     record_depth_hierarchy();
                 if (renderer_config.ssao_enabled)
                     record_ao();
-                if (renderer_config.ssr_enabled || renderer_config.ssgi_quality)
+                if (scene_source_receiver || renderer_config.ssr_enabled || renderer_config.ssgi_quality)
                 {
                     RELAYCORE_PROFILE_VK_ZONE(frame().profiler, frame().commands, "SSR source");
                     auto& history = *frame().inputs->black_source;
@@ -5645,6 +5695,8 @@ namespace RelayCore::render
         RELAYCORE_PROFILE_ZONE_N("Vulkan resource preparation");
         state_->wait();
         state_->collect_expired_resources();
+        if (std::ranges::any_of(items, &RenderItem::requires_scene_source))
+            state_->prepare_scene_source_receiver();
         state_->prepare(items);
         // Finish explicit scene preparation before publishing a renderer or level.
         // Lazy uploads during rendering still use the queue timeline dependency.
@@ -5857,7 +5909,7 @@ namespace RelayCore::render
         );
         state_->wait();
         auto staged_directory = directory;
-        std::array<VkPipeline, 20> replacement{};
+        std::array<VkPipeline, 22> replacement{};
         try
         {
             for (const auto pass : {RenderPass::Opaque, RenderPass::Overlay, RenderPass::Transparent})
@@ -5883,6 +5935,10 @@ namespace RelayCore::render
                 replacement[13] = state_->create_pipeline(directory, RenderPass::Opaque, -5);
             if (state_->renderer_config.ssao_enabled)
                 replacement[12] = state_->create_pipeline(directory, RenderPass::Opaque, -4);
+            if (state_->scene_source_transparent_pipeline)
+                replacement[20] = state_->create_pipeline(directory, RenderPass::Transparent, -1, false, true);
+            if (state_->scene_source_transparent_inputs)
+                replacement[21] = state_->create_pipeline(directory, RenderPass::Transparent, -2, false, true);
             if (state_->input_pipelines[0])
             {
                 for (auto pass : {RenderPass::Opaque, RenderPass::Overlay, RenderPass::Transparent})
@@ -5928,6 +5984,12 @@ namespace RelayCore::render
                 vkDestroyPipeline(state_->device.handle(), state_->input_pipelines[i], nullptr);
             state_->input_pipelines[i] = replacement[7 + i];
         }
+        if (state_->scene_source_transparent_pipeline)
+            vkDestroyPipeline(state_->device.handle(), state_->scene_source_transparent_pipeline, nullptr);
+        state_->scene_source_transparent_pipeline = replacement[20];
+        if (state_->scene_source_transparent_inputs)
+            vkDestroyPipeline(state_->device.handle(), state_->scene_source_transparent_inputs, nullptr);
+        state_->scene_source_transparent_inputs = replacement[21];
         if (state_->ao_pipeline)
             vkDestroyPipeline(state_->device.handle(), state_->ao_pipeline, nullptr);
         state_->ao_pipeline = replacement[12];

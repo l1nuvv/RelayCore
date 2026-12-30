@@ -368,6 +368,7 @@ namespace RelayGame
     static constexpr std::uint64_t pump_with_settling_exit = 8214607868891669364ULL;
     static constexpr std::uint64_t settling_before_water = 6945934273387386628ULL;
     static constexpr std::uint64_t settling_with_water = 11323314834061785801ULL;
+    static constexpr std::uint64_t settling_water_optics = 12516059229507796529ULL;
 
     // Exact pairs only. A subsequent edit to either layout must be reviewed separately.
     static constexpr struct {
@@ -414,6 +415,7 @@ namespace RelayGame
             return LevelMatch::CampaignLayout;
         if (current == expected
             || (current == settling_with_water && expected == settling_before_water)
+            || (current == settling_water_optics && (expected == settling_before_water || expected == settling_with_water))
             || (current == pump_with_settling_exit && expected == pump_with_screen)
             || (current == containment_after_encounter_pass && expected == containment_before_encounter_pass)
             || (current == containment_with_service_entrance

@@ -178,13 +178,15 @@ namespace RelayGame
               &louver_blade_,
               &dial_needle_,
               &filter_vessel_,
-              &water_surface_,
               &catch_debris_,
               &lever_,
               &steam_mesh_,
               &dust_mesh_,
               &casing_mesh_})
             add_mesh(*mesh);
+        if (water_surface_.cpu_data())
+            resources.push(water_surface_, glm::mat4{1}, RelayCore::render::RenderPass::Transparent, nullptr, false,
+                           nullptr, 1, std::nullopt, nullptr, nullptr, 1, nullptr, {}, false, true);
         if (dial_case_.cpu_data())
             dial_finish_.submit(resources, dial_case_, glm::mat4{1});
         if (handwheel_.cpu_data())

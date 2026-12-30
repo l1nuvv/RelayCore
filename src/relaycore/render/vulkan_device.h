@@ -30,6 +30,7 @@ namespace RelayCore::render
         bool graphics_compute = false;
         bool validation_enabled = false;
         bool memory_budget_enabled = false;
+        bool independent_blend = false;
         uint32_t indexed_material_capacity = 0;
         std::array<uint32_t, 3> mesh_dispatch_limit{};
         uint32_t mesh_dispatch_total = 0;

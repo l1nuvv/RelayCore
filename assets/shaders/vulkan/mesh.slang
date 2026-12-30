@@ -1,5 +1,6 @@
 #include "scene_mesh_common.slang"
 #include "scene_materials.slang"
+#include "scene_water.slang"
 
 [shader("fragment")]
 float4 fragment_main(Varying input) : SV_Target
@@ -14,15 +15,28 @@ float4 fragment_main(Varying input) : SV_Target
     bool overlay = (draw.flags & 4) != 0;
     float fog = saturate((input.fogDistance - materials.scene.x) / max(materials.scene.y - materials.scene.x, 0.001));
     float fogAmount = saturate(fog * (overlay ? 0.18 : 1.0));
-#ifdef SCREEN_EFFECTS
-    // SSR source radiance excludes camera-to-hit fog; the receiver integrates its own view ray.
+    // Immutable opaque source excludes camera-to-hit fog; the receiver integrates its own view ray.
     if ((draw.flags & 64) != 0) fogAmount = 0;
-#endif
     if (id == uint(materials.scene.z) + 1 || id == uint(materials.scene.z) + 2)
     {
         float alpha = id == uint(materials.scene.z) + 1
                     ? (1 - smoothstep(0.05, 0.5, length(input.objectPosition.xy))) * 0.16 : 1;
         return float4(lerp(input.color, materials.fog.rgb, fogAmount), alpha);
+    }
+    if (id == uint(materials.scene.z) + 3 && (draw.flags & 2) != 0)
+    {
+        float4 water = water_radiance(input);
+        float3 linear = lerp(max(water.rgb,0), mr_linear(materials.fog.rgb), fogAmount);
+#ifdef SCREEN_EFFECTS
+        if (frame.effects.z > 0)
+            linear = volumetric_color(max(water.rgb,0), input.worldPosition, float3(0,1,0),
+                                      fogAmount, true, surface_light_mask(input.position.xy));
+#endif
+        if (materials.grading.y != 0) return float4(linear,water.a);
+        float2 fragCoord = float2(input.position.x,frame.viewportTimeDebug.y-input.position.y);
+        float3 display = scene_postfx(linear_to_srgb(sdr_highlight_rolloff(linear)),fragCoord,
+                                      frame.viewportTimeDebug,materials.postfx,materials.grading.x,false);
+        return float4(surface.parameters.w != 0 ? srgb_to_linear(display) : display,water.a);
     }
     float alpha = 1;
     if ((draw.flags & 2) != 0 && id < 32 && materials.atlas[id].z == 1)
@@ -122,6 +136,9 @@ float4 fragment_main(Varying input) : SV_Target
         color = lerp(color, color * lerp(nearTint, farTint, cascadeMix), 0.38);
     }
     if (hdr) return float4(color, alpha);
+    // SDR receivers need linear source radiance without a second display grade.
+    if ((draw.flags & 64) != 0)
+        return float4(metallicRoughness || surface.parameters.w != 0 ? color : srgb_to_linear(color), alpha);
     // Roll off SDR highlights before postfx clamps them, retaining lit surface detail.
     color = sdr_highlight_rolloff(color);
     // Postfx controls describe display brightness in every mode. The sRGB attachment

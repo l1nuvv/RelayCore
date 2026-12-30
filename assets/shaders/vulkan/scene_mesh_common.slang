@@ -102,7 +102,7 @@ struct FrameData
 {
     float4 viewportTimeDebug;
     column_major float4x4 viewProjection, inverseViewProjection, viewMatrix;
-    float4 cameraPosition, effects, lighting;
+    float4 cameraPosition, effects, lighting; // cameraPosition.w: an active scene-source receiver
     uint4 depthHierarchy[12];
 };
 [[vk::binding(8, 0)]] ConstantBuffer<FrameData> frame;

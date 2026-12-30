@@ -128,6 +128,23 @@ Irradiance `.rcprobe` и статический reflection `.rcreflection` уж�
 их bake/runtime contracts описаны выше и в разделе Static reflection probes.
 
 
+## Вода отстойника
+
+Водная поверхность использует отдельный диэлектрический материал
+`scene_water.slang`: IOR 1.333, Schlick Fresnel, GGX-блики, четыре аналитические
+волны с подавлением субпиксельных составляющих. Оптическая длина ограничена
+глубиной чаши, передаваемой масштабом оси нормали, и opaque depth; цвет
+преломления фильтруется по глубине и не должен брать пиксели перед водой.
+Поглощение и рассеяние Beer–Lambert имитируют взвесь; отражение — box-projected
+запечённая кубическая карта и screen-space trace. Glass остаётся отдельным.
+
+Receiver с `independentBlend` включает immutable opaque source и pass inputs
+даже в SDR. Прозрачный проход сохраняет opaque normal/depth и помечает
+пиксели непригодными для истории TAA/lens. Без feature или валидного
+экранного образца остаётся probe/alpha. HDR композится до tone mapping,
+вывод остаётся SDR. Сцены без receiver сами не включают новые проходы.
+Стоимость на аппаратном GPU требует измерения.
+
 ## Spatial quality effects — VK14-07
 
 Bloom, SSAO, SSR and homogeneous volumetric lighting are optional renderer

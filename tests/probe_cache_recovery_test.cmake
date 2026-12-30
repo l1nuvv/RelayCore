@@ -65,6 +65,7 @@ foreach(name IN ITEMS native_lab bench_relay occult_lab_b17)
     file(WRITE "${levels}/${name}.toml" "${common}\n${diffuse}")
 endforeach()
 file(WRITE "${levels}/containment_loop.toml" "${common}\n${reflection}")
+file(WRITE "${levels}/foundation_settling.toml" "${common}\n${reflection}")
 
 execute_process(COMMAND "${CMAKE_COMMAND}" -S "${source}" -B "${build}" -G Ninja
     "-DCMAKE_MAKE_PROGRAM=${NINJA_EXECUTABLE}" "-DIRRADIANCE_BAKER=${IRRADIANCE_BAKER}"
@@ -92,7 +93,7 @@ function(build_probes expected failure)
     set(result "${output}" PARENT_SCOPE)
 endfunction()
 
-build_probes(4 "")
+build_probes(5 "")
 build_probes(0 "")
 foreach(kind IN ITEMS diffuse reflection)
     if(kind STREQUAL "diffuse")

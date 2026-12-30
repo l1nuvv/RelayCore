@@ -904,3 +904,13 @@ width = 5.98
 depth = 13.46
 travel = 3.25
 bottom = -3.60
+
+# Static room radiance for the dielectric water receiver in SDR and HDR.
+[[entity]]
+classname = "reflection_probe"
+origin = [0,1.8,13.25]
+mins = [-14.95,-3.6,0.18]
+maxs = [14.95,6.0,24.82]
+resolution = 64
+samples = 128
+product = "lighting/foundation_settling.rcreflection"

@@ -232,8 +232,7 @@ namespace RelayGame
             auto surface = RelayCore::render::make_color_double_sided_quad_mesh_data();
             for (auto& vertex : surface.vertices)
             {
-                vertex.color = color({.45F,.62F,.59F});
-                vertex.material_kind = static_cast<float>(RelayCore::SurfaceMaterial::Glass);
+                vertex.material_kind = static_cast<float>(RelayCore::surface_material_count() + 3);
             }
             water_surface_.initialize(std::move(surface));
             auto debris = RelayCore::render::make_color_box_mesh_data();
@@ -605,7 +604,8 @@ namespace RelayGame
                         auto surface = glm::translate(glm::mat4{1}, position);
                         surface = glm::rotate(surface, glm::radians(-90.F), {1,0,0});
                         surface = glm::scale(surface, glm::vec3{effect.water_width, effect.water_depth, depth});
-                        render_queue_.push(water_surface_, surface, RenderPass::Transparent, nullptr, false);
+                        render_queue_.push(water_surface_, surface, RenderPass::Transparent, nullptr, false,
+                                           nullptr, 1, std::nullopt, nullptr, nullptr, 1, nullptr, {}, false, true);
                         record_render_draw(RenderPass::Transparent, static_cast<std::uint32_t>(water_surface_.index_count()/3));
                     }
                     break;

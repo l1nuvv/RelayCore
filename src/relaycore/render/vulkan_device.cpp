@@ -259,6 +259,7 @@ namespace RelayCore::render
             }
             return require_bootstrap(select(VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME), required);
         }();
+        const bool independent_blend = physical.enable_features_if_present({.independentBlend = VK_TRUE});
         const bool anisotropy = physical.enable_features_if_present({.samplerAnisotropy = VK_TRUE});
         const bool memory_budget = physical.enable_extension_if_present(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
         VkPhysicalDeviceVulkan12Features indexing{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
@@ -358,6 +359,7 @@ namespace RelayCore::render
             .graphics_compute = (queues[graphics.second].queueFlags & VK_QUEUE_COMPUTE_BIT) != 0,
             .validation_enabled = state_->instance.debug_messenger != VK_NULL_HANDLE,
             .memory_budget_enabled = memory_budget,
+            .independent_blend = independent_blend,
             .indexed_material_capacity = indexed ? capacity : 0,
             .mesh_dispatch_limit = mesh ? std::array{mesh_properties.maxMeshWorkGroupCount[0], mesh_properties.maxMeshWorkGroupCount[1], mesh_properties.maxMeshWorkGroupCount[2]} : std::array<uint32_t, 3>{},
             .mesh_dispatch_total = mesh ? mesh_properties.maxMeshWorkGroupTotalCount : 0,
