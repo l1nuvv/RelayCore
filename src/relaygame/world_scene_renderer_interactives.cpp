@@ -600,15 +600,25 @@ namespace RelayGame
                 }
                 continue;
             }
-            if (door.visual == Visual::Carriage)
+            if (door.visual == Visual::SuspendedBlank || door.visual == Visual::Carriage)
             {
-                // The room owns the real floor tracks. Chassis, cargo and frame
-                // travel together, within the same authored collision envelope.
-                member(0, -.43F*size.y, width, .14F*size.y, depth);
-                member(0, -.015F*size.y, width*.78F, .62F*size.y, depth*.76F);
-                member(0, .44F*size.y, width, .12F*size.y, depth*.90F);
-                for (float side : {-1.F, 1.F})
-                    member(side*.45F*width, .01F*size.y, .10F*width, .74F*size.y, depth);
+                const auto& assembly = door.visual == Visual::SuspendedBlank ? suspended_blank_ : receiving_carriage_;
+                if (assembly.cpu_data())
+                {
+                    if (visible)
+                    {
+                        render_queue_.push(assembly,model);
+                        record_render_draw(RelayCore::render::RenderPass::Opaque,mesh_triangle_count(assembly));
+                    } else
+                        shadow_casters_.push(assembly,model);
+                } else
+                    frame_box(center,size);
+                if (door.visual == Visual::SuspendedBlank)
+                {
+                    // Trolley wheels hang immediately below the room's crossbeam.
+                    // The lifting lugs and yoke move with the casting.
+                    frame_box({center.x,bounds.maxs.y+.04F,center.z},{width*.67F,.08F,depth*.80F});
+                }
                 continue;
             }
             if (door.visual == Visual::Leaf)

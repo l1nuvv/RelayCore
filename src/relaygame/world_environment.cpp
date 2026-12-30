@@ -120,7 +120,8 @@ namespace RelayGame
                                   : kind == "damper" ? EnvironmentKind::Damper
                                   : kind == "lever"  ? EnvironmentKind::Lever
                                                      : EnvironmentKind::Handwheel;
-                } else if (kind == "door_louvers" || kind == "projection_strip" || kind == "water_surface")
+                } else if (kind == "door_louvers" || kind == "projection_strip" || kind == "projection_fixture"
+                           || kind == "water_surface")
                 {
                     if (!doors)
                         doors = RelayCore::gameplay::InteractionDescriptorBuilder{level}.build().doors;
@@ -130,10 +131,22 @@ namespace RelayGame
                         throw std::runtime_error("world_effect." + kind + " needs an existing door: " + name);
                     effect.kind = kind == "door_louvers"       ? EnvironmentKind::DoorLouvers
                                   : kind == "projection_strip" ? EnvironmentKind::ProjectionStrip
-                                                               : EnvironmentKind::WaterSurface;
+                                  : kind == "projection_fixture" ? EnvironmentKind::ProjectionFixture
+                                                                 : EnvironmentKind::WaterSurface;
                     effect.door_entity = linked->authored_entity_index;
-                    if (effect.kind == EnvironmentKind::ProjectionStrip)
+                    if (effect.kind == EnvironmentKind::ProjectionStrip || effect.kind == EnvironmentKind::ProjectionFixture)
                         effect.projection_turn = number("turn_degrees", 0);
+                    if (effect.kind == EnvironmentKind::ProjectionFixture)
+                    {
+                        const auto fixture = property("fixture");
+                        if (fixture == "lamp") effect.projection_fixture = ProjectionFixture::Lamp;
+                        else if (fixture == "stencil") effect.projection_fixture = ProjectionFixture::Stencil;
+                        else if (fixture == "probe") effect.projection_fixture = ProjectionFixture::Probe;
+                        else throw std::runtime_error("world_effect.projection_fixture needs lamp, stencil or probe");
+                        effect.projection_control = property("control");
+                        if (effect.projection_fixture == ProjectionFixture::Probe && effect.projection_control.empty())
+                            throw std::runtime_error("world_effect.projection_fixture probe needs control");
+                    }
                     if (effect.kind == EnvironmentKind::WaterSurface)
                     {
                         effect.water_width = number("width", 0);

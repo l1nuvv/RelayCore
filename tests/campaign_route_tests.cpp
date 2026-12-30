@@ -157,7 +157,9 @@ TEST_CASE("portal rework accepts exact stock saves and returns escaped players t
         glm::vec3 escaped, recovered;
     };
     const std::array cases{
-        Case{"foundation_intake", "return", 12977937808967399950ULL, 15029036863882876956ULL,
+        Case{"foundation_intake", "return", 12977937808967399950ULL, 12730800720740083874ULL,
+             {0, .01F, 8.F}, {0, .01F, 5.35F}},
+        Case{"foundation_intake", "return", 15029036863882876956ULL, 12730800720740083874ULL,
              {0, .01F, 8.F}, {0, .01F, 5.35F}},
         Case{"foundation_pump", "arrival", 8214607868891669364ULL, 9118057716889797198ULL,
              {0, .01F, -8.F}, {0, .01F, -3.2F}},

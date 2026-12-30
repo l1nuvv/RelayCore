@@ -458,7 +458,7 @@ entries = [
   { kind = "door", targetname = "intake_training_drawer", door_visual = "plate", origin = [-4.48,0.9,-6.14], size = [0.76,0.64,0.10], move_offset = [0,0.64,0], move_speed = 2.25 },
   { kind = "door", targetname = "intake_front_holder", door_visual = "plate", origin = [-5.55,0.23,-12.8], size = [0.12,0.14,0.08], move_offset = [0,0.16,0], move_speed = 2.25, blocks_when_closed = false },
   { kind = "door", targetname = "intake_rear_holder", door_visual = "plate", origin = [-4.03,2.52,-15.43], size = [0.12,0.14,0.08], move_offset = [0,0.16,0], move_speed = 2.25, blocks_when_closed = false },
-  { kind = "door", targetname = "intake_hoist_blank", door_visual = "plate", origin = [-5.52,2.73,-15.03], size = [0.56,0.94,0.22], move_offset = [-1.08,0,0], move_speed = 1.25, blocks_when_closed = false },
+  { kind = "door", targetname = "intake_hoist_blank", door_visual = "suspended_blank", origin = [-5.52,2.73,-15.03], size = [0.56,0.94,0.22], move_offset = [-1.08,0,0], move_speed = 1.25, blocks_when_closed = false },
 
   { kind = "panel", targetname = "intake_training_turn", target = "intake_training_drawer", origin = [-5.69,1.35,-6.18], size = [0.28,0.27,0.15], mount_axis = "-z", panel_style = "rotary", label = "Учебный стенд · повернуть пластину", success_message = "Совместите полосу света с прорезью, чтобы открыть кассету с шаблоном." },
   { kind = "pickup", targetname = "intake_training_stencil", item_id = "intake_stencil", item_name = "Шаблон светового стенда", origin = [-4.48,1.04,-5.82], size = [0.32,0.14,0.22], success_message = "Шаблон подходит к держателю у большого экрана." },
@@ -491,4 +491,37 @@ boxes = [
   { origin = [-1.25,1.7,6.5625], size = [0.30,3.4,0.875], material = "WallPanel" },
   { origin = [1.25,1.7,6.5625], size = [0.30,3.4,0.875], material = "WallPanel" },
   { origin = [0,1.7,7.10], size = [2.8,3.4,0.20], material = "WallPanel" },
+]
+
+
+# Optical instruments occupy the existing cabinet/pedestal faces. They use the
+# same drives as the projected silhouettes, not a second puzzle state.
+[[entity_group]]
+classname = "world_effect"
+entries = [
+  { kind = "projection_fixture", fixture = "lamp", door = "intake_training_drawer", origin = [-6.13,1.31,-5.98], angles = [180,0,0], scale = 0.36 },
+  { kind = "projection_fixture", fixture = "stencil", door = "intake_training_drawer", origin = [-6.13,1.31,-6.28], angles = [180,0,0], scale = 0.40, turn_degrees = 90 },
+  { kind = "projection_fixture", fixture = "lamp", door = "intake_front_holder", origin = [-6.25,1.30,-12.77], angles = [180,-48,0], scale = 0.54 },
+  { kind = "projection_fixture", fixture = "stencil", door = "intake_front_holder", origin = [-6.25,1.57,-13.02], angles = [180,-48,0], scale = 0.48, turn_degrees = 90 },
+  { kind = "projection_fixture", fixture = "stencil", door = "intake_rear_holder", origin = [-3.87,3.62,-15.99], angles = [90,0,0], scale = 0.48, turn_degrees = -90 },
+  { kind = "projection_fixture", fixture = "probe", door = "intake_carriage", control = "intake_probe", origin = [4.72,2.17,-18.45], angles = [-90,0,0], scale = 0.62 },
+]
+
+# Both passages remain available. The upper route reaches the rear holder;
+# the floor-level return from the service pit reaches the hoist.
+[[entity_group]]
+classname = "world_effect"
+entries = [
+  { kind = "decal", mark = "arrow", origin = [-8.5,0.018,-7.52], angles = [90,-90,0], scale = 0.80 },
+  { kind = "decal", mark = "arrow", origin = [-2.5,0.018,-7.52], angles = [90,-90,0], scale = 0.80 },
+  { kind = "decal", mark = "arrow", origin = [-8.5,-2.382,-14.02], angles = [90,-90,0], scale = 0.80 },
+  { kind = "decal", mark = "arrow", origin = [-8.5,0.018,-20.75], angles = [0,-90,0], scale = 0.80 },
+]
+
+
+[[solid_group]]
+boxes = [
+  { origin = [-6.13,1.005,-6.14], size = [0.48,0.22,0.40], material = "Metal", tint = [0.52,0.43,0.24] },
+  { origin = [-6.13,1.14,-5.98], size = [0.28,0.12,0.25], material = "Metal" },
+  { origin = [-6.25,1.22,-13.20], size = [0.16,0.38,0.16], material = "Metal", tint = [0.52,0.43,0.24] },
 ]

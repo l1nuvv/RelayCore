@@ -50,6 +50,7 @@ namespace RelayCore::gameplay
             if (style == "carriage") return DoorVisualKind::Carriage;
             if (style == "barrier") return DoorVisualKind::Barrier;
             if (style == "grille") return DoorVisualKind::Grille;
+            if (style == "suspended_blank") return DoorVisualKind::SuspendedBlank;
             throw std::runtime_error("Unknown door_visual: " + style);
         }
 

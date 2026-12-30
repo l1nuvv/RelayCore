@@ -171,7 +171,8 @@ namespace RelayGame
         void render_environment(
             const RelayCore::render::PerspectiveCamera& camera,
             std::span<const EnvironmentEffect> effects,
-            std::span<const RelayCore::gameplay::RuntimeDoor> doors
+            std::span<const RelayCore::gameplay::RuntimeDoor> doors,
+            std::span<const RelayCore::gameplay::RuntimeUsable> usables
         );
 
         void render_scientist(const ScientistPose& pose);
@@ -343,6 +344,12 @@ namespace RelayGame
         std::array<RelayCore::render::StaticColorMesh, 3> containment_meshes_;
         std::array<RelayCore::render::StaticColorMesh, decal_marks.size()> decal_meshes_;
         std::array<RelayCore::render::StaticColorMesh, 16> lamp_meshes_;
+        // Optical bench parts are reusable local-space hardware; the authored drives
+        // continue to own the puzzle, not a second renderer-side state machine.
+        RelayCore::render::StaticColorMesh projection_field_, projection_shadow_, projection_blank_shadow_;
+        RelayCore::render::StaticColorMesh projection_lamp_, projection_stencil_frame_, projection_stencil_plate_;
+        RelayCore::render::StaticColorMesh projection_probe_body_, projection_probe_rod_;
+        RelayCore::render::StaticColorMesh suspended_blank_, receiving_carriage_;
         struct EnvironmentPuff {
             glm::vec3 position;
             float size;

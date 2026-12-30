@@ -193,6 +193,16 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     walk({-5.55F, .01F, -11.05F});
     CHECK(use("intake_front_turn") == RelayCore::gameplay::UseInteractionOutcome::MissingRequiredItem);
     CHECK(pose("intake_front_holder").turn_degrees == 90);
+    CHECK(door("intake_hoist_blank").visual == RelayCore::gameplay::DoorVisualKind::SuspendedBlank);
+    CHECK(std::ranges::count(session.environment, RelayGame::EnvironmentKind::ProjectionFixture,
+                             &RelayGame::EnvironmentEffect::kind) == 6);
+    const auto front_fixture = std::ranges::find_if(session.environment, [&](const auto& effect) {
+        return effect.kind == RelayGame::EnvironmentKind::ProjectionFixture
+               && effect.projection_fixture == RelayGame::ProjectionFixture::Stencil
+               && effect.door_entity == door("intake_front_holder").authored_entity_index;
+    });
+    REQUIRE(front_fixture != session.environment.end());
+    CHECK(RelayGame::projection_strip_pose(*front_fixture,session.doors).turn_degrees == pose("intake_front_holder").turn_degrees);
     CHECK(pose("intake_rear_holder").turn_degrees == -90);
     CHECK(pose("intake_hoist_blank").visible_fraction == 0);
     walk({-5.55F, .01F, -7});
@@ -215,6 +225,7 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     walk({-5.55F, .01F, -11.05F});
     settle("intake_front_turn");
     CHECK(pose("intake_front_holder").turn_degrees == 0);
+    CHECK(RelayGame::projection_strip_pose(*front_fixture,session.doors).turn_degrees == 0);
     walk({-5.55F, .01F, -7});
     walk({-2.6F, .01F, -6.5F});
     const auto shortcut_hit = world().raycast({3.1F, .9F, -7.6F}, {0, 0, -1}, 1.2F);

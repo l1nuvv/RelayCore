@@ -34,10 +34,13 @@ namespace RelayGame
         Lever,
         Handwheel,
         ProjectionStrip,
+        ProjectionFixture,
         FloatIndicator,
         WaterJet,
         WaterSurface
     };
+
+    enum class ProjectionFixture { Lamp, Stencil, Probe };
 
     struct WaterInlet {
         glm::vec2 position{};
@@ -68,6 +71,8 @@ namespace RelayGame
         float audio_forward_offset = 0; // Metres along the effect direction, audio only.
         int door_entity = -1;           // Linked effects read actual travel, not the command to move.
         float projection_turn = 0;
+        ProjectionFixture projection_fixture = ProjectionFixture::Lamp;
+        std::string projection_control;
         float water_width = 0;
         float water_depth = 0;
         float water_travel = 0;

@@ -181,6 +181,9 @@ namespace RelayGame
               &catch_debris_,
               &lever_,
               &steam_mesh_,
+              &projection_field_, &projection_shadow_, &projection_blank_shadow_,
+              &projection_lamp_, &projection_stencil_frame_, &projection_stencil_plate_,
+              &projection_probe_body_, &projection_probe_rod_, &suspended_blank_, &receiving_carriage_,
               &dust_mesh_,
               &casing_mesh_})
             add_mesh(*mesh);
@@ -771,6 +774,10 @@ namespace RelayGame
         lever_ = {};
         handwheel_ = {};
         steam_mesh_ = {};
+        for (auto* mesh : {&projection_field_, &projection_shadow_, &projection_blank_shadow_,
+                           &projection_lamp_, &projection_stencil_frame_, &projection_stencil_plate_,
+                           &projection_probe_body_, &projection_probe_rod_, &suspended_blank_, &receiving_carriage_})
+            *mesh = {};
         for (auto& mesh : containment_meshes_)
             mesh = {};
         for (auto& mesh : decal_meshes_)
@@ -1088,7 +1095,7 @@ namespace RelayGame
         render_environment(
             camera,
             environment.empty() ? std::span<const EnvironmentEffect>{environment_} : environment,
-            doors
+            doors, usables
         );
         if (inspector_visible)
         {

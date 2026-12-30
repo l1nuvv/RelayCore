@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <utility>
 
@@ -424,6 +425,136 @@ namespace RelayGame
             rect(lamp, 0, 0, 1, 1, color({value * 0.95F, value, value * 0.91F}), i == 0 ? 22 : emissive_material);
             lamp_meshes_[static_cast<std::size_t>(i)].initialize(lamp);
         }
+        if (has_effect(EnvironmentKind::ProjectionStrip) || has_effect(EnvironmentKind::ProjectionFixture))
+        {
+            constexpr float steel = static_cast<float>(RelayCore::SurfaceMaterial::Metal);
+            constexpr float matte = static_cast<float>(RelayCore::SurfaceMaterial::Matte);
+            const glm::vec3 enamel{.50F, .37F, .16F}, light_field{.57F, .47F, .30F};
+            const auto box = [&](CpuColorMeshData& mesh, glm::vec3 center, glm::vec3 size, glm::vec3 rgb,
+                                 float material = static_cast<float>(RelayCore::SurfaceMaterial::Metal)) {
+                const glm::vec3 h = size * .5F;
+                for (int axis = 0; axis < 3; ++axis)
+                    for (float sign : {-1.F, 1.F})
+                    {
+                        glm::vec3 a = center, b = center, c = center, d = center;
+                        const int u = (axis + 1) % 3, v = (axis + 2) % 3;
+                        a[axis] += h[axis] * sign; b[axis] = c[axis] = d[axis] = a[axis];
+                        a[u] -= h[u]; a[v] -= h[v]; b[u] += h[u]; b[v] -= h[v];
+                        c[u] += h[u]; c[v] += h[v]; d[u] -= h[u]; d[v] += h[v];
+                        if (sign < 0) std::swap(b, d);
+                        face(mesh,a,b,c,color(rgb),material); face(mesh,a,c,d,color(rgb),material);
+                    }
+            };
+            // A round slotted mask, not a luminous rectangular bar. The two
+            // half-discs leave a genuine negative-space slot through the plate.
+            const auto slotted_plate = [&](CpuColorMeshData& mesh, float radius, float gap, float depth,
+                                           glm::vec3 rgb, float material) {
+                constexpr int steps = 24;
+                const float begin = std::asin(gap/radius);
+                for (float side : {-1.F, 1.F})
+                {
+                    const auto point = [&](int i, float z) {
+                        const float a = begin + (glm::pi<float>() - 2*begin)*i/steps;
+                        return glm::vec3{radius*std::cos(a), side*radius*std::sin(a), z};
+                    };
+                    const glm::vec3 hinge{0, side*gap, depth};
+                    for (int i=0; i<steps; ++i)
+                    {
+                        auto a=point(i,depth), b=point(i+1,depth);
+                        if (side<0) std::swap(a,b);
+                        face(mesh,hinge,a,b,color(rgb),material);
+                        if (depth>0)
+                        {
+                            auto aa=a, bb=b; aa.z=bb.z=-depth;
+                            face(mesh,glm::vec3{0,side*gap,-depth},bb,aa,color(rgb),material);
+                            face(mesh,a,aa,bb,color(rgb),material);
+                            face(mesh,a,bb,b,color(rgb),material);
+                        }
+                    }
+                    if (depth>0)
+                    {
+                        auto a=point(0,depth), b=point(steps,depth), c=b, d=a;
+                        c.z=d.z=-depth;
+                        face(mesh,a,b,c,color(rgb),material);face(mesh,a,c,d,color(rgb),material);
+                    }
+                }
+            };
+            CpuColorMeshData field, shadow, obstruction, lamp, frame, plate, probe, rod, blank, carriage;
+            rect(field,0,0,.96F,.92F,color({.21F,.21F,.17F}),matte);
+            rect(field,0,0,.94F,.86F,color(light_field),emissive_material,.001F);
+            for (float y : {-.38F,.38F})
+                for (int i=-3;i<=3;++i)
+                    rect(field,i*.13F,y,.009F,i==0?.07F:.042F,color({.21F,.19F,.14F}),matte,.003F);
+            slotted_plate(shadow,.468F,.105F,0,{.07F,.075F,.06F},matte);
+            // The obstruction has the same bored/shouldered profile as the
+            // suspended casting. As it withdraws, the centre slot is exposed.
+            rect(obstruction,0,0,1,.31F,color({.075F,.075F,.06F}),matte);
+            rect(obstruction,0,.19F,.62F,.12F,color({.075F,.075F,.06F}),matte);
+            rect(obstruction,0,-.19F,.62F,.12F,color({.075F,.075F,.06F}),matte);
+
+            // Optical source: a ribbed cast housing, focusing barrel, warm lens,
+            // foot and cable boss. The barrel faces the plate, not the player.
+            box(lamp,{0,-.25F,-.18F},{.88F,.13F,.66F},graphite);
+            box(lamp,{0,0,-.17F},{.69F,.54F,.62F},enamel);
+            for (int i=-2;i<=2;++i)
+                box(lamp,{0,i*.088F,-.18F},{.75F,.034F,.49F},graphite);
+            turn(lamp,{},{{.30F,.09F},{.31F,.15F},{.24F,.27F},{.24F,.35F},{.20F,.35F},{.20F,.30F}},graphite,32);
+            for (int i=0;i<32;++i)
+            {
+                const float a=2*glm::pi<float>()*i/32, b=2*glm::pi<float>()*(i+1)/32;
+                face(lamp,{0,0,.302F},{.198F*std::cos(a),.198F*std::sin(a),.302F},
+                     {.198F*std::cos(b),.198F*std::sin(b),.302F},color({.82F,.64F,.36F}),emissive_material);
+            }
+            box(lamp,{0,-.17F,-.53F},{.16F,.16F,.14F},graphite);
+            // Separate fixed yoke and moving nickel stencil. The plate rotates
+            // in a real bearing; the same slot silhouette appears on the screen.
+            box(frame,{0,-.53F,-.03F},{1.14F,.13F,.37F},enamel);
+            for(float side:{-1.F,1.F})
+                box(frame,{side*.50F,-.21F,-.02F},{.11F,.66F,.21F},graphite);
+            turn(frame,{},{{.54F,-.11F},{.56F,-.06F},{.56F,.06F},{.51F,.10F},{.49F,.10F},{.49F,-.11F}},graphite,40);
+            turn(frame,{},{{.519F,.099F},{.50F,.12F},{.49F,.10F}},brass,40);
+            slotted_plate(plate,.47F,.105F,.045F,nickel,steel);
+            turn(plate,{},{{.465F,-.045F},{.484F,-.045F},{.484F,.045F},{.465F,.045F}},nickel,40);
+            box(plate,{0,.34F,.066F},{.12F,.13F,.04F},enamel);
+            // Mechanical feeler: anchored actuator and polished sliding rod
+            // with a stepped tip; driven by the real button feedback.
+            box(probe,{0,-.15F,-.15F},{.51F,.16F,.55F},enamel);
+            turn(probe,{},{{.17F,-.33F},{.22F,-.27F},{.22F,.13F},{.16F,.19F},{.10F,.19F},{.10F,.13F}},graphite,24);
+            for(float z:{-.24F,.06F})
+                turn(probe,{},{{.225F,z},{.23F,z+.03F},{.221F,z+.06F}},brass,24);
+            turn(rod,{},{{.075F,-.25F},{.075F,.24F},{.042F,.32F},{.042F,.42F},{0,.46F}},nickel,24);
+
+            // Suspended forged bearing housing: the bore is open, the shoulder
+            // and lifting lugs read as metalwork, and the trolley rides above it.
+            turn(blank,{0,-.12F,0},{{.42F,-.36F},{.46F,-.30F},{.46F,.30F},{.42F,.36F},
+                  {.21F,.36F},{.19F,.28F},{.19F,-.28F},{.21F,-.36F},{.42F,-.36F}},nickel,32);
+            for(float side:{-1.F,1.F})
+            {
+                box(blank,{side*.34F,.09F,0},{.23F,.23F,.66F},nickel);
+                box(blank,{side*.25F,.34F,0},{.09F,.28F,.24F},graphite);
+                turn(blank,{side*.31F,.435F,0},{{.09F,-.53F},{.12F,-.46F},{.12F,.46F},{.09F,.53F}},graphite,20);
+            }
+            box(blank,{0,.455F,0},{.89F,.10F,.64F},enamel);
+            // Carriage chassis, rail wheels, tall gripped test load and braces.
+            box(carriage,{0,-.39F,0},{.99F,.11F,.96F},enamel);
+            box(carriage,{0,-.28F,0},{.83F,.09F,.87F},graphite);
+            box(carriage,{0,.04F,0},{.71F,.58F,.68F},nickel);
+            for(float side:{-1.F,1.F})
+            {
+                box(carriage,{side*.44F,.04F,0},{.08F,.71F,.88F},enamel);
+                box(carriage,{side*.28F,.04F,0},{.055F,.58F,.81F},graphite);
+                turn(carriage,{side*.34F,-.452F,0},{{.052F,-.48F},{.052F,.48F},{.024F,.48F}},graphite,24);
+            }
+            box(carriage,{0,.40F,0},{.97F,.10F,.88F},enamel);
+            for(float y:{-.20F,.25F})
+                box(carriage,{0,y,0},{.8F,.045F,.91F},graphite);
+
+            projection_field_.initialize(std::move(field)); projection_shadow_.initialize(std::move(shadow));
+            projection_blank_shadow_.initialize(std::move(obstruction)); projection_lamp_.initialize(std::move(lamp));
+            projection_stencil_frame_.initialize(std::move(frame)); projection_stencil_plate_.initialize(std::move(plate));
+            projection_probe_body_.initialize(std::move(probe)); projection_probe_rod_.initialize(std::move(rod));
+            suspended_blank_.initialize(std::move(blank)); receiving_carriage_.initialize(std::move(carriage));
+        }
         const auto paint = color({0.72F, 0.65F, 0.37F});
         for (std::size_t i = 0; i < decal_meshes_.size(); ++i)
         {
@@ -558,7 +689,8 @@ namespace RelayGame
     void WorldSceneRenderer::render_environment(
         const RelayCore::render::PerspectiveCamera& camera,
         std::span<const EnvironmentEffect> effects,
-        std::span<const RelayCore::gameplay::RuntimeDoor> doors
+        std::span<const RelayCore::gameplay::RuntimeDoor> doors,
+        std::span<const RelayCore::gameplay::RuntimeUsable> usables
     )
     {
         const auto draw = [&](const auto& mesh, const glm::mat4& model, RenderPass pass = RenderPass::Opaque) {
@@ -692,14 +824,53 @@ namespace RelayGame
                 }
                 case EnvironmentKind::ProjectionStrip:
                 {
-                    const auto strip = projection_strip_pose(effect, doors);
-                    if (strip.visible_fraction == 0)
-                        break;
-                    model = glm::rotate(model, glm::radians(strip.turn_degrees), {0, 0, 1});
-                    model = glm::translate(model, {(1 - strip.visible_fraction) * .5F, 0, 0});
-                    draw(lamp_meshes_.back(), glm::scale(model, {strip.visible_fraction, .16F, 1}));
-                    auto& item = render_queue_.items().back();
-                    item.casts_shadow = item.casts_directional_shadow = false;
+                    const auto pose = projection_strip_pose(effect, doors);
+                    const auto screen = [&](const auto& mesh, const glm::mat4& transform) {
+                        draw(mesh,transform);
+                        auto& item = render_queue_.items().back();
+                        item.casts_shadow = item.casts_directional_shadow = false;
+                    };
+                    screen(projection_field_,model);
+                    auto shadow = glm::translate(model,{0,0,.006F});
+                    shadow = glm::rotate(shadow,glm::radians(pose.turn_degrees),{0,0,1});
+                    screen(projection_shadow_,shadow);
+                    if (effect.projection_turn == 0 && pose.visible_fraction < .999F)
+                    {
+                        // The moving silhouette clips to the frosted field while
+                        // its exposed central slot follows the actual travel.
+                        auto blank = glm::translate(model,{-pose.visible_fraction*.48F,0,.010F});
+                        blank = glm::scale(blank,{1-pose.visible_fraction,1,1});
+                        screen(projection_blank_shadow_,blank);
+                    }
+                    break;
+                }
+                case EnvironmentKind::ProjectionFixture:
+                {
+                    if (effect.projection_fixture == ProjectionFixture::Lamp)
+                        draw(projection_lamp_,model);
+                    else if (effect.projection_fixture == ProjectionFixture::Stencil)
+                    {
+                        draw(projection_stencil_frame_,model);
+                        auto plate_model = glm::translate(model,{0,0,.09F});
+                        plate_model = glm::rotate(plate_model,glm::radians(projection_strip_pose(effect,doors).turn_degrees),{0,0,1});
+                        draw(projection_stencil_plate_,plate_model);
+                    } else
+                    {
+                        draw(projection_probe_body_,model);
+                        float stroke=0;
+                        const auto drive=std::ranges::find(doors,effect.door_entity,&RelayCore::gameplay::RuntimeDoor::authored_entity_index);
+                        if (drive != doors.end() && drive->state == RelayCore::gameplay::DoorState::Opening)
+                            stroke=.48F*std::sin(glm::pi<float>()*glm::clamp(drive->open_fraction/.45F,0.F,1.F));
+                        const auto control=std::ranges::find(usables,effect.projection_control,&RelayCore::gameplay::RuntimeUsable::name);
+                        if (control != usables.end() && control->feedback_remaining_seconds>0
+                            && control->feedback_total_seconds>0
+                            && control->feedback_style==RelayCore::gameplay::UsableFeedbackStyle::Warning)
+                        {
+                            const float t=1-control->feedback_remaining_seconds/control->feedback_total_seconds;
+                            stroke=.17F*std::sin(glm::pi<float>()*glm::clamp(t,0.F,1.F));
+                        }
+                        draw(projection_probe_rod_,glm::translate(model,{0,0,stroke}));
+                    }
                     break;
                 }
                 case EnvironmentKind::Lamp:

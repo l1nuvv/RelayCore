@@ -37,6 +37,7 @@ namespace RelayCore::gameplay
         Carriage,
         Barrier,
         Grille,
+        SuspendedBlank,
     };
 
     enum class DoorActivationPolicy : std::uint8_t {

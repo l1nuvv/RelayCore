@@ -391,6 +391,7 @@ namespace RelayGame
     // Resolve only these exact successor fingerprints through the existing migrations.
     static constexpr std::uint64_t intake_with_portal_cap = 12526593884006890486ULL;
     static constexpr std::uint64_t intake_with_safe_portal = 15029036863882876956ULL;
+    static constexpr std::uint64_t intake_with_optical_fixtures = 12730800720740083874ULL;
     static constexpr std::uint64_t pump_with_safe_portals = 9118057716889797198ULL;
     static constexpr std::uint64_t settling_with_safe_portals = 14759400666536887879ULL;
 
@@ -399,7 +400,8 @@ namespace RelayGame
         switch (fingerprint)
         {
             case intake_with_portal_cap:
-            case intake_with_safe_portal: return intake_with_carriage;
+            case intake_with_safe_portal:
+            case intake_with_optical_fixtures: return intake_with_carriage;
             case pump_with_safe_portals: return pump_with_settling_exit;
             case settling_with_safe_portals: return settling_no_floating_fixtures;
             default: return fingerprint;
@@ -415,6 +417,7 @@ namespace RelayGame
         {
             case intake_with_portal_cap:
             case intake_with_safe_portal:
+            case intake_with_optical_fixtures:
                 if (position.z > 6.65F) return glm::vec3{0, .01F, 5.35F};
                 break;
             case pump_with_safe_portals:
@@ -476,7 +479,10 @@ namespace RelayGame
         if (fingerprint == expected) return LevelMatch::Compatible;
         const auto current = layout_before_portal_rework(fingerprint);
         const bool repaired = current != fingerprint;
-        if (repaired && (current == expected || (fingerprint == intake_with_safe_portal && expected == intake_with_portal_cap)))
+        const bool intake_visual_successor = fingerprint == intake_with_optical_fixtures
+            && (expected == intake_with_safe_portal || expected == intake_with_portal_cap);
+        if (repaired && (current == expected || intake_visual_successor
+                         || (fingerprint == intake_with_safe_portal && expected == intake_with_portal_cap)))
             return LevelMatch::CampaignLayout;
         if (std::ranges::any_of(campaign_layouts, [&](auto pair) {
                 return pair.previous == expected && pair.current == current;
