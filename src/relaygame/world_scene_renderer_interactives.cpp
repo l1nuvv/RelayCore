@@ -550,13 +550,88 @@ namespace RelayGame
             const int width_axis = faces_x ? 2 : 0;
             const int depth_axis = faces_x ? 0 : 2;
             const auto center = (bounds.mins + bounds.maxs) * .5F;
-            if (door.name == "bypass_open" || door.name == "settling_grille")
+            using Visual = RelayCore::gameplay::DoorVisualKind;
+            // Explicit mechanisms never inherit a full swept lift/slide frame.
+            // Their supports are either authored in the room or attached to the
+            // actual moving assembly. The default retains behaviour in other maps.
+            const auto member = [&](float horizontal, float vertical, float width, float height, float depth) {
+                glm::vec3 position = center;
+                position[width_axis] += horizontal;
+                position.y += vertical;
+                glm::vec3 extent{depth, height, depth};
+                extent[width_axis] = width;
+                frame_box(position, extent);
+            };
+            const float width = size[width_axis], depth = size[depth_axis];
+            if (door.visual == Visual::Plate || door.visual == Visual::Barrier)
+            {
+                if (door.visual == Visual::Plate)
+                    frame_box(center, size);
+                else
+                {
+                    const float post = std::min(.10F, width*.10F);
+                    const float rail = std::min(.11F, size.y*.12F);
+                    for (float side : {-1.F, 1.F})
+                    {
+                        member(side*(width-post)*.5F, 0, post, size.y, depth);
+                        member(0, side*(size.y-rail)*.5F, width-2*post, rail, depth*.80F);
+                    }
+                    const int bars = std::clamp(static_cast<int>(width/.38F), 2, 10);
+                    for (int i=1; i<bars; ++i)
+                        member(width*(static_cast<float>(i)/bars-.5F), 0, post*.65F,
+                               size.y-2*rail, depth*.55F);
+                }
+                if (lift && door.open_offset.y < -.05F)
+                {
+                    // A lowering screen or rail hangs from its parked overhead
+                    // drive, rather than a fictitious set of free-standing door rails.
+                    const float anchor = door.closed_bounds.maxs.y + .10F;
+                    const float cable = anchor-bounds.maxs.y;
+                    if (cable > .01F)
+                        for (float side : {-1.F, 1.F})
+                        {
+                            auto suspension = center;
+                            suspension[width_axis] += side*width*.38F;
+                            suspension.y = (anchor+bounds.maxs.y)*.5F;
+                            frame_box(suspension, {.035F,cable,.035F});
+                            suspension.y = anchor+.055F;
+                            frame_box(suspension, {.18F,.11F,.18F});
+                        }
+                }
+                continue;
+            }
+            if (door.visual == Visual::Carriage)
+            {
+                // The room owns the real floor tracks. Chassis, cargo and frame
+                // travel together, within the same authored collision envelope.
+                member(0, -.43F*size.y, width, .14F*size.y, depth);
+                member(0, -.015F*size.y, width*.78F, .62F*size.y, depth*.76F);
+                member(0, .44F*size.y, width, .12F*size.y, depth*.90F);
+                for (float side : {-1.F, 1.F})
+                    member(side*.45F*width, .01F*size.y, .10F*width, .74F*size.y, depth);
+                continue;
+            }
+            if (door.visual == Visual::Leaf)
+            {
+                queue_interactive_model(*door_models_[lift ? 0 : 1], model, visible);
+                continue;
+            }
+            if (door.visual == Visual::Grille || door.name == "bypass_open" || door.name == "settling_grille")
             {
                 // Keep the dock visible through the sliding security grille.
-                for (int i = -5; i <= 5; ++i)
-                    frame_box(center + glm::vec3{i * (size.x - .08F) / 10.F, 0, 0}, {.08F, size.y, size.z * .65F});
-                for (float y : {-.45F, -.18F, .45F})
-                    frame_box(center + glm::vec3{0, y * size.y, 0}, {size.x, .14F, size.z});
+                if (door.visual == Visual::Grille)
+                {
+                    for (int i = -5; i <= 5; ++i)
+                        member(i*(width-.08F)/10.F, 0, .08F, size.y, depth*.65F);
+                    for (float y : {-.45F, -.18F, .45F})
+                        member(0, y*size.y, width, .14F, depth);
+                } else
+                {
+                    for (int i = -5; i <= 5; ++i)
+                        frame_box(center + glm::vec3{i * (size.x - .08F) / 10.F, 0, 0}, {.08F, size.y, size.z * .65F});
+                    for (float y : {-.45F, -.18F, .45F})
+                        frame_box(center + glm::vec3{0, y * size.y, 0}, {size.x, .14F, size.z});
+                }
                 if (door.name == "settling_grille" && catch_debris_.cpu_data())
                     for (int i = 0; i < 3; ++i)
                     {
@@ -583,6 +658,8 @@ namespace RelayGame
                     frame_box(center + glm::vec3{0, y * size.y, 0}, {size.x * .92F, .16F, size.z});
             } else
                 queue_interactive_model(*door_models_[lift ? 0 : 1], model, visible);
+            if (door.visual != Visual::Legacy)
+                continue;
             const auto closed_center = (door.closed_bounds.mins + door.closed_bounds.maxs) * .5F;
             for (const float side : {-1.0F, 1.0F})
             {

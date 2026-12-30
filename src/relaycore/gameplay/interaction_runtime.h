@@ -36,6 +36,7 @@ namespace RelayCore::gameplay
         bool moving_platform = false;
         DoorActivationPolicy activation_policy = DoorActivationPolicy::Toggle;
         DoorState state = DoorState::Closed;
+        DoorVisualKind visual = DoorVisualKind::Legacy;
     };
 
     struct RuntimeTrigger {

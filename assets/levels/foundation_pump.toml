@@ -506,10 +506,10 @@ entries = [
   { kind = "usable", action = "activate_target", targetname = "pump_ii_intake", target = "pump_ii_inlet_closed", origin = [8.43,3.05,0.72], use_radius = 1.55, label = "Ступень II · забор" },
   { kind = "usable", action = "activate_target", targetname = "pump_ii_bleed", target = "pump_ii_vent", origin = [8.48,3.98,0.72], use_radius = 1.55, label = "Ступень II · воздушник" },
   { kind = "panel", targetname = "pump_ii_start", action = "activate_target", target = "pump_ii_started", origin = [8.60,3.25,2.88], size = [0.33,0.34,0.14], mount_axis = "-x", use_radius = 1.45, panel_style = "start", label = "Ступень II · пуск", success_message = "Ступень II дала ход. Для общего пуска используйте ключ на P-02." },
-  { kind = "door", targetname = "pump_gallery_gate", origin = [3,0,4.525], size = [0.20,2.9,1.95], move_offset = [0,3,0], activation_policy = "open_only" },
+  { kind = "door", targetname = "pump_gallery_gate", door_visual = "leaf", origin = [3,0,4.525], size = [0.20,2.9,1.95], move_offset = [0,3,0], activation_policy = "open_only" },
   { kind = "usable", action = "signal_target", targetname = "pump_gallery_gate_local", target = "pump_gallery_gate", origin = [3,1.45,4.525], track_target_door = true, required_targets = ["pump_i_started"], label = "Затвор нижнего прохода", locked_message = "Нижний проход откроется после пуска первой ступени." },
 
-  { kind = "door", targetname = "pump_screen", origin = [0.10,2.90,3.48], size = [2.00,2.28,0.16], move_offset = [0,-2.90,0], move_speed = 0.45, activation_policy = "open_only", moving_platform = true, automatic_use = false },
+  { kind = "door", targetname = "pump_screen", door_visual = "plate", origin = [0.10,2.90,3.48], size = [2.00,2.28,0.16], move_offset = [0,-2.90,0], move_speed = 0.45, activation_policy = "open_only", moving_platform = true, automatic_use = false },
   { kind = "panel", targetname = "pump_screen_control", target = "pump_screen", origin = [5.93,3.13,3.55], mount_axis = "+x", size = [0.30,0.30,0.14], panel_style = "breaker", action = "activate_target", single_use = true, use_radius = 1.50, label = "Опустить защитный экран P-02", success_message = "Экран опускается в линию огня. Нижний проход остаётся открыт с западной стороны." },
 ]
 

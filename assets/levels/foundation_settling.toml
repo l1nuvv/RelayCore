@@ -647,7 +647,7 @@ move_speed = 0.27
 activation_policy = "open_only"
 moving_platform = false
 automatic_use = false
-
+door_visual = "leaf"
 [[entity]]
 classname = "gameplay_entity"
 kind = "door"
@@ -659,7 +659,7 @@ move_speed = 0.27
 activation_policy = "open_only"
 moving_platform = false
 automatic_use = false
-
+door_visual = "plate"
 [[entity]]
 classname = "gameplay_entity"
 kind = "door"
@@ -683,7 +683,7 @@ move_speed = 0.6
 activation_policy = "open_only"
 moving_platform = true
 automatic_use = false
-
+door_visual = "barrier"
 [[entity]]
 classname = "gameplay_entity"
 kind = "door"
@@ -695,7 +695,7 @@ move_speed = 0.6
 activation_policy = "open_only"
 moving_platform = true
 automatic_use = false
-
+door_visual = "barrier"
 [[entity]]
 classname = "gameplay_entity"
 kind = "door"
@@ -707,7 +707,7 @@ move_speed = 0.27
 activation_policy = "open_only"
 moving_platform = false
 automatic_use = false
-
+door_visual = "plate"
 [[entity]]
 classname = "gameplay_entity"
 kind = "door"
@@ -731,7 +731,7 @@ move_speed = 0.6
 activation_policy = "open_only"
 moving_platform = true
 automatic_use = false
-
+door_visual = "barrier"
 [[entity]]
 classname = "gameplay_entity"
 kind = "door"
@@ -743,7 +743,7 @@ move_speed = 0.6
 activation_policy = "open_only"
 moving_platform = true
 automatic_use = false
-
+door_visual = "barrier"
 [[entity]]
 classname = "gameplay_entity"
 kind = "panel"
@@ -791,7 +791,7 @@ move_speed = 0.33
 activation_policy = "open_only"
 moving_platform = false
 automatic_use = false
-
+door_visual = "grille"
 [[entity]]
 classname = "gameplay_entity"
 kind = "panel"

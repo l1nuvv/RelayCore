@@ -41,6 +41,18 @@ namespace RelayCore::gameplay
             return detail::property_or(entity, key, std::move(fallback));
         }
 
+        [[nodiscard]] auto parse_door_visual(const EntitySpawnData& entity) -> DoorVisualKind
+        {
+            const auto style = descriptor_property_or(entity, "door_visual", "legacy");
+            if (style == "legacy") return DoorVisualKind::Legacy;
+            if (style == "leaf") return DoorVisualKind::Leaf;
+            if (style == "plate") return DoorVisualKind::Plate;
+            if (style == "carriage") return DoorVisualKind::Carriage;
+            if (style == "barrier") return DoorVisualKind::Barrier;
+            if (style == "grille") return DoorVisualKind::Grille;
+            throw std::runtime_error("Unknown door_visual: " + style);
+        }
+
         [[nodiscard]] auto parse_entity_kind(const EntitySpawnData& entity) -> DescriptorEntityKind
         {
             const std::string* kind = descriptor_find_property(entity, "kind");
@@ -472,6 +484,7 @@ namespace RelayCore::gameplay
             door.moving_platform = descriptor_parse_bool_property(entity, "moving_platform", false);
             door.activation_policy = parse_activation_policy(entity);
             door.automatic_use = descriptor_parse_bool_property(entity, "automatic_use", true);
+            door.visual = parse_door_visual(entity);
             descriptors.doors.push_back(std::move(door));
         }
 

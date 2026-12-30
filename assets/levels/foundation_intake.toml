@@ -184,18 +184,18 @@ boxes = [
   { origin = [0,2.975,6], size = [2.2,0.85,0.25], material = "Beam" },
 ]
 
-# Interlocked return shutter on the receiving face.
+# This is a blind wall, not an unused lift. A fixed information panel occupies it.
 [[solid_group]]
 boxes = [
-  { origin = [0,1.35,-3.745], size = [2.2,2.7,0.22], material = "metal" },
-  { origin = [0,1.16,-3.59], size = [2.36,0.14,0.08], material = "Beam" },
-  { origin = [0,2.95,-3.79], size = [2.56,0.48,0.16], material = "metal" },
+  { origin = [0,1.35,-3.84], size = [2.2,2.7,0.06], material = "Wall" },
+  { origin = [0,0.09,-3.79], size = [2.36,0.14,0.06], material = "Trim" },
+  { origin = [0,2.95,-3.79], size = [2.56,0.12,0.16], material = "Trim" },
 ]
 
 [[entity_group]]
 classname = "prop_static"
 entries = [
-  { model = "models/door_lift.rcmodel", origin = [0,1.35,-3.685], scale = [2.18,2.7,0.23] },
+  { model = "models/electrical_notes_board.rcmodel", origin = [0,1.35,-3.79], scale = [0.9,0.9,0.9] },
 ]
 
 # The receiving hall opens beside the interlocked shutter. The office is visible
@@ -455,18 +455,18 @@ entries = [
 [[entity_group]]
 classname = "gameplay_entity"
 entries = [
-  { kind = "door", targetname = "intake_training_drawer", origin = [-4.48,0.9,-6.14], size = [0.76,0.64,0.10], move_offset = [0,0.64,0], move_speed = 2.25 },
-  { kind = "door", targetname = "intake_front_holder", origin = [-5.55,0.23,-12.8], size = [0.12,0.14,0.08], move_offset = [0,0.16,0], move_speed = 2.25, blocks_when_closed = false },
-  { kind = "door", targetname = "intake_rear_holder", origin = [-4.03,2.52,-15.43], size = [0.12,0.14,0.08], move_offset = [0,0.16,0], move_speed = 2.25, blocks_when_closed = false },
-  { kind = "door", targetname = "intake_hoist_blank", origin = [-5.52,2.73,-15.03], size = [0.56,0.94,0.22], move_offset = [-1.08,0,0], move_speed = 1.25, blocks_when_closed = false },
+  { kind = "door", targetname = "intake_training_drawer", door_visual = "plate", origin = [-4.48,0.9,-6.14], size = [0.76,0.64,0.10], move_offset = [0,0.64,0], move_speed = 2.25 },
+  { kind = "door", targetname = "intake_front_holder", door_visual = "plate", origin = [-5.55,0.23,-12.8], size = [0.12,0.14,0.08], move_offset = [0,0.16,0], move_speed = 2.25, blocks_when_closed = false },
+  { kind = "door", targetname = "intake_rear_holder", door_visual = "plate", origin = [-4.03,2.52,-15.43], size = [0.12,0.14,0.08], move_offset = [0,0.16,0], move_speed = 2.25, blocks_when_closed = false },
+  { kind = "door", targetname = "intake_hoist_blank", door_visual = "plate", origin = [-5.52,2.73,-15.03], size = [0.56,0.94,0.22], move_offset = [-1.08,0,0], move_speed = 1.25, blocks_when_closed = false },
 
   { kind = "panel", targetname = "intake_training_turn", target = "intake_training_drawer", origin = [-5.69,1.35,-6.18], size = [0.28,0.27,0.15], mount_axis = "-z", panel_style = "rotary", label = "Учебный стенд · повернуть пластину", success_message = "Совместите полосу света с прорезью, чтобы открыть кассету с шаблоном." },
   { kind = "pickup", targetname = "intake_training_stencil", item_id = "intake_stencil", item_name = "Шаблон светового стенда", origin = [-4.48,1.04,-5.82], size = [0.32,0.14,0.22], success_message = "Шаблон подходит к держателю у большого экрана." },
   { kind = "panel", targetname = "intake_front_turn", target = "intake_front_holder", origin = [-5.55,1.12,-12.17], size = [0.28,0.27,0.15], mount_axis = "+z", panel_style = "rotary", required_item = "intake_stencil", required_item_name = "Шаблон светового стенда", label = "Держатель у лампы · повернуть шаблон", denied_message = "Возьмите шаблон из кассеты учебного стенда." },
   { kind = "panel", targetname = "intake_rear_turn", target = "intake_rear_holder", origin = [-3.605,3.2,-15.43], size = [0.28,0.27,0.15], mount_axis = "+x", panel_style = "rotary", label = "Балкон · повернуть дальний держатель" },
   { kind = "panel", targetname = "intake_hoist_move", target = "intake_hoist_blank", origin = [-5.55,1.27,-14.285], size = [0.30,0.30,0.15], mount_axis = "-z", panel_style = "rocker", label = "Таль · перегнать заготовку" },
-  { kind = "door", targetname = "intake_carriage", origin = [3.15,0,-18.215], size = [2.14,2.42,0.23], move_offset = [-2.24,0,0], move_speed = 0.95, activation_mode = "open_only" },
-  { kind = "door", targetname = "intake_office_shortcut", origin = [3.1,0,-8.4], size = [2.12,2.26,0.2], move_offset = [0,2.36,0], activation_mode = "open_only" },
+  { kind = "door", targetname = "intake_carriage", door_visual = "carriage", origin = [3.15,0,-18.215], size = [2.14,2.42,0.23], move_offset = [-2.24,0,0], move_speed = 0.95, activation_mode = "open_only" },
+  { kind = "door", targetname = "intake_office_shortcut", door_visual = "leaf", origin = [3.1,0,-8.4], size = [2.12,2.26,0.2], move_offset = [0,2.36,0], activation_mode = "open_only" },
   { kind = "panel", targetname = "intake_probe", target = "intake_carriage", origin = [4.53,1.28,-18.45], size = [0.33,0.33,0.15], mount_axis = "-z", panel_style = "starter", required_open_doors = ["intake_front_holder", "intake_rear_holder", "intake_hoist_blank"], single_use = true, label = "Щуп · проверить световой паз", locked_message = "Щуп упёрся и вернулся. Проверьте разрывы паза на экране.", success_message = "Щуп прошёл через паз. Каретка освобождена, проход к табелю открывается." },
   { kind = "panel", targetname = "intake_office_latch", target = "intake_office_shortcut", origin = [4.52,1.3,-8.49], size = [0.3,0.37,0.15], mount_axis = "-z", panel_style = "breaker", required_item = "service_key", required_item_name = "Сервисный ключ", single_use = true, label = "Открыть служебный выход к насосной" },
 ]

@@ -30,6 +30,7 @@ namespace RelayCore::gameplay
                 .moving_platform = descriptor.moving_platform,
                 .activation_policy = descriptor.activation_policy,
                 .state = DoorState::Closed,
+                .visual = descriptor.visual,
             });
         }
 

@@ -330,6 +330,8 @@ namespace RelayGame
             {
                 // Presentation does not change saved gameplay state.
                 if (key == "panel_style" || key == "pickup_surface_y"
+                    || (entity.classname == "gameplay_entity" && key == "door_visual"
+                        && entity.properties.contains("kind") && entity.properties.at("kind") == "door")
                     || (entity.classname == "gameplay_entity" && key == "vent_on_cycle")
                     || (entity.classname == "world_effect" && key == "audio_forward_offset")
                     || (entity.classname == "render_light" && key == "status_target")
@@ -375,7 +377,8 @@ namespace RelayGame
     // P0 portal caps and the retaining-wall barrier correction preserve every
     // persistent object's authored source position and its inventory/door state.
     // Resolve only these exact successor fingerprints through the existing migrations.
-    static constexpr std::uint64_t intake_with_safe_portal = 12526593884006890486ULL;
+    static constexpr std::uint64_t intake_with_portal_cap = 12526593884006890486ULL;
+    static constexpr std::uint64_t intake_with_safe_portal = 15029036863882876956ULL;
     static constexpr std::uint64_t pump_with_safe_portals = 9118057716889797198ULL;
     static constexpr std::uint64_t settling_with_safe_portals = 14759400666536887879ULL;
 
@@ -383,6 +386,7 @@ namespace RelayGame
     {
         switch (fingerprint)
         {
+            case intake_with_portal_cap:
             case intake_with_safe_portal: return intake_with_carriage;
             case pump_with_safe_portals: return pump_with_settling_exit;
             case settling_with_safe_portals: return settling_no_floating_fixtures;
@@ -397,6 +401,7 @@ namespace RelayGame
         // resume at the matching playable entrance, not behind the new bulkhead.
         switch (fingerprint_level(level))
         {
+            case intake_with_portal_cap:
             case intake_with_safe_portal:
                 if (position.z > 6.65F) return glm::vec3{0, .01F, 5.35F};
                 break;
@@ -407,10 +412,10 @@ namespace RelayGame
             case settling_with_safe_portals:
                 if (position.z < -6.23F) return glm::vec3{0, .01F, -3.2F};
                 if (position.z > 31.08F) return glm::vec3{0, .01F, 29.4F};
-                // Behind the grille, the old side-wall gap reached an isolated
-                // under-deck pocket. Keep the intended inspection floor accessible.
+                // The former side-wall gap reached an isolated under-deck pocket.
+                // Resume on the upper approach even if the saved grille is closed.
                 if (position.y < -.3F && position.z > 23.85F && std::abs(position.x) > 2.F)
-                    return glm::vec3{0, -3.59F, 22.2F};
+                    return glm::vec3{0, .01F, 5.55F};
                 break;
             default: break;
         }
@@ -459,7 +464,8 @@ namespace RelayGame
         if (fingerprint == expected) return LevelMatch::Compatible;
         const auto current = layout_before_portal_rework(fingerprint);
         const bool repaired = current != fingerprint;
-        if (repaired && current == expected) return LevelMatch::CampaignLayout;
+        if (repaired && (current == expected || (fingerprint == intake_with_safe_portal && expected == intake_with_portal_cap)))
+            return LevelMatch::CampaignLayout;
         if (std::ranges::any_of(campaign_layouts, [&](auto pair) {
                 return pair.previous == expected && pair.current == current;
             }))

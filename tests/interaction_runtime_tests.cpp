@@ -13,6 +13,8 @@
 #include "relaygame/usable_interaction.h"
 
 #include <algorithm>
+#include <array>
+#include <utility>
 #include <cmath>
 #include <doctest/doctest.h>
 #include <filesystem>
@@ -46,6 +48,40 @@ namespace
         return {center - half_extents, center + half_extents};
     }
 } // namespace
+
+TEST_CASE("explicit door visual is independent of blocking and travel")
+{
+    using Visual = RelayCore::gameplay::DoorVisualKind;
+    RelayCore::BlockoutLevel level;
+    RelayCore::EntitySpawnData entity;
+    entity.classname = "gameplay_entity";
+    entity.properties = {{"kind", "door"}, {"targetname", "test_carriage"},
+                         {"size", "2.14 2.42 0.23"}, {"move_offset", "-2.24 0 0"}};
+    level.entities.push_back(entity);
+    std::vector<RuntimeDoor> doors;
+    std::vector<RuntimeTrigger> triggers;
+    std::vector<RuntimeUsable> usables;
+    RelayCore::gameplay::build_runtime_interactions(level, doors, triggers, usables);
+    REQUIRE(doors.size() == 1);
+    const auto original = doors.front();
+    CHECK(original.visual == Visual::Legacy);
+    for (const auto& [name, kind] : std::array{
+             std::pair{"leaf", Visual::Leaf}, std::pair{"plate", Visual::Plate},
+             std::pair{"carriage", Visual::Carriage}, std::pair{"barrier", Visual::Barrier},
+             std::pair{"grille", Visual::Grille}})
+    {
+        level.entities.front().properties["door_visual"] = name;
+        RelayCore::gameplay::build_runtime_interactions(level, doors, triggers, usables);
+        REQUIRE(doors.size() == 1);
+        CHECK(doors.front().visual == kind);
+        CHECK(doors.front().closed_bounds.mins == original.closed_bounds.mins);
+        CHECK(doors.front().closed_bounds.maxs == original.closed_bounds.maxs);
+        CHECK(doors.front().open_offset == original.open_offset);
+        CHECK(RelayCore::gameplay::is_door_blocking(doors.front()));
+    }
+    level.entities.front().properties["door_visual"] = "unknown_mechanism";
+    CHECK_THROWS(RelayCore::gameplay::build_runtime_interactions(level, doors, triggers, usables));
+}
 
 TEST_CASE("nearest usable is selected within range")
 {

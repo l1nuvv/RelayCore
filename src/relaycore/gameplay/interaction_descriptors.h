@@ -29,6 +29,16 @@ namespace RelayCore::gameplay
         NegativeZ,
     };
 
+    // Presentation only. Collision, drives and saved door state are unchanged.
+    enum class DoorVisualKind : std::uint8_t {
+        Legacy,
+        Leaf,
+        Plate,
+        Carriage,
+        Barrier,
+        Grille,
+    };
+
     enum class DoorActivationPolicy : std::uint8_t {
         Toggle = 0,
         OpenOnly,
@@ -62,6 +72,7 @@ namespace RelayCore::gameplay
         bool moving_platform = false;
         DoorActivationPolicy activation_policy = DoorActivationPolicy::Toggle;
         bool automatic_use = true;
+        DoorVisualKind visual = DoorVisualKind::Legacy;
     };
 
     struct TriggerDesc {

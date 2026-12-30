@@ -290,4 +290,11 @@ TEST_CASE("save compatibility follows geometry and entity properties")
     level.entities[0].origin.x = 0;
     level.solids[0].maxs.z = 2;
     CHECK(RelayGame::fingerprint_level(level) != fingerprint);
+    level.entities[0].classname = "gameplay_entity";
+    level.entities[0].properties = {{"kind", "door"}, {"targetname", "carriage"}};
+    const auto door_fingerprint = RelayGame::fingerprint_level(level);
+    level.entities[0].properties["door_visual"] = "carriage";
+    CHECK(RelayGame::fingerprint_level(level) == door_fingerprint);
+    level.entities[0].properties["move_offset"] = "-2 0 0";
+    CHECK(RelayGame::fingerprint_level(level) != door_fingerprint);
 }
