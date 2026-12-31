@@ -421,7 +421,7 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     walk({11.54F, .01F, 3.45F});
     walk({10.87F, .01F, 2.55F});
     walk({8.96F, .01F, 2.55F});
-    walk({8.96F, .01F, 3.35F});
+    walk({9.8F, .01F, 2.55F});
     CHECK(use("pump_ii_start") == UseInteractionOutcome::ActivatedTarget);
     walk({4.55F, .01F, 3.32F});
     walk({4.55F, .01F, 4.525F});

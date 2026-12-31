@@ -113,7 +113,22 @@ def frame():
     for x in (2.85,3.15):
         B("Gate guide", (x,1.57,3.53), (.08,3.14,.14), steel)
         B("Gate guide", (x,1.57,5.52), (.08,3.14,.14), steel)
-    B("Gate winch", (3,3.41,4.525), (.42,.48,2.37), blue)
+    # The raised leaf occupies this overhead pocket.
+    for x in (2.81,3.19):
+        B("Lift pocket skin", (x,4.45,4.525), (.074,3.12,2.19), blue)
+        for y in (3.06,4.45,5.97):
+            B("Pocket flange", (x,y,4.525), (.11,.079,2.23), steel)
+    for z in (3.45,5.6):
+        B("Lift pocket upright", (3,4.45,z), (.47,3.12,.11), dark)
+    B("Gate winch", (3,6.22,4.525), (.49,.43,2.28), blue)
+    # The screen retracts into a cassette suspended over the gun lane.
+    for z in (3.27,3.69):
+        B("Screen cassette skin", (.1,4.06,z), (2.22,2.38,.09), blue)
+    for x in (-.997,1.197):
+        B("Screen cassette end", (x,4.06,3.48), (.075,2.38,.47), dark)
+    for y in (2.92,5.19):
+        for z in (3.25,3.71):
+            B("Cassette lip", (.1,y,z), (2.24,.105,.15), steel)
     for x in (-.96,1.16):
         rod((x,5.1,3.48),(x,6.57,3.48),.034,dark)
     B("Screen hoist", (.1,5.3,3.48), (2.34,.23,.33), yellow)
@@ -248,6 +263,8 @@ def equipment():
         rod((x-.067,2.54,.91),(x+.067,2.54,.91),.216,steel,32)
     for y in (.18,1.88):
         ring(8.65,.72,y,.21,.11,steel,8)
+    rod((5.55,3.49,1.55),(5.75,3.49,1.55),.085,steel,8)
+    rod((5.7,3.49,1.55),(5.81,3.49,1.55),.053,brass)
     kit.float_indicator(5.33,2.89,2.10,m)
     for y in (2.62,3.16):
         tube("Takeoff",[(5.42,y,1.55),(5.42,y,2.10),(5.33,y,2.10)],.028)
@@ -258,7 +275,7 @@ def equipment():
         B("Weather hood",(x,y+.025,z),(w+.073,.06,d+.07),steel)
         B("Collar",(x,2.4,z),(w+.04,.17,d+.04),dark)
     for x,y,z,w,hgt,d in ((-2.66,2.89,-8,.4,1.38,1.22),(-5.2,1,1.5,.15,2,1.3),
-                           (10.12,1.21,3.35,.26,.97,.57),(1.6,1.2,5.7644,.8,2.4,.4)):
+                           (10.12,1.21,3.35,.26,.97,.24),(1.6,1.2,5.7644,.8,2.4,.4)):
         B("Enamel enclosure",(x,y,z),(w+.025,hgt+.022,d+.022),paint,.009)
         B("Overhang",(x,y+hgt/2+.04,z),(w+.092,.072,d+.09),dark)
         for dz in (-.4,.4):
@@ -289,6 +306,19 @@ def transfer():
                 B("Transfer band",(.55*side,base+y,11.13*direction),(.88,.044,.022),yellow,.002)
         for i in range(11):
             B("Threshold",((i-5)*.188,base+.008,10.06*direction),(.122,.015,.19),yellow,0)
+    # The outlet landing is the dry inspection point for the discharge main.
+    for x in (-1.46,1.48):
+        B("Lock lamp bracket",(x,3.08,8.42),(.21,.22,.32),dark)
+    for z in (6.7,7.65,8.6,9.5):
+        B("Lock ceiling joist",(0,3.22,z),(4.5,.23,.15),blue)
+    B("Lock canopy",(0,3.43,8.1),(4.5,.18,3.96),dark)
+    tube("Inspection main",[(-1.92,2.55,6.1),(-1.92,2.55,9.45),
+                            (-1.92,2.33,9.72),(-1.92,.19,9.72)],.19,blue,32)
+    for z in (6.54,7.9,9.34):
+        rod((-1.92,2.55,z-.063),(-1.92,2.55,z+.063),.259,steel,24)
+        rod((-1.92,2.76,z),(-1.92,3.18,z),.025,dark)
+    for i in range(11):
+        B("Inspection walkway", (0,.008,6.35+i*.305),(1.36,.016,.27),tread,.003)
     # Seal bench in the downstream lock, with a stripped coupling and replacement studs.
     B("Tool chest",(-4.8,.46,8.6),(1.53,.93,1.78),green,.014)
     B("Bench top",(-4.8,.945,8.6),(1.61,.05,1.88),tread)
@@ -336,7 +366,7 @@ def lights():
         x,y,z = lamp["origin"]
         B("Pendant tray",(x,y+.088,z),(width+.145,.108,.382),blue)
         for dx in (-width*.4,width*.4):
-            rod((x+dx,y+.15,z),(x+dx,2 if y<2 else 9,z),.014,dark,8)
+            rod((x+dx,y+.15,z),(x+dx,2 if y<2 else 3.24 if 6<z<10 else 9,z),.014,dark,8)
         for dz in (-.177,.177):
             B("Reflector lip",(x,y+.046,z+dz),(width+.12,.094,.03),steel,.003)
 

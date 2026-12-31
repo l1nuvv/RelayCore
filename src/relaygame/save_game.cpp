@@ -422,6 +422,8 @@ namespace RelayGame
                 return 9118057716889797198ULL;  // Meridian pump signage
             case 9686507178727407813ULL:
                 return 14759400666536887879ULL; // Meridian settling signage
+            case 5651836967527246421ULL:
+                return 17360913367194296462ULL; // Pump controls and lock lighting
             default:
                 return fingerprint;
         }

@@ -392,7 +392,7 @@ classname = "world_effect"
 entries = [
   { kind = "float_indicator", origin = [-2.38,3.47,-8], required_target = "pump_train_filled", scale = 0.83 },
   { kind = "handwheel", origin = [5.25,1.30,1.55], angles = [270,0,0], required_target = "pump_i_inlet", scale = 0.47 },
-  { kind = "handwheel", origin = [5.38,3.49,1.55], angles = [270,0,0], required_target = "pump_i_vent", scale = 0.31 },
+  { kind = "handwheel", origin = [5.75,3.49,1.55], angles = [90,0,0], required_target = "pump_i_vent", scale = 0.66 },
   { kind = "float_indicator", origin = [5.33,2.72,2.10], required_target = "pump_i_primed" },
   { kind = "steam", origin = [5.42,3.62,1.55], angles = [0,-90,0], required_target = "pump_i_vent", stop_target = "pump_i_discharge", scale = 0.45 },
   { kind = "water_jet", origin = [5.42,3.62,1.55], angles = [0,-74,0], required_target = "pump_i_discharge", scale = 0.9 },
@@ -408,14 +408,14 @@ classname = "render_light"
 entries = [
   { origin = [-2.34,3.50,-8.26], color = [0.48,0.82,0.56], radius = 0.8, intensity = 0.3, fixture_width = 0, required_target = "pump_train_started" },
   { origin = [6.24,3.34,2.88], color = [0.48,0.82,0.56], radius = 0.8, intensity = 0.3, fixture_width = 0, required_target = "pump_i_started" },
-  { origin = [9.77,1.34,3.35], color = [0.48,0.82,0.56], radius = 0.8, intensity = 0.3, fixture_width = 0, required_target = "pump_ii_started" },
+  { origin = [10.12,1.34,2.98], color = [0.48,0.82,0.56], radius = 0.8, intensity = 0.3, fixture_width = 0, required_target = "pump_ii_started" },
 ]
 
 # Screen travel indicator
 [[entity_group]]
 classname = "render_light"
 entries = [
-  { origin = [6.11,3.25,3.55], color = [0.50,0.85,0.57], radius = 0.8, intensity = 0.35, required_target = "pump_screen" },
+  { origin = [6.11,3.25,3.55], color = [0.50,0.85,0.57], radius = 0.8, intensity = 0.35, fixture_width = 0, required_target = "pump_screen" },
 ]
 
 [[entity_group]]
@@ -510,14 +510,23 @@ entries = [
   { kind = "panel", targetname = "pump_train_fill", action = "activate_target", target = "pump_train_filled", origin = [-2.455,3.34,-7.72], size = [0.26,0.33,0.12], mount_axis = "+x", use_radius = 1.4, panel_style = "instrument", single_use = true, label = "Учебный стенд · залить", success_message = "Поплавок поднялся. Теперь клавиша пуска удержится." },
   { kind = "panel", targetname = "pump_train_start", action = "activate_target", target = "pump_train_started", origin = [-2.455,3.34,-8.26], size = [0.26,0.33,0.12], mount_axis = "+x", use_radius = 1.4, panel_style = "start", single_use = true, required_targets = ["pump_train_filled"], label = "Учебный стенд · пуск", locked_message = "Клавиша отскочила. Поплавок внизу: залейте корпус.", success_message = "Клавиша удержалась. На рабочей линии воздух выпускают через воздушник." },
   { kind = "usable", action = "activate_target", targetname = "pump_i_intake", target = "pump_i_inlet", origin = [5.16,1.30,1.55], use_radius = 1.55, label = "Ступень I · забор" },
-  { kind = "usable", action = "activate_target", targetname = "pump_i_bleed", target = "pump_i_vent", origin = [5.33,3.49,1.55], use_radius = 1.60, label = "Ступень I · воздушник" },
+  { kind = "usable", action = "activate_target", targetname = "pump_i_bleed", target = "pump_i_vent", origin = [5.77,3.49,1.55], use_radius = 1.60, label = "Ступень I · воздушник" },
   { kind = "panel", targetname = "pump_i_start", action = "activate_target", target = "pump_i_started", chain_target = "pump_gallery_gate", origin = [6.08,3.25,2.88], size = [0.33,0.34,0.14], mount_axis = "+x", use_radius = 1.45, panel_style = "start", label = "Ступень I · пуск", success_message = "Нижний проход к P-02 открыт. Проверьте подачу резерва по штоку. Пуск II под настилом." },
   { kind = "usable", action = "activate_target", targetname = "pump_ii_intake", target = "pump_ii_inlet_closed", origin = [8.43,3.05,0.72], use_radius = 1.55, label = "Ступень II · забор" },
   { kind = "usable", action = "activate_target", targetname = "pump_ii_bleed", target = "pump_ii_vent", origin = [8.48,3.98,0.72], use_radius = 1.55, label = "Ступень II · воздушник" },
-  { kind = "panel", targetname = "pump_ii_start", action = "activate_target", target = "pump_ii_started", origin = [9.99,1.25,3.35], size = [0.33,0.34,0.14], mount_axis = "-x", use_radius = 1.45, panel_style = "start", label = "Ступень II · пуск под настилом", success_message = "Резерв работает. Общий пуск P-02 напротив главного привода." },
+  { kind = "panel", targetname = "pump_ii_start", action = "activate_target", target = "pump_ii_started", origin = [10.12,1.25,3.22], size = [0.33,0.34,0.14], mount_axis = "-z", use_radius = 1.45, panel_style = "start", label = "Ступень II · пуск под настилом", success_message = "Резерв работает. Общий пуск P-02 напротив главного привода." },
   { kind = "door", targetname = "pump_gallery_gate", door_visual = "leaf", origin = [3,0,4.525], size = [0.20,2.9,1.95], move_offset = [0,3,0], activation_policy = "open_only" },
   { kind = "usable", action = "signal_target", targetname = "pump_gallery_gate_local", target = "pump_gallery_gate", origin = [3,1.45,4.525], track_target_door = true, required_targets = ["pump_i_started"], label = "Затвор нижнего прохода", locked_message = "Нижний проход откроется после пуска первой ступени." },
 
   { kind = "door", targetname = "pump_screen", door_visual = "plate", origin = [0.10,2.90,3.48], size = [2.00,2.28,0.16], move_offset = [0,-2.90,0], move_speed = 0.45, activation_policy = "open_only", moving_platform = true, automatic_use = false },
   { kind = "panel", targetname = "pump_screen_control", target = "pump_screen", origin = [5.93,3.13,3.55], mount_axis = "+x", size = [0.30,0.30,0.14], panel_style = "breaker", action = "activate_target", single_use = true, use_radius = 1.50, label = "Опустить защитный экран P-02", success_message = "Экран опускается в линию огня. Нижний проход остаётся открыт с западной стороны." },
+]
+
+# Standby lamps belong to the discharge inspection bay. Main lighting returns at P-02.
+[[entity_group]]
+classname = "render_light"
+entries = [
+  { origin = [-1.46,2.82,8.42], color = [0.92,0.77,0.54], radius = 4.2, intensity = 1.35, fixture_width = 0.76, fixture_offset = 0.028 },
+  { origin = [1.48,2.82,8.42], color = [0.65,0.82,1], radius = 4.1, intensity = 1.2, fixture_width = 0.76, fixture_offset = 0.028 },
+  { origin = [10.1,1.86,2.84], color = [1,0.81,0.54], radius = 2.9, intensity = 1.35 },
 ]

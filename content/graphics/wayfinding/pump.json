@@ -107,8 +107,8 @@
     "id": "vent1",
     "type": "equipment",
     "center": [
-      5.6,
-      3.98,
+      5.7,
+      4.04,
       1.55
     ],
     "facing": "+x",
@@ -121,7 +121,7 @@
     "detail": "CLOSE AT FULL FLOW",
     "sector": "PUMP",
     "tag": "PUMP I",
-    "post_base": 3.28
+    "post_base": 3.65
   },
   {
     "id": "start1",
@@ -215,7 +215,7 @@
     ],
     "stand_off": 0.065,
     "title": "START",
-    "detail": "BELOW DECK",
+    "detail": "DOWN EAST STAIR",
     "sector": "PUMP",
     "tag": "PUMP II",
     "arrow": "right"
@@ -224,11 +224,11 @@
     "id": "starter2",
     "type": "equipment",
     "center": [
-      9.94,
-      1.56,
-      3.35
+      10.12,
+      1.57,
+      3.13
     ],
-    "facing": "-x",
+    "facing": "-z",
     "size": [
       0.55,
       0.26
