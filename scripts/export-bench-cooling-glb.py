@@ -114,10 +114,10 @@ def cover_finish(name, color, roughness, metal):
     return mat
 
 
-def service_cover(x, z, steel, enamel, gasket, m):
+def service_cover(x, z, end, steel, enamel, gasket, m):
     # Removable water box and pipe union. Depth measured from the bulkhead.
     def disc(name, start, stop, radius, material, bevel=0):
-        obj = R(name, (x, 1.14, z+start), (x, 1.14, z+stop), radius, material, 80)
+        obj = R(name, (x, 1.14, z+end*start), (x, 1.14, z+end*stop), radius, material, 80)
         if bevel:
             mesh = bmesh.new()
             mesh.from_mesh(obj.data)
@@ -145,12 +145,14 @@ def service_cover(x, z, steel, enamel, gasket, m):
                 ("Hex nut", .24, 1.08, 1, steel, 6),
                 ("Stud", 1.08, 1.33, .54, m["dark"], 16),
             ):
-                R(title, (bx, by, z+depth+a*size), (bx, by, z+depth+b*size), width*size, finish, sides)
+                R(title, (bx, by, z+end*(depth+a*size)), (bx, by, z+end*(depth+b*size)), width*size, finish, sides)
 
 
 def exchanger(m):
     # One continuous insulated casing replaces the three stretched cabinet props.
-    # All fittings stay close to the original 3.2 x 2.2 x 10 cover envelope.
+    steel = cover_finish("ch01_machined", (.63, .65, .66), .34, .88)
+    enamel = cover_finish("ch01_enamel", (.24, .43, .44), .41, 0)
+    gasket = h.material("ch01_graphite", (.018, .022, .023), .86)
     B("CH-01 insulated shell", (0, 1.1, 13), (3.23, 2.22, 10.03), m["blue"])
     for x in (-1.55, 1.55):
         B("Continuous skid rail", (x, .13, 13), (.16, .26, 10.08), m["dark"])
@@ -159,38 +161,44 @@ def exchanger(m):
     for side in (-1, 1):
         x = side*1.635
         for i, z in enumerate((9.25, 11.75, 14.25, 16.75)):
-            B("Removable fin cassette", (x, 1.14, z), (.025, 1.48, 2.32), m["steel"])
-            B("Recessed heat exchanger field", (x+side*.018, 1.18, z), (.018, 1.15, 2.05), m["dark"], .002)
-            for dz in range(18):
-                B("Folded radiator fin", (x+side*.033, 1.18, z-.97+dz*.114), (.035, 1.10, .026), m["steel"], .002)
+            facing = "+x" if side > 0 else "-x"
+            B("Cassette pan", (x, 1.14, z), (.033, 1.50, 2.38), enamel)
+            B("Fin backing", (x+side*.02, 1.17, z), (.018, 1.14, 2.04), gasket)
+            for index in range(32):
+                blade = B("Angled fin", (x+side*.053, 1.17, z-.961+index*.062),
+                          (.054, 1.12, .012), steel, .0015)
+                blade.rotation_euler.z = side*.48
+            for y in (.606, 1.734):
+                B("Fin channel", (x+side*.055, y, z), (.078, .052, 2.11), steel)
             for edge in (-1, 1):
-                B("Cassette retaining rail", (x+side*.028, 1.14, z+edge*1.12), (.035, 1.44, .035), m["paint"])
-            S("HX / %02d" % (i+1), (x+side*.055, .40, z), .72, m, "+x" if side > 0 else "-x")
+                post = z+edge*1.09
+                B("Retainer", (x+side*.044, 1.14, post), (.07, 1.43, .135), enamel)
+                for y in (.49, 1.81):
+                    R("Lock stud", (x+side*.078, y, post), (x+side*.097, y, post), .033, steel, 6)
+                for y in (1.01, 1.33):
+                    B("Pull foot", (x+side*.107, y, post), (.067, .044, .058), steel)
+                B("Cassette pull", (x+side*.14, 1.17, post), (.044, .36, .049), m["ochre"])
+            B("Fin brace", (x+side*.089, 1.17, z), (.018, .043, 2.06), enamel)
+            S("HX / %02d" % (i+1), (x+side*.032, .40, z), .72, m, facing)
+            for dz in (-.8, .8):
+                B("Skid isolator", (side*1.59, .106, z+dz), (.25, .19, .28), gasket)
+                B("Foot plate", (side*1.61, .025, z+dz), (.32, .043, .37), steel)
         R("Insulated longitudinal header", (side*1.57, 2.04, 8.12), (side*1.57, 2.04, 17.88), .105, m["dark"], 40)
         for z in (8.2, 10.5, 13, 15.5, 17.8):
+            R("Header band", (side*1.57, 2.04, z-.047), (side*1.57, 2.04, z+.047), .119, steel)
             B("Header saddle", (side*1.54, 1.95, z), (.23, .24, .10), m["steel"])
-        S("CH-01 / PROCESS COOLING", (side*1.662, 1.91, 13), 2.7, m, "+x" if side > 0 else "-x")
-    steel = cover_finish("ch01_machined", (.63, .65, .66), .34, .88)
-    enamel = cover_finish("ch01_enamel", (.24, .43, .44), .41, 0)
-    gasket = h.material("ch01_graphite", (.018, .022, .023), .86)
-    # Suspended service lamp for dismantling the return unions.
-    for x in (1.24, 2.02):
-        R("Lamp hanger", (x, 2.77, 19.35), (x, 3.8, 19.35), .013, m["steel"])
-    B("Lamp backplate", (1.63, 2.78, 19.35), (1.02, .06, .24), m["dark"])
+        for z in (11.85, 14.15):
+            B("Nameplate stand-off", (side*1.68, 2.04, z), (.06, .095, .08), steel)
+        S("CH-01 / PROCESS COOLING", (side*1.715, 1.96, 13), 2.7, m, "+x" if side > 0 else "-x")
+    for x, z in ((1.63, 19.35), (-1.63, 6.65)):
+        for dx in (-.39, .39):
+            R("Lamp hanger", (x+dx, 2.77, z), (x+dx, 3.8, z), .013, steel)
+        B("Lamp backplate", (x, 2.78, z), (1.02, .06, .24), m["dark"])
     for end in (-1, 1):
         z = 13+end*5.04
         B("End service bulkhead", (0, 1.14, z), (3.18, 1.97, .035), m["paint"])
         for x in (-.77, .77):
-            if end > 0:
-                service_cover(x, z, steel, enamel, gasket, m)
-            else:
-                R("Tube sheet gasket", (x, 1.14, z), (x, 1.14, z+end*.018), .63, m["dark"], 64)
-                R("Tube sheet inspection cover", (x, 1.14, z+end*.019), (x, 1.14, z+end*.045), .59, m["steel"], 64)
-                for i in range(12):
-                    a = 2*pi*i/12
-                    bx, by = x+.54*cos(a), 1.14+.54*sin(a)
-                    R("Captive end bolt", (bx, by, z+end*.045), (bx, by, z+end*.06), .018, m["dark"], 8)
-                R("End water connection", (x, 1.14, z+end*.045), (x, 1.14, z+end*.08), .14, m["blue"])
+            service_cover(x, z, end, steel, enamel, gasket, m)
             side = 1 if x > 0 else -1
             points = [(x, 1.14, 13+end*5.085), (x, 1.14, 13+end*5.12)]
             points += [(x, 1.14+.12*(1-cos(i*pi/16)), 13+end*(5.12+.12*sin(i*pi/16)))
@@ -201,8 +209,7 @@ def exchanger(m):
             points.append((side*1.37, 2.04, 13+end*5.24))
             points += [(side*(1.37+.2*sin(i*pi/16)), 2.04, 13+end*(5.24-.2*(1-cos(i*pi/16))))
                        for i in range(1, 9)]
-            if end > 0:
-                points = [(a, b, c+.18) for a, b, c in points]
+            points = [(a, b, c+end*.18) for a, b, c in points]
             points.append((side*1.57, 2.04, 13+end*4.88))
             h.sweep("Continuous flanged water return", [(a, -c, b) for a, b, c in points], .075, m["steel"], 32)
         facing = "+z" if end > 0 else "-z"
@@ -211,6 +218,57 @@ def exchanger(m):
     # Top covers have explicit seams and lifting eyes, without raising the cover.
     for z in (9.25, 11.75, 14.25, 16.75):
         B("Insulated roof cassette", (0, 2.221, z), (2.8, .018, 2.40), m["blue"], .002)
+
+
+def service_aisles(m, enamel):
+    # Removable deck along the skid. The original open grating drains the walkways.
+    deck = cover_finish("ch01_deck", (.34, .37, .38), .58, .52)
+    lining = cover_finish("ch01_lining", (.58, .56, .49), .62, 0)
+    # Removable access panels behind the isolation line, short of the centre doorway.
+    for x in (-5.95, -4.4, -2.85):
+        B("Service partition", (x, 1.83, 19.873), (1.52, 3.64, .05), lining)
+        B("Kick panel", (x, .56, 19.836), (1.52, 1.09, .035), enamel)
+        B("Return grille frame", (x, 2.85, 19.83), (1.26, .62, .07), deck)
+        B("Air return", (x, 2.85, 19.79), (1.16, .52, .02), m["dark"])
+        for row in range(6):
+            B("Louvre blade", (x, 2.65+.08*row, 19.76), (1.15, .026, .065), deck, .003)
+    B("Partition rail", (-4.4, 1.11, 19.8), (4.68, .085, .09), deck)
+    for side in (-1, 1):
+        for i in range(10):
+            z = 8.5+i
+            B("Service tread", (side*2.13, .003, z), (1.04, .012, .987), deck, .002)
+            B("Deck boundary", (side*2.58, .01, z), (.075, .004, .98), m["ochre"], .0005)
+            for dz in (-.39, .39):
+                B("Panel lift pocket", (side*2.42, .01, z+dz), (.046, .005, .125), m["dark"], .001)
+        for z in (7.6, 18.55):
+            B("Union drip tray", (side*.82, .003, z), (1.63, .012, .84), deck, .002)
+            for i in range(8):
+                B("Drain slot", (side*(.4+i*.12), .009, z), (.035, .004, .48), m["dark"], 0)
+        # Keep controls, pipe valves and existing signs in front of the liner.
+        for i in range(6):
+            z = 6.9+i*1.8
+            B("Washable wall liner", (side*6.855, .585, z), (.038, .96, 1.78), enamel, .007)
+            B("Upper liner", (side*6.869, 1.83, z), (.022, 1.34, 1.78), lining, .004)
+            for dz in (-.8, .8):
+                for y in (.21, .96):
+                    R("Liner screw", (side*6.84, y, z+dz), (side*6.827, y, z+dz), .018, deck, 8)
+        B("Wall protection rail", (side*6.81, 1.108, 11.4), (.14, .085, 10.82), deck)
+        B("Rubber bumper", (side*6.734, 1.108, 11.4), (.024, .054, 10.78), m["dark"])
+        for z in (6, 9.6, 13.2, 16.8):
+            B("Wall pilaster", (side*6.814, 1.84, z), (.124, 1.37, .09), deck)
+            B("Tray bracket", (side*6.48, 3.045, z), (.84, .064, .11), deck)
+            B("Bracket cleat", (side*6.81, 3.32, z), (.12, .58, .11), deck)
+            B("Ceiling bearer", (side*3.44, 3.72, z), (6.88, .14, .12), deck)
+            B("Bearer flange", (side*3.44, 3.64, z), (6.88, .035, .21), enamel)
+        for x, radius, finish in ((6.23, .094, enamel), (6.52, .135, deck)):
+            R("Service main", (side*x, 3.08+radius, .1), (side*x, 3.08+radius, 19.91), radius, finish)
+            for z in (6, 9.6, 13.2, 16.8):
+                R("Split clamp", (side*x, 3.08+radius, z-.05), (side*x, 3.08+radius, z+.05),
+                  radius+.016, m["steel"])
+        for z in (8.9, 16.45):
+            B("Inspection light housing", (side*2.48, 2.98, z), (.26, .088, 1.4), deck)
+            for dz in (-.58, .58):
+                R("Pendant stay", (side*2.48, 3, z+dz), (side*2.48, 3.8, z+dz), .014, m["steel"], 12)
 
 
 def service(m):
@@ -226,6 +284,7 @@ def service(m):
         B("Cooling protective enamel", position(.55), size(.030, 1.10), m["paint"], .002)
         B("Cooling folded dado cap", position(1.115), size(.042, .030), m["steel"], .002)
         B("Cooling coved skirting", position(.075), size(.048, .15), m["dark"], .003)
+    service_aisles(m, cover_finish("ch01_enamel", (.24, .43, .44), .41, 0))
     # Supply and return bridge above both aisles to wall sleeves. Clearance below
     # the pipes exceeds the existing player/rover envelopes and sightlines.
     for side in (-1, 1):
@@ -247,6 +306,7 @@ def service(m):
                    for i in range(1, 9)]
         points.append((side*6.85, -z, height))
         h.sweep(text + " overhead water feed", points, .075, m["steel"], 32)
+        R(text + " return tee", (x, 2.04, z), (x, 2.04, 18.42), .085, m["steel"], 32)
         R(text + " branch union", (x, 2.02, z), (x, 2.12, z), .11, m["steel"])
         R(text + " wall sleeve", (side*6.83, height, z), (side*6.90, height, z), .13, m["dark"])
         for sx in (side*2.6, side*5.4):
