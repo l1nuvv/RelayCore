@@ -326,17 +326,24 @@ namespace RelayGame
     }
 
     auto guide_campaign_objective(
-        MissionStatus status, const MissionStep& step, const std::string_view level_path,
+        MissionStatus status,
+        const MissionStep& step,
+        const std::string_view level_path,
         const std::span<const RuntimeDoor> doors,
         const std::span<const std::string> inventory,
         const std::span<const std::string> activated
     ) -> MissionStatus
     {
-        if (!status.active || status.completed) return status;
-        const auto active = [&](std::string_view target) { return std::ranges::find(activated,target) != activated.end(); };
-        const auto have = [&](std::string_view item) { return std::ranges::find(inventory,item) != inventory.end(); };
+        if (!status.active || status.completed)
+            return status;
+        const auto active = [&](std::string_view target) {
+            return std::ranges::find(activated, target) != activated.end();
+        };
+        const auto have = [&](std::string_view item) {
+            return std::ranges::find(inventory, item) != inventory.end();
+        };
         const auto state = [&](std::string_view name) {
-            const auto found = std::ranges::find(doors,name,&RuntimeDoor::name);
+            const auto found = std::ranges::find(doors, name, &RuntimeDoor::name);
             return found == doors.end() ? DoorState::Closed : found->state;
         };
         const auto show = [&](std::string title, std::string detail) {
@@ -349,30 +356,40 @@ namespace RelayGame
             if (step.target == "damper_open")
             {
                 if (!active("power_load_exhaust"))
-                    show("Включите вытяжку 01", "В щитовой подайте питание на вытяжку. Для неё нужна одна из двух ячеек.");
+                    show(
+                        "Включите вытяжку 01",
+                        "В щитовой подайте питание на вытяжку. Для неё нужна одна из двух ячеек."
+                    );
                 else
-                    show("Поверните заслонку вытяжки", "В машинном зале найдите её над фильтром. Можно пройти через мост или дальнюю галерею.");
-            }
-            else if (step.target == "filter_flushed")
+                    show(
+                        "Поверните заслонку вытяжки",
+                        "В машинном зале найдите её над фильтром. Можно пройти через мост или дальнюю галерею."
+                    );
+            } else if (step.target == "filter_flushed")
             {
                 if (!active("power_load_exhaust"))
                     show("Верните питание вытяжке 01", "Без вытяжки промывка не запустится.");
                 else if (!active("power_load_pump"))
                 {
                     const bool bridge = active("power_load_bridge") || state("power_load_bridge") == DoorState::Closing;
-                    show("Подайте ток на насос 03", bridge ?
-                        "У фильтра освободите ячейку моста. Дождитесь его подъёма; затем включите насос." :
-                        "Спуститесь к фильтру и включите промывочный насос на местном посту.");
-                }
-                else
-                    show("Нажмите «Промыть фильтр»", "Вытяжка и насос включены. Используйте пускатель рядом с местным постом.");
-            }
-            else if (step.target == "bypass_open")
-                show("Откройте вентиль потока", "Пройдите через открытый затвор. Вентиль на правой стене рядом с решёткой.");
+                    show(
+                        "Подайте ток на насос 03",
+                        bridge ? "У фильтра освободите ячейку моста. Дождитесь его подъёма; затем включите насос."
+                               : "Спуститесь к фильтру и включите промывочный насос на местном посту."
+                    );
+                } else
+                    show(
+                        "Нажмите «Промыть фильтр»",
+                        "Вытяжка и насос включены. Используйте пускатель рядом с местным постом."
+                    );
+            } else if (step.target == "bypass_open")
+                show(
+                    "Откройте вентиль потока",
+                    "Пройдите через открытый затвор. Вентиль на правой стене рядом с решёткой."
+                );
             else if (step.target == "cooling_running")
                 show("Запустите охлаждение", "Поднимитесь по лестнице под окном; пускатель находится в насосной.");
-        }
-        else if (level_path.ends_with("foundation_intake.toml"))
+        } else if (level_path.ends_with("foundation_intake.toml"))
         {
             if (step.target == "service_key")
             {
@@ -381,19 +398,31 @@ namespace RelayGame
                 else if (state("intake_carriage") == DoorState::Open)
                     show("Заберите ключ у табеля", "Каретка освободила проход в контору за сеткой.");
                 else if (state("intake_front_holder") != DoorState::Open)
-                    show("Сверьте тень калибра", "Возьмите деталь на рабочем стенде. Вращайте мышью, совмещая реальную тень с контуром; ЛКМ — сверить.");
+                    show(
+                        "Сверьте тень калибра",
+                        "Возьмите деталь на рабочем стенде. Вращайте мышью, совмещая реальную тень с контуром; ЛКМ — "
+                        "сверить."
+                    );
                 else if (state("intake_hoist_blank") != DoorState::Open)
-                    show("Припаркуйте груз талью", "Переместите подвешенную заготовку влево к упору на балке. Доступен нижний обход через ремонтную яму.");
+                    show(
+                        "Припаркуйте груз талью",
+                        "Переместите подвешенную заготовку влево к упору на балке. Доступен нижний обход через "
+                        "ремонтную яму."
+                    );
                 else
-                    show("Отведите каретку", "Оптический допуск получен, груз припаркован. Используйте пускатель на приёмном пути.");
-            }
-            else if (step.target == "intake_door")
-                show("Откройте дверь в насосную", "Возьмите ключ с собой и используйте пульт рядом с дверью сектора 02.");
-        }
-        else if (level_path.ends_with("foundation_pump.toml"))
+                    show(
+                        "Отведите каретку",
+                        "Оптический допуск получен, груз припаркован. Используйте пускатель на приёмном пути."
+                    );
+            } else if (step.target == "intake_door")
+                show(
+                    "Откройте дверь в насосную",
+                    "Возьмите ключ с собой и используйте пульт рядом с дверью сектора 02."
+                );
+        } else if (level_path.ends_with("foundation_pump.toml"))
         {
             if (step.target == "pump_running")
-                if (const auto hint = pump_instruction("pump_running",activated))
+                if (const auto hint = pump_instruction("pump_running", activated))
                 {
                     const bool first = hint->next_target.starts_with("pump_i_");
                     const std::string number = first ? " I" : " II";
@@ -402,44 +431,65 @@ namespace RelayGame
                         if (!have("service_key"))
                             show("Возьмите сервисный ключ", "Вернитесь в мастерскую за ключом для общего пульта P-02.");
                         else
-                            show("Вставьте ключ в пульт P-02", "Обе ступени готовы. Общий пуск находится в нише напротив привода.");
-                    }
-                    else if (hint->next_target.ends_with("_inlet") || hint->next_target.ends_with("_inlet_closed"))
-                        show("Откройте подачу воды насоса" + number,
-                            first && !active("pump_train_filled") ?
-                                "У входа есть учебный стенд. Рабочий входной клапан насоса I находится на нижней площадке." :
-                                hint->detail);
+                            show(
+                                "Вставьте ключ в пульт P-02",
+                                "Обе ступени готовы. Общий пуск находится в нише напротив привода."
+                            );
+                    } else if (hint->next_target.ends_with("_inlet") || hint->next_target.ends_with("_inlet_closed"))
+                        show(
+                            "Откройте подачу воды насоса" + number,
+                            first && !active("pump_train_filled")
+                                ? "Стенд у окна показывает защиту от сухого пуска. Из тамбура сверните в зал к трубе I."
+                                : hint->detail
+                        );
                     else if (hint->next_target.ends_with("_vent"))
                     {
                         if (hint->state_id.ends_with("/vent-open"))
-                            show("Закройте воздушник насоса" + number, "Из клапана идёт вода: воздух вышел из корпуса. Закройте клапан.");
+                            show(
+                                "Закройте воздушник насоса" + number,
+                                "Из клапана идёт вода: воздух вышел из корпуса. Закройте клапан."
+                            );
                         else
-                            show("Выпустите воздух из насоса" + number, "Откройте верхний воздушник и дождитесь воды и подъёма поплавка.");
-                    }
-                    else
-                        show("Нажмите пуск насоса" + number, "Подача открыта, воздух выпущен, воздушник закрыт. Нажмите местную клавишу.");
+                            show(
+                                "Выпустите воздух из насоса" + number,
+                                "Откройте верхний воздушник и дождитесь воды и подъёма поплавка."
+                            );
+                    } else
+                        show(
+                            "Нажмите пуск насоса" + number,
+                            first ? "Пуск I на настиле у перил. Он откроет затвор в нижней галерее."
+                                  : "Спуститесь по дальней лестнице. Пуск II на опоре под резервным насосом."
+                        );
                 }
-        }
-        else if (level_path.ends_with("foundation_settling.toml"))
+        } else if (level_path.ends_with("foundation_settling.toml"))
         {
             const bool west = active("settling_fill_west") || state("settling_fill_west") != DoorState::Closed;
             const bool east = active("settling_fill_east") || state("settling_fill_east") != DoorState::Closed;
             if (step.target == "settling_drain")
             {
                 if (!west && !east)
-                    show("Выберите чашу для перелива",
-                        "Малый карман показывает подъём настила. На верхнем проходе выберите один бассейн: другой останется сухим.");
+                    show(
+                        "Выберите чашу для перелива",
+                        "Малый карман показывает подъём настила. На верхнем проходе выберите один бассейн: другой "
+                        "останется сухим."
+                    );
                 else
-                    show("Дождитесь осушения лестницы", west ?
-                        "Вода поступает в чашу I. Обратный путь через чашу II останется сухим." :
-                        "Вода поступает в чашу II. Обратный путь через чашу I останется сухим.");
-            }
-            else if (step.target == "settling_grille")
-                show("Поднимите решётку лебёдкой", "Спуститесь по открытой лестнице. Лебёдка на островке перед решёткой.");
+                    show(
+                        "Дождитесь осушения лестницы",
+                        west ? "Вода поступает в чашу I. Обратный путь через чашу II останется сухим."
+                             : "Вода поступает в чашу II. Обратный путь через чашу I останется сухим."
+                    );
+            } else if (step.target == "settling_grille")
+                show(
+                    "Поднимите решётку лебёдкой",
+                    "Спуститесь по открытой лестнице. Лебёдка на островке перед решёткой."
+                );
             else if (step.kind == MissionStepKind::EnterZone && status.current_step == 4)
-                show("Вернитесь на верхнюю галерею", west ?
-                    "Идите через сухую чашу II и поднимитесь по лестнице." :
-                    "Идите через сухую чашу I и поднимитесь по лестнице.");
+                show(
+                    "Вернитесь на верхнюю галерею",
+                    west ? "Идите через сухую чашу II и поднимитесь по лестнице."
+                         : "Идите через сухую чашу I и поднимитесь по лестнице."
+                );
         }
         return status;
     }

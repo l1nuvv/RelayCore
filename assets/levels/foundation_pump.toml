@@ -1,4 +1,4 @@
-# Pump sector: two service levels flank the sheltered approach to the key starter.
+# Dry induction bay -> wet gallery -> reserve undercroft -> protected starter aisle.
 [[entity_group]]
 classname = "prop_static"
 model = "models/utility_pipe.rcmodel"
@@ -28,13 +28,21 @@ boxes = [
   { origin = [-2,1.7,6], size = [2,3.4,0.25], material = "Wall" },
   { origin = [2,1.7,6], size = [2,3.4,0.25], material = "Wall" },
   { origin = [0,3.15,6], size = [2,0.5,0.25], material = "Wall" },
+  # Glazed intake lobby. The short cross passage under the suction pipe remains
+  # accessible from both sides even if a returning player has no gallery power.
+  { origin = [0,0.52,-0.24], size = [6,1.04,0.18], material = "WallPanel" },
+  { origin = [0,1.72,-0.24], size = [6,1.36,0.04], material = "Glass", tint = [0.44,0.61,0.59] },
+  { origin = [0,2.90,-0.24], size = [6,1.0,0.18], material = "Beam" },
+  # The pressure wall splits the suction bay from the turret-side gate.
+  { origin = [4.31,1.46,2.76], size = [2.62,2.92,0.24], material = "WallPanel" },
+  { origin = [8.65,1,0.72], size = [0.20,2,0.20], material = "Metal" },
   { origin = [1.6,1.1,2.6], size = [1.6,2.2,1.6], material = "metal" },
   { origin = [1.6,1.2,5.7644], size = [0.8,2.4,0.4], material = "metal" },
   { origin = [-5.2,1,1.5], size = [0.15,2,1.3], material = "metal" },
 ]
 [[entity]]
 classname = "player_spawn"
-origin = [0,0.01,-1]
+origin = [0,0.01,-3.2]
 angles = [0,0,0]
 [[entity]]
 classname = "level_entry"
@@ -60,7 +68,7 @@ origin = [0,2.9,7]
 fixture_width = 1.09
 fixture_depth = 0.26
 fixture_offset = 0.0265
-color = [0.55,0.8,0.65]
+color = [0.65,0.84,1.0]
 radius = 6
 intensity = 1.5
 required_target = "pump_running"
@@ -91,8 +99,8 @@ mount_axis = "-z"
 locked = true
 signal_action = "unlock"
 single_use = true
-label = "Открыть служебный выход"
-locked_message = "Сначала запустите насосы с пульта P-02 в нише напротив привода. Нужен ключ из мастерской."
+label = "Открыть шлюз в отстойник"
+locked_message = "Шлюз под давлением. Запустите обе ступени и включите откачку ключом на P-02 напротив привода."
 success_message = "Насосы работают. Служебный выход открыт — пройдите через дверь."
 
 [[entity]]
@@ -110,22 +118,22 @@ required_item = "service_key"
 required_item_name = "Сервисный ключ"
 use_radius = 1.8
 single_use = true
-label = "Запустить насосы — сектор 02"
+label = "Включить откачку ключом P-02"
 denied_message = "Нужен сервисный ключ из мастерской сектора 01."
-success_message = "Насосы запущены. Вентиляция и свет восстановлены; пульт служебного выхода разблокирован."
+success_message = "Давление у шлюза упало. Свет и вентиляция работают. Переговорная труба ведёт к посту C-19."
 
 [[entity]]
 classname = "mission_step"
 kind = "activate_target"
 target = "pump_running"
-title = "Восстановить насосы — сектор 02"
-detail = "Подготовьте обе ступени у труб. Затем вставьте ключ из мастерской в пульт P-02 в нише напротив привода."
+title = "Снять давление у шлюза в отстойник"
+detail = "Из тамбура пройдите в зал и откройте забор I. Воздушники на настиле. После обоих местных пусков включите откачку ключом на P-02."
 [[entity]]
 classname = "mission_step"
 kind = "door_open"
 target = "pump_door"
-title = "Открыть служебный выход"
-detail = "Насосы разблокировали пульт у дальней двери. Для возврата в мастерскую идите назад."
+title = "Открыть шлюз в отстойник"
+detail = "Давление снято. Откройте шлюз у турели. Обратный проход ведёт в сектор 01."
 [[entity]]
 classname = "mission_step"
 kind = "zone"
@@ -176,10 +184,10 @@ origin = [0,0,0]
 [[entity]]
 classname = "audio_zone"
 name = "pump_machinery"
-origin = [0,1.7,3]
-size = [6,3.4,14]
+origin = [3.7,1.7,3]
+size = [13.4,3.4,14]
 loop = "audio/ambient_airlock_hum.wav"
-volume = 0.18
+volume = 0.25
 required_target = "pump_running"
 
 # Service hall. Both openings rejoin the drive aisle before the locked exit.
@@ -301,8 +309,10 @@ boxes = [
 [[entity_group]]
 classname = "render_light"
 entries = [
-  { origin = [4.0,3.25,-1.5], color = [0.69,0.82,0.88], radius = 5.4, intensity = 1.3 },
-  { origin = [6.88,5.40,1.6], fixture_width = 1.22, fixture_depth = 0.28, fixture_offset = 0.115, color = [0.82,0.85,0.80], radius = 6.6, intensity = 1.6 },
+  { origin = [4.0,3.25,-1.5], color = [1.0,0.76,0.44], radius = 5.8, intensity = 1.85 },
+  { origin = [6.88,5.40,1.6], fixture_width = 1.22, fixture_depth = 0.28, fixture_offset = 0.115, color = [0.66,0.86,1.0], radius = 7.2, intensity = 2.2 },
+  { origin = [9.15,1.88,3.35], fixture_width = 0.65, fixture_depth = 0.18, color = [1,0.76,0.45], radius = 3.6, intensity = 1.35 },
+  { origin = [4.45,2.56,1.82], fixture_width = 0, color = [0.42,0.8,1], radius = 2.7, intensity = 0.9, required_target = "pump_i_inlet" },
   { origin = [4.17,2.30,4.85], color = [0.83,0.70,0.49], radius = 3.6, intensity = 0.9 },
 ]
 
@@ -364,15 +374,14 @@ boxes = [
   { origin = [-2.815,1.7,4.13], size = [0.09,3.4,0.23], material = "Post" },
   { origin = [-2.34,1.7,4.13], size = [0.09,3.4,0.23], material = "Post" },
   { origin = [-1.865,1.7,4.13], size = [0.09,3.4,0.23], material = "Post" },
-  { origin = [-0.82,0.009,-1.35], size = [0.095,0.018,2.05], material = "Trim", tint = [0.26,0.67,0.76] },
-  { origin = [0.82,0.009,-1.35], size = [0.095,0.018,2.05], material = "Trim", tint = [0.26,0.67,0.76] },
+  { origin = [-0.82,0.009,-1.86], size = [0.095,0.018,1.03], material = "Trim", tint = [0.26,0.67,0.76] },
+  { origin = [0.82,0.009,-1.86], size = [0.095,0.018,1.03], material = "Trim", tint = [0.26,0.67,0.76] },
 ]
 
 [[entity_group]]
 classname = "prop_static"
 entries = [
   { model = "models/station_rack.rcmodel", origin = [-2.35,0,3.5], angles = [180,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
-  { model = "models/station_rack.rcmodel", origin = [2.23,0,-1.65], angles = [270,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
   { model = "models/station_tread.rcmodel", origin = [-4.075,0.002,1.5], scale = [1,1,1.25] },
   { model = "models/station_ceiling.rcmodel", origin = [-4.075,3.375,1.5], scale = [1,1,1.25] },
   { model = "models/station_light.rcmodel", origin = [-3.82,3.375,1.5], angles = [90,0,0] },
@@ -451,7 +460,7 @@ entries = [
   { origin = [0,2.9,-5.5], fixture_width = 1.11, fixture_depth = 0.26, fixture_offset = 0.3065, color = [0.6,0.8,0.65], radius = 4, intensity = 0.6 },
 ]
 
-# Through the transfer opening — bench_relay, static receiving side.
+# Legacy scenery beyond the sealed transition cap.
 [[solid_group]]
 boxes = [
   { origin = [0,-0.12,12.5], size = [8,0.24,5], material = "maintenance_floor" },
@@ -502,10 +511,10 @@ entries = [
   { kind = "panel", targetname = "pump_train_start", action = "activate_target", target = "pump_train_started", origin = [-2.455,1.14,-2.64], size = [0.26,0.33,0.12], mount_axis = "+x", use_radius = 1.4, panel_style = "start", single_use = true, required_targets = ["pump_train_filled"], label = "Учебный стенд · пуск", locked_message = "Клавиша отскочила. Поплавок внизу: залейте корпус.", success_message = "Клавиша удержалась. На рабочей линии воздух выпускают через воздушник." },
   { kind = "usable", action = "activate_target", targetname = "pump_i_intake", target = "pump_i_inlet", origin = [5.16,1.30,1.55], use_radius = 1.55, label = "Ступень I · забор" },
   { kind = "usable", action = "activate_target", targetname = "pump_i_bleed", target = "pump_i_vent", origin = [5.33,3.49,1.55], use_radius = 1.60, label = "Ступень I · воздушник" },
-  { kind = "panel", targetname = "pump_i_start", action = "activate_target", target = "pump_i_started", chain_target = "pump_gallery_gate", origin = [6.08,3.25,2.88], size = [0.33,0.34,0.14], mount_axis = "+x", use_radius = 1.45, panel_style = "start", label = "Ступень I · пуск", success_message = "Ступень I дала ход. Нижний проход открыт." },
+  { kind = "panel", targetname = "pump_i_start", action = "activate_target", target = "pump_i_started", chain_target = "pump_gallery_gate", origin = [6.08,3.25,2.88], size = [0.33,0.34,0.14], mount_axis = "+x", use_radius = 1.45, panel_style = "start", label = "Ступень I · пуск", success_message = "Нижний проход к P-02 открыт. Проверьте подачу резерва по штоку. Пуск II под настилом." },
   { kind = "usable", action = "activate_target", targetname = "pump_ii_intake", target = "pump_ii_inlet_closed", origin = [8.43,3.05,0.72], use_radius = 1.55, label = "Ступень II · забор" },
   { kind = "usable", action = "activate_target", targetname = "pump_ii_bleed", target = "pump_ii_vent", origin = [8.48,3.98,0.72], use_radius = 1.55, label = "Ступень II · воздушник" },
-  { kind = "panel", targetname = "pump_ii_start", action = "activate_target", target = "pump_ii_started", origin = [8.60,3.25,2.88], size = [0.33,0.34,0.14], mount_axis = "-x", use_radius = 1.45, panel_style = "start", label = "Ступень II · пуск", success_message = "Ступень II дала ход. Для общего пуска используйте ключ на P-02." },
+  { kind = "panel", targetname = "pump_ii_start", action = "activate_target", target = "pump_ii_started", origin = [9.99,1.25,3.35], size = [0.33,0.34,0.14], mount_axis = "-x", use_radius = 1.45, panel_style = "start", label = "Ступень II · пуск под настилом", success_message = "Резерв работает. Общий пуск P-02 напротив главного привода." },
   { kind = "door", targetname = "pump_gallery_gate", door_visual = "leaf", origin = [3,0,4.525], size = [0.20,2.9,1.95], move_offset = [0,3,0], activation_policy = "open_only" },
   { kind = "usable", action = "signal_target", targetname = "pump_gallery_gate_local", target = "pump_gallery_gate", origin = [3,1.45,4.525], track_target_door = true, required_targets = ["pump_i_started"], label = "Затвор нижнего прохода", locked_message = "Нижний проход откроется после пуска первой ступени." },
 
@@ -534,7 +543,7 @@ classname = "render_light"
 entries = [
   { origin = [-2.34,1.30,-2.64], color = [0.48,0.82,0.56], radius = 0.8, intensity = 0.3, fixture_width = 0, required_target = "pump_train_started" },
   { origin = [6.24,3.34,2.88], color = [0.48,0.82,0.56], radius = 0.8, intensity = 0.3, fixture_width = 0, required_target = "pump_i_started" },
-  { origin = [8.44,3.34,2.88], color = [0.48,0.82,0.56], radius = 0.8, intensity = 0.3, fixture_width = 0, required_target = "pump_ii_started" },
+  { origin = [9.77,1.34,3.35], color = [0.48,0.82,0.56], radius = 0.8, intensity = 0.3, fixture_width = 0, required_target = "pump_ii_started" },
 ]
 
 # The upper landing has the local switch for an interposing maintenance screen.

@@ -25,8 +25,7 @@ namespace RelayGame
         // without relaxing validation of any other authored property.
         constexpr std::string_view old_fuse_note =
             "Предохранитель взят. На листе «Нижние галереи свободны. В. Сомова».";
-        constexpr std::string_view fuse_note =
-            "Предохранитель взят. На листе «Нижние галереи свободны. Клэр Морган».";
+        constexpr std::string_view fuse_note = "Предохранитель взят. На листе «Нижние галереи свободны. Клэр Морган».";
         constexpr std::string_view old_shift_intro =
             "Вера Сомова, аварийная смена. Верхний шлюз держим вручную. Верни питание насосам.";
         constexpr std::string_view shift_intro =
@@ -34,8 +33,11 @@ namespace RelayGame
         constexpr std::string_view old_shift_clue = "Внизу числится ещё один дежурный — Л. Рудин.";
         constexpr std::string_view shift_clue = "Внизу числится ещё один дежурный — Томас Рид.";
 
-        auto fingerprint_identity_text(const RelayCore::EntitySpawnData& entity,
-                                       std::string_view key, std::string_view value) -> std::string_view
+        auto fingerprint_identity_text(
+            const RelayCore::EntitySpawnData& entity,
+            std::string_view key,
+            std::string_view value
+        ) -> std::string_view
         {
             const auto is = [&](const char* property, std::string_view expected) {
                 const auto found = entity.properties.find(property);
@@ -43,11 +45,13 @@ namespace RelayGame
             };
             if (entity.classname == "gameplay_entity" && key == "success_message")
             {
-                if (is("targetname", "power_fuse") && value == fuse_note) return old_fuse_note;
-                if (is("targetname", "intake_key") && value == shift_clue) return old_shift_clue;
+                if (is("targetname", "power_fuse") && value == fuse_note)
+                    return old_fuse_note;
+                if (is("targetname", "intake_key") && value == shift_clue)
+                    return old_shift_clue;
             }
-            if (entity.classname == "mission_step" && key == "detail"
-                && is("target", "power_fuse") && value == shift_intro)
+            if (entity.classname == "mission_step" && key == "detail" && is("target", "power_fuse")
+                && value == shift_intro)
                 return old_shift_intro;
             return value;
         }
@@ -177,7 +181,10 @@ namespace RelayGame
                         const auto label = (*item)["label"].value<std::string>();
                         const auto text = (*item)["text"].value<std::string>();
                         if (id && label && text)
-                            remember_instruction(save.instructions, {*id, *label, current_instruction_text(*id, *text)});
+                            remember_instruction(
+                                save.instructions,
+                                {*id, *label, current_instruction_text(*id, *text)}
+                            );
                     }
             save.player.position = vector(table, "position");
             save.player.velocity = vector(table, "velocity");
@@ -405,12 +412,18 @@ namespace RelayGame
         const auto fingerprint = compute_level_fingerprint(level, false);
         switch (fingerprint)
         {
-            case 13138645336496989894ULL: return 5815741620657459764ULL; // Meridian power signage
-            case 14682582332273107472ULL: return 12730800720740083874ULL; // Shadowgraph transport clearance
-            case 3691971693563973082ULL: return 12730800720740083874ULL; // Meridian intake signage
-            case 997880308414370444ULL: return 9118057716889797198ULL; // Meridian pump signage
-            case 9686507178727407813ULL: return 14759400666536887879ULL; // Meridian settling signage
-            default: return fingerprint;
+            case 13138645336496989894ULL:
+                return 5815741620657459764ULL;  // Meridian power signage
+            case 14682582332273107472ULL:
+                return 12730800720740083874ULL; // Shadowgraph transport clearance
+            case 3691971693563973082ULL:
+                return 12730800720740083874ULL; // Meridian intake signage
+            case 997880308414370444ULL:
+                return 9118057716889797198ULL;  // Meridian pump signage
+            case 9686507178727407813ULL:
+                return 14759400666536887879ULL; // Meridian settling signage
+            default:
+                return fingerprint;
         }
     }
 
@@ -445,6 +458,7 @@ namespace RelayGame
     static constexpr std::uint64_t intake_with_portal_cap = 12526593884006890486ULL;
     static constexpr std::uint64_t intake_with_safe_portal = 15029036863882876956ULL;
     static constexpr std::uint64_t intake_with_optical_fixtures = 12730800720740083874ULL;
+    static constexpr std::uint64_t pump_with_lower_starter = 2674806887197688487ULL;
     static constexpr std::uint64_t pump_with_safe_portals = 9118057716889797198ULL;
     static constexpr std::uint64_t settling_with_safe_portals = 14759400666536887879ULL;
 
@@ -454,10 +468,15 @@ namespace RelayGame
         {
             case intake_with_portal_cap:
             case intake_with_safe_portal:
-            case intake_with_optical_fixtures: return intake_with_carriage;
-            case pump_with_safe_portals: return pump_with_settling_exit;
-            case settling_with_safe_portals: return settling_no_floating_fixtures;
-            default: return fingerprint;
+            case intake_with_optical_fixtures:
+                return intake_with_carriage;
+            case pump_with_lower_starter:
+            case pump_with_safe_portals:
+                return pump_with_settling_exit;
+            case settling_with_safe_portals:
+                return settling_no_floating_fixtures;
+            default:
+                return fingerprint;
         }
     }
 
@@ -471,21 +490,37 @@ namespace RelayGame
             case intake_with_portal_cap:
             case intake_with_safe_portal:
             case intake_with_optical_fixtures:
-                if (position.z > 6.65F) return glm::vec3{0, .01F, 5.35F};
+                if (position.z > 6.65F)
+                    return glm::vec3{0, .01F, 5.35F};
                 break;
+            case pump_with_lower_starter:
+                // The former aisle and two service bays now contain fixed equipment.
+                if (position.z > -.65F && position.z < .17F && position.x < 3.31F)
+                    return glm::vec3{0, .01F, -1.65F};
+                if (position.x > 2.69F && position.x < 5.93F && position.z > 2.33F && position.z < 3.19F)
+                    return glm::vec3{4.25F, .01F, 1.55F};
+                if (position.y < 2.F && position.x > 8.24F && position.x < 9.06F && position.z > .31F
+                    && position.z < 1.13F)
+                    return glm::vec3{8.F, .01F, 1.5F};
+                [[fallthrough]];
             case pump_with_safe_portals:
-                if (position.z < -4.65F) return glm::vec3{0, .01F, -3.2F};
-                if (position.z > 10.65F) return glm::vec3{0, .01F, 9.F};
+                if (position.z < -4.65F)
+                    return glm::vec3{0, .01F, -3.2F};
+                if (position.z > 10.65F)
+                    return glm::vec3{0, .01F, 9.F};
                 break;
             case settling_with_safe_portals:
-                if (position.z < -6.23F) return glm::vec3{0, .01F, -3.2F};
-                if (position.z > 31.08F) return glm::vec3{0, .01F, 29.4F};
+                if (position.z < -6.23F)
+                    return glm::vec3{0, .01F, -3.2F};
+                if (position.z > 31.08F)
+                    return glm::vec3{0, .01F, 29.4F};
                 // The former side-wall gap reached an isolated under-deck pocket.
                 // Resume on the upper approach even if the saved grille is closed.
                 if (position.y < -.3F && position.z > 23.85F && std::abs(position.x) > 2.F)
                     return glm::vec3{0, .01F, 5.55F};
                 break;
-            default: break;
+            default:
+                break;
         }
         return std::nullopt;
     }
@@ -529,13 +564,18 @@ namespace RelayGame
     auto match_saved_level(const RelayCore::BlockoutLevel& level, std::uint64_t expected) -> LevelMatch
     {
         const auto fingerprint = fingerprint_level(level);
-        if (fingerprint == expected) return LevelMatch::Compatible;
+        if (fingerprint == expected)
+            return LevelMatch::Compatible;
         const auto current = layout_before_portal_rework(fingerprint);
         const bool repaired = current != fingerprint;
-        const bool intake_visual_successor = fingerprint == intake_with_optical_fixtures
+        const bool intake_visual_successor =
+            fingerprint == intake_with_optical_fixtures
             && (expected == intake_with_safe_portal || expected == intake_with_portal_cap);
-        if (repaired && (current == expected || intake_visual_successor
-                         || (fingerprint == intake_with_safe_portal && expected == intake_with_portal_cap)))
+        if (fingerprint == pump_with_lower_starter && expected == pump_with_safe_portals)
+            return LevelMatch::CampaignLayout;
+        if (repaired
+            && (current == expected || intake_visual_successor
+                || (fingerprint == intake_with_safe_portal && expected == intake_with_portal_cap)))
             return LevelMatch::CampaignLayout;
         if (std::ranges::any_of(campaign_layouts, [&](auto pair) {
                 return pair.previous == expected && pair.current == current;
@@ -1102,7 +1142,7 @@ namespace RelayGame
         {
             toml::array instructions;
             for (const auto& entry : save.instructions)
-                instructions.push_back(toml::table{{"id",entry.id},{"label",entry.label},{"text",entry.text}});
+                instructions.push_back(toml::table{{"id", entry.id}, {"label", entry.label}, {"text", entry.text}});
             table.insert("instructions", std::move(instructions));
         }
         return table;

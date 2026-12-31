@@ -137,14 +137,14 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
         tick();
         return result.kind;
     };
-    const auto shadowgraph=std::ranges::find_if(session.environment,[](const auto& effect) {
-        return effect.projection_fixture==RelayGame::ProjectionFixture::Shadowgraph;
+    const auto shadowgraph = std::ranges::find_if(session.environment, [](const auto& effect) {
+        return effect.projection_fixture == RelayGame::ProjectionFixture::Shadowgraph;
     });
-    REQUIRE(shadowgraph!=session.environment.end());
+    REQUIRE(shadowgraph != session.environment.end());
     using namespace RelayGame::Shadowgraph;
-    CHECK(fit(shadowgraph->shadowgraph,initial_pose)<acceptance);
-    CHECK(fit(shadowgraph->shadowgraph,reference_pose)>.999F);
-    CHECK(area(profile(shadowgraph->shadowgraph,reference_pose).aperture)>0.F);
+    CHECK(fit(shadowgraph->shadowgraph, initial_pose) < acceptance);
+    CHECK(fit(shadowgraph->shadowgraph, reference_pose) > .999F);
+    CHECK(area(profile(shadowgraph->shadowgraph, reference_pose).aperture) > 0.F);
     const auto door = [&](std::string_view name) -> const auto& {
         const auto found = std::ranges::find(session.doors, name, &RelayCore::gameplay::RuntimeDoor::name);
         REQUIRE(found != session.doors.end());
@@ -206,7 +206,7 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     walk({-5.55F, .01F, -11.05F});
     // This direct world-route scenario models the accepted optical result;
     // input capture and dynamic shadow rendering require the game view.
-    REQUIRE(fit(shadowgraph->shadowgraph,reference_pose)>=acceptance);
+    REQUIRE(fit(shadowgraph->shadowgraph, reference_pose) >= acceptance);
     settle("intake_front_turn");
     walk({-5.55F, .01F, -7});
     walk({-2.6F, .01F, -6.5F});
@@ -266,8 +266,24 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
         continued.load_level_session(config, builder.build_for_continue(saved));
         continued.restore_saved_game(saved);
         CHECK(continued.inventory_item_ids() == inventory);
-        CHECK(std::ranges::find(continued.doors(),std::string_view{"intake_front_holder"},&RelayCore::gameplay::RuntimeDoor::name)->state == RelayCore::gameplay::DoorState::Open);
-        CHECK(std::ranges::find(continued.doors(),std::string_view{"intake_hoist_blank"},&RelayCore::gameplay::RuntimeDoor::name)->state == RelayCore::gameplay::DoorState::Open);
+        CHECK(
+            std::ranges::find(
+                continued.doors(),
+                std::string_view{"intake_front_holder"},
+                &RelayCore::gameplay::RuntimeDoor::name
+            )
+                ->state
+            == RelayCore::gameplay::DoorState::Open
+        );
+        CHECK(
+            std::ranges::find(
+                continued.doors(),
+                std::string_view{"intake_hoist_blank"},
+                &RelayCore::gameplay::RuntimeDoor::name
+            )
+                ->state
+            == RelayCore::gameplay::DoorState::Open
+        );
         const auto resumed_cart =
             std::ranges::find(continued.doors(), "intake_carriage", &RelayCore::gameplay::RuntimeDoor::name);
         REQUIRE(resumed_cart != continued.doors().end());
@@ -309,34 +325,50 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     position = session.spawn_position;
     REQUIRE(inventory == std::vector<std::string>{"intake_stencil", "service_key"});
     using RelayCore::gameplay::UseInteractionOutcome;
-    walk({-1.60F, .01F, -2.38F});
-    CHECK(use("pump_train_start") == UseInteractionOutcome::Locked);
-    CHECK(use("pump_train_fill") == UseInteractionOutcome::ActivatedTarget);
-    CHECK(use("pump_train_start") == UseInteractionOutcome::ActivatedTarget);
-    walk({0, .01F, -.8F});
-    walk({0, .01F, .7F});
-    walk({-1.5F, .01F, 1.5F});
-    walk({-3.9F, .01F, 1.5F});
-    inventory.pop_back();
-    CHECK(use("pump_control") == RelayCore::gameplay::UseInteractionOutcome::MissingRequiredItem);
-    inventory.push_back("service_key");
-    CHECK(use("pump_control") == UseInteractionOutcome::Locked);
-    CHECK(door("pump_gallery_gate").state == RelayCore::gameplay::DoorState::Closed);
-    const auto gate_control =
-        std::ranges::find(session.usables, "pump_gallery_gate_local", &RelayCore::gameplay::RuntimeUsable::name);
-    REQUIRE(gate_control != session.usables.end());
-    const auto unopened_gate = RelayGame::apply_usable_interaction(
-        *gate_control,
-        session.doors,
-        session.usables,
-        inventory,
-        activated,
-        signaled
-    );
-    CHECK(unopened_gate.kind == UseInteractionOutcome::Locked);
-    walk({0, .01F, 1.5F});
-    walk({0, .01F, .35F});
-    walk({4.55F, .01F, .35F});
+    bool direct = false;
+    SUBCASE("direct pump route")
+    {
+        direct = true;
+    }
+    SUBCASE("training and early starter inspection") {}
+    if (direct)
+    {
+        walk({0, .01F, -1.65F});
+        walk({4.25F, .01F, -1.65F});
+    } else
+    {
+        walk({-1.60F, .01F, -2.38F});
+        CHECK(use("pump_train_start") == UseInteractionOutcome::Locked);
+        CHECK(use("pump_train_fill") == UseInteractionOutcome::ActivatedTarget);
+        CHECK(use("pump_train_start") == UseInteractionOutcome::ActivatedTarget);
+        walk({0, .01F, -1.65F});
+        walk({4.25F, .01F, -1.65F});
+        // Optional early inspection through the pipe crossing.
+        walk({4.25F, .01F, .65F});
+        walk({0, .01F, .65F});
+        walk({-1.5F, .01F, 1.5F});
+        walk({-3.9F, .01F, 1.5F});
+        inventory.pop_back();
+        CHECK(use("pump_control") == RelayCore::gameplay::UseInteractionOutcome::MissingRequiredItem);
+        inventory.push_back("service_key");
+        CHECK(use("pump_control") == UseInteractionOutcome::Locked);
+        CHECK(door("pump_gallery_gate").state == RelayCore::gameplay::DoorState::Closed);
+        const auto gate_control =
+            std::ranges::find(session.usables, "pump_gallery_gate_local", &RelayCore::gameplay::RuntimeUsable::name);
+        REQUIRE(gate_control != session.usables.end());
+        const auto unopened_gate = RelayGame::apply_usable_interaction(
+            *gate_control,
+            session.doors,
+            session.usables,
+            inventory,
+            activated,
+            signaled
+        );
+        CHECK(unopened_gate.kind == UseInteractionOutcome::Locked);
+        walk({0, .01F, 1.5F});
+        walk({0, .01F, .35F});
+        walk({4.55F, .01F, .35F});
+    }
     walk({4.25F, .01F, 1.55F});
     CHECK(use("pump_i_intake") == UseInteractionOutcome::ActivatedTarget);
     walk({4.55F, .01F, -.5F});
@@ -352,26 +384,30 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     CHECK(std::ranges::find(activated, "pump_i_discharge") == activated.end());
     CHECK(use("pump_i_start") == UseInteractionOutcome::ActivatedTarget);
     walk({7.53F, 2.21F, 1.26F});
-    // Copying the first valve operation closes the initially open reserve inlet.
-    CHECK(use("pump_ii_intake") == UseInteractionOutcome::ActivatedTarget);
+    if (!direct)
+    {
+        // Copying the first valve operation closes the initially open reserve inlet.
+        CHECK(use("pump_ii_intake") == UseInteractionOutcome::ActivatedTarget);
+        CHECK(use("pump_ii_bleed") == UseInteractionOutcome::ActivatedTarget);
+        CHECK(std::ranges::find(activated, "pump_ii_primed") == activated.end());
+        CHECK(std::ranges::find(activated, "pump_i_primed") != activated.end());
+        CHECK(use("pump_ii_intake") == UseInteractionOutcome::ActivatedTarget);
+        CHECK(std::ranges::find(activated, "pump_ii_discharge") != activated.end());
+        CHECK(use("pump_ii_bleed") == UseInteractionOutcome::ActivatedTarget);
+        CHECK(use("pump_ii_intake") == UseInteractionOutcome::ActivatedTarget);
+        CHECK(std::ranges::find(activated, "pump_ii_primed") == activated.end());
+        CHECK(std::ranges::find(activated, "pump_i_started") != activated.end());
+        CHECK(use("pump_ii_intake") == UseInteractionOutcome::ActivatedTarget);
+        CHECK(std::ranges::find(activated, "pump_ii_primed") == activated.end());
+    }
     CHECK(use("pump_ii_bleed") == UseInteractionOutcome::ActivatedTarget);
-    CHECK(std::ranges::find(activated, "pump_ii_primed") == activated.end());
-    CHECK(std::ranges::find(activated, "pump_i_primed") != activated.end());
-    CHECK(use("pump_ii_intake") == UseInteractionOutcome::ActivatedTarget);
-    CHECK(std::ranges::find(activated, "pump_ii_discharge") != activated.end());
     CHECK(use("pump_ii_bleed") == UseInteractionOutcome::ActivatedTarget);
-    CHECK(use("pump_ii_intake") == UseInteractionOutcome::ActivatedTarget);
-    CHECK(std::ranges::find(activated, "pump_ii_primed") == activated.end());
-    CHECK(std::ranges::find(activated, "pump_i_started") != activated.end());
-    CHECK(use("pump_ii_intake") == UseInteractionOutcome::ActivatedTarget);
-    CHECK(std::ranges::find(activated, "pump_ii_primed") == activated.end());
-    CHECK(use("pump_ii_bleed") == UseInteractionOutcome::ActivatedTarget);
-    CHECK(use("pump_ii_bleed") == UseInteractionOutcome::ActivatedTarget);
-    walk({7.75F, 2.21F, 2.88F});
-    CHECK(use("pump_ii_start") == UseInteractionOutcome::ActivatedTarget);
     walk({6.665F, 2.21F, 2.88F});
     walk({6.665F, .01F, 7.85F});
-    walk({4.55F, .01F, 7.85F});
+    walk({8.96F, .01F, 7.85F});
+    walk({8.96F, .01F, 3.35F});
+    CHECK(use("pump_ii_start") == UseInteractionOutcome::ActivatedTarget);
+    walk({4.55F, .01F, 3.32F});
     walk({4.55F, .01F, 4.525F});
     CHECK(door("pump_gallery_gate").state == RelayCore::gameplay::DoorState::Open);
     walk({0, .01F, 4.525F});
@@ -555,7 +591,7 @@ TEST_CASE("pump shelter blocks turret fire while the rover retains a clear appro
     auto enemies = session.enemies;
     RelayCore::gameplay::PlayerCombatState player;
     std::vector<RelayCore::physics::WorldCollider> scratch;
-    const glm::vec3 position{0, .01F, -1};
+    const glm::vec3 position{0, .01F, .65F};
     for (int i = 0; i < 600 && enemies[0].state.mode != RelayGame::EnemyMode::Windup; ++i)
         static_cast<void>(RelayGame::update_enemies(
             world,
