@@ -437,22 +437,28 @@ namespace RelayGame
         {
             clear_pending_gameplay_actions();
         }
-        if (const auto held=std::ranges::find_if(environment_,[](const auto& effect) {
-                return effect.projection_fixture==ProjectionFixture::Shadowgraph && effect.shadowgraph_gripped;
-            }); held!=environment_.end() && !input_ownership_.mouse_blocked && services.window().relative_mouse_mode())
+        if (const auto held = std::ranges::find_if(
+                environment_,
+                [](const auto& effect) {
+                    return effect.projection_fixture == ProjectionFixture::Shadowgraph && effect.shadowgraph_gripped;
+                }
+            );
+            held != environment_.end() && !input_ownership_.mouse_blocked && services.window().relative_mouse_mode())
         {
-            if(event.type==SDL_EVENT_MOUSE_MOTION)
+            if (event.type == SDL_EVENT_MOUSE_MOTION)
             {
                 // The mouse manipulates the held workpiece, not the camera.
-                held->shadowgraph_pose.x=std::remainder(held->shadowgraph_pose.x+event.motion.xrel*.006F,6.2831853F);
-                held->shadowgraph_pose.x=std::clamp(held->shadowgraph_pose.x,-1.15F,1.15F);
-                held->shadowgraph_pose.y=std::clamp(held->shadowgraph_pose.y-event.motion.yrel*.006F,-.90F,.90F);
+                held->shadowgraph_pose.x =
+                    std::remainder(held->shadowgraph_pose.x + event.motion.xrel * .006F, 6.2831853F);
+                held->shadowgraph_pose.x = std::clamp(held->shadowgraph_pose.x, -1.15F, 1.15F);
+                held->shadowgraph_pose.y =
+                    std::clamp(held->shadowgraph_pose.y - event.motion.yrel * .006F, -.90F, .90F);
                 return;
             }
-            if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN || event.type==SDL_EVENT_MOUSE_BUTTON_UP)
+            if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP)
             {
-                if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button==SDL_BUTTON_LEFT)
-                    shadowgraph_check_requested_=true;
+                if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT)
+                    shadowgraph_check_requested_ = true;
                 return; // Never shoot or swap while the calibration piece is held.
             }
         }
@@ -490,8 +496,9 @@ namespace RelayGame
 
     void GameWorldRuntime::clear_pending_gameplay_actions() noexcept
     {
-        for(auto& effect:environment_)effect.shadowgraph_gripped=false;
-        shadowgraph_check_requested_=false;
+        for (auto& effect : environment_)
+            effect.shadowgraph_gripped = false;
+        shadowgraph_check_requested_ = false;
         frame_actions_.swap_target.reset();
         frame_actions_.use_pressed = false;
         frame_actions_.fire_pressed = false;
@@ -694,7 +701,12 @@ namespace RelayGame
         {
             const auto& step = loaded_mission_definition_.steps[status.current_step - 1];
             return guide_campaign_objective(
-                std::move(status), step, level_path(), doors_, inventory_item_ids_, activated_target_ids_
+                std::move(status),
+                step,
+                level_path(),
+                doors_,
+                inventory_item_ids_,
+                activated_target_ids_
             );
         }
         return status;
@@ -732,13 +744,13 @@ namespace RelayGame
         if (is_power_load(usable.target))
         {
             const auto bridge = std::ranges::find(doors_, bridge_load, &RuntimeDoor::name);
-            if (bridge == doors_.end() || std::ranges::find(activated_target_ids_, "facility_power")
-                                         == activated_target_ids_.end())
+            if (bridge == doors_.end()
+                || std::ranges::find(activated_target_ids_, "facility_power") == activated_target_ids_.end())
                 return false;
             const bool retracting = bridge->state == DoorState::Closing;
             const bool active = std::ranges::find(activated_target_ids_, usable.target) != activated_target_ids_.end();
             return active || (usable.target == bridge_load && retracting)
-                || occupied_power_loads(activated_target_ids_, retracting) < power_load_capacity;
+                   || occupied_power_loads(activated_target_ids_, retracting) < power_load_capacity;
         }
         if (usable.locked || (!usable.required_item.empty() && !has_inventory_item(usable.required_item)))
             return false;
@@ -1227,7 +1239,11 @@ namespace RelayGame
             const auto& exit = exits_[index];
             if (RelayCore::physics::overlaps(bounds, exit.bounds, 0)
                 && std::ranges::find(deferred_level_exits_, index) == deferred_level_exits_.end()
-                && (!exit.requires_completion || mission_runtime_.status().completed))
+                // A direct sector 02 start has no workshop history. Its return landing
+                // is on the far side of the locked workshop door.
+                && (!exit.requires_completion || mission_runtime_.status().completed
+                    || (runtime_state_.level_entry == "return" && level_path().ends_with("foundation_intake.toml")
+                        && exit.destination.filename() == "foundation_pump.toml" && exit.entry == "arrival")))
                 return &exit;
         }
         return nullptr;
@@ -1465,8 +1481,9 @@ namespace RelayGame
 
         if (!combat_state_.player.alive)
         {
-            for(auto& effect:environment_)effect.shadowgraph_gripped=false;
-            shadowgraph_check_requested_=false;
+            for (auto& effect : environment_)
+                effect.shadowgraph_gripped = false;
+            shadowgraph_check_requested_ = false;
             update_discharge();
             actions.swap_target.reset();
             actions.use_pressed = false;

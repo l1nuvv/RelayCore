@@ -331,18 +331,31 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
         direct = true;
     }
     SUBCASE("training and early starter inspection") {}
-    if (direct)
+    if (!direct)
     {
-        walk({0, .01F, -1.65F});
-        walk({4.25F, .01F, -1.65F});
-    } else
-    {
-        walk({-1.60F, .01F, -2.38F});
+        walk({-1.60F, 2.21F, -8.F});
         CHECK(use("pump_train_start") == UseInteractionOutcome::Locked);
         CHECK(use("pump_train_fill") == UseInteractionOutcome::ActivatedTarget);
         CHECK(use("pump_train_start") == UseInteractionOutcome::ActivatedTarget);
-        walk({0, .01F, -1.65F});
-        walk({4.25F, .01F, -1.65F});
+    }
+    walk({0, 2.21F, -8.F});
+    walk({5.65F, .01F, -8.F});
+    if (!direct)
+    {
+        // The same stair must work uphill for a player going back for the key.
+        walk({0, 2.21F, -8.F});
+        walk({0, 2.21F, -10.48F});
+        CHECK(RelayCore::physics::overlaps(
+            RelayCore::physics::make_player_aabb(position, .3F, 1.8F),
+            session.exits.front().bounds,
+            0.F
+        ));
+        walk({0, 2.21F, -8.F});
+        walk({5.65F, .01F, -8.F});
+    }
+    walk({4.25F, .01F, -5.5F});
+    if (!direct)
+    {
         // Optional early inspection through the pipe crossing.
         walk({4.25F, .01F, .65F});
         walk({0, .01F, .65F});
@@ -372,8 +385,8 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     walk({4.25F, .01F, 1.55F});
     CHECK(use("pump_i_intake") == UseInteractionOutcome::ActivatedTarget);
     walk({4.55F, .01F, -.5F});
-    walk({4.55F, .01F, -4.22F});
-    walk({6.665F, .01F, -4.22F});
+    walk({4.55F, .01F, -4.85F});
+    walk({6.665F, .01F, -4.85F});
     walk({6.665F, 2.21F, 1.5F});
     walk({6.24F, 2.21F, 2.12F});
     CHECK(use("pump_i_start") == UseInteractionOutcome::Locked);
@@ -403,8 +416,11 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     CHECK(use("pump_ii_bleed") == UseInteractionOutcome::ActivatedTarget);
     CHECK(use("pump_ii_bleed") == UseInteractionOutcome::ActivatedTarget);
     walk({6.665F, 2.21F, 2.88F});
-    walk({6.665F, .01F, 7.85F});
-    walk({8.96F, .01F, 7.85F});
+    walk({6.665F, 2.21F, 4.98F});
+    walk({11.54F, .01F, 4.98F});
+    walk({11.54F, .01F, 3.45F});
+    walk({10.87F, .01F, 2.55F});
+    walk({8.96F, .01F, 2.55F});
     walk({8.96F, .01F, 3.35F});
     CHECK(use("pump_ii_start") == UseInteractionOutcome::ActivatedTarget);
     walk({4.55F, .01F, 3.32F});
@@ -472,6 +488,11 @@ TEST_CASE("two sectors route carries the key starts the pumps and preserves cont
     CHECK(returned_save.world.usables.front().consumed);
     CHECK(std::ranges::count(returned_save.world.inventory_item_ids, "service_key") == 1);
     CHECK_FALSE(returned.debug_apply_usable_interaction(0).primary_applied);
+    returned.debug_set_player_position({0, .01F, 6.3F});
+    const auto* again = returned.active_level_exit();
+    REQUIRE(again != nullptr);
+    CHECK(again->destination == pump_exit.destination);
+    CHECK(again->entry == pump_exit.entry);
     for (const auto* name : {"intake_carriage", "intake_office_shortcut"})
     {
         const auto open = std::ranges::find(returned.doors(), name, &RelayCore::gameplay::RuntimeDoor::name);

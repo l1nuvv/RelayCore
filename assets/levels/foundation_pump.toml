@@ -1,11 +1,33 @@
-# Dry induction bay -> wet gallery -> reserve undercroft -> protected starter aisle.
-[[entity_group]]
-classname = "prop_static"
-model = "models/utility_pipe.rcmodel"
-entries = [
-  { origin = [-2.6,2.5,0], angles = [90,0,0] },
-  { origin = [-2.6,2.5,3], angles = [90,0,0] },
-  { origin = [-2.6,2.5,7], angles = [90,0,0] },
+# Sector 02. Named controls retain their source positions for checkpoint identity.
+# The model supplies the finishes. These boxes own player and projectile collision.
+
+# Bleed bridge, upper booster and low tension starter
+[[solid_group]]
+boxes = [
+  { origin = [8.18,2.1,1.7], size = [4.92,0.2,4.7], material = "Metal" },
+  { origin = [6.635,2.1,4.965], size = [1.83,0.2,1.83], material = "Metal" },
+  { origin = [5.85,1,3.87], size = [0.26,2,0.26], material = "Post" },
+  { origin = [10.12,1,0.2], size = [0.26,2,0.26], material = "Post" },
+  { origin = [10.12,1,3.35], size = [0.26,2,0.26], material = "Post" },
+  { origin = [5.85,1,-0.5], size = [0.26,2,0.26], material = "Post" },
+  { origin = [5.85,1,5.75], size = [0.26,2,0.26], material = "Post" },
+  { origin = [5.42,1.68,1.55], size = [0.35,3.36,0.38], material = "Metal" },
+  { origin = [8.65,1,0.72], size = [0.2,2,0.2], material = "Metal" },
+  { origin = [9.34,2.58,2.34], size = [1.68,0.76,1.9], material = "Metal" },
+  { origin = [9.34,3.26,2.34], size = [0.72,0.6,1.75], material = "Metal" },
+  { origin = [5.93,2.8,2.88], size = [0.3,1.2,0.54], material = "Metal" },
+  { origin = [8.75,2.8,2.88], size = [0.3,1.2,0.54], material = "Metal" },
+  { origin = [5.82,2.77,3.55], size = [0.22,1.14,0.42], material = "Metal" },
+  { origin = [5.77,2.7,2.615], size = [0.09,0.075,6.53], material = "Trim" },
+  { origin = [5.77,3.18,2.615], size = [0.09,0.075,6.53], material = "Trim" },
+  { origin = [9.09,2.7,-0.6], size = [3.1,0.075,0.09], material = "Trim" },
+  { origin = [9.09,3.18,-0.6], size = [3.1,0.075,0.09], material = "Trim" },
+  { origin = [10.59,2.7,1.7], size = [0.09,0.075,4.7], material = "Trim" },
+  { origin = [10.59,3.18,1.7], size = [0.09,0.075,4.7], material = "Trim" },
+  { origin = [9.09,2.7,4], size = [3.1,0.075,0.09], material = "Trim" },
+  { origin = [9.09,3.18,4], size = [3.1,0.075,0.09], material = "Trim" },
+  { origin = [6.635,2.7,5.83], size = [1.83,0.075,0.09], material = "Trim" },
+  { origin = [6.635,3.18,5.83], size = [1.83,0.075,0.09], material = "Trim" },
 ]
 
 [[entity]]
@@ -13,48 +35,25 @@ classname = "prop_static"
 model = "models/ventilation_unit.rcmodel"
 origin = [-1.5,2.6,9.55]
 angles = [180,0,0]
-[[solid_group]]
-boxes = [
-  { origin = [0,-0.125,3], size = [6,0.25,14], material = "Concrete" },
-  { origin = [0,3.5,3], size = [6,0.25,14], material = "Ceiling" },
-  { origin = [-3,1.7,-2], size = [0.25,3.4,4], material = "WallPanel" },
-  { origin = [3,1.7,-3.5], size = [0.25,3.4,1], material = "WallPanel" },
-  { origin = [3,1.7,2.45], size = [0.25,3.4,2.2], material = "WallPanel" },
-  { origin = [3,1.7,7.75], size = [0.25,3.4,4.5], material = "WallPanel" },
-  { origin = [3,3.15,-0.825], size = [0.25,0.5,4.35], material = "Beam" },
-  { origin = [3,3.15,4.525], size = [0.25,0.5,1.95], material = "Beam" },
-  { origin = [-2.05,1.7,-4], size = [1.9,3.4,0.25], material = "concrete" },
-  { origin = [-2.05,1.7,10], size = [1.9,3.4,0.25], material = "concrete" },
-  { origin = [-2,1.7,6], size = [2,3.4,0.25], material = "Wall" },
-  { origin = [2,1.7,6], size = [2,3.4,0.25], material = "Wall" },
-  { origin = [0,3.15,6], size = [2,0.5,0.25], material = "Wall" },
-  # Glazed intake lobby. The short cross passage under the suction pipe remains
-  # accessible from both sides even if a returning player has no gallery power.
-  { origin = [0,0.52,-0.24], size = [6,1.04,0.18], material = "WallPanel" },
-  { origin = [0,1.72,-0.24], size = [6,1.36,0.04], material = "Glass", tint = [0.44,0.61,0.59] },
-  { origin = [0,2.90,-0.24], size = [6,1.0,0.18], material = "Beam" },
-  # The pressure wall splits the suction bay from the turret-side gate.
-  { origin = [4.31,1.46,2.76], size = [2.62,2.92,0.24], material = "WallPanel" },
-  { origin = [8.65,1,0.72], size = [0.20,2,0.20], material = "Metal" },
-  { origin = [1.6,1.1,2.6], size = [1.6,2.2,1.6], material = "metal" },
-  { origin = [1.6,1.2,5.7644], size = [0.8,2.4,0.4], material = "metal" },
-  { origin = [-5.2,1,1.5], size = [0.15,2,1.3], material = "metal" },
-]
+
 [[entity]]
 classname = "player_spawn"
-origin = [0,0.01,-3.2]
+origin = [0,2.21,-9.1]
 angles = [0,0,0]
+
 [[entity]]
 classname = "level_entry"
 targetname = "arrival"
-origin = [0,0.01,-3.2]
+origin = [0,2.21,-9.1]
 angles = [0,0,0]
+
 [[entity]]
 classname = "inventory_item"
 item_id = "service_key"
+
 [[entity]]
 classname = "render_light"
-origin = [0,2.9,1]
+origin = [-1.4,4.6,1]
 status_target = "pump_running"
 fixture_width = 1.09
 fixture_depth = 0.26
@@ -62,9 +61,10 @@ fixture_offset = 0.0265
 color = [0.55,0.7,0.85]
 radius = 7
 intensity = 1.5
+
 [[entity]]
 classname = "render_light"
-origin = [0,2.9,7]
+origin = [0,3.4,7.6]
 fixture_width = 1.09
 fixture_depth = 0.26
 fixture_offset = 0.0265
@@ -72,14 +72,14 @@ color = [0.65,0.84,1.0]
 radius = 6
 intensity = 1.5
 required_target = "pump_running"
+
 [[entity]]
 classname = "prop_static"
-origin = [-2.4,0,4.4]
-model = "models/service_cylinder.obj"
-texture = "models/service_cylinder.bmp"
-collision_mins = [-0.25,0,-0.25]
-collision_maxs = [0.25,1.52,0.25]
-collision_material = "Metal"
+model = "models/pump_hall.rcmodel"
+origin = [0,0,0]
+
+# Discharge lock and key starter.
+
 [[entity]]
 classname = "gameplay_entity"
 kind = "door"
@@ -127,7 +127,7 @@ classname = "mission_step"
 kind = "activate_target"
 target = "pump_running"
 title = "Снять давление у шлюза в отстойник"
-detail = "Из тамбура пройдите в зал и откройте забор I. Воздушники на настиле. После обоих местных пусков включите откачку ключом на P-02."
+detail = "С балкона спуститесь к забору I. Воздушники на настиле. После обоих местных пусков включите откачку ключом на P-02."
 [[entity]]
 classname = "mission_step"
 kind = "door_open"
@@ -143,7 +143,7 @@ title = "Покинуть насосную"
 detail = "Пройдите в выходной отсек."
 [[entity]]
 classname = "level_exit"
-origin = [0,0.01,-4.55]
+origin = [0,2.21,-10.65]
 size = [2.2,2.5,0.7]
 next_map = "levels/foundation_intake.toml"
 next_entry = "return"
@@ -172,162 +172,13 @@ warmup = 1
 fire_interval = 1.3
 
 [[entity]]
-classname = "prop_static"
-model = "models/foundation_pump_machine.rcmodel"
-origin = [1.6,0,2.6]
-
-[[entity]]
-classname = "prop_static"
-model = "models/foundation_pump_room.rcmodel"
-origin = [0,0,0]
-
-[[entity]]
 classname = "audio_zone"
 name = "pump_machinery"
-origin = [3.7,1.7,3]
-size = [13.4,3.4,14]
+origin = [3,3,0]
+size = [18,6,20]
 loop = "audio/ambient_airlock_hum.wav"
 volume = 0.25
 required_target = "pump_running"
-
-# Service hall. Both openings rejoin the drive aisle before the locked exit.
-[[solid_group]]
-boxes = [
-  { origin = [6.8,-0.125,1.9], size = [7.6,0.25,13.4], material = "Concrete" },
-  { origin = [6.8,5.65,1.9], size = [7.6,0.25,13.4], material = "Ceiling" },
-  { origin = [10.6,2.8,1.9], size = [0.25,5.6,13.4], material = "WallPanel" },
-  { origin = [6.8,2.8,-4.8], size = [7.6,5.6,0.25], material = "WallPanel" },
-  { origin = [6.8,2.8,8.6], size = [7.6,5.6,0.25], material = "WallPanel" },
-  { origin = [3,4.5,1.9], size = [0.25,2.2,13.4], material = "WallPanel" },
-  { origin = [3,1.7,-4.4], size = [0.25,3.4,0.8], material = "WallPanel" },
-
-  # Upper service deck, underpass and equipment skids.
-  { origin = [8.16,2.1,1.7], size = [4.88,0.2,4.7], material = "Metal" },
-  { origin = [10.12,1,0.2], size = [0.26,2,0.26], material = "Post" },
-  { origin = [10.12,1,3.35], size = [0.26,2,0.26], material = "Post" },
-  { origin = [5.85,1,3.87], size = [0.26,2,0.26], material = "Post" },
-  { origin = [5.42,1.68,1.55], size = [0.35,3.36,0.38], material = "Metal" },
-  { origin = [9.34,2.58,2.34], size = [1.68,0.76,1.9], material = "Metal" },
-  { origin = [9.34,3.26,2.34], size = [0.72,0.60,1.75], material = "Metal" },
-
-  # Deck guards leave the two stair heads open.
-  { origin = [5.78,3.17,1.7], size = [0.10,0.10,4.7], material = "Trim" },
-  { origin = [5.78,2.68,1.7], size = [0.07,0.07,4.7], material = "Metal" },
-  { origin = [5.78,2.69,-0.6], size = [0.10,0.98,0.10], material = "Post" },
-  { origin = [5.78,2.69,1.7], size = [0.10,0.98,0.10], material = "Post" },
-  { origin = [5.78,2.69,4], size = [0.10,0.98,0.10], material = "Post" },
-  { origin = [9.05,3.17,-0.6], size = [3.1,0.10,0.10], material = "Trim" },
-  { origin = [9.05,2.68,-0.6], size = [3.1,0.07,0.07], material = "Metal" },
-  { origin = [9.05,3.17,4], size = [3.1,0.10,0.10], material = "Trim" },
-  { origin = [9.05,2.68,4], size = [3.1,0.07,0.07], material = "Metal" },
-  { origin = [7.55,2.69,-0.6], size = [0.10,0.98,0.10], material = "Post" },
-  { origin = [7.55,2.69,4], size = [0.10,0.98,0.10], material = "Post" },
-  { origin = [9.05,2.69,-0.6], size = [0.10,0.98,0.10], material = "Post" },
-  { origin = [9.05,2.69,4], size = [0.10,0.98,0.10], material = "Post" },
-]
-
-# Two flights from the lower circulation loop to the same working deck.
-[[solid_group]]
-material = "Metal"
-boxes = [
-  { origin = [6.665,0.11,-3.69], size = [1.77,0.22,0.32] },
-  { origin = [6.665,0.22,-3.37], size = [1.77,0.44,0.32] },
-  { origin = [6.665,0.33,-3.05], size = [1.77,0.66,0.32] },
-  { origin = [6.665,0.44,-2.73], size = [1.77,0.88,0.32] },
-  { origin = [6.665,0.55,-2.41], size = [1.77,1.1,0.32] },
-  { origin = [6.665,0.66,-2.09], size = [1.77,1.32,0.32] },
-  { origin = [6.665,0.77,-1.77], size = [1.77,1.54,0.32] },
-  { origin = [6.665,0.88,-1.45], size = [1.77,1.76,0.32] },
-  { origin = [6.665,0.99,-1.13], size = [1.77,1.98,0.32] },
-  { origin = [6.665,1.1,-0.81], size = [1.77,2.2,0.32] },
-
-  # Folded stair stringer and guard.
-  { origin = [5.78,0.67,-3.69], size = [0.10,0.90,0.32] },
-  { origin = [5.78,0.89,-3.37], size = [0.10,0.90,0.32] },
-  { origin = [5.78,1.11,-3.05], size = [0.10,0.90,0.32] },
-  { origin = [5.78,1.33,-2.73], size = [0.10,0.90,0.32] },
-  { origin = [5.78,1.55,-2.41], size = [0.10,0.90,0.32] },
-  { origin = [5.78,1.77,-2.09], size = [0.10,0.90,0.32] },
-  { origin = [5.78,1.99,-1.77], size = [0.10,0.90,0.32] },
-  { origin = [5.78,2.21,-1.45], size = [0.10,0.90,0.32] },
-  { origin = [5.78,2.43,-1.13], size = [0.10,0.90,0.32] },
-  { origin = [5.78,2.65,-0.81], size = [0.10,0.90,0.32] },
-
-  # Folded stair stringer and guard.
-  { origin = [7.55,0.67,-3.69], size = [0.10,0.90,0.32] },
-  { origin = [7.55,0.89,-3.37], size = [0.10,0.90,0.32] },
-  { origin = [7.55,1.11,-3.05], size = [0.10,0.90,0.32] },
-  { origin = [7.55,1.33,-2.73], size = [0.10,0.90,0.32] },
-  { origin = [7.55,1.55,-2.41], size = [0.10,0.90,0.32] },
-  { origin = [7.55,1.77,-2.09], size = [0.10,0.90,0.32] },
-  { origin = [7.55,1.99,-1.77], size = [0.10,0.90,0.32] },
-  { origin = [7.55,2.21,-1.45], size = [0.10,0.90,0.32] },
-  { origin = [7.55,2.43,-1.13], size = [0.10,0.90,0.32] },
-  { origin = [7.55,2.65,-0.81], size = [0.10,0.90,0.32] },
-]
-
-[[solid_group]]
-material = "Metal"
-boxes = [
-  { origin = [6.665,0.11,7.09], size = [1.77,0.22,0.32] },
-  { origin = [6.665,0.22,6.77], size = [1.77,0.44,0.32] },
-  { origin = [6.665,0.33,6.45], size = [1.77,0.66,0.32] },
-  { origin = [6.665,0.44,6.13], size = [1.77,0.88,0.32] },
-  { origin = [6.665,0.55,5.81], size = [1.77,1.1,0.32] },
-  { origin = [6.665,0.66,5.49], size = [1.77,1.32,0.32] },
-  { origin = [6.665,0.77,5.17], size = [1.77,1.54,0.32] },
-  { origin = [6.665,0.88,4.85], size = [1.77,1.76,0.32] },
-  { origin = [6.665,0.99,4.53], size = [1.77,1.98,0.32] },
-  { origin = [6.665,1.1,4.21], size = [1.77,2.2,0.32] },
-
-  # Folded stair stringer and guard.
-  { origin = [5.78,0.67,7.09], size = [0.10,0.90,0.32] },
-  { origin = [5.78,0.89,6.77], size = [0.10,0.90,0.32] },
-  { origin = [5.78,1.11,6.45], size = [0.10,0.90,0.32] },
-  { origin = [5.78,1.33,6.13], size = [0.10,0.90,0.32] },
-  { origin = [5.78,1.55,5.81], size = [0.10,0.90,0.32] },
-  { origin = [5.78,1.77,5.49], size = [0.10,0.90,0.32] },
-  { origin = [5.78,1.99,5.17], size = [0.10,0.90,0.32] },
-  { origin = [5.78,2.21,4.85], size = [0.10,0.90,0.32] },
-  { origin = [5.78,2.43,4.53], size = [0.10,0.90,0.32] },
-  { origin = [5.78,2.65,4.21], size = [0.10,0.90,0.32] },
-
-  # Folded stair stringer and guard.
-  { origin = [7.55,0.67,7.09], size = [0.10,0.90,0.32] },
-  { origin = [7.55,0.89,6.77], size = [0.10,0.90,0.32] },
-  { origin = [7.55,1.11,6.45], size = [0.10,0.90,0.32] },
-  { origin = [7.55,1.33,6.13], size = [0.10,0.90,0.32] },
-  { origin = [7.55,1.55,5.81], size = [0.10,0.90,0.32] },
-  { origin = [7.55,1.77,5.49], size = [0.10,0.90,0.32] },
-  { origin = [7.55,1.99,5.17], size = [0.10,0.90,0.32] },
-  { origin = [7.55,2.21,4.85], size = [0.10,0.90,0.32] },
-  { origin = [7.55,2.43,4.53], size = [0.10,0.90,0.32] },
-  { origin = [7.55,2.65,4.21], size = [0.10,0.90,0.32] },
-]
-
-
-[[entity_group]]
-classname = "render_light"
-entries = [
-  { origin = [4.0,3.25,-1.5], color = [1.0,0.76,0.44], radius = 5.8, intensity = 1.85 },
-  { origin = [6.88,5.40,1.6], fixture_width = 1.22, fixture_depth = 0.28, fixture_offset = 0.115, color = [0.66,0.86,1.0], radius = 7.2, intensity = 2.2 },
-  { origin = [9.15,1.88,3.35], fixture_width = 0.65, fixture_depth = 0.18, color = [1,0.76,0.45], radius = 3.6, intensity = 1.35 },
-  { origin = [4.45,2.56,1.82], fixture_width = 0, color = [0.42,0.8,1], radius = 2.7, intensity = 0.9, required_target = "pump_i_inlet" },
-  { origin = [4.17,2.30,4.85], color = [0.83,0.70,0.49], radius = 3.6, intensity = 0.9 },
-]
-
-[[entity]]
-classname = "world_effect"
-kind = "fan"
-origin = [1.95,2.6,9.78]
-angles = [180,0,0]
-required_target = "pump_running"
-
-[[entity]]
-classname = "world_effect"
-kind = "decal"
-origin = [-1.5,2.5,-3.874]
-mark = "02"
 
 [[entity]]
 classname = "mission_settings"
@@ -340,7 +191,6 @@ origin = [0,1.65,8]
 angles = [180,0,0]
 close_door = "pump_door"
 
-# Completion advances to the next authored chapter; the existing two-sector return remains.
 [[entity]]
 classname = "level_exit"
 origin = [0,0.01,10.55]
@@ -352,180 +202,195 @@ requires_completion = true
 [[entity]]
 classname = "level_entry"
 targetname = "campaign_arrival"
-origin = [0,0.01,-3.2]
+origin = [0,2.21,-9.1]
 angles = [0, 0, 0]
-
-# Local pump pressure reference; the adjacent live gauges retain their readings.
-[[entity]]
-classname = "prop_static"
-model = "models/pressure_notes_board.rcmodel"
-origin = [-2.858,1.35,-1]
-angles = [90,0,0]
-scale = [0.85,0.85,0.85]
-
-# Suction controls occupy the west pocket. The pump and its return line frame the east aisle.
-[[solid_group]]
-boxes = [
-  { origin = [-2.34,0.54,4.13], size = [1.04,1.08,0.2], material = "WallPanel", tint = [0.26,0.67,0.76] },
-  { origin = [-2.34,0.09,4.13], size = [1.04,0.18,0.26], material = "metal" },
-  { origin = [-2.34,1.09,4.13], size = [1.04,0.06,0.26], material = "Trim" },
-  { origin = [-2.34,1.73,4.13], size = [1.04,1.22,0.055], material = "Glass", tint = [0.41,0.54,0.52] },
-  { origin = [-2.34,2.87,4.13], size = [1.04,1.06,0.2], material = "Beam" },
-  { origin = [-2.815,1.7,4.13], size = [0.09,3.4,0.23], material = "Post" },
-  { origin = [-2.34,1.7,4.13], size = [0.09,3.4,0.23], material = "Post" },
-  { origin = [-1.865,1.7,4.13], size = [0.09,3.4,0.23], material = "Post" },
-  { origin = [-0.82,0.009,-1.86], size = [0.095,0.018,1.03], material = "Trim", tint = [0.26,0.67,0.76] },
-  { origin = [0.82,0.009,-1.86], size = [0.095,0.018,1.03], material = "Trim", tint = [0.26,0.67,0.76] },
-]
-
-[[entity_group]]
-classname = "prop_static"
-entries = [
-  { model = "models/station_rack.rcmodel", origin = [-2.35,0,3.5], angles = [180,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
-  { model = "models/station_tread.rcmodel", origin = [-4.075,0.002,1.5], scale = [1,1,1.25] },
-  { model = "models/station_ceiling.rcmodel", origin = [-4.075,3.375,1.5], scale = [1,1,1.25] },
-  { model = "models/station_light.rcmodel", origin = [-3.82,3.375,1.5], angles = [90,0,0] },
-]
 
 [[entity]]
 classname = "render_light"
-origin = [-3.82,2.88,1.5]
+origin = [-3.82,3.35,1.5]
 color = [0.64,0.82,0.9]
 radius = 3.7
 intensity = 1.15
 
-# West starter recess, workshop return and relay gate.
-[[solid_group]]
-boxes = [
-  { origin = [-3,1.7,6.5], size = [0.25,3.4,7], material = "WallPanel" },
-  { origin = [-4.2,-0.125,1.5], size = [2.4,0.25,3.5], material = "Metal" },
-  { origin = [-4.2,3.5,1.5], size = [2.4,0.25,3.5], material = "Ceiling" },
-  { origin = [-5.4,1.7,1.5], size = [0.25,3.4,3.5], material = "WallPanel" },
-  { origin = [-4.2,1.7,-0.125], size = [2.4,3.4,0.25], material = "WallPanel" },
-  { origin = [-4.2,1.7,3.125], size = [2.4,3.4,0.25], material = "WallPanel" },
-  { origin = [2.05,1.7,10], size = [1.9,3.4,0.25], material = "concrete" },
-  { origin = [0,2.975,10], size = [2.2,0.85,0.25], material = "Beam" },
-  { origin = [2.05,1.7,-4], size = [1.9,3.4,0.25], material = "concrete" },
-  { origin = [0,2.975,-4], size = [2.2,0.85,0.25], material = "Beam" },
-]
-
-# Through the transfer opening — foundation_intake, static receiving side.
-[[solid_group]]
-boxes = [
-  { origin = [0,-0.125,-9], size = [8,0.25,10], material = "Tile" },
-  { origin = [0,3.5,-9], size = [8,0.25,10], material = "Ceiling" },
-  { origin = [-4,1.7,-9], size = [0.25,3.4,10], material = "Wall" },
-  { origin = [4,1.7,-9], size = [0.25,3.4,10], material = "Wall" },
-  { origin = [0,1.7,-14], size = [8,3.4,0.25], material = "Wall" },
-  { origin = [-2.5,1.7,-7], size = [3,3.4,0.25], material = "WallPanel" },
-  { origin = [2.5,1.7,-7], size = [3,3.4,0.25], material = "WallPanel" },
-  { origin = [0,3.15,-7], size = [2,0.5,0.25], material = "WallPanel" },
-  { origin = [-2,0.45,-10], size = [1.5,0.9,1], material = "Metal" },
-  { origin = [2.91,0.54,-10.74], size = [2.1,1.08,0.2], material = "WallPanel", tint = [0.94,0.61,0.24] },
-  { origin = [2.91,0.09,-10.74], size = [2.1,0.18,0.26], material = "metal" },
-  { origin = [2.91,1.09,-10.74], size = [2.1,0.06,0.26], material = "Trim" },
-  { origin = [2.91,1.73,-10.74], size = [2.1,1.22,0.055], material = "Glass", tint = [0.41,0.54,0.52] },
-  { origin = [2.91,2.87,-10.74], size = [2.1,1.06,0.2], material = "Beam" },
-  { origin = [1.905,1.7,-10.74], size = [0.09,3.4,0.23], material = "Post" },
-  { origin = [2.91,1.7,-10.74], size = [0.09,3.4,0.23], material = "Post" },
-  { origin = [3.915,1.7,-10.74], size = [0.09,3.4,0.23], material = "Post" },
-  { origin = [-0.82,0.009,-12.5], size = [0.095,0.018,2.6], material = "Trim", tint = [0.94,0.61,0.24] },
-  { origin = [0.82,0.009,-12.5], size = [0.095,0.018,2.6], material = "Trim", tint = [0.94,0.61,0.24] },
-  { origin = [0,1.35,-13.745], size = [2.2,2.7,0.22], material = "metal" },
-  { origin = [0,1.16,-13.59], size = [2.36,0.14,0.08], material = "Beam" },
-  { origin = [0,2.95,-13.79], size = [2.56,0.48,0.16], material = "metal" },
-  { origin = [-3.5,1.7,-4], size = [1,3.4,0.25], material = "concrete" },
-  { origin = [3.5,1.7,-4], size = [1,3.4,0.25], material = "concrete" },
-]
-
-[[entity_group]]
+[[entity]]
 classname = "prop_static"
-entries = [
-  { model = "models/foundation_intake.rcmodel", origin = [0,0,-10] },
-  { model = "models/safety_notice.rcmodel", origin = [-2.4,1.2,-13.82] },
-  { model = "models/electrical_notes_board.rcmodel", origin = [2.2,1.3,-13.82] },
-  { origin = [-3,0,-8.5], model = "models/service_cylinder.obj", texture = "models/service_cylinder.bmp", collision_mins = [-0.25,0,-0.25], collision_maxs = [0.25,1.52,0.25], collision_material = "Metal" },
-  { model = "models/utility_pipe.rcmodel", origin = [3.6,2.5,-11], angles = [270,0,0] },
-  { model = "models/utility_pipe.rcmodel", origin = [3.6,2.5,-8], angles = [270,0,0] },
-  { model = "models/station_rack.rcmodel", origin = [2.4,0,-10], angles = [180,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
-  { model = "models/station_rack.rcmodel", origin = [3.24,0,-10], angles = [180,0,0], collision_mins = [-0.39,0,-0.345], collision_maxs = [0.39,2.05,0.39], collision_material = "Metal" },
-  { model = "models/power_cabinet.rcmodel", origin = [3.25,0,-7.75], angles = [270,0,0], collision_mins = [-0.6,0,-0.4], collision_maxs = [0.6,2.08,0.505], collision_material = "Metal" },
-  { model = "models/door_lift.rcmodel", origin = [0,1.35,-13.685], scale = [2.18,2.7,0.23] },
-]
+model = "models/meridian_pump_signage.rcmodel"
+origin = [0,0,0]
 
-[[entity_group]]
-classname = "render_light"
-entries = [
-  { origin = [0,2.9,-10], fixture_width = 1.56, fixture_depth = 0.26, fixture_offset = 0.3065, color = [0.85,0.8,0.65], radius = 8, intensity = 0.7 },
-  { origin = [0,2.9,-5.5], fixture_width = 1.11, fixture_depth = 0.26, fixture_offset = 0.3065, color = [0.6,0.8,0.65], radius = 4, intensity = 0.6 },
-]
+[[entity]]
+classname = "world_effect"
+kind = "fan"
+origin = [1.95,2.6,9.78]
+angles = [180,0,0]
+required_target = "pump_running"
 
-# Legacy scenery beyond the sealed transition cap.
+# Machine nave and discharge lock
 [[solid_group]]
 boxes = [
-  { origin = [0,-0.12,12.5], size = [8,0.24,5], material = "maintenance_floor" },
-  { origin = [0,3.5,12.5], size = [8,0.2,5], material = "Ceiling" },
-  { origin = [-4,1.7,12.5], size = [0.2,3.4,5], material = "WallPanel" },
-  { origin = [4,1.7,12.5], size = [0.2,3.4,5], material = "concrete" },
-  { origin = [-2.75,1.7,15], size = [2.5,3.4,0.2], material = "WallPanel" },
-  { origin = [2.75,1.7,15], size = [2.5,3.4,0.2], material = "WallPanel" },
-  { origin = [0,3,15], size = [3,0.8,0.2], material = "Beam" },
-  { origin = [-0.82,0.009,11.25], size = [0.095,0.018,1.85], material = "Trim", tint = [0.94,0.61,0.24] },
-  { origin = [0.82,0.009,11.25], size = [0.095,0.018,1.85], material = "Trim", tint = [0.94,0.61,0.24] },
-  { origin = [-2.75,1.7,10], size = [2.5,3.4,0.2], material = "concrete" },
-  { origin = [2.75,1.7,10], size = [2.5,3.4,0.2], material = "concrete" },
+  { origin = [3,-0.16,0], size = [18,0.32,20], material = "Concrete" },
+  { origin = [3,9.16,0], size = [18,0.32,20], material = "Ceiling" },
+  { origin = [-6.15,4.5,0], size = [0.3,9,20], material = "WallPanel" },
+  { origin = [12.15,4.5,0], size = [0.3,9,20], material = "WallPanel" },
+  { origin = [-3.55,4.5,-10.15], size = [4.9,9,0.3], material = "WallPanel" },
+  { origin = [6.55,4.5,-10.15], size = [10.9,9,0.3], material = "WallPanel" },
+  { origin = [0,1.1,-10.15], size = [2.2,2.2,0.3], material = "Concrete" },
+  { origin = [0,6.95,-10.15], size = [2.2,4.1,0.3], material = "Beam" },
+  { origin = [0,2.1,-10.65], size = [2.2,0.2,1.3], material = "Metal" },
+  { origin = [-1.22,3.55,-10.8], size = [0.24,2.7,1], material = "Metal" },
+  { origin = [1.22,3.55,-10.8], size = [0.24,2.7,1], material = "Metal" },
+  { origin = [0,3.55,-11.4], size = [2.68,2.7,0.2], material = "WallPanel" },
+  { origin = [0,5,-10.8], size = [2.68,0.2,1], material = "Metal" },
+  { origin = [-3.55,4.5,10.15], size = [4.9,9,0.3], material = "WallPanel" },
+  { origin = [6.55,4.5,10.15], size = [10.9,9,0.3], material = "WallPanel" },
+  { origin = [0,5.85,10.15], size = [2.2,6.3,0.3], material = "Beam" },
+  { origin = [0,-0.1,10.65], size = [2.2,0.2,1.3], material = "Metal" },
+  { origin = [-1.22,1.35,10.8], size = [0.24,2.7,1], material = "Metal" },
+  { origin = [1.22,1.35,10.8], size = [0.24,2.7,1], material = "Metal" },
+  { origin = [0,1.35,11.4], size = [2.68,2.7,0.2], material = "WallPanel" },
+  { origin = [0,2.8,10.8], size = [2.68,0.2,1], material = "Metal" },
+  { origin = [-3.5,1.8,6], size = [5,3.6,0.25], material = "Wall" },
+  { origin = [6.5,1.8,6], size = [11,3.6,0.25], material = "Wall" },
+  { origin = [0,3.25,6], size = [2,0.7,0.25], material = "Beam" },
+  { origin = [1.6,1.2,5.7644], size = [0.8,2.4,0.4], material = "Metal" },
+  { origin = [-5.2,1,1.5], size = [0.15,2,1.3], material = "Metal" },
+  { origin = [1.6,1.1,-2.6], size = [1.6,2.2,1.6], material = "Metal" },
+  { origin = [1.6,3.06,-2.6], size = [1.28,1.72,1.28], material = "Metal" },
+  { origin = [1.6,1.1,2.6], size = [1.6,2.2,1.6], material = "Metal" },
+  { origin = [1.6,3.06,2.6], size = [1.28,1.72,1.28], material = "Metal" },
+  { origin = [-5.65,4.5,-6], size = [0.7,9,0.66], material = "Post" },
+  { origin = [11.65,4.5,-6], size = [0.7,9,0.66], material = "Post" },
+  { origin = [-5.65,4.5,-2], size = [0.7,9,0.66], material = "Post" },
+  { origin = [11.65,4.5,-2], size = [0.7,9,0.66], material = "Post" },
+  { origin = [-5.65,4.5,2], size = [0.7,9,0.66], material = "Post" },
+  { origin = [11.65,4.5,2], size = [0.7,9,0.66], material = "Post" },
+  { origin = [-5.65,4.5,7.5], size = [0.7,9,0.66], material = "Post" },
+  { origin = [11.65,4.5,7.5], size = [0.7,9,0.66], material = "Post" },
+  { origin = [-5.65,4.5,9.5], size = [0.7,9,0.66], material = "Post" },
+  { origin = [11.65,4.5,9.5], size = [0.7,9,0.66], material = "Post" },
+  { origin = [3,1.5,2.45], size = [0.24,3,2.2], material = "WallPanel" },
+  { origin = [3,1.5,5.75], size = [0.24,3,0.5], material = "WallPanel" },
+  { origin = [3,3.32,3.675], size = [0.24,0.64,4.65], material = "Beam" },
+  { origin = [-4.65,1.1,-2.5], size = [1.75,2.2,2.25], material = "Metal" },
+  { origin = [-4.65,1.1,4.1], size = [1.75,2.2,2.25], material = "Metal" },
+  { origin = [-4.8,0.45,8.6], size = [1.5,0.9,1.75], material = "Metal" },
 ]
 
-[[entity_group]]
-classname = "prop_static"
-entries = [
-  { model = "models/bench_workshop.rcmodel", origin = [0,0,14] },
-  { model = "models/safety_notice.rcmodel", origin = [-2.8,1.1,14.87], angles = [180,0,0] },
-  { model = "models/station_crt.rcmodel", origin = [-1.65,1.1,13], angles = [180,0,0] },
-  { model = "models/lab_accessories.rcmodel", origin = [-3.25,1.1,12.75] },
-  { model = "models/ventilation_unit.rcmodel", origin = [-3.55,2.6,12.5], angles = [90,0,0] },
-  { model = "models/station_bench.rcmodel", collision_asset = "collision/station_bench.rccollision", angles = [180,0,0], origin = [-2.5,0,13] },
-  { model = "models/door_lift.rcmodel", origin = [0,1.3,15], scale = [2.98,2.6,0.22], collision_mins = [-0.5,-0.5,-0.5], collision_maxs = [0.5,0.5,0.5], collision_material = "Metal" },
-  { model = "models/panel_door.rcmodel", origin = [2.3,1.35,14.76], scale = [0.38,0.5,0.12], angles = [180,0,0] },
-]
-
-[[entity_group]]
-classname = "render_light"
-entries = [
-  { origin = [0,3.1,12.5], color = [0.64,0.68,0.62], radius = 7, intensity = 1.25, fixture_width = 1.78, fixture_depth = 0.3, fixture_offset = 0.159 },
-]
-
-# The training bench uses the same float and start feedback as the working stations.
+# Receiving balcony, transverse descent and spillway
 [[solid_group]]
 boxes = [
-  { origin = [-2.66,0.69,-2.38], size = [0.40,1.38,1.22], material = "Metal" },
-  { origin = [5.93,2.80,2.88], size = [0.30,1.20,0.54], material = "Metal" },
-  { origin = [8.75,2.80,2.88], size = [0.30,1.20,0.54], material = "Metal" },
-  { origin = [3,3.04,4.525], size = [0.25,0.28,1.95], material = "Beam" },
-]
-
-[[entity_group]]
-classname = "gameplay_entity"
-entries = [
-  { kind = "panel", targetname = "pump_train_fill", action = "activate_target", target = "pump_train_filled", origin = [-2.455,1.14,-2.10], size = [0.26,0.33,0.12], mount_axis = "+x", use_radius = 1.4, panel_style = "instrument", single_use = true, label = "Учебный стенд · залить", success_message = "Поплавок поднялся. Теперь клавиша пуска удержится." },
-  { kind = "panel", targetname = "pump_train_start", action = "activate_target", target = "pump_train_started", origin = [-2.455,1.14,-2.64], size = [0.26,0.33,0.12], mount_axis = "+x", use_radius = 1.4, panel_style = "start", single_use = true, required_targets = ["pump_train_filled"], label = "Учебный стенд · пуск", locked_message = "Клавиша отскочила. Поплавок внизу: залейте корпус.", success_message = "Клавиша удержалась. На рабочей линии воздух выпускают через воздушник." },
-  { kind = "usable", action = "activate_target", targetname = "pump_i_intake", target = "pump_i_inlet", origin = [5.16,1.30,1.55], use_radius = 1.55, label = "Ступень I · забор" },
-  { kind = "usable", action = "activate_target", targetname = "pump_i_bleed", target = "pump_i_vent", origin = [5.33,3.49,1.55], use_radius = 1.60, label = "Ступень I · воздушник" },
-  { kind = "panel", targetname = "pump_i_start", action = "activate_target", target = "pump_i_started", chain_target = "pump_gallery_gate", origin = [6.08,3.25,2.88], size = [0.33,0.34,0.14], mount_axis = "+x", use_radius = 1.45, panel_style = "start", label = "Ступень I · пуск", success_message = "Нижний проход к P-02 открыт. Проверьте подачу резерва по штоку. Пуск II под настилом." },
-  { kind = "usable", action = "activate_target", targetname = "pump_ii_intake", target = "pump_ii_inlet_closed", origin = [8.43,3.05,0.72], use_radius = 1.55, label = "Ступень II · забор" },
-  { kind = "usable", action = "activate_target", targetname = "pump_ii_bleed", target = "pump_ii_vent", origin = [8.48,3.98,0.72], use_radius = 1.55, label = "Ступень II · воздушник" },
-  { kind = "panel", targetname = "pump_ii_start", action = "activate_target", target = "pump_ii_started", origin = [9.99,1.25,3.35], size = [0.33,0.34,0.14], mount_axis = "-x", use_radius = 1.45, panel_style = "start", label = "Ступень II · пуск под настилом", success_message = "Резерв работает. Общий пуск P-02 напротив главного привода." },
-  { kind = "door", targetname = "pump_gallery_gate", door_visual = "leaf", origin = [3,0,4.525], size = [0.20,2.9,1.95], move_offset = [0,3,0], activation_policy = "open_only" },
-  { kind = "usable", action = "signal_target", targetname = "pump_gallery_gate_local", target = "pump_gallery_gate", origin = [3,1.45,4.525], track_target_door = true, required_targets = ["pump_i_started"], label = "Затвор нижнего прохода", locked_message = "Нижний проход откроется после пуска первой ступени." },
-
-  { kind = "door", targetname = "pump_screen", door_visual = "plate", origin = [0.10,2.90,3.48], size = [2.00,2.28,0.16], move_offset = [0,-2.90,0], move_speed = 0.45, activation_policy = "open_only", moving_platform = true, automatic_use = false },
-  { kind = "panel", targetname = "pump_screen_control", target = "pump_screen", origin = [5.93,3.13,3.55], mount_axis = "+x", size = [0.30,0.30,0.14], panel_style = "breaker", action = "activate_target", single_use = true, use_radius = 1.50, label = "Опустить защитный экран P-02", success_message = "Экран опускается в линию огня. Нижний проход остаётся открыт с западной стороны." },
+  { origin = [-2.25,1.1,-8], size = [7.5,2.2,4], material = "Concrete" },
+  { origin = [-2.66,2.89,-8], size = [0.4,1.38,1.22], material = "Metal" },
+  { origin = [-2.25,2.7,-6.05], size = [7.5,0.075,0.09], material = "Trim" },
+  { origin = [-2.25,3.18,-6.05], size = [7.5,0.075,0.09], material = "Trim" },
+  { origin = [1.455,2.7,-9.55], size = [0.09,0.075,0.9], material = "Trim" },
+  { origin = [1.455,3.18,-9.55], size = [0.09,0.075,0.9], material = "Trim" },
+  { origin = [1.455,2.7,-6.45], size = [0.09,0.075,0.9], material = "Trim" },
+  { origin = [1.455,3.18,-6.45], size = [0.09,0.075,0.9], material = "Trim" },
+  { origin = [1.66,1.1,-8], size = [0.32,2.2,1.8], material = "Metal" },
+  { origin = [1.98,1,-8], size = [0.32,2,1.8], material = "Metal" },
+  { origin = [2.3,0.9,-8], size = [0.32,1.8,1.8], material = "Metal" },
+  { origin = [2.62,0.8,-8], size = [0.32,1.6,1.8], material = "Metal" },
+  { origin = [2.94,0.7,-8], size = [0.32,1.4,1.8], material = "Metal" },
+  { origin = [3.26,0.6,-8], size = [0.32,1.2,1.8], material = "Metal" },
+  { origin = [3.58,0.5,-8], size = [0.32,1,1.8], material = "Metal" },
+  { origin = [3.9,0.4,-8], size = [0.32,0.8,1.8], material = "Metal" },
+  { origin = [4.22,0.3,-8], size = [0.32,0.6,1.8], material = "Metal" },
+  { origin = [4.54,0.2,-8], size = [0.32,0.4,1.8], material = "Metal" },
+  { origin = [4.86,0.1,-8], size = [0.32,0.2,1.8], material = "Metal" },
+  { origin = [6.65,1.1,-0.81], size = [1.8,2.2,0.32], material = "Metal" },
+  { origin = [6.65,1,-1.13], size = [1.8,2,0.32], material = "Metal" },
+  { origin = [6.65,0.9,-1.45], size = [1.8,1.8,0.32], material = "Metal" },
+  { origin = [6.65,0.8,-1.77], size = [1.8,1.6,0.32], material = "Metal" },
+  { origin = [6.65,0.7,-2.09], size = [1.8,1.4,0.32], material = "Metal" },
+  { origin = [6.65,0.6,-2.41], size = [1.8,1.2,0.32], material = "Metal" },
+  { origin = [6.65,0.5,-2.73], size = [1.8,1,0.32], material = "Metal" },
+  { origin = [6.65,0.4,-3.05], size = [1.8,0.8,0.32], material = "Metal" },
+  { origin = [6.65,0.3,-3.37], size = [1.8,0.6,0.32], material = "Metal" },
+  { origin = [6.65,0.2,-3.69], size = [1.8,0.4,0.32], material = "Metal" },
+  { origin = [6.65,0.1,-4.01], size = [1.8,0.2,0.32], material = "Metal" },
+  { origin = [7.71,1.1,4.98], size = [0.32,2.2,1.8], material = "Metal" },
+  { origin = [8.03,1,4.98], size = [0.32,2,1.8], material = "Metal" },
+  { origin = [8.35,0.9,4.98], size = [0.32,1.8,1.8], material = "Metal" },
+  { origin = [8.67,0.8,4.98], size = [0.32,1.6,1.8], material = "Metal" },
+  { origin = [8.99,0.7,4.98], size = [0.32,1.4,1.8], material = "Metal" },
+  { origin = [9.31,0.6,4.98], size = [0.32,1.2,1.8], material = "Metal" },
+  { origin = [9.63,0.5,4.98], size = [0.32,1,1.8], material = "Metal" },
+  { origin = [9.95,0.4,4.98], size = [0.32,0.8,1.8], material = "Metal" },
+  { origin = [10.27,0.3,4.98], size = [0.32,0.6,1.8], material = "Metal" },
+  { origin = [10.59,0.2,4.98], size = [0.32,0.4,1.8], material = "Metal" },
+  { origin = [10.91,0.1,4.98], size = [0.32,0.2,1.8], material = "Metal" },
+  { origin = [1.66,2.68,-7.08], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [1.66,2.68,-8.92], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [5.73,2.68,-0.81], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [7.57,2.68,-0.81], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [7.71,2.68,4.07], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [7.71,2.68,5.89], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [1.98,2.48,-7.08], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [1.98,2.48,-8.92], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [5.73,2.48,-1.13], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [7.57,2.48,-1.13], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [8.03,2.48,4.07], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [8.03,2.48,5.89], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [2.3,2.28,-7.08], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [2.3,2.28,-8.92], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [5.73,2.28,-1.45], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [7.57,2.28,-1.45], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [8.35,2.28,4.07], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [8.35,2.28,5.89], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [2.62,2.08,-7.08], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [2.62,2.08,-8.92], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [5.73,2.08,-1.77], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [7.57,2.08,-1.77], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [8.67,2.08,4.07], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [8.67,2.08,5.89], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [2.94,1.88,-7.08], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [2.94,1.88,-8.92], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [5.73,1.88,-2.09], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [7.57,1.88,-2.09], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [8.99,1.88,4.07], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [8.99,1.88,5.89], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [3.26,1.68,-7.08], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [3.26,1.68,-8.92], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [5.73,1.68,-2.41], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [7.57,1.68,-2.41], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [9.31,1.68,4.07], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [9.31,1.68,5.89], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [3.58,1.48,-7.08], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [3.58,1.48,-8.92], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [5.73,1.48,-2.73], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [7.57,1.48,-2.73], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [9.63,1.48,4.07], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [9.63,1.48,5.89], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [3.9,1.28,-7.08], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [3.9,1.28,-8.92], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [5.73,1.28,-3.05], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [7.57,1.28,-3.05], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [9.95,1.28,4.07], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [9.95,1.28,5.89], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [4.22,1.08,-7.08], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [4.22,1.08,-8.92], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [5.73,1.08,-3.37], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [7.57,1.08,-3.37], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [10.27,1.08,4.07], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [10.27,1.08,5.89], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [4.54,0.88,-7.08], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [4.54,0.88,-8.92], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [5.73,0.88,-3.69], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [7.57,0.88,-3.69], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [10.59,0.88,4.07], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [10.59,0.88,5.89], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [4.86,0.68,-7.08], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [4.86,0.68,-8.92], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [5.73,0.68,-4.01], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [7.57,0.68,-4.01], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [10.91,0.68,4.07], size = [0.085,0.94,0.085], material = "Trim" },
+  { origin = [10.91,0.68,5.89], size = [0.085,0.94,0.085], material = "Trim" },
 ]
 
 [[entity_group]]
 classname = "world_effect"
 entries = [
-  { kind = "float_indicator", origin = [-2.38,1.27,-2.38], required_target = "pump_train_filled", scale = 0.83 },
+  { kind = "float_indicator", origin = [-2.38,3.47,-8], required_target = "pump_train_filled", scale = 0.83 },
   { kind = "handwheel", origin = [5.25,1.30,1.55], angles = [270,0,0], required_target = "pump_i_inlet", scale = 0.47 },
   { kind = "handwheel", origin = [5.38,3.49,1.55], angles = [270,0,0], required_target = "pump_i_vent", scale = 0.31 },
   { kind = "float_indicator", origin = [5.33,2.72,2.10], required_target = "pump_i_primed" },
@@ -541,24 +406,17 @@ entries = [
 [[entity_group]]
 classname = "render_light"
 entries = [
-  { origin = [-2.34,1.30,-2.64], color = [0.48,0.82,0.56], radius = 0.8, intensity = 0.3, fixture_width = 0, required_target = "pump_train_started" },
+  { origin = [-2.34,3.50,-8.26], color = [0.48,0.82,0.56], radius = 0.8, intensity = 0.3, fixture_width = 0, required_target = "pump_train_started" },
   { origin = [6.24,3.34,2.88], color = [0.48,0.82,0.56], radius = 0.8, intensity = 0.3, fixture_width = 0, required_target = "pump_i_started" },
   { origin = [9.77,1.34,3.35], color = [0.48,0.82,0.56], radius = 0.8, intensity = 0.3, fixture_width = 0, required_target = "pump_ii_started" },
 ]
 
-# The upper landing has the local switch for an interposing maintenance screen.
-# It lowers through the central firing line, leaving the west circulation lane.
-[[solid_group]]
-boxes = [
-  { origin = [5.82,2.77,3.55], size = [0.22,1.14,0.42], material = "Metal" },
-  { origin = [5.82,3.34,3.55], size = [0.26,0.08,0.46], material = "Trim", tint = [0.83,0.65,0.23] },
-]
+# Screen travel indicator
 [[entity_group]]
 classname = "render_light"
 entries = [
   { origin = [6.11,3.25,3.55], color = [0.50,0.85,0.57], radius = 0.8, intensity = 0.35, required_target = "pump_screen" },
 ]
-
 
 [[entity_group]]
 classname = "level_entry"
@@ -566,20 +424,100 @@ entries = [
   { targetname = "settling_return", origin = [0,0.01,9.0], angles = [180,0,0] },
 ]
 
-# Physical transition vestibules at both ends of the playable pump sector.
-# The old receiving sets behind these caps are never walkable, even after a failed exit.
-[[solid_group]]
-boxes = [
-  { origin = [-1.25,1.7,-4.5625], size = [0.30,3.4,0.875], material = "WallPanel" },
-  { origin = [1.25,1.7,-4.5625], size = [0.30,3.4,0.875], material = "WallPanel" },
-  { origin = [0,1.7,-5.10], size = [2.8,3.4,0.20], material = "WallPanel" },
-  { origin = [-1.25,1.7,10.5625], size = [0.30,3.4,0.875], material = "WallPanel" },
-  { origin = [1.25,1.7,10.5625], size = [0.30,3.4,0.875], material = "WallPanel" },
-  { origin = [0,1.7,11.10], size = [2.8,3.4,0.20], material = "WallPanel" },
-]
-
-# Meridian Works: room-fitted, render-only institutional wayfinding.
+# Receiving balcony and suction bay
 [[entity]]
-classname = "prop_static"
-model = "models/meridian_pump_signage.rcmodel"
-origin = [0,0,0]
+classname = "render_light"
+origin = [0,5.4,-8]
+color = [1,0.78,0.53]
+radius = 6
+intensity = 2
+fixture_width = 1.18
+
+[[entity]]
+classname = "render_light"
+origin = [6,5,-5]
+color = [0.65,0.81,1]
+radius = 8
+intensity = 2.7
+fixture_width = 1.18
+
+[[entity]]
+classname = "render_light"
+origin = [4.1,3.3,1]
+color = [1,0.77,0.48]
+radius = 5
+intensity = 2
+fixture_width = 1.18
+
+# Service bridge and return flight
+[[entity]]
+classname = "render_light"
+origin = [7.35,5.65,1.6]
+color = [0.74,0.92,1]
+radius = 6
+intensity = 2.5
+fixture_width = 1.18
+
+[[entity]]
+classname = "render_light"
+origin = [9.3,1.89,3.3]
+color = [1,0.72,0.41]
+radius = 4
+intensity = 1.6
+fixture_width = 1.18
+
+[[entity]]
+classname = "render_light"
+origin = [-3.5,5,-3]
+color = [0.65,0.82,1]
+radius = 7
+intensity = 2
+fixture_width = 1.18
+
+[[entity]]
+classname = "render_light"
+origin = [10,4,5]
+color = [1,0.82,0.56]
+radius = 5
+intensity = 1.7
+fixture_width = 1.18
+
+[[entity]]
+classname = "render_light"
+origin = [1.6,6,0]
+color = [1,0.85,0.61]
+radius = 8
+intensity = 3
+fixture_width = 1.18
+
+[[entity]]
+classname = "render_light"
+origin = [-1,4,4.8]
+color = [0.64,0.81,1]
+radius = 5
+intensity = 1.3
+fixture_width = 1.18
+
+# Local controls follow the training pair, then the two independent pump lines.
+# The reserve inlet is normally open. Its signal records the closed state.
+# Both vents release air until a steady stream confirms the casing is full.
+# The lower starter is on the outboard support of the reserve motor.
+# The hoist screen leaves the west bypass available.
+
+[[entity_group]]
+classname = "gameplay_entity"
+entries = [
+  { kind = "panel", targetname = "pump_train_fill", action = "activate_target", target = "pump_train_filled", origin = [-2.455,3.34,-7.72], size = [0.26,0.33,0.12], mount_axis = "+x", use_radius = 1.4, panel_style = "instrument", single_use = true, label = "Учебный стенд · залить", success_message = "Поплавок поднялся. Теперь клавиша пуска удержится." },
+  { kind = "panel", targetname = "pump_train_start", action = "activate_target", target = "pump_train_started", origin = [-2.455,3.34,-8.26], size = [0.26,0.33,0.12], mount_axis = "+x", use_radius = 1.4, panel_style = "start", single_use = true, required_targets = ["pump_train_filled"], label = "Учебный стенд · пуск", locked_message = "Клавиша отскочила. Поплавок внизу: залейте корпус.", success_message = "Клавиша удержалась. На рабочей линии воздух выпускают через воздушник." },
+  { kind = "usable", action = "activate_target", targetname = "pump_i_intake", target = "pump_i_inlet", origin = [5.16,1.30,1.55], use_radius = 1.55, label = "Ступень I · забор" },
+  { kind = "usable", action = "activate_target", targetname = "pump_i_bleed", target = "pump_i_vent", origin = [5.33,3.49,1.55], use_radius = 1.60, label = "Ступень I · воздушник" },
+  { kind = "panel", targetname = "pump_i_start", action = "activate_target", target = "pump_i_started", chain_target = "pump_gallery_gate", origin = [6.08,3.25,2.88], size = [0.33,0.34,0.14], mount_axis = "+x", use_radius = 1.45, panel_style = "start", label = "Ступень I · пуск", success_message = "Нижний проход к P-02 открыт. Проверьте подачу резерва по штоку. Пуск II под настилом." },
+  { kind = "usable", action = "activate_target", targetname = "pump_ii_intake", target = "pump_ii_inlet_closed", origin = [8.43,3.05,0.72], use_radius = 1.55, label = "Ступень II · забор" },
+  { kind = "usable", action = "activate_target", targetname = "pump_ii_bleed", target = "pump_ii_vent", origin = [8.48,3.98,0.72], use_radius = 1.55, label = "Ступень II · воздушник" },
+  { kind = "panel", targetname = "pump_ii_start", action = "activate_target", target = "pump_ii_started", origin = [9.99,1.25,3.35], size = [0.33,0.34,0.14], mount_axis = "-x", use_radius = 1.45, panel_style = "start", label = "Ступень II · пуск под настилом", success_message = "Резерв работает. Общий пуск P-02 напротив главного привода." },
+  { kind = "door", targetname = "pump_gallery_gate", door_visual = "leaf", origin = [3,0,4.525], size = [0.20,2.9,1.95], move_offset = [0,3,0], activation_policy = "open_only" },
+  { kind = "usable", action = "signal_target", targetname = "pump_gallery_gate_local", target = "pump_gallery_gate", origin = [3,1.45,4.525], track_target_door = true, required_targets = ["pump_i_started"], label = "Затвор нижнего прохода", locked_message = "Нижний проход откроется после пуска первой ступени." },
+
+  { kind = "door", targetname = "pump_screen", door_visual = "plate", origin = [0.10,2.90,3.48], size = [2.00,2.28,0.16], move_offset = [0,-2.90,0], move_speed = 0.45, activation_policy = "open_only", moving_platform = true, automatic_use = false },
+  { kind = "panel", targetname = "pump_screen_control", target = "pump_screen", origin = [5.93,3.13,3.55], mount_axis = "+x", size = [0.30,0.30,0.14], panel_style = "breaker", action = "activate_target", single_use = true, use_radius = 1.50, label = "Опустить защитный экран P-02", success_message = "Экран опускается в линию огня. Нижний проход остаётся открыт с западной стороны." },
+]

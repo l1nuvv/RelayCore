@@ -458,6 +458,7 @@ namespace RelayGame
     static constexpr std::uint64_t intake_with_portal_cap = 12526593884006890486ULL;
     static constexpr std::uint64_t intake_with_safe_portal = 15029036863882876956ULL;
     static constexpr std::uint64_t intake_with_optical_fixtures = 12730800720740083874ULL;
+    static constexpr std::uint64_t pump_with_balcony = 17360913367194296462ULL;
     static constexpr std::uint64_t pump_with_lower_starter = 2674806887197688487ULL;
     static constexpr std::uint64_t pump_with_safe_portals = 9118057716889797198ULL;
     static constexpr std::uint64_t settling_with_safe_portals = 14759400666536887879ULL;
@@ -470,6 +471,7 @@ namespace RelayGame
             case intake_with_safe_portal:
             case intake_with_optical_fixtures:
                 return intake_with_carriage;
+            case pump_with_balcony:
             case pump_with_lower_starter:
             case pump_with_safe_portals:
                 return pump_with_settling_exit;
@@ -492,6 +494,16 @@ namespace RelayGame
             case intake_with_optical_fixtures:
                 if (position.z > 6.65F)
                     return glm::vec3{0, .01F, 5.35F};
+                break;
+            case pump_with_balcony:
+                if (position.z > 10.65F)
+                    return glm::vec3{0, .01F, 9.F};
+                // Old checkpoints in the rebuilt approach, pump beds or removed rear flight.
+                if ((position.z < -.1F && position.y < 2.2F) || (position.x < -3.3F && position.z > 2.6F)
+                    || (position.x > 5.F && position.z > 3.65F))
+                    return glm::vec3{0, 2.21F, -9.1F};
+                if (position.x > 8.24F && position.x < 9.06F && position.z < 1.13F && position.y < 2.F)
+                    return glm::vec3{8.F, .01F, 1.5F};
                 break;
             case pump_with_lower_starter:
                 // The former aisle and two service bays now contain fixed equipment.
@@ -571,6 +583,9 @@ namespace RelayGame
         const bool intake_visual_successor =
             fingerprint == intake_with_optical_fixtures
             && (expected == intake_with_safe_portal || expected == intake_with_portal_cap);
+        if (fingerprint == pump_with_balcony
+            && (expected == pump_with_lower_starter || expected == pump_with_safe_portals))
+            return LevelMatch::CampaignLayout;
         if (fingerprint == pump_with_lower_starter && expected == pump_with_safe_portals)
             return LevelMatch::CampaignLayout;
         if (repaired

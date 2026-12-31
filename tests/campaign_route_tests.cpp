@@ -176,24 +176,32 @@ TEST_CASE("portal rework accepts exact stock saves and returns escaped players t
         Case{
             "foundation_pump",
             "arrival",
-            8214607868891669364ULL,
             2674806887197688487ULL,
+            17360913367194296462ULL,
+            {6.65F, 1.1F, 5.6F},
+            {0, 2.21F, -9.1F}
+        },
+        Case{
+            "foundation_pump",
+            "arrival",
+            8214607868891669364ULL,
+            17360913367194296462ULL,
             {0, .01F, -8.F},
-            {0, .01F, -3.2F}
+            {0, 2.21F, -9.1F}
         },
         Case{
             "foundation_pump",
             "arrival",
             9118057716889797198ULL,
-            2674806887197688487ULL,
+            17360913367194296462ULL,
             {0, .01F, -.24F},
-            {0, .01F, -1.65F}
+            {0, 2.21F, -9.1F}
         },
         Case{
             "foundation_pump",
             "settling_return",
             8214607868891669364ULL,
-            2674806887197688487ULL,
+            17360913367194296462ULL,
             {0, .01F, 12.F},
             {0, .01F, 9.F}
         },
@@ -268,6 +276,15 @@ TEST_CASE("Continue keeps the authored return entry as the respawn point")
     intake.load_level_session(config, builder.build_at_entry(back->destination, back->entry));
     const auto arrival = intake.debug_player_position();
     REQUIRE(arrival.z == 5.35F);
+    // Starting directly in sector 02 leaves no completed workshop in history.
+    REQUIRE_FALSE(intake.mission_status().completed);
+    CHECK(intake.active_level_exit() == nullptr);
+    intake.debug_set_player_position({0, .01F, 6.3F});
+    const auto* reentry = intake.active_level_exit();
+    REQUIRE(reentry != nullptr);
+    REQUIRE(reentry->destination == pump.level_path);
+    const auto resumed = builder.build_at_entry(reentry->destination, reentry->entry);
+    CHECK(glm::distance(resumed.spawn_position, pump.spawn_position) < .01F);
     intake.debug_set_player_position({0, .01F, 2});
     const auto paused = intake.capture_saved_game(42, true);
     const auto checkpoint = temp.path() / "progress.toml";
