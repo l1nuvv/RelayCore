@@ -10,6 +10,8 @@ import sys
 import tomllib
 
 import bpy
+import bmesh
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("power", ROOT / "scripts/export-power-restoration-glb.py")
@@ -84,6 +86,68 @@ def bench(m):
         R("Relay bank feed", (-3.8, 2.42, z), (-3.8, 3.1, z), .034, m["steel"])
 
 
+def cover_finish(name, color, roughness, metal):
+    """Periodic rolled steel or stippled enamel, at service distance."""
+    mat = h.material(name, color, roughness, metal, sheet="content/graphics/prop_materials_source.png",
+                     cell=2 if metal else 0, variation=.78)
+    h.surface_normal(mat, .48, .055 if metal else .11)
+    rng = np.random.default_rng(901 if metal else 902)
+    grain = rng.normal(size=(512, 512))
+    # Long rolling marks on bare metal, shorter mottling on the coating.
+    for axis, length in ((0, 3), (1, 48 if metal else 4)):
+        grain = sum(np.roll(grain, offset, axis) for offset in range(length)) / length**.5
+    pixels = np.ones((512, 512, 4), dtype=np.float32)
+    pixels[:, :, 1] = np.clip(roughness + .085 * grain, .19, .85)
+    pixels[:, :, 2] = metal
+    image = bpy.data.images.new(name + "_mr", width=512, height=512)
+    image.colorspace_settings.name = "Non-Color"
+    image.pixels.foreach_set(pixels.ravel())
+    image.pack()
+    tree = mat.node_tree
+    texture = tree.nodes.new("ShaderNodeTexImage")
+    texture.image = image
+    channels = tree.nodes.new("ShaderNodeSeparateColor")
+    tree.links.new(texture.outputs["Color"], channels.inputs[0])
+    shader = tree.nodes.get("Principled BSDF")
+    tree.links.new(channels.outputs[1], shader.inputs["Roughness"])
+    tree.links.new(channels.outputs[2], shader.inputs["Metallic"])
+    return mat
+
+
+def service_cover(x, z, steel, enamel, gasket, m):
+    # Removable water box and pipe union. Depth measured from the bulkhead.
+    def disc(name, start, stop, radius, material, bevel=0):
+        obj = R(name, (x, 1.14, z+start), (x, 1.14, z+stop), radius, material, 80)
+        if bevel:
+            mesh = bmesh.new()
+            mesh.from_mesh(obj.data)
+            rims = [edge for edge in mesh.edges if edge.calc_face_angle() > 1]
+            bmesh.ops.bevel(mesh, geom=rims, offset=bevel, segments=4, affect="EDGES")
+            mesh.to_mesh(obj.data)
+            mesh.free()
+
+    disc("Fixed tube sheet", .012, .046, .637, steel, .006)
+    disc("Compressed seal", .046, .059, .625, gasket)
+    disc("Cover flange", .059, .094, .632, steel, .007)
+    disc("Enamel water box", .089, .144, .493, enamel, .024)
+    disc("Raised bearing land", .14, .154, .403, steel, .005)
+    disc("Recess surround", .15, .164, .388, enamel, .006)
+    disc("Connection boss", .16, .195, .205, steel, .009)
+    disc("Union gasket", .195, .206, .192, gasket)
+    disc("Pipe flange", .206, .231, .204, m["ochre"], .005)
+    disc("Weld neck", .228, .256, .104, steel, .009)
+    for count, radius, depth, size in ((16, .558, .094, .034), (8, .155, .231, .021)):
+        for index in range(count):
+            angle = (index + .5) * 2*pi/count
+            bx, by = x + radius*cos(angle), 1.14 + radius*sin(angle)
+            for title, a, b, width, finish, sides in (
+                ("Washer", 0, .24, 1.35, gasket, 24),
+                ("Hex nut", .24, 1.08, 1, steel, 6),
+                ("Stud", 1.08, 1.33, .54, m["dark"], 16),
+            ):
+                R(title, (bx, by, z+depth+a*size), (bx, by, z+depth+b*size), width*size, finish, sides)
+
+
 def exchanger(m):
     # One continuous insulated casing replaces the three stretched cabinet props.
     # All fittings stay close to the original 3.2 x 2.2 x 10 cover envelope.
@@ -106,17 +170,27 @@ def exchanger(m):
         for z in (8.2, 10.5, 13, 15.5, 17.8):
             B("Header saddle", (side*1.54, 1.95, z), (.23, .24, .10), m["steel"])
         S("CH-01 / PROCESS COOLING", (side*1.662, 1.91, 13), 2.7, m, "+x" if side > 0 else "-x")
+    steel = cover_finish("ch01_machined", (.63, .65, .66), .34, .88)
+    enamel = cover_finish("ch01_enamel", (.24, .43, .44), .41, 0)
+    gasket = h.material("ch01_graphite", (.018, .022, .023), .86)
+    # Suspended service lamp for dismantling the return unions.
+    for x in (1.24, 2.02):
+        R("Lamp hanger", (x, 2.77, 19.35), (x, 3.8, 19.35), .013, m["steel"])
+    B("Lamp backplate", (1.63, 2.78, 19.35), (1.02, .06, .24), m["dark"])
     for end in (-1, 1):
         z = 13+end*5.04
         B("End service bulkhead", (0, 1.14, z), (3.18, 1.97, .035), m["paint"])
         for x in (-.77, .77):
-            R("Tube sheet gasket", (x, 1.14, z), (x, 1.14, z+end*.018), .63, m["dark"], 64)
-            R("Tube sheet inspection cover", (x, 1.14, z+end*.019), (x, 1.14, z+end*.045), .59, m["steel"], 64)
-            for i in range(12):
-                a = 2*pi*i/12
-                bx, by = x+.54*cos(a), 1.14+.54*sin(a)
-                R("Captive end bolt", (bx, by, z+end*.045), (bx, by, z+end*.06), .018, m["dark"], 8)
-            R("End water connection", (x, 1.14, z+end*.045), (x, 1.14, z+end*.08), .14, m["blue"])
+            if end > 0:
+                service_cover(x, z, steel, enamel, gasket, m)
+            else:
+                R("Tube sheet gasket", (x, 1.14, z), (x, 1.14, z+end*.018), .63, m["dark"], 64)
+                R("Tube sheet inspection cover", (x, 1.14, z+end*.019), (x, 1.14, z+end*.045), .59, m["steel"], 64)
+                for i in range(12):
+                    a = 2*pi*i/12
+                    bx, by = x+.54*cos(a), 1.14+.54*sin(a)
+                    R("Captive end bolt", (bx, by, z+end*.045), (bx, by, z+end*.06), .018, m["dark"], 8)
+                R("End water connection", (x, 1.14, z+end*.045), (x, 1.14, z+end*.08), .14, m["blue"])
             side = 1 if x > 0 else -1
             points = [(x, 1.14, 13+end*5.085), (x, 1.14, 13+end*5.12)]
             points += [(x, 1.14+.12*(1-cos(i*pi/16)), 13+end*(5.12+.12*sin(i*pi/16)))
@@ -127,6 +201,8 @@ def exchanger(m):
             points.append((side*1.37, 2.04, 13+end*5.24))
             points += [(side*(1.37+.2*sin(i*pi/16)), 2.04, 13+end*(5.24-.2*(1-cos(i*pi/16))))
                        for i in range(1, 9)]
+            if end > 0:
+                points = [(a, b, c+.18) for a, b, c in points]
             points.append((side*1.57, 2.04, 13+end*4.88))
             h.sweep("Continuous flanged water return", [(a, -c, b) for a, b, c in points], .075, m["steel"], 32)
         facing = "+z" if end > 0 else "-z"
