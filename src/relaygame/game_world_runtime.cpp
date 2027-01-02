@@ -934,14 +934,17 @@ namespace RelayGame
                 || (containment_ && ray.world_impact->object == containment_->collider().object))
                 continue;
             auto hit = *ray.world_impact;
+            if (hit.surface == RelayCore::SurfaceMaterial::Glass)
+            {
+                apply_glass_impact(environment_, world_colliders_, hit, bullet_impact_marks_);
+                continue;
+            }
             if (hit.object.kind == RelayCore::physics::WorldObjectKind::Door)
             {
                 const auto& door = doors_.at(hit.object.index);
                 hit.position -= door.open_offset * door.open_fraction;
             }
-            if (bullet_impact_marks_.size() == 256)
-                bullet_impact_marks_.erase(bullet_impact_marks_.begin());
-            bullet_impact_marks_.push_back({hit, selected_weapon_ == PlayerWeapon::Shotgun ? 0.014F : 0.032F});
+            append_impact_mark(bullet_impact_marks_, {hit, selected_weapon_ == PlayerWeapon::Shotgun ? 0.014F : 0.032F});
         }
         return attack;
     }
@@ -1221,6 +1224,15 @@ namespace RelayGame
         };
         save.level_entry = runtime_state_.level_entry;
         save.instructions = instruction_journal_;
+        for (const auto& effect : environment_)
+            if (effect.glass_pane && effect.glass_pane->hits)
+            {
+                const auto& pane = *effect.glass_pane;
+                save.glass_panes.push_back({pane.id,pane.hits,pane.age,pane.shards});
+            }
+        for (const auto& mark : bullet_impact_marks_)
+            if (mark.hit.surface == RelayCore::SurfaceMaterial::Glass)
+                save.glass_marks.push_back(mark);
         for (const auto& enemy : enemies_)
             save.enemies.push_back(enemy.state);
         return save;
@@ -1359,6 +1371,24 @@ namespace RelayGame
         simulation_loop_.reset(save.world.simulation_tick);
         instruction_journal_ = restored.instructions;
         settle_restored_world_environment(environment_, activated_target_ids_);
+        for (auto& effect : environment_)
+            if (effect.glass_pane)
+            {
+                auto& pane = *effect.glass_pane;
+                pane.hits = 0;
+                pane.age = 0;
+                pane.shards = {};
+                if (const auto state = std::ranges::find(restored.glass_panes, pane.id, &GlassPaneSave::id);
+                    state != restored.glass_panes.end())
+                {
+                    pane.hits = state->hits;
+                    pane.age = state->age;
+                    pane.shards = state->shards;
+                }
+            }
+        for (const auto& mark : restored.glass_marks)
+            if (const auto clipped = glass_surface_mark(environment_, world_colliders_, mark.hit, mark.radius))
+                append_impact_mark(bullet_impact_marks_, *clipped);
         refresh_runtime_usables_and_focus();
     }
 
@@ -1512,6 +1542,7 @@ namespace RelayGame
         }
 
         RelayCore::gameplay::collect_blocking_doors(doors_, player_controller_.player_bounds(), dynamic_blockers_);
+        append_glass_blockers(environment_, dynamic_blockers_);
         for (const auto& enemy : enemies_)
             if (enemy.state.mode != EnemyMode::Dead)
                 dynamic_blockers_.push_back(
@@ -1527,6 +1558,18 @@ namespace RelayGame
         const bool was_grounded = player_controller_.grounded();
         const float previous_vertical_speed = player_controller_.velocity().y;
         player_controller_.update(sim_frame, dynamic_blockers_);
+        if (std::ranges::any_of(environment_, [](const auto& effect) {
+                return effect.glass_pane && effect.glass_pane->broken()
+                    && effect.glass_pane->age < glass_debris_lifetime;
+            }))
+        {
+            const auto glass_query = world_query(false);
+            for (auto& effect : environment_)
+                if (effect.glass_pane)
+                    advance_glass(*effect.glass_pane, sim_delta_seconds, [&](auto origin, auto direction, float distance) {
+                        return glass_query.raycast(origin, direction, distance);
+                    });
+        }
         const glm::vec3 displacement = player_controller_.position() - previous_position;
         const auto feedback = player_feedback_.update(
             sim_delta_seconds,
@@ -1722,6 +1765,7 @@ namespace RelayGame
     auto GameWorldRuntime::world_query(bool include_guardian) -> RelayCore::physics::WorldQuery
     {
         RelayCore::gameplay::collect_blocking_doors(doors_, query_doors_);
+        append_glass_blockers(environment_, query_doors_);
         std::span<const RelayCore::physics::WorldCollider> actors;
         if (containment_ && include_guardian)
         {

@@ -186,6 +186,54 @@ namespace RelayGame
                                 {*id, *label, current_instruction_text(*id, *text)}
                             );
                     }
+            // Optional visual state: older saves start with intact panes and no marks.
+            if (const auto* panes = table["glass_panes"].as_array(); panes && panes->size() <= 8)
+                for (const auto& node : *panes)
+                    try
+                    {
+                        const auto& item = table_at(node);
+                        GlassPaneSave pane;
+                        pane.id = required<std::string>(item, "id");
+                        pane.hits = count(item, "hits");
+                        pane.age = number(item, "age", 0, glass_debris_lifetime);
+                        if (pane.id.empty() || pane.hits > glass_break_hits
+                            || std::ranges::any_of(save.glass_panes, [&](const auto& old) { return old.id == pane.id; }))
+                            continue;
+                        if (pane.hits == glass_break_hits)
+                        {
+                            const auto& shards = array(item, "shards");
+                            if (shards.size() != glass_cell_count)
+                                continue;
+                            for (std::size_t i = 0; i < shards.size(); ++i)
+                            {
+                                const auto& shard = table_at(shards[i]);
+                                pane.shards[i] = {vector(shard,"position"),vector(shard,"velocity"),
+                                    vector(shard,"rotation"),vector(shard,"angular_velocity"),
+                                    required<bool>(shard,"settled")};
+                            }
+                        }
+                        save.glass_panes.push_back(std::move(pane));
+                    }
+                    catch (const std::runtime_error&) {} // Presentation is never a reason to reject a campaign save.
+            if (const auto* marks = table["glass_marks"].as_array(); marks && marks->size() <= glass_mark_limit)
+                for (const auto& node : *marks)
+                    try
+                    {
+                        using RelayCore::physics::WorldObjectKind;
+                        const auto& item = table_at(node);
+                        const auto kind = static_cast<WorldObjectKind>(count(item, "kind"));
+                        if (kind != WorldObjectKind::Solid && kind != WorldObjectKind::PropCollider
+                            && kind != WorldObjectKind::GlassPane)
+                            continue;
+                        const auto normal = vector(item,"normal");
+                        if (glm::dot(normal,normal) < .99F || glm::dot(normal,normal) > 1.01F)
+                            continue;
+                        save.glass_marks.push_back({
+                            {0,0,vector(item,"position"),normal,RelayCore::SurfaceMaterial::Glass,
+                             {kind,count(item,"index"),-1}},
+                            number(item,"radius",.012F,.145F)});
+                    }
+                    catch (const std::runtime_error&) {}
             save.player.position = vector(table, "position");
             save.player.velocity = vector(table, "velocity");
             save.player.view_angles = {
@@ -463,6 +511,7 @@ namespace RelayGame
     static constexpr std::uint64_t pump_with_balcony = 17360913367194296462ULL;
     static constexpr std::uint64_t pump_with_service_finish = 5715940653288910421ULL;
     static constexpr std::uint64_t pump_with_observation = 14914738226502413271ULL;
+    static constexpr std::uint64_t pump_with_glass = 9555918051794973106ULL;
     static constexpr std::uint64_t pump_with_lower_starter = 2674806887197688487ULL;
     static constexpr std::uint64_t pump_with_safe_portals = 9118057716889797198ULL;
     static constexpr std::uint64_t settling_with_safe_portals = 14759400666536887879ULL;
@@ -475,6 +524,7 @@ namespace RelayGame
             case intake_with_safe_portal:
             case intake_with_optical_fixtures:
                 return intake_with_carriage;
+            case pump_with_glass:
             case pump_with_observation:
             case pump_with_service_finish:
             case pump_with_balcony:
@@ -503,12 +553,14 @@ namespace RelayGame
                 if (position.z > 6.65F)
                     return glm::vec3{0, .01F, 5.35F};
                 break;
+            case pump_with_glass:
             case pump_with_observation:
             case pump_with_service_finish:
                 // The preceding two-tier hall already has the stairs and gates.
                 // Preserve its valid positions; generic collision repair clears
                 // positions inside the three new perimeter equipment banks.
-                if (saved_fingerprint == pump_with_balcony || saved_fingerprint == pump_with_service_finish)
+                if (saved_fingerprint == pump_with_balcony || saved_fingerprint == pump_with_service_finish
+                    || saved_fingerprint == pump_with_observation)
                 {
                     if (position.z > 10.65F)
                         return glm::vec3{0, .01F, 9.F};
@@ -605,7 +657,9 @@ namespace RelayGame
         const bool intake_visual_successor =
             fingerprint == intake_with_optical_fixtures
             && (expected == intake_with_safe_portal || expected == intake_with_portal_cap);
-        if (fingerprint == pump_with_observation
+        if (fingerprint == pump_with_glass && expected == pump_with_observation)
+            return LevelMatch::CampaignLayout;
+        if ((fingerprint == pump_with_observation || fingerprint == pump_with_glass)
             && (expected == pump_with_service_finish || expected == pump_with_balcony
                 || expected == pump_with_lower_starter || expected == pump_with_safe_portals))
             return LevelMatch::CampaignLayout;
@@ -1188,6 +1242,37 @@ namespace RelayGame
             for (const auto& entry : save.instructions)
                 instructions.push_back(toml::table{{"id", entry.id}, {"label", entry.label}, {"text", entry.text}});
             table.insert("instructions", std::move(instructions));
+        }
+        const auto pack_vec = [](glm::vec3 v) { return toml::array{v.x,v.y,v.z}; };
+        if (!save.glass_panes.empty())
+        {
+            toml::array panes;
+            for (const auto& pane : save.glass_panes)
+            {
+                toml::table item{{"id",pane.id},{"hits",static_cast<std::int64_t>(pane.hits)},{"age",pane.age}};
+                if (pane.hits == glass_break_hits)
+                {
+                    toml::array shards;
+                    for (const auto& shard : pane.shards)
+                        shards.push_back(toml::table{
+                            {"position",pack_vec(shard.position)},{"velocity",pack_vec(shard.velocity)},
+                            {"rotation",pack_vec(shard.rotation)},{"angular_velocity",pack_vec(shard.angular_velocity)},
+                            {"settled",shard.settled}});
+                    item.insert("shards",std::move(shards));
+                }
+                panes.push_back(std::move(item));
+            }
+            table.insert("glass_panes",std::move(panes));
+        }
+        if (!save.glass_marks.empty())
+        {
+            toml::array marks;
+            for (const auto& mark : save.glass_marks)
+                marks.push_back(toml::table{
+                    {"kind",static_cast<std::int64_t>(mark.hit.object.kind)},
+                    {"index",static_cast<std::int64_t>(mark.hit.object.index)},
+                    {"position",pack_vec(mark.hit.position)},{"normal",pack_vec(mark.hit.normal)},{"radius",mark.radius}});
+            table.insert("glass_marks",std::move(marks));
         }
         return table;
     }

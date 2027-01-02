@@ -3,6 +3,7 @@
 #include "relaycore/world/blockout_level.h"
 #include "relaygame/world_hydraulics.h"
 #include "relaygame/shadowgraph.h"
+#include "relaygame/glass_damage.h"
 
 #include <array>
 #include <glm/vec2.hpp>
@@ -38,7 +39,8 @@ namespace RelayGame
         ProjectionFixture,
         FloatIndicator,
         WaterJet,
-        WaterSurface
+        WaterSurface,
+        BreakableGlass
     };
 
     enum class ProjectionFixture { Lamp, Stencil, Probe, Shadowgraph, ParkingStop };
@@ -87,6 +89,7 @@ namespace RelayGame
         std::optional<WaterInlet> water_inlet{};
         std::vector<int> water_transfer_drives{};
         std::optional<WaterHydraulics> hydraulic{};
+        std::optional<GlassPane> glass_pane{};
     };
 
     struct ProjectionStripPose {
@@ -101,6 +104,17 @@ namespace RelayGame
         const EnvironmentEffect& effect,
         std::span<const RelayCore::gameplay::RuntimeDoor> doors
     ) noexcept -> float;
+    void append_glass_blockers(std::span<const EnvironmentEffect> effects,
+                               std::vector<RelayCore::physics::WorldCollider>& blockers);
+    [[nodiscard]] auto glass_surface_mark(
+        std::span<const EnvironmentEffect> effects,
+        std::span<const RelayCore::physics::WorldCollider> solids,
+        RelayCore::physics::WorldQueryHit hit, float radius
+    ) -> std::optional<BulletImpactMark>;
+    void apply_glass_impact(std::span<EnvironmentEffect> effects,
+                           std::span<const RelayCore::physics::WorldCollider> solids,
+                           RelayCore::physics::WorldQueryHit hit, std::vector<BulletImpactMark>& marks);
+    void append_impact_mark(std::vector<BulletImpactMark>& marks, BulletImpactMark mark);
     [[nodiscard]] auto build_world_environment(const RelayCore::BlockoutLevel& level) -> std::vector<EnvironmentEffect>;
     void update_world_environment(
         std::span<EnvironmentEffect> effects,

@@ -593,7 +593,8 @@ boxes = [
   { origin = [9.34,4.385,-4.48], size = [0.18,1.67,0.08], material = "Metal" },
   { origin = [9.34,4.385,-3.52], size = [0.18,1.67,0.08], material = "Metal" },
   { origin = [9.34,4.385,-4.96], size = [0.045,1.67,0.88], material = "Glass", tint = [1.0,1.0,1.0] },
-  { origin = [9.34,4.385,-4], size = [0.045,1.67,0.88], material = "Glass", tint = [1.0,1.0,1.0] },
+  { origin = [9.34,4.04,-4], size = [0.045,0.98,0.88], material = "Glass", tint = [1.0,1.0,1.0] },
+  { origin = [9.34,4.57,-4], size = [0.18,0.08,0.88], material = "Metal" },
   { origin = [9.34,4.385,-3.04], size = [0.045,1.67,0.88], material = "Glass", tint = [1.0,1.0,1.0] },
   # End windows give a real corner view from both entrance and service bridge.
   { origin = [10.64,3.36,-5.72], size = [2.62,0.38,0.18], material = "WallPanel" },
@@ -638,4 +639,12 @@ classname = "render_light"
 entries = [
   { origin = [10.70,5.43,-4.10], color = [1.0,0.88,0.67], radius = 4.0, intensity = 3.2, fixture_width = 1.16, fixture_depth = 0.24, fixture_offset = 0.035 },
   { origin = [10.23,4.36,-5.13], color = [1.0,0.77,0.45], radius = 2.1, intensity = 0.8, fixture_width = 0 },
+]
+
+# Maintenance replacement transom. The steel crossbar and upper lintel permanently
+# restrict the open aperture to 0.61 m; this is not a player route.
+[[entity_group]]
+classname = "world_effect"
+entries = [
+  { kind = "breakable_glass", glass_id = "observation_service_transom", origin = [9.34,4.915,-4], axis = "x", width = 0.88, height = 0.61, thickness = 0.045 },
 ]

@@ -335,6 +335,8 @@ namespace RelayGame
         RelayCore::render::StaticColorMesh line_repeater_plate_, line_repeater_arm_;
         RelayCore::render::StaticColorMesh louver_housing_, louver_blade_;
         RelayCore::render::StaticColorMesh dial_case_, dial_needle_, filter_vessel_, lever_, handwheel_;
+        RelayCore::render::StaticColorMesh breakable_glass_mesh_;
+        std::array<RelayCore::render::StaticColorMesh, glass_cell_count> glass_shard_meshes_, glass_edge_meshes_;
         RelayCore::render::StaticColorMesh float_indicator_, water_jet_, water_surface_, catch_debris_;
         struct WaterInletMesh {
             int drive;

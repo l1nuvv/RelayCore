@@ -21,6 +21,7 @@ namespace RelayCore::physics
         Player,
         Enemy,
         CollisionMesh,
+        GlassPane,
     };
 
     struct WorldObjectId {
@@ -49,6 +50,7 @@ namespace RelayCore::physics
         switch (kind)
         {
             case WorldObjectKind::Door:
+            case WorldObjectKind::GlassPane:
                 return WorldQueryMask::Doors;
             case WorldObjectKind::Player:
             case WorldObjectKind::Enemy:

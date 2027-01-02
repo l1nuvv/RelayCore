@@ -97,7 +97,25 @@ namespace RelayGame
             } else
             {
                 const auto kind = property("kind");
-                if (kind == "fan")
+                if (kind == "breakable_glass")
+                {
+                    effect.kind = EnvironmentKind::BreakableGlass;
+                    const auto id = property("glass_id");
+                    const auto axis = property("axis", "x");
+                    const float width = number("width", 0), height = number("height", 0);
+                    const float thickness = number("thickness", .045F);
+                    if (id.empty() || (axis != "x" && axis != "z") || width <= 0 || height <= 0
+                        || thickness <= 0 || thickness >= std::min(width, height)
+                        || std::ranges::any_of(result, [&](const auto& other) {
+                            return other.glass_pane && other.glass_pane->id == id;
+                        }))
+                        throw std::runtime_error("Invalid breakable_glass geometry or identity");
+                    const glm::vec3 size = axis == "x" ? glm::vec3{thickness,height,width}
+                                                        : glm::vec3{width,height,thickness};
+                    effect.glass_pane = GlassPane{id,{effect.origin - size * .5F,effect.origin + size * .5F},
+                                                 axis == "x" ? 0 : 2};
+                }
+                else if (kind == "fan")
                     effect.kind = EnvironmentKind::Fan;
                 else if (kind == "steam")
                     effect.kind = EnvironmentKind::Steam;
@@ -215,7 +233,7 @@ namespace RelayGame
                     throw std::runtime_error(
                         "world_effect.kind must be fan, steam, sparks, decal, line_repeater, dial, damper, lever, "
                         "handwheel, "
-                        "filter_vessel, door_louvers, projection_strip, float_indicator, water_jet or water_surface: "
+                        "filter_vessel, door_louvers, projection_strip, float_indicator, water_jet, water_surface or breakable_glass: "
                         + kind
                     );
                 if (entity.properties.contains("audio_forward_offset"))
@@ -334,6 +352,90 @@ namespace RelayGame
         const float horizontal = std::cos(pitch);
         const glm::vec3 forward{std::sin(yaw) * horizontal, -std::sin(pitch), std::cos(yaw) * horizontal};
         return effect.origin + forward * effect.audio_forward_offset;
+    }
+
+    void append_glass_blockers(std::span<const EnvironmentEffect> effects,
+                               std::vector<RelayCore::physics::WorldCollider>& blockers)
+    {
+        using namespace RelayCore::physics;
+        for (std::size_t i = 0; i < effects.size(); ++i)
+            if (const auto& pane = effects[i].glass_pane; pane && !pane->broken())
+                blockers.push_back({pane->bounds, RelayCore::SurfaceMaterial::Glass,
+                                    {WorldObjectKind::GlassPane, i, -1}});
+    }
+
+    auto glass_surface_mark(std::span<const EnvironmentEffect> effects,
+                           std::span<const RelayCore::physics::WorldCollider> solids,
+                           RelayCore::physics::WorldQueryHit hit, float radius) -> std::optional<BulletImpactMark>
+    {
+        using namespace RelayCore::physics;
+        if (hit.surface != RelayCore::SurfaceMaterial::Glass)
+            return std::nullopt;
+        const Aabb* bounds = nullptr;
+        if (hit.object.kind == WorldObjectKind::GlassPane)
+        {
+            if (hit.object.index < effects.size())
+                if (const auto& pane = effects[hit.object.index].glass_pane; pane && !pane->broken())
+                    bounds = &pane->bounds;
+        }
+        else
+            for (const auto& collider : solids)
+                if (collider.object == hit.object && collider.surface == RelayCore::SurfaceMaterial::Glass)
+                {
+                    bounds = &collider.bounds;
+                    break;
+                }
+        if (!bounds)
+            return std::nullopt;
+        const auto size = bounds->maxs - bounds->mins;
+        int axis = size.x <= size.y && size.x <= size.z ? 0 : size.y <= size.z ? 1 : 2;
+        if (std::abs(hit.normal[axis]) < .5F)
+            return std::nullopt;
+        for (int i = 0; i < 3; ++i)
+            if (i != axis)
+                radius = std::min({radius, hit.position[i] - bounds->mins[i], bounds->maxs[i] - hit.position[i]});
+        if (radius < .012F || std::abs(hit.position[axis] - (bounds->mins[axis] + bounds->maxs[axis]) * .5F)
+                                  > size[axis] * .5F + .005F)
+            return std::nullopt;
+        hit.position[axis] = (bounds->mins[axis] + bounds->maxs[axis]) * .5F;
+        const float side = hit.normal[axis] < 0 ? -1.F : 1.F;
+        hit.normal = {};
+        hit.normal[axis] = side;
+        return BulletImpactMark{hit,radius};
+    }
+
+    void append_impact_mark(std::vector<BulletImpactMark>& marks, BulletImpactMark mark)
+    {
+        const auto is_glass = [](const auto& entry) { return entry.hit.surface == RelayCore::SurfaceMaterial::Glass; };
+        if (is_glass(mark) && std::ranges::count_if(marks, is_glass) >= glass_mark_limit)
+            marks.erase(std::ranges::find_if(marks, is_glass));
+        if (marks.size() >= 256)
+        {
+            const auto oldest_non_glass = std::ranges::find_if_not(marks, is_glass);
+            marks.erase(oldest_non_glass != marks.end() ? oldest_non_glass : marks.begin());
+        }
+        marks.push_back(mark);
+    }
+
+    void apply_glass_impact(std::span<EnvironmentEffect> effects,
+                           std::span<const RelayCore::physics::WorldCollider> solids,
+                           RelayCore::physics::WorldQueryHit hit, std::vector<BulletImpactMark>& marks)
+    {
+        using RelayCore::physics::WorldObjectKind;
+        const auto mark = glass_surface_mark(effects, solids, hit, .145F);
+        if (!mark)
+            return;
+        if (hit.object.kind == WorldObjectKind::GlassPane)
+        {
+            auto& pane = *effects[hit.object.index].glass_pane;
+            if (++pane.hits >= glass_break_hits)
+            {
+                fracture_glass(pane, mark->hit.position);
+                std::erase_if(marks, [&](const auto& old) { return old.hit.object == hit.object; });
+                return;
+            }
+        }
+        append_impact_mark(marks, *mark);
     }
 
     auto environment_sound(EnvironmentKind kind) -> const char*

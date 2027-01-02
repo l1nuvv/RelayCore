@@ -352,3 +352,28 @@ TEST_CASE("exact identity text updates preserve map compatibility and old journa
     CHECK(restored.instructions[0].id == save.instructions[0].id);
     CHECK(restored.world.mission.current_step == save.world.mission.current_step);
 }
+
+TEST_CASE("Saved glass damage retains broken state, settled debris and ordinary window marks")
+{
+    using namespace RelayCore;
+    using namespace RelayCore::physics;
+    using namespace RelayGame;
+    RelayCore::test::ScopedTempDirectory directory;
+    const auto path = directory.path() / "profile/glass.toml";
+    auto save = sample_save();
+    GlassPane pane{"transom",{{1.98F,2.7F,3.56F},{2.02F,3.31F,4.44F}},0};
+    fracture_glass(pane,pane.center());
+    pane.shards[1].settled = true;
+    pane.shards[1].position = {2.3F,1.F,4.2F};
+    save.glass_panes.push_back({pane.id,pane.hits,2.F,pane.shards});
+    save.glass_marks.push_back({{0,0,{0,1,2},{-1,0,0},SurfaceMaterial::Glass,{WorldObjectKind::Solid,4}},.1F});
+    write_saved_game(path,save);
+    const auto loaded = load_saved_game(path);
+    REQUIRE(loaded.glass_panes.size() == 1);
+    CHECK(loaded.glass_panes[0].hits == glass_break_hits);
+    CHECK(loaded.glass_panes[0].shards[1].settled);
+    CHECK(loaded.glass_panes[0].shards[1].position == pane.shards[1].position);
+    REQUIRE(loaded.glass_marks.size() == 1);
+    CHECK(loaded.glass_marks[0].hit.object.index == 4);
+    CHECK(loaded.glass_marks[0].hit.position == save.glass_marks[0].hit.position);
+}

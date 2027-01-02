@@ -207,6 +207,14 @@ namespace RelayGame
                 true
             );
         };
+        if (breakable_glass_mesh_.cpu_data())
+        {
+            resources.push(breakable_glass_mesh_, glm::mat4{1}, RelayCore::render::RenderPass::Transparent, nullptr, false);
+            for (const auto& mesh : glass_shard_meshes_)
+                resources.push(mesh, glm::mat4{1}, RelayCore::render::RenderPass::Transparent, nullptr, false);
+            for (const auto& mesh : glass_edge_meshes_)
+                add_mesh(mesh);
+        }
         if (water_surface_.cpu_data())
             add_water_surface(water_surface_);
         for (const auto& inlet : water_inlet_meshes_)
@@ -589,6 +597,61 @@ namespace RelayGame
         for (std::size_t material = 0; material < bullet_impact_meshes_.size(); ++material)
         {
             RelayCore::render::CpuColorMeshData mark;
+            if (material == 3)
+            {
+                const auto finish = [&](glm::vec3 rgb) {
+                    return RelayCore::render::visual_rgb_for_pipeline(rgb,scene_data.color_pipeline_mode);
+                };
+                const auto chip = finish({.77F,.87F,.89F});
+                const auto fracture = finish({.47F,.62F,.67F});
+                const auto vertex = [&](glm::vec2 p, glm::vec3 rgb) {
+                    mark.vertices.push_back({{p,0},rgb,{0,0,1},static_cast<float>(RelayCore::SurfaceMaterial::Matte)});
+                };
+                const auto line = [&](glm::vec2 a, glm::vec2 b, float thickness, glm::vec3 rgb) {
+                    const auto d = b-a;
+                    const auto n = glm::normalize(glm::vec2{-d.y,d.x}) * thickness * .5F;
+                    const auto first = static_cast<std::uint32_t>(mark.vertices.size());
+                    vertex(a-n,rgb); vertex(b-n,rgb); vertex(b+n,rgb); vertex(a+n,rgb);
+                    mark.indices.insert(mark.indices.end(),{first,first+1,first+2,first,first+2,first+3});
+                };
+                // Asymmetric laminated-glass spall: chipped core, interrupted circumferential
+                // cracks, long uneven radial fractures, and shorter branching cracks.
+                constexpr int rays = 11;
+                const auto point = [](int i, float radius, float offset=0.F) {
+                    const float a = i * 6.2831853F / rays + .27F * std::sin(i*4.1F)+offset;
+                    return glm::vec2{std::cos(a),std::sin(a)}*radius;
+                };
+                for (int i=0;i<rays;++i)
+                {
+                    const auto a = point(i,.065F+.033F*std::sin(i*7.1F));
+                    const auto b = point((i+1)%rays,.065F+.033F*std::sin(((i+1)%rays)*7.1F));
+                    const auto first=static_cast<std::uint32_t>(mark.vertices.size());
+                    vertex({},chip);vertex(a,chip);vertex(b,chip);
+                    mark.indices.insert(mark.indices.end(),{first,first+1,first+2});
+                    const float reach=.37F+.55F*std::abs(std::sin(i*3.7F+.4F));
+                    const auto near=point(i,reach*.23F,.12F*std::sin(i*5.2F));
+                    const auto mid=point(i,reach*.61F,-.13F*std::cos(i*4.2F));
+                    const auto end=point(i,reach,.18F*std::cos(i*2.7F));
+                    line(a,near,.023F,chip);line(near,mid,.015F,fracture);line(mid,end,.009F,fracture);
+                    if (i%2==0)
+                        line(near,point(i,reach*.57F,.35F),.011F,fracture);
+                    if (i%4!=2)
+                        line(point(i,.12F+.035F*std::cos(i)),point((i+1)%rays,.15F),.019F,chip);
+                    if (i%3!=0)
+                        line(point(i,.26F+.05F*std::sin(i)),point((i+1)%rays,.29F),.011F,fracture);
+                    if (i%3==0)
+                        line(mid,point(i,reach*.79F,-.34F),.008F,fracture);
+                    // Tiny uneven bright flakes clustered at the impact, rather than a painted dot.
+                    const auto ca=point(i,.105F+.018F*std::sin(i*3.8F),.09F);
+                    const auto cb=point(i,.19F+.031F*std::cos(i*5.2F),-.06F);
+                    const auto cc=point(i,.10F,.21F);
+                    const auto flake=static_cast<std::uint32_t>(mark.vertices.size());
+                    vertex(ca,chip);vertex(cb,fracture);vertex(cc,chip);
+                    mark.indices.insert(mark.indices.end(),{flake,flake+1,flake+2});
+                }
+                bullet_impact_meshes_[material].initialize(std::move(mark));
+                continue;
+            }
             const auto core =
                 RelayCore::render::visual_rgb_for_pipeline({0.025F, 0.023F, 0.021F}, scene_data.color_pipeline_mode);
             const auto rim = RelayCore::render::visual_rgb_for_pipeline(
@@ -713,6 +776,9 @@ namespace RelayGame
         door_guide_mesh_ = RelayCore::render::StaticColorMesh{};
         bridge_tread_mesh_ = {};
         water_surface_ = {};
+        breakable_glass_mesh_ = {};
+        glass_shard_meshes_ = {};
+        glass_edge_meshes_ = {};
         water_inlet_meshes_.clear();
         catch_debris_ = {};
         door_models_ = {};
@@ -980,7 +1046,7 @@ namespace RelayGame
             transform[0] = glm::vec4{(tangent * std::cos(angle) + bitangent * std::sin(angle)) * mark.radius, 0};
             transform[1] = glm::vec4{(bitangent * std::cos(angle) - tangent * std::sin(angle)) * mark.radius, 0};
             transform[2] = glm::vec4{normal, 0};
-            transform[3] = glm::vec4{position + normal * 0.025F, 1};
+            transform[3] = glm::vec4{position + normal * (mark.hit.surface == RelayCore::SurfaceMaterial::Glass ? .0025F : .025F), 1};
             const auto& mesh = bullet_impact_meshes_
                 [mark.hit.surface == RelayCore::SurfaceMaterial::Glass   ? 3
                  : mark.hit.surface == RelayCore::SurfaceMaterial::Crate ? 2

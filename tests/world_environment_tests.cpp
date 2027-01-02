@@ -259,3 +259,46 @@ TEST_CASE("pump service gauges track each real drive and relief of the discharge
     CHECK(lock.strength == 0);
     CHECK(outlet.strength == 1);
 }
+
+TEST_CASE("Glass damage is clipped to the pane and only the authored transom breaks")
+{
+    using namespace RelayCore;
+    using namespace RelayCore::physics;
+    using namespace RelayGame;
+    BlockoutLevel level;
+    EntitySpawnData transom;
+    transom.classname = "world_effect";
+    transom.origin = {2,3,4};
+    transom.properties = {{"kind","breakable_glass"},{"glass_id","service_transom"},
+                          {"axis","x"},{"width",".88"},{"height",".61"}};
+    level.entities = {transom};
+    auto effects = build_world_environment(level);
+    REQUIRE(effects[0].glass_pane);
+    std::vector<WorldCollider> solids{{{{-.02F,0,0},{.02F,2,2}},
+        SurfaceMaterial::Glass,{WorldObjectKind::Solid,0}}};
+    std::vector<WorldCollider> blockers;
+    append_glass_blockers(effects,blockers);
+    REQUIRE(blockers.size() == 1);
+    std::vector<BulletImpactMark> marks;
+    auto strike = [](const WorldCollider& c, glm::vec3 p) {
+        return WorldQueryHit{1,1,p,{-1,0,0},SurfaceMaterial::Glass,c.object};
+    };
+    for (int n=0;n<6;++n)
+        apply_glass_impact(effects,solids,strike(solids[0],{-.02F,1,.05F}),marks);
+    REQUIRE(marks.size() == 6);
+    CHECK(marks[0].hit.position.x == 0.F);
+    CHECK(marks[0].radius == doctest::Approx(.05F));
+    const auto hit = strike(blockers[0],{1.9775F,3,4});
+    apply_glass_impact(effects,solids,hit,marks);
+    apply_glass_impact(effects,solids,hit,marks);
+    CHECK_FALSE(effects[0].glass_pane->broken());
+    apply_glass_impact(effects,solids,hit,marks);
+    CHECK(effects[0].glass_pane->broken());
+    CHECK(marks.size() == 6); // Ordinary panes retain their damage.
+    blockers.clear();
+    append_glass_blockers(effects,blockers);
+    CHECK(blockers.empty());
+    const auto& pane = *effects[0].glass_pane;
+    CHECK(std::ranges::any_of(pane.shards,[](const auto& shard){return shard.velocity.x > 0;}));
+    CHECK(std::ranges::any_of(pane.shards,[](const auto& shard){return shard.velocity.x < 0;}));
+}

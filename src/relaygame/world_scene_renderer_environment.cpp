@@ -228,6 +228,43 @@ namespace RelayGame
             );
             float_indicator_.initialize(std::move(collar));
         }
+        if (has_effect(EnvironmentKind::BreakableGlass))
+        {
+            constexpr float glass = static_cast<float>(RelayCore::SurfaceMaterial::Glass);
+            constexpr float edge = static_cast<float>(RelayCore::SurfaceMaterial::Matte);
+            auto panel = RelayCore::render::make_color_double_sided_quad_mesh_data();
+            const auto glass_color = color({.45F,.72F,.84F});
+            for (auto& vertex : panel.vertices)
+            {
+                vertex.color = glass_color;
+                vertex.material_kind = glass;
+            }
+            breakable_glass_mesh_.initialize(std::move(panel));
+            const auto& cells = glass_cells();
+            for (std::size_t i = 0; i < cells.size(); ++i)
+            {
+                CpuColorMeshData surface, edges;
+                const auto& cell = cells[i];
+                const auto point = [&](std::size_t k) { return glm::vec3{cell.polygon[k] - cell.center,0}; };
+                for (std::size_t k = 1; k + 1 < cell.polygon.size(); ++k)
+                    face(surface,point(0),point(k),point(k+1),glass_color,glass);
+                for (std::size_t k = 0; k < cell.polygon.size(); ++k)
+                {
+                    const auto a = point(k), b = point((k + 1) % cell.polygon.size());
+                    const auto inset = glm::normalize(glm::vec3{b.y-a.y,a.x-b.x,0}) * .0035F;
+                    const auto finish = color(i % 3 == 0 ? glm::vec3{.60F,.76F,.79F} : glm::vec3{.32F,.46F,.49F});
+                    face(edges,a,b,b-inset,finish,edge);
+                    face(edges,a,b-inset,a-inset,finish,edge);
+                    // The exposed edge of fractured glass catches light from both sides.
+                    auto c = a, d = b;
+                    c.z = .004F; d.z = .004F;
+                    face(edges,a,b,d,finish,edge);
+                    face(edges,a,d,c,finish,edge);
+                }
+                glass_shard_meshes_[i].initialize(std::move(surface));
+                glass_edge_meshes_[i].initialize(std::move(edges));
+            }
+        }
         if (has_effect(EnvironmentKind::WaterSurface))
         {
             auto surface = RelayCore::render::make_color_double_sided_quad_mesh_data();
@@ -803,6 +840,34 @@ namespace RelayGame
                     if (effect.active)
                         draw(water_jet_, model);
                     break;
+                case EnvironmentKind::BreakableGlass:
+                {
+                    const auto& pane = *effect.glass_pane;
+                    const auto submit = [&](const auto& mesh, glm::vec3 position, glm::vec3 rotation, RenderPass pass) {
+                        auto transform = glm::translate(glm::mat4{1},position);
+                        if (pane.thin_axis == 0)
+                            transform = glm::rotate(transform,-glm::half_pi<float>(),{0,1,0});
+                        transform = glm::rotate(transform,rotation.x,{1,0,0});
+                        transform = glm::rotate(transform,rotation.y,{0,1,0});
+                        transform = glm::rotate(transform,rotation.z,{0,0,1});
+                        transform = glm::scale(transform,{pane.width(),pane.height(),1.F});
+                        render_queue_.push(mesh,transform,pass,nullptr,false);
+                        render_queue_.items().back().casts_shadow = false;
+                        record_render_draw(pass,static_cast<std::uint32_t>(mesh.index_count()/3));
+                    };
+                    if (!pane.broken())
+                        submit(breakable_glass_mesh_,pane.center(),{},RenderPass::Transparent);
+                    else
+                        for (std::size_t i = 0; i < pane.shards.size(); ++i)
+                        {
+                            const auto& shard = pane.shards[i];
+                            if (pane.age >= glass_debris_lifetime && !shard.settled)
+                                continue;
+                            submit(glass_shard_meshes_[i],shard.position,shard.rotation,RenderPass::Transparent);
+                            submit(glass_edge_meshes_[i],shard.position,shard.rotation,RenderPass::Opaque);
+                        }
+                    break;
+                }
                 case EnvironmentKind::WaterSurface:
                 {
                     const glm::vec3 position{effect.origin.x, water_surface_height(effect, doors), effect.origin.z};
