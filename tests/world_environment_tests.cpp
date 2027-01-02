@@ -175,7 +175,7 @@ TEST_CASE("Foundation Pump ceiling strip breathes in standby and fills when the 
     const auto strip = std::ranges::find(effects, Kind::StatusStrip, &RelayGame::EnvironmentEffect::kind);
     REQUIRE(strip != effects.end());
     CHECK(strip->required_target == "pump_running");
-    CHECK(strip->origin == glm::vec3{0, 2.9F, 1});
+    CHECK(strip->origin == glm::vec3{-1.4F, 4.6F, 1});
     CHECK(strip->light_index == -1);
     CHECK(strip->strength == 0);
     CHECK(strip->phase == doctest::Approx(.25F));
@@ -204,4 +204,58 @@ TEST_CASE("Foundation Pump ceiling strip breathes in standby and fills when the 
     CHECK(RelayGame::matches_level_fingerprint(level, previous));
     CHECK(std::ranges::none_of(RelayGame::build_world_environment(level),
                                [](const auto& e) { return e.kind == Kind::StatusStrip; }));
+}
+
+TEST_CASE("pump service gauges track each real drive and relief of the discharge lock")
+{
+    RelayCore::test::ScopedTempDirectory temp;
+    RelayCore::test::ScopedTestLogger logger{temp.path() / "logs"};
+    const auto level = RelayCore::load_blockout_level(RelayCore::core::asset_path("levels/foundation_pump.toml"));
+    auto effects = RelayGame::build_world_environment(level);
+    using Kind = RelayGame::EnvironmentKind;
+    const auto gauge = [&](std::string_view required, std::string_view stop) -> const RelayGame::EnvironmentEffect& {
+        const auto it = std::ranges::find_if(effects, [&](const auto& effect) {
+            return effect.kind == Kind::Dial && effect.required_target == required && effect.stop_target == stop;
+        });
+        REQUIRE(it != effects.end());
+        return *it;
+    };
+    const auto& i = gauge("pump_i_started", "");
+    const auto& ii = gauge("pump_ii_started", "");
+    const auto& lock = gauge("", "pump_running");
+    const auto& outlet = gauge("pump_running", "");
+    const auto indicator = [&](std::string_view required, std::string_view stop)
+        -> const RelayGame::EnvironmentEffect& {
+        const auto it = std::ranges::find_if(effects, [&](const auto& effect) {
+            return effect.kind == Kind::FloatIndicator && effect.required_target == required && effect.stop_target == stop;
+        });
+        REQUIRE(it != effects.end());
+        return *it;
+    };
+    const auto& inlet_i = indicator("pump_i_inlet", "");
+    const auto& inlet_ii = indicator("", "pump_ii_inlet_closed");
+    RelayGame::settle_restored_world_environment(effects, {});
+    CHECK(i.strength == 0);
+    CHECK(ii.strength == 0);
+    CHECK(lock.strength == 1);
+    CHECK(outlet.strength == 0);
+    CHECK(inlet_i.strength == 0);
+    CHECK(inlet_ii.strength == 1); // The reserve is normally OPEN.
+    const std::vector<std::string> closed_reserve{"pump_i_inlet", "pump_ii_inlet_closed"};
+    RelayGame::settle_restored_world_environment(effects, closed_reserve);
+    CHECK(inlet_i.strength == 1);
+    CHECK(inlet_ii.strength == 0);
+    RelayGame::settle_restored_world_environment(effects, {});
+    CHECK(inlet_ii.strength == 1); // reopening is visible and reversible
+    const std::vector<std::string> first{"pump_i_started"};
+    RelayGame::update_world_environment(effects, first, 1.F);
+    CHECK(i.strength == 1);
+    CHECK(ii.strength == 0);
+    CHECK(lock.strength == 1);
+    const std::vector<std::string> running{"pump_i_started", "pump_ii_started", "pump_running"};
+    RelayGame::settle_restored_world_environment(effects, running);
+    CHECK(i.strength == 1);
+    CHECK(ii.strength == 1);
+    CHECK(lock.strength == 0);
+    CHECK(outlet.strength == 1);
 }

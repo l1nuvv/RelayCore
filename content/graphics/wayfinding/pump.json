@@ -78,10 +78,10 @@
       0.56
     ],
     "stand_off": 0.065,
-    "title": "PUMP I",
-    "detail": "INTAKE",
+    "title": "CIRCULATION",
+    "detail": "RETURN HEADER",
     "sector": "PUMP",
-    "tag": "CIRCULATION",
+    "tag": "SERVICE UNIT",
     "post_base": 1.5
   },
   {
@@ -254,9 +254,9 @@
     ],
     "stand_off": 0.065,
     "title": "P-02",
-    "detail": "KEY START",
+    "detail": "ACCESS TO KEY START",
     "sector": "PUMP",
-    "tag": "SERVICE GATE",
+    "tag": "PUMP I RELEASE",
     "arrow": "up"
   },
   {

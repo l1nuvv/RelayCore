@@ -111,13 +111,15 @@ namespace RelayGame
                     effect.kind = EnvironmentKind::FilterVessel;
                 else if (kind == "float_indicator" || kind == "water_jet")
                 {
-                    if (effect.required_target.empty())
+                    if (effect.required_target.empty()
+                        && !(kind == "float_indicator" && !effect.stop_target.empty()))
                         throw std::runtime_error("world_effect." + kind + " needs required_target");
                     effect.kind =
                         kind == "float_indicator" ? EnvironmentKind::FloatIndicator : EnvironmentKind::WaterJet;
                 } else if (kind == "dial" || kind == "damper" || kind == "handwheel" || kind == "lever")
                 {
-                    if (effect.required_target.empty() && !(kind == "handwheel" && !effect.stop_target.empty()))
+                    if (effect.required_target.empty()
+                        && !((kind == "handwheel" || kind == "dial") && !effect.stop_target.empty()))
                         throw std::runtime_error("world_effect." + kind + " needs required_target");
                     effect.kind = kind == "dial"     ? EnvironmentKind::Dial
                                   : kind == "damper" ? EnvironmentKind::Damper

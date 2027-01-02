@@ -101,7 +101,7 @@ signal_action = "unlock"
 single_use = true
 label = "Открыть шлюз в отстойник"
 locked_message = "Шлюз под давлением. Запустите обе ступени и включите откачку ключом на P-02 напротив привода."
-success_message = "Насосы работают. Служебный выход открыт — пройдите через дверь."
+success_message = "Затвор шлюза поднялся. Пройдите в освещённую камеру контроля откачки и дальше в отстойник."
 
 [[entity]]
 classname = "gameplay_entity"
@@ -120,7 +120,7 @@ use_radius = 1.8
 single_use = true
 label = "Включить откачку ключом P-02"
 denied_message = "Нужен сервисный ключ из мастерской сектора 01."
-success_message = "Давление у шлюза упало. Свет и вентиляция работают. Переговорная труба ведёт к посту C-19."
+success_message = "Давление у шлюза упало: стрелка вернулась к нулю. Отдельный пульт у двери разблокирован. Переговорная труба ведёт к посту C-19."
 
 [[entity]]
 classname = "mission_step"
@@ -182,7 +182,7 @@ required_target = "pump_running"
 
 [[entity]]
 classname = "mission_settings"
-completion_title = "Оба сектора восстановлены"
+completion_title = "Откачка восстановлена"
 completion_detail = "Насосы работают. За служебным выходом начинается отстойник."
 
 [[entity]]
@@ -394,13 +394,13 @@ entries = [
   { kind = "handwheel", origin = [5.25,1.30,1.55], angles = [270,0,0], required_target = "pump_i_inlet", scale = 0.47 },
   { kind = "handwheel", origin = [5.75,3.49,1.55], angles = [90,0,0], required_target = "pump_i_vent", scale = 0.66 },
   { kind = "float_indicator", origin = [5.33,2.72,2.10], required_target = "pump_i_primed" },
-  { kind = "steam", origin = [5.42,3.62,1.55], angles = [0,-90,0], required_target = "pump_i_vent", stop_target = "pump_i_discharge", scale = 0.45 },
-  { kind = "water_jet", origin = [5.42,3.62,1.55], angles = [0,-74,0], required_target = "pump_i_discharge", scale = 0.9 },
+  { kind = "steam", origin = [5.42,3.66,1.98], angles = [0,90,0], required_target = "pump_i_vent", stop_target = "pump_i_discharge", scale = 0.45 },
+  { kind = "water_jet", origin = [5.42,3.66,1.98], angles = [0,90,0], required_target = "pump_i_discharge", scale = 0.9 },
   { kind = "handwheel", origin = [8.62,3.05,0.72], angles = [270,0,0], stop_target = "pump_ii_inlet_closed", scale = 0.40 },
-  { kind = "handwheel", origin = [8.63,3.98,0.72], angles = [270,0,0], required_target = "pump_ii_vent", scale = 0.28 },
+  { kind = "handwheel", origin = [8.63,3.98,0.72], angles = [270,0,0], required_target = "pump_ii_vent", scale = 0.46 },
   { kind = "float_indicator", origin = [8.56,3.41,1.93], required_target = "pump_ii_primed" },
-  { kind = "steam", origin = [8.65,4.20,0.51], angles = [180,0,0], required_target = "pump_ii_vent", stop_target = "pump_ii_discharge", scale = 0.40 },
-  { kind = "water_jet", origin = [8.65,4.20,0.51], angles = [180,18,0], required_target = "pump_ii_discharge", scale = 0.85 },
+  { kind = "steam", origin = [8.65,4.14,0.36], angles = [0,90,0], required_target = "pump_ii_vent", stop_target = "pump_ii_discharge", scale = 0.40 },
+  { kind = "water_jet", origin = [8.65,4.14,0.36], angles = [0,90,0], required_target = "pump_ii_discharge", scale = 0.85 },
 ]
 
 [[entity_group]]
@@ -509,12 +509,12 @@ classname = "gameplay_entity"
 entries = [
   { kind = "panel", targetname = "pump_train_fill", action = "activate_target", target = "pump_train_filled", origin = [-2.455,3.34,-7.72], size = [0.26,0.33,0.12], mount_axis = "+x", use_radius = 1.4, panel_style = "instrument", single_use = true, label = "Учебный стенд · залить", success_message = "Поплавок поднялся. Теперь клавиша пуска удержится." },
   { kind = "panel", targetname = "pump_train_start", action = "activate_target", target = "pump_train_started", origin = [-2.455,3.34,-8.26], size = [0.26,0.33,0.12], mount_axis = "+x", use_radius = 1.4, panel_style = "start", single_use = true, required_targets = ["pump_train_filled"], label = "Учебный стенд · пуск", locked_message = "Клавиша отскочила. Поплавок внизу: залейте корпус.", success_message = "Клавиша удержалась. На рабочей линии воздух выпускают через воздушник." },
-  { kind = "usable", action = "activate_target", targetname = "pump_i_intake", target = "pump_i_inlet", origin = [5.16,1.30,1.55], use_radius = 1.55, label = "Ступень I · забор" },
-  { kind = "usable", action = "activate_target", targetname = "pump_i_bleed", target = "pump_i_vent", origin = [5.77,3.49,1.55], use_radius = 1.60, label = "Ступень I · воздушник" },
-  { kind = "panel", targetname = "pump_i_start", action = "activate_target", target = "pump_i_started", chain_target = "pump_gallery_gate", origin = [6.08,3.25,2.88], size = [0.33,0.34,0.14], mount_axis = "+x", use_radius = 1.45, panel_style = "start", label = "Ступень I · пуск", success_message = "Нижний проход к P-02 открыт. Проверьте подачу резерва по штоку. Пуск II под настилом." },
-  { kind = "usable", action = "activate_target", targetname = "pump_ii_intake", target = "pump_ii_inlet_closed", origin = [8.43,3.05,0.72], use_radius = 1.55, label = "Ступень II · забор" },
-  { kind = "usable", action = "activate_target", targetname = "pump_ii_bleed", target = "pump_ii_vent", origin = [8.48,3.98,0.72], use_radius = 1.55, label = "Ступень II · воздушник" },
-  { kind = "panel", targetname = "pump_ii_start", action = "activate_target", target = "pump_ii_started", origin = [10.12,1.25,3.22], size = [0.33,0.34,0.14], mount_axis = "-z", use_radius = 1.45, panel_style = "start", label = "Ступень II · пуск под настилом", success_message = "Резерв работает. Общий пуск P-02 напротив главного привода." },
+  { kind = "usable", action = "activate_target", targetname = "pump_i_intake", target = "pump_i_inlet", origin = [5.16,1.30,1.55], use_radius = 1.55, label = "Насос I · входной клапан" },
+  { kind = "usable", action = "activate_target", targetname = "pump_i_bleed", target = "pump_i_vent", origin = [5.77,3.49,1.55], use_radius = 1.60, label = "Насос I · воздушник" },
+  { kind = "panel", targetname = "pump_i_start", action = "activate_target", target = "pump_i_started", chain_target = "pump_gallery_gate", origin = [6.08,3.25,2.88], size = [0.33,0.34,0.14], mount_axis = "+x", use_radius = 1.45, panel_style = "start", label = "Насос I · пуск", success_message = "Затвор нижней галереи поднялся. У насоса II проверьте входной клапан, выпустите воздух и спуститесь к пускателю." },
+  { kind = "usable", action = "activate_target", targetname = "pump_ii_intake", target = "pump_ii_inlet_closed", origin = [8.43,3.05,0.72], use_radius = 1.55, label = "Насос II · входной клапан" },
+  { kind = "usable", action = "activate_target", targetname = "pump_ii_bleed", target = "pump_ii_vent", origin = [8.48,3.98,0.72], use_radius = 1.55, label = "Насос II · воздушник" },
+  { kind = "panel", targetname = "pump_ii_start", action = "activate_target", target = "pump_ii_started", origin = [10.12,1.25,3.22], size = [0.33,0.34,0.14], mount_axis = "-z", use_radius = 1.45, panel_style = "start", label = "Насос II · пуск под настилом", success_message = "Оба местных привода готовы. Общий пульт P-02 у западной стены: вставьте сервисный ключ." },
   { kind = "door", targetname = "pump_gallery_gate", door_visual = "leaf", origin = [3,0,4.525], size = [0.20,2.9,1.95], move_offset = [0,3,0], activation_policy = "open_only" },
   { kind = "usable", action = "signal_target", targetname = "pump_gallery_gate_local", target = "pump_gallery_gate", origin = [3,1.45,4.525], track_target_door = true, required_targets = ["pump_i_started"], label = "Затвор нижнего прохода", locked_message = "Нижний проход откроется после пуска первой ступени." },
 
@@ -529,4 +529,45 @@ entries = [
   { origin = [-1.46,2.82,8.42], color = [0.92,0.77,0.54], radius = 4.2, intensity = 1.35, fixture_width = 0.76, fixture_offset = 0.028 },
   { origin = [1.48,2.82,8.42], color = [0.65,0.82,1], radius = 4.1, intensity = 1.2, fixture_width = 0.76, fixture_offset = 0.028 },
   { origin = [10.1,1.86,2.84], color = [1,0.81,0.54], radius = 2.9, intensity = 1.35 },
+]
+
+# Maintenance annexes. The new skins and their solid equipment share these exact
+# envelopes; the existing stairs, combat lanes, gates and entry planes stay clear.
+[[solid_group]]
+boxes = [
+  { origin = [-5.27,3.25,-8.12], size = [1.02,2.1,2.64], material = "Metal" },
+  { origin = [10.96,1.05,-7.40], size = [1.68,2.1,3.16], material = "Metal" },
+  { origin = [7.95,1.10,9.40], size = [6.8,2.2,1.18], material = "Metal" },
+]
+
+[[entity_group]]
+classname = "prop_static"
+entries = [{ model = "models/pump_services.rcmodel", origin = [0,0,0] }]
+
+# The needles read existing gameplay states, not a second priming system.
+# Local drive readiness is distinct from the pressure of the drain lock.
+[[entity_group]]
+classname = "world_effect"
+entries = [
+  { kind = "float_indicator", origin = [5.10,1.25,2.15], scale = 0.65, required_target = "pump_i_inlet" },
+  { kind = "float_indicator", origin = [8.40,2.94,1.18], scale = 0.65, stop_target = "pump_ii_inlet_closed" },
+  { kind = "dial", origin = [-4.977,2.28,1.12], angles = [90,0,0], scale = 0.30, required_target = "pump_i_started" },
+  { kind = "dial", origin = [-4.977,2.28,1.88], angles = [90,0,0], scale = 0.30, required_target = "pump_ii_started" },
+  { kind = "dial", origin = [-1.52,2.40,5.72], angles = [180,0,0], scale = 0.37, stop_target = "pump_running" },
+  { kind = "dial", origin = [6.90,1.56,8.71], angles = [180,0,0], scale = 0.38, required_target = "pump_running" },
+  { kind = "dial", origin = [5.10,1.56,8.71], angles = [180,0,0], scale = 0.30, required_target = "pump_i_started" },
+  { kind = "dial", origin = [5.82,1.56,8.71], angles = [180,0,0], scale = 0.30, required_target = "pump_ii_started" },
+]
+
+# Work lights are attached to the equipment canopies, with a clear path between
+# illuminated tasks; reserve service area only lights after the common start.
+[[entity_group]]
+classname = "render_light"
+entries = [
+  { origin = [-4.25,4.65,-8.12], color = [0.95,0.84,0.62], radius = 3.9, intensity = 1.65, fixture_width = 0.86, fixture_depth = 0.22, fixture_offset = 0.022 },
+  { origin = [10.20,3.05,-7.40], color = [0.69,0.83,0.94], radius = 5.2, intensity = 2.0, fixture_width = 1.0, fixture_depth = 0.22, fixture_offset = 0.022 },
+  { origin = [5.90,4.55,1.74], color = [1.0,0.88,0.67], radius = 2.5, intensity = 1.55, fixture_width = 0.56, fixture_depth = 0.17, fixture_offset = 0.022 },
+  { origin = [8.08,4.66,0.65], color = [0.78,0.91,1.0], radius = 2.6, intensity = 1.55, fixture_width = 0.56, fixture_depth = 0.17, fixture_offset = 0.022 },
+  { origin = [-4.65,2.98,1.50], color = [0.95,0.82,0.61], radius = 3.6, intensity = 1.6, fixture_width = 0.70, fixture_depth = 0.20, fixture_offset = 0.022 },
+  { origin = [8.0,3.1,8.40], color = [0.78,0.91,0.98], radius = 6.0, intensity = 2.4, fixture_width = 1.12, fixture_depth = 0.24, fixture_offset = 0.022, required_target = "pump_running" },
 ]

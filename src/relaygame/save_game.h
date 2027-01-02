@@ -36,7 +36,9 @@ namespace RelayGame
         CampaignLayout
     };
     [[nodiscard]] auto match_saved_level(const RelayCore::BlockoutLevel& level, std::uint64_t expected) -> LevelMatch;
-    [[nodiscard]] auto repaired_portal_position(const RelayCore::BlockoutLevel& level, glm::vec3 position)
+    [[nodiscard]] auto repaired_portal_position(
+        const RelayCore::BlockoutLevel& level, glm::vec3 position, std::uint64_t saved_fingerprint = 0
+    )
         -> std::optional<glm::vec3>;
     [[nodiscard]] inline auto matches_level_fingerprint(const RelayCore::BlockoutLevel& level, std::uint64_t expected)
         -> bool

@@ -1333,7 +1333,7 @@ namespace RelayGame
         auto player = restored.player;
         if (match == LevelMatch::CampaignLayout)
         {
-            if (const auto repaired = repaired_portal_position(level_, player.position))
+            if (const auto repaired = repaired_portal_position(level_, player.position, save.level_fingerprint))
             {
                 player.position = *repaired;
                 player.velocity = {};

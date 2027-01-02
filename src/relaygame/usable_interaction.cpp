@@ -29,7 +29,7 @@ namespace RelayGame
                 "pump_i_primed",
                 "pump_i_discharge",
                 "pump_i_started",
-                "Ступень I",
+                "Насос I",
                 false
             },
             PumpLine{
@@ -38,7 +38,7 @@ namespace RelayGame
                 "pump_ii_primed",
                 "pump_ii_discharge",
                 "pump_ii_started",
-                "Ступень II",
+                "Насос II",
                 true
             },
         };
@@ -119,7 +119,7 @@ namespace RelayGame
                     {
                         const char* problem = pump_start_problem(line, targets);
                         usable.locked_message =
-                            std::string{line.label} + " · " + (problem ? problem : "нажмите пуск у этой ступени.");
+                            std::string{line.label} + " · " + (problem ? problem : "нажмите пуск у этого насоса.");
                         return PumpUse::Rejected;
                     }
                     continue;
@@ -150,8 +150,8 @@ namespace RelayGame
                 if (!inlet_open || vent_open)
                     set_pump_target(targets, line.started, false);
 
-                const char* state = !inlet_open ? "забор закрыт, поплавок опустился."
-                                    : !primed   ? "забор открыт. Выпустите воздух."
+                const char* state = !inlet_open ? "входной клапан закрыт, поплавок опустился."
+                                    : !primed   ? "входной клапан открыт. Выпустите воздух."
                                     : vent_open ? "сплошная струя. Закройте воздушник."
                                                 : "поплавок поднят, воздушник закрыт. Можно дать ход.";
                 usable.success_message = std::string{line.label} + " · " + state;
@@ -235,7 +235,10 @@ namespace RelayGame
             {
                 const bool open = active(line.inlet) != line.inlet_initially_open;
                 key += open ? "/inlet-on" : "/inlet-off";
-                if (open) text += "Подача воды открыта." ;
+                if (open)
+                    text += line.inlet_initially_open
+                        ? "Подача резерва уже открыта. Не закрывайте входной клапан."
+                        : "Подача воды открыта.";
             }
             else if (target == line.vent)
             {
