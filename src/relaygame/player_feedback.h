@@ -29,6 +29,8 @@ namespace RelayGame
     struct BulletImpactMark {
         RelayCore::physics::WorldQueryHit hit;
         float radius = 0.032F;
+        // Derived from the current pane, not serialized. Glass triangles are clipped in its plane.
+        std::optional<RelayCore::physics::Aabb> glass_bounds{};
     };
 
     struct WeaponImpactFeedback {

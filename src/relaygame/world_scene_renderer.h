@@ -175,6 +175,7 @@ namespace RelayGame
             std::span<const RelayCore::gameplay::RuntimeUsable> usables
         );
 
+        void render_glass_damage(std::span<const BulletImpactMark> marks);
         void render_scientist(const ScientistPose& pose);
         void
         render_containment(const ContainmentEncounter& encounter, bool ready, bool limiter_installed, bool powered);
@@ -307,6 +308,9 @@ namespace RelayGame
         RelayCore::render::StaticColorMesh casing_mesh_{};
         RelayCore::render::StaticColorMesh pellet_mesh_{};
         std::array<RelayCore::render::StaticColorMesh, 4> bullet_impact_meshes_{};
+        RelayCore::render::StaticColorMesh glass_crack_geometry_, glass_stress_haze_;
+        std::vector<BulletImpactMark> glass_mark_cache_;
+        RelayCore::render::ColorPipelineMode glass_color_pipeline_{};
         RelayCore::render::StaticColorMesh turret_shot_mesh_{};
         RelayCore::render::StaticColorMesh turret_warning_mesh_{};
         std::array<RelayCore::render::StaticColorMesh, 2> rover_signal_meshes_{};

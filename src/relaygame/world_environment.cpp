@@ -393,22 +393,34 @@ namespace RelayGame
             return std::nullopt;
         for (int i = 0; i < 3; ++i)
             if (i != axis)
-                radius = std::min({radius, hit.position[i] - bounds->mins[i], bounds->maxs[i] - hit.position[i]});
-        if (radius < .012F || std::abs(hit.position[axis] - (bounds->mins[axis] + bounds->maxs[axis]) * .5F)
+            {
+                if (hit.position[i] < bounds->mins[i] - .001F || hit.position[i] > bounds->maxs[i] + .001F)
+                    return std::nullopt;
+                // Correct only numerical boundary error. The crack root remains at the measured hit.
+                hit.position[i] = std::clamp(hit.position[i],bounds->mins[i],bounds->maxs[i]);
+            }
+        if (!std::isfinite(radius) || radius < .012F || radius > .145F
+            || std::abs(hit.position[axis] - (bounds->mins[axis] + bounds->maxs[axis]) * .5F)
                                   > size[axis] * .5F + .005F)
             return std::nullopt;
         hit.position[axis] = (bounds->mins[axis] + bounds->maxs[axis]) * .5F;
         const float side = hit.normal[axis] < 0 ? -1.F : 1.F;
         hit.normal = {};
         hit.normal[axis] = side;
-        return BulletImpactMark{hit,radius};
+        return BulletImpactMark{hit,radius,*bounds};
     }
 
     void append_impact_mark(std::vector<BulletImpactMark>& marks, BulletImpactMark mark)
     {
         const auto is_glass = [](const auto& entry) { return entry.hit.surface == RelayCore::SurfaceMaterial::Glass; };
         if (is_glass(mark) && std::ranges::count_if(marks, is_glass) >= glass_mark_limit)
-            marks.erase(std::ranges::find_if(marks, is_glass));
+        {
+            // Keep the two contacts of a weakening pane until it breaks, including after Continue.
+            const auto ordinary = std::ranges::find_if(marks,[&](const auto& entry) {
+                return is_glass(entry) && entry.hit.object.kind != RelayCore::physics::WorldObjectKind::GlassPane;
+            });
+            marks.erase(ordinary != marks.end() ? ordinary : std::ranges::find_if(marks,is_glass));
+        }
         if (marks.size() >= 256)
         {
             const auto oldest_non_glass = std::ranges::find_if_not(marks, is_glass);

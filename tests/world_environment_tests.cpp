@@ -2,6 +2,7 @@
 #include "relaycore/world/blockout_loader.h"
 #include "relaygame/save_game.h"
 #include "relaygame/world_environment.h"
+#include "relaygame/glass_crack_geometry.h"
 
 #include <algorithm>
 #include <doctest/doctest.h>
@@ -287,11 +288,38 @@ TEST_CASE("Glass damage is clipped to the pane and only the authored transom bre
         apply_glass_impact(effects,solids,strike(solids[0],{-.02F,1,.05F}),marks);
     REQUIRE(marks.size() == 6);
     CHECK(marks[0].hit.position.x == 0.F);
-    CHECK(marks[0].radius == doctest::Approx(.05F));
+    CHECK(marks[0].radius == doctest::Approx(.145F));
+    REQUIRE(marks[0].glass_bounds);
+    // Opposite side and near the edge: the impact stays exactly at its own position.
+    auto reverse = strike(solids[0],{.02F,1.8F,1.997F});
+    reverse.normal={1,0,0};
+    const auto near_edge=glass_surface_mark(effects,solids,reverse,.145F);
+    REQUIRE(near_edge);
+    CHECK(near_edge->hit.position == glm::vec3{0,1.8F,1.997F});
+    CHECK(near_edge->hit.normal == glm::vec3{1,0,0});
+    RelayCore::render::CpuColorMeshData clipped;
+    const auto vertex=[](glm::vec3 p){return RelayCore::render::ColorVertex{p,{1,1,1},{1,0,0},22};};
+    GlassCracks::clipped_triangle(clipped,{vertex({0,1.8F,1.997F}),vertex({0,1.7F,2.1F}),
+                                         vertex({0,1.9F,1.94F})},*near_edge->glass_bounds,0);
+    REQUIRE_FALSE(clipped.vertices.empty());
+    for (const auto& v : clipped.vertices)
+        CHECK(v.position.z<=2.F);
     const auto hit = strike(blockers[0],{1.9775F,3,4});
     apply_glass_impact(effects,solids,hit,marks);
-    apply_glass_impact(effects,solids,hit,marks);
+    apply_glass_impact(effects,solids,strike(blockers[0],{1.9775F,3.13F,4.21F}),marks);
     CHECK_FALSE(effects[0].glass_pane->broken());
+    const auto branches=GlassCracks::progressive_branches(marks[6],marks[7]);
+    REQUIRE_FALSE(branches.empty());
+    CHECK(std::ranges::any_of(branches,[&](const auto& b){return b.start==marks[6].hit.position;}));
+    CHECK(std::ranges::any_of(branches,[&](const auto& b){return b.start==marks[7].hit.position;}));
+    for (const auto& b : branches)
+        for (const auto p : {b.start,b.end})
+        {
+            CHECK(p.y>=blockers[0].bounds.mins.y);
+            CHECK(p.y<=blockers[0].bounds.maxs.y);
+            CHECK(p.z>=blockers[0].bounds.mins.z);
+            CHECK(p.z<=blockers[0].bounds.maxs.z);
+        }
     apply_glass_impact(effects,solids,hit,marks);
     CHECK(effects[0].glass_pane->broken());
     CHECK(marks.size() == 6); // Ordinary panes retain their damage.

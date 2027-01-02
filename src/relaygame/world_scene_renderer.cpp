@@ -9,6 +9,7 @@
 #include "relaycore/render/renderer.h"
 #include "relaycore/world/blockout_level.h"
 #include "relaygame/relay_exchange_visual.h"
+#include "relaygame/glass_crack_geometry.h"
 #include "relaygame/world_irradiance.h"
 #include "relaygame/world_scene_light_order.h"
 
@@ -16,6 +17,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <glm/common.hpp>
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -702,6 +704,7 @@ namespace RelayGame
         initialize_prop_meshes(scene_data.color_pipeline_mode);
         environment_ = scene_data.environment;
         initialize_environment_meshes(scene_data.color_pipeline_mode);
+        glass_color_pipeline_ = scene_data.color_pipeline_mode;
         environment_puffs_.reserve(environment_.size() * 12);
 
         render_chunks_.clear();
@@ -819,6 +822,9 @@ namespace RelayGame
         casing_mesh_ = {};
         pellet_mesh_ = RelayCore::render::StaticColorMesh{};
         bullet_impact_meshes_ = {};
+        glass_crack_geometry_ = {};
+        glass_stress_haze_ = {};
+        glass_mark_cache_.clear();
         turret_shot_mesh_ = RelayCore::render::StaticColorMesh{};
         turret_warning_mesh_ = RelayCore::render::StaticColorMesh{};
         rover_signal_meshes_ = {};
@@ -909,6 +915,102 @@ namespace RelayGame
         renderer.set_irradiance_probes(irradiance_);
         renderer.set_reflection_probe(reflection_);
         renderer.draw_render_queue(render_queue_.items(), shadow_casters_.items());
+    }
+
+    void WorldSceneRenderer::render_glass_damage(std::span<const BulletImpactMark> marks)
+    {
+        using namespace RelayCore::render;
+        using WorldObjectKind = RelayCore::physics::WorldObjectKind;
+        const auto glass = [](const auto& mark) { return mark.glass_bounds.has_value(); };
+        const auto equal = [](const auto& a,const auto& b) {
+            return a.hit.object==b.hit.object && a.hit.position==b.hit.position
+                && a.hit.normal==b.hit.normal && a.radius==b.radius
+                && a.glass_bounds->mins==b.glass_bounds->mins && a.glass_bounds->maxs==b.glass_bounds->maxs;
+        };
+        // Recreate only when a contact changes. Vulkan's immutable mesh cache
+        // already retires expired buffers by their last-use/upload timeline.
+        std::vector<BulletImpactMark> current;
+        std::ranges::copy_if(marks,std::back_inserter(current),glass);
+        if (!std::ranges::equal(current,glass_mark_cache_,equal))
+        {
+            CpuColorMeshData cracks,haze;
+            const auto& pattern=*bullet_impact_meshes_[3].cpu_data();
+            const auto shade=[&](glm::vec3 c){return visual_rgb_for_pipeline(c,glass_color_pipeline_);};
+            for (const auto& mark : current)
+            {
+                const auto normal=mark.hit.normal;
+                const auto tangent=glm::normalize(glm::cross(std::abs(normal.y)<.9F?glm::vec3{0,1,0}:glm::vec3{1,0,0},normal));
+                const auto bitangent=glm::cross(normal,tangent);
+                const float angle=glm::dot(mark.hit.position,glm::vec3{17,23,31});
+                const auto x=(tangent*std::cos(angle)+bitangent*std::sin(angle))*mark.radius;
+                const auto y=(bitangent*std::cos(angle)-tangent*std::sin(angle))*mark.radius;
+                for (float side : {1.F,-1.F})
+                    for (std::size_t i=0;i<pattern.indices.size();i+=3)
+                    {
+                        std::array<ColorVertex,3> triangle;
+                        for (int k=0;k<3;++k)
+                        {
+                            auto vertex=pattern.vertices[pattern.indices[i+k]];
+                            vertex.position=mark.hit.position+x*vertex.position.x+y*vertex.position.y+normal*(.0025F*side);
+                            vertex.normal=normal*side;
+                            triangle[k]=vertex;
+                        }
+                        if (side<0)
+                            std::swap(triangle[1],triangle[2]);
+                        GlassCracks::clipped_triangle(cracks,triangle,*mark.glass_bounds,GlassCracks::normal_axis(normal));
+                    }
+            }
+            const auto strip=[&](CpuColorMeshData& mesh,const BulletImpactMark& mark,
+                                const GlassCracks::Branch& branch,float width,glm::vec3 color,float material,
+                                float side,float offset) {
+                const auto normal=mark.hit.normal*side;
+                const auto across=glm::normalize(glm::cross(normal,branch.end-branch.start))*width*.5F;
+                const auto a=branch.start+normal*offset,b=branch.end+normal*offset;
+                const ColorVertex v0{a-across,color,normal,material},v1{b-across,color,normal,material},
+                                  v2{b+across,color,normal,material},v3{a+across,color,normal,material};
+                const auto axis=GlassCracks::normal_axis(normal);
+                GlassCracks::clipped_triangle(mesh,{v0,v1,v2},*mark.glass_bounds,axis);
+                GlassCracks::clipped_triangle(mesh,{v0,v2,v3},*mark.glass_bounds,axis);
+            };
+            for (std::size_t i=0;i<current.size();++i)
+            {
+                const auto& first=current[i];
+                if (first.hit.object.kind!=WorldObjectKind::GlassPane)
+                    continue;
+                const auto second=std::ranges::find_if(current.begin()+i+1,current.end(),[&](const auto& mark){
+                    return mark.hit.object==first.hit.object;
+                });
+                if (second==current.end())
+                    continue;
+                for (const auto& branch : GlassCracks::progressive_branches(first,*second))
+                {
+                    for (const float side : {1.F,-1.F})
+                        strip(cracks,first,branch,branch.width,shade({.55F,.66F,.68F}),
+                              static_cast<float>(RelayCore::SurfaceMaterial::Matte),side,.0028F);
+                    // Only local stress paths become hazy, not an arbitrary solid white pane.
+                    strip(haze,first,branch,.012F,shade({.65F,.72F,.73F}),
+                          static_cast<float>(RelayCore::SurfaceMaterial::Glass),1.F,.001F);
+                }
+            }
+            glass_mark_cache_=std::move(current);
+            if (!cracks.indices.empty())
+                glass_crack_geometry_.initialize(std::move(cracks));
+            else
+                glass_crack_geometry_={};
+            if (!haze.indices.empty())
+                glass_stress_haze_.initialize(std::move(haze));
+            else
+                glass_stress_haze_={};
+        }
+        const auto submit=[&](const auto& mesh,RenderPass pass) {
+            if (!mesh.cpu_data())
+                return;
+            render_queue_.push(mesh,glm::mat4{1},pass,nullptr,false);
+            render_queue_.items().back().casts_shadow=false;
+            record_render_draw(pass,static_cast<std::uint32_t>(mesh.index_count()/3));
+        };
+        submit(glass_crack_geometry_,RenderPass::Opaque);
+        submit(glass_stress_haze_,RenderPass::Transparent);
     }
 
     void WorldSceneRenderer::prepare_render_queue(
@@ -1026,9 +1128,12 @@ namespace RelayGame
                 std::ranges::find(activated_targets, "grip_ready") != activated_targets.end()
             );
         render_turrets(camera, turrets);
+        render_glass_damage(bullet_impact_marks);
         for (std::size_t i = 0; i < bullet_impact_marks.size(); ++i)
         {
             const auto& mark = bullet_impact_marks[i];
+            if (mark.hit.surface == RelayCore::SurfaceMaterial::Glass)
+                continue;
             auto position = mark.hit.position;
             if (mark.hit.object.kind == RelayCore::physics::WorldObjectKind::Door)
             {
@@ -1046,10 +1151,9 @@ namespace RelayGame
             transform[0] = glm::vec4{(tangent * std::cos(angle) + bitangent * std::sin(angle)) * mark.radius, 0};
             transform[1] = glm::vec4{(bitangent * std::cos(angle) - tangent * std::sin(angle)) * mark.radius, 0};
             transform[2] = glm::vec4{normal, 0};
-            transform[3] = glm::vec4{position + normal * (mark.hit.surface == RelayCore::SurfaceMaterial::Glass ? .0025F : .025F), 1};
+            transform[3] = glm::vec4{position + normal * .025F, 1};
             const auto& mesh = bullet_impact_meshes_
-                [mark.hit.surface == RelayCore::SurfaceMaterial::Glass   ? 3
-                 : mark.hit.surface == RelayCore::SurfaceMaterial::Crate ? 2
+                [mark.hit.surface == RelayCore::SurfaceMaterial::Crate ? 2
                  : weapon_impact_is_metal(mark.hit.surface)              ? 1
                                                                          : 0];
             render_queue_.push(mesh, transform, RelayCore::render::RenderPass::Opaque, nullptr, false);
