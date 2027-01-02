@@ -230,7 +230,7 @@ boxes = [
   { origin = [3,-0.16,0], size = [18,0.32,20], material = "Concrete" },
   { origin = [3,9.16,0], size = [18,0.32,20], material = "Ceiling" },
   { origin = [-6.15,4.5,0], size = [0.3,9,20], material = "WallPanel" },
-  { origin = [12.15,4.5,0], size = [0.3,9,20], material = "WallPanel" },
+  { origin = [12.15,4.5,-6.86], size = [0.3,9,6.28], material = "WallPanel" },
   { origin = [-3.55,4.5,-10.15], size = [4.9,9,0.3], material = "WallPanel" },
   { origin = [6.55,4.5,-10.15], size = [10.9,9,0.3], material = "WallPanel" },
   { origin = [0,1.1,-10.15], size = [2.2,2.2,0.3], material = "Concrete" },
@@ -570,4 +570,72 @@ entries = [
   { origin = [8.08,4.66,0.65], color = [0.78,0.91,1.0], radius = 2.6, intensity = 1.55, fixture_width = 0.56, fixture_depth = 0.17, fixture_offset = 0.022 },
   { origin = [-4.65,2.98,1.50], color = [0.95,0.82,0.61], radius = 3.6, intensity = 1.6, fixture_width = 0.70, fixture_depth = 0.20, fixture_offset = 0.022 },
   { origin = [8.0,3.1,8.40], color = [0.78,0.91,0.98], radius = 6.0, intensity = 2.4, fixture_width = 1.12, fixture_depth = 0.24, fixture_offset = 0.022, required_target = "pump_running" },
+]
+
+# Sector 02 control-room observation post. The public hall cannot enter it:
+# floor is elevated, transparent panels are real solid collision, and the rear
+# staff door is a fixed locked leaf (no gameplay use). The rear wall has an
+# actual opening into the enclosed personnel passage behind the locked door.
+[[solid_group]]
+boxes = [
+  # Complete the hall wall surrounding the staff passage at x=12.15.
+  { origin = [12.15,4.5,3.61], size = [0.3,9,12.78], material = "WallPanel" },
+  { origin = [12.15,1.585,-3.25], size = [0.3,3.17,0.94], material = "WallPanel" },
+  { origin = [12.15,7.11,-3.25], size = [0.3,3.78,0.94], material = "WallPanel" },
+  # Control cabin: internal floor y=3.17, head height 2.50 m.
+  { origin = [10.64,3.05,-4], size = [2.62,0.24,3.54], material = "Metal" },
+  { origin = [10.64,5.77,-4], size = [2.62,0.20,3.54], material = "Ceiling" },
+  # Front (west-facing) window: sill, lintel, structural jambs and mullions.
+  { origin = [9.34,3.36,-4], size = [0.18,0.38,3.54], material = "WallPanel" },
+  { origin = [9.34,5.445,-4], size = [0.18,0.45,3.54], material = "Metal" },
+  { origin = [9.34,4.385,-5.585], size = [0.18,1.67,0.37], material = "Metal" },
+  { origin = [9.34,4.385,-2.415], size = [0.18,1.67,0.37], material = "Metal" },
+  { origin = [9.34,4.385,-4.48], size = [0.18,1.67,0.08], material = "Metal" },
+  { origin = [9.34,4.385,-3.52], size = [0.18,1.67,0.08], material = "Metal" },
+  { origin = [9.34,4.385,-4.96], size = [0.045,1.67,0.88], material = "Glass", tint = [1.0,1.0,1.0] },
+  { origin = [9.34,4.385,-4], size = [0.045,1.67,0.88], material = "Glass", tint = [1.0,1.0,1.0] },
+  { origin = [9.34,4.385,-3.04], size = [0.045,1.67,0.88], material = "Glass", tint = [1.0,1.0,1.0] },
+  # End windows give a real corner view from both entrance and service bridge.
+  { origin = [10.64,3.36,-5.72], size = [2.62,0.38,0.18], material = "WallPanel" },
+  { origin = [10.64,5.445,-5.72], size = [2.62,0.45,0.18], material = "Metal" },
+  { origin = [9.51,4.385,-5.72], size = [0.36,1.67,0.18], material = "Metal" },
+  { origin = [11.60,4.385,-5.72], size = [0.71,1.67,0.18], material = "Metal" },
+  { origin = [10.54,4.385,-5.72], size = [1.70,1.67,0.045], material = "Glass", tint = [1.0,1.0,1.0] },
+  { origin = [10.64,3.36,-2.28], size = [2.62,0.38,0.18], material = "WallPanel" },
+  { origin = [10.64,5.445,-2.28], size = [2.62,0.45,0.18], material = "Metal" },
+  { origin = [9.51,4.385,-2.28], size = [0.36,1.67,0.18], material = "Metal" },
+  { origin = [11.60,4.385,-2.28], size = [0.71,1.67,0.18], material = "Metal" },
+  { origin = [10.54,4.385,-2.28], size = [1.70,1.67,0.045], material = "Glass", tint = [1.0,1.0,1.0] },
+  # Inner rear liner and fixed personnel door in a genuine frame.
+  { origin = [11.80,4.42,-4.72], size = [0.18,2.50,2.00], material = "Matte" },
+  { origin = [11.80,4.42,-2.53], size = [0.18,2.50,0.50], material = "Matte" },
+  { origin = [11.80,5.445,-3.25], size = [0.18,0.45,0.94], material = "Metal" },
+  { origin = [11.80,4.195,-3.25], size = [0.12,2.05,0.94], material = "Metal" },
+  # Staff corridor behind the fixed interior leaf; sealed at distant bulkhead.
+  { origin = [13.11,3.05,-3.25], size = [2.68,0.24,1.20], material = "Metal" },
+  { origin = [13.11,5.32,-3.25], size = [2.68,0.20,1.20], material = "Ceiling" },
+  { origin = [13.11,4.20,-3.84], size = [2.68,2.10,0.18], material = "WallPanel" },
+  { origin = [13.11,4.20,-2.66], size = [2.68,2.10,0.18], material = "WallPanel" },
+  { origin = [14.44,4.20,-3.25], size = [0.18,2.10,1.20], material = "Metal" },
+]
+
+[[entity_group]]
+classname = "prop_static"
+entries = [{ model = "models/pump_observation.rcmodel", origin = [0,0,0] }]
+
+# The actual local states drive the observer's three analogue instruments.
+[[entity_group]]
+classname = "world_effect"
+entries = [
+  { kind = "dial", origin = [11.500,4.65,-5.10], angles = [270,0,0], scale = 0.34, required_target = "pump_i_primed" },
+  { kind = "dial", origin = [11.500,4.65,-4.51], angles = [270,0,0], scale = 0.34, required_target = "pump_ii_primed" },
+  { kind = "dial", origin = [11.500,4.65,-3.92], angles = [270,0,0], scale = 0.34, required_target = "pump_running" },
+]
+
+# Separate supervised work light; visible even before the role's common start.
+[[entity_group]]
+classname = "render_light"
+entries = [
+  { origin = [10.70,5.43,-4.10], color = [1.0,0.88,0.67], radius = 4.0, intensity = 3.2, fixture_width = 1.16, fixture_depth = 0.24, fixture_offset = 0.035 },
+  { origin = [10.23,4.36,-5.13], color = [1.0,0.77,0.45], radius = 2.1, intensity = 0.8, fixture_width = 0 },
 ]

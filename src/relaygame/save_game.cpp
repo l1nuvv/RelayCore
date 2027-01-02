@@ -462,6 +462,7 @@ namespace RelayGame
     static constexpr std::uint64_t intake_with_optical_fixtures = 12730800720740083874ULL;
     static constexpr std::uint64_t pump_with_balcony = 17360913367194296462ULL;
     static constexpr std::uint64_t pump_with_service_finish = 5715940653288910421ULL;
+    static constexpr std::uint64_t pump_with_observation = 14914738226502413271ULL;
     static constexpr std::uint64_t pump_with_lower_starter = 2674806887197688487ULL;
     static constexpr std::uint64_t pump_with_safe_portals = 9118057716889797198ULL;
     static constexpr std::uint64_t settling_with_safe_portals = 14759400666536887879ULL;
@@ -474,6 +475,7 @@ namespace RelayGame
             case intake_with_safe_portal:
             case intake_with_optical_fixtures:
                 return intake_with_carriage;
+            case pump_with_observation:
             case pump_with_service_finish:
             case pump_with_balcony:
             case pump_with_lower_starter:
@@ -501,11 +503,12 @@ namespace RelayGame
                 if (position.z > 6.65F)
                     return glm::vec3{0, .01F, 5.35F};
                 break;
+            case pump_with_observation:
             case pump_with_service_finish:
                 // The preceding two-tier hall already has the stairs and gates.
                 // Preserve its valid positions; generic collision repair clears
                 // positions inside the three new perimeter equipment banks.
-                if (saved_fingerprint == pump_with_balcony)
+                if (saved_fingerprint == pump_with_balcony || saved_fingerprint == pump_with_service_finish)
                 {
                     if (position.z > 10.65F)
                         return glm::vec3{0, .01F, 9.F};
@@ -602,6 +605,10 @@ namespace RelayGame
         const bool intake_visual_successor =
             fingerprint == intake_with_optical_fixtures
             && (expected == intake_with_safe_portal || expected == intake_with_portal_cap);
+        if (fingerprint == pump_with_observation
+            && (expected == pump_with_service_finish || expected == pump_with_balcony
+                || expected == pump_with_lower_starter || expected == pump_with_safe_portals))
+            return LevelMatch::CampaignLayout;
         if (fingerprint == pump_with_service_finish
             && (expected == pump_with_balcony || expected == pump_with_lower_starter || expected == pump_with_safe_portals))
             return LevelMatch::CampaignLayout;

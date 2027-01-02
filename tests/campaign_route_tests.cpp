@@ -177,7 +177,7 @@ TEST_CASE("portal rework accepts exact stock saves and returns escaped players t
             "foundation_pump",
             "arrival",
             2674806887197688487ULL,
-            5715940653288910421ULL,
+            14914738226502413271ULL,
             {6.65F, 1.1F, 5.6F},
             {0, 2.21F, -9.1F}
         },
@@ -185,7 +185,7 @@ TEST_CASE("portal rework accepts exact stock saves and returns escaped players t
             "foundation_pump",
             "arrival",
             8214607868891669364ULL,
-            5715940653288910421ULL,
+            14914738226502413271ULL,
             {0, .01F, -8.F},
             {0, 2.21F, -9.1F}
         },
@@ -193,7 +193,7 @@ TEST_CASE("portal rework accepts exact stock saves and returns escaped players t
             "foundation_pump",
             "arrival",
             9118057716889797198ULL,
-            5715940653288910421ULL,
+            14914738226502413271ULL,
             {0, .01F, -.24F},
             {0, 2.21F, -9.1F}
         },
@@ -201,7 +201,7 @@ TEST_CASE("portal rework accepts exact stock saves and returns escaped players t
             "foundation_pump",
             "settling_return",
             8214607868891669364ULL,
-            5715940653288910421ULL,
+            14914738226502413271ULL,
             {0, .01F, 12.F},
             {0, .01F, 9.F}
         },
@@ -241,6 +241,11 @@ TEST_CASE("portal rework accepts exact stock saves and returns escaped players t
                 const glm::vec3 current_hall_position{6.665F, 2.21F, 4.98F};
                 CHECK(RelayGame::match_saved_level(session.level, 17360913367194296462ULL)
                       == RelayGame::LevelMatch::CampaignLayout);
+                CHECK(RelayGame::match_saved_level(session.level, 5715940653288910421ULL)
+                      == RelayGame::LevelMatch::CampaignLayout);
+                CHECK_FALSE(RelayGame::repaired_portal_position(
+                    session.level, current_hall_position, 5715940653288910421ULL
+                ).has_value());
                 CHECK_FALSE(RelayGame::repaired_portal_position(
                     session.level, current_hall_position, 17360913367194296462ULL
                 ).has_value());
